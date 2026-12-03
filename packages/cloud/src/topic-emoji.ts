@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { NotebookIconSchema } from "@everlast/contracts";
+import { NotebookIconSchema } from "@everlast-lm/contracts";
 import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "./gemini-config.ts";
 
 // Topic emoji enrichment adapter (FR-WM-02, NFR-SEC-01, D23, CC-09).

@@ -9,7 +9,7 @@ import {
   countWords,
   uploadMediaTypeForFileName,
   type SourceDto,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   acceptReceivedSource,
   getNotebook,
@@ -20,7 +20,7 @@ import {
   reserveSources,
   type SourceOperationRecord,
   type SourceRecord,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { readJson, requireParam, sendJson, validationError } from "../http.ts";
 import { mediaUrlFor } from "./media.ts";
 import type { Router } from "../router.ts";

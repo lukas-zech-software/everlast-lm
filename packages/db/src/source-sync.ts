@@ -14,7 +14,7 @@ import {
   type SourceImportRequest,
   type SourceOperationDto,
   type SourceProgress,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { isUuid, requireOwnedNotebook } from "./notebooks.ts";
 import { enqueueJob } from "./jobs.ts";

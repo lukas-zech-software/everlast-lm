@@ -1,6 +1,6 @@
 import type { PrivateBenchmarkRecorder } from "../observability/benchmark.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { AppError, isTurnProvenanceEligible, type SourceGuide } from "@everlast/contracts";
+import { AppError, isTurnProvenanceEligible, type SourceGuide } from "@everlast-lm/contracts";
 import {
   findTurnByRequest,
   getCodeExecution,
@@ -11,8 +11,8 @@ import {
   type Pool,
   type StoredMessage,
   type VisibleMessage,
-} from "@everlast/db";
-import type { Embedder, ObjectStorage } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
 import { RequestScopedContextProvider } from "../services/source-context.ts";
 import { classifyQuery, planChatContext } from "./context-plan.ts";
 import type { HistoryTurn, ResponsePreferences } from "./prompt.ts";

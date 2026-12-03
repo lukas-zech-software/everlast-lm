@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolveEnterpriseGeminiConfig } from "@everlast/cloud";
+import { resolveEnterpriseGeminiConfig } from "@everlast-lm/cloud";
 import { GoogleGenAI } from "@google/genai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

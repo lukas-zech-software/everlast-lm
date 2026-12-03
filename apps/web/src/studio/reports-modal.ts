@@ -1,4 +1,4 @@
-import type { ReportSuggestion } from "@everlast/contracts";
+import type { ReportSuggestion } from "@everlast-lm/contracts";
 import type { ArtifactDto, CreateBody, StudioApi } from "./api.ts";
 import { codePointLength } from "../lib/text.ts";
 import { CUSTOM_REPORT_PROMPT_MAX, REPORT_TEMPLATE_TYPES } from "../lib/v2-contracts.ts";

@@ -10,7 +10,7 @@ import {
   type StudioGeneratorPlugin,
   type StudioJobPlan,
   type StudioJobRequest,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicDataTableModel, type DataTableModelClient } from "./model.ts";
 import { generateDataTable } from "./pipeline.ts";

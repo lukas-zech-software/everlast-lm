@@ -3,15 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createWorkerHandler } from "@everlast/worker";
-import { createVideoAdapter } from "@everlast/worker/ingestion/media";
-import type { Transport } from "@everlast/worker/ingestion/web";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createWorkerHandler } from "@everlast-lm/worker";
+import { createVideoAdapter } from "@everlast-lm/worker/ingestion/media";
+import type { Transport } from "@everlast-lm/worker/ingestion/web";
 import {
   VIDEO_CAPTIONS_VTT,
   m4aFixture,
   videoPageHtml,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**

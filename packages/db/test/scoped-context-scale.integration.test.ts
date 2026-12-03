@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { QueryResultRow } from "pg";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,

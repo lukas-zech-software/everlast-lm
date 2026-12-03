@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DOCX_MEDIA_TYPE } from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
+import { DOCX_MEDIA_TYPE } from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
 import {
   acceptReceivedSource,
   admitLinkedImport,
@@ -13,14 +13,14 @@ import {
   getSourceById,
   requestSourceSync,
   reserveSources,
-} from "@everlast/db";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast/db/testing";
-import { ChatService, type TurnObservation } from "@everlast/api/chat/service";
-import { createOfficeAdapter } from "@everlast/worker/ingestion/office";
-import { createAudioAdapter } from "@everlast/worker/ingestion/media";
-import { createWebAdapter, type Transport } from "@everlast/worker/ingestion/web";
-import { processIngestJob, type IngestionDeps } from "@everlast/worker/ingestion/pipeline";
-import { processSyncJob } from "@everlast/worker/ingestion/sync";
+} from "@everlast-lm/db";
+import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
+import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
+import { createOfficeAdapter } from "@everlast-lm/worker/ingestion/office";
+import { createAudioAdapter } from "@everlast-lm/worker/ingestion/media";
+import { createWebAdapter, type Transport } from "@everlast-lm/worker/ingestion/web";
+import { processIngestJob, type IngestionDeps } from "@everlast-lm/worker/ingestion/pipeline";
+import { processSyncJob } from "@everlast-lm/worker/ingestion/sync";
 import {
   articleHtml,
   docxFixture,

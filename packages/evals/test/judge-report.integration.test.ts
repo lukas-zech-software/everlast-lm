@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { GoogleGenAI } from "@google/genai";
-import { createTestDatabase, type TestDatabase } from "@everlast/db/testing";
-import { HashingTestEmbedder, NoOcrEngine } from "@everlast/cloud";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
+import { HashingTestEmbedder, NoOcrEngine } from "@everlast-lm/cloud";
 import { VertexJudge } from "../src/judge.ts";
 import { buildGoldenDataset } from "../src/dataset.ts";
 import { LexicalCitingModel } from "../src/deterministic-models.ts";

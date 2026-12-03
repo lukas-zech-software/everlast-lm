@@ -6,7 +6,7 @@ import {
   type MindmapNode,
   type StudioMindmapExportScene,
   type StudioMindmapPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 /**
  * [011-studio-mindmaps-data-tables] T031 — Trusted full-expanded-tree SVG scene generator and export validator

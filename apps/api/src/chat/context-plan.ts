@@ -1,4 +1,4 @@
-import { ContextPlanSchema } from "@everlast/contracts";
+import { ContextPlanSchema } from "@everlast-lm/contracts";
 import type { z } from "zod";
 
 export type ContextPlan = z.infer<typeof ContextPlanSchema>;

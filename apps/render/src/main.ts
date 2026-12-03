@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createObjectStorage, type ObjectStorage } from "@everlast/cloud";
+import { createObjectStorage, type ObjectStorage } from "@everlast-lm/cloud";
 
 /**
  * everlast-render (Cloud Run Job; FR-SI-01, NFR-SEC-01/02, D3, specs/009 T013). One execution converts exactly one
@@ -149,7 +149,7 @@ ${item("/org.openoffice.Office.Common/Security/Scripting", "DisableActiveContent
 
 export { sanitizeOoxml } from "./sanitize.ts";
 import { sanitizeOoxml } from "./sanitize.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 const run = promisify(execFile);
 

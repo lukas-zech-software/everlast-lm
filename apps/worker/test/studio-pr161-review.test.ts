@@ -2,21 +2,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LocalObjectStorage } from "@everlast/cloud";
+import { LocalObjectStorage } from "@everlast-lm/cloud";
 import {
   StudioPluginRegistry,
   STUDIO_MINDMAP_PLUGIN_TYPE,
   type StudioGenerationContext,
   type StudioGenerationOutcome,
   type StudioGeneratorPlugin,
-} from "@everlast/contracts";
-import { createNotebook, PostgresStudioArtifactRepository } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { createNotebook, PostgresStudioArtifactRepository } from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
+} from "@everlast-lm/db/testing";
 import { createWorkerHandler } from "../src/server.ts";
 import { StudioJobRunner } from "../src/studio/runner.ts";
 

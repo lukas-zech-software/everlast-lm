@@ -1,4 +1,4 @@
-import { StudioMindmapPayloadSchema } from "@everlast/contracts";
+import { StudioMindmapPayloadSchema } from "@everlast-lm/contracts";
 import type { MindmapLatencySample } from "./studio-structure-performance.ts";
 
 /** [011-studio-mindmaps-data-tables] T060 — ordinary C-03 API measurement, FR-ST-08/09, SC-002/003. */

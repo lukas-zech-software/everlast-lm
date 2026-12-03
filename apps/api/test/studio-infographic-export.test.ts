@@ -3,7 +3,7 @@ import {
   renderInfographicSvg,
   StudioInfographicPayloadSchema,
   type StudioInfographicPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { buildInfographicExportScene } from "../src/studio/infographic-export.ts";
 
 /**

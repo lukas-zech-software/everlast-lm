@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/testkit",
+  "name": "@everlast-lm/testkit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -37,7 +37,7 @@
     }
   },
   "dependencies": {
-    "@everlast/contracts": "workspace:*"
+    "@everlast-lm/contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -18,7 +18,7 @@ Requires every cross-package import to enter the target package through a declar
 Evaluated on resolved module references (`checkModuleReference`):
 
 1. `resolveTargetPackageEntry()` checks whether the specifier matches a workspace package name and maps to an exact, non-wildcard `exports` key (`publicEntry === true`).
-2. `resolveReferenceTarget()` resolves `tsconfig.json` `paths` with precedence over `package.json` names so a spoofed path alias (`@everlast/contracts -> apps/worker/src/index.ts`) resolves to its real owner (`targetOwner !== targetPkg`).
+2. `resolveReferenceTarget()` resolves `tsconfig.json` `paths` with precedence over `package.json` names so a spoofed path alias (`@everlast-lm/contracts -> apps/worker/src/index.ts`) resolves to its real owner (`targetOwner !== targetPkg`).
 3. Emits `public-entrypoint` if:
    - `targetOwner && targetOwner !== pkg` and (`!publicEntry || targetPkg !== targetOwner`), or
    - `targetPkg && targetPkg !== pkg` and `!publicEntry`.
@@ -33,14 +33,14 @@ Evaluated on resolved module references (`checkModuleReference`):
 **Invalid (`apps/api/src/handler.ts`):**
 
 ```ts
-import { secret } from "@everlast/db/src/private";
+import { secret } from "@everlast-lm/db/src/private";
 import { secret2 } from "../../../packages/db/src/private.ts";
 ```
 
 **Valid (`apps/api/src/handler.ts`):**
 
 ```ts
-import { dbClient } from "@everlast/db";
+import { dbClient } from "@everlast-lm/db";
 import { localHelper } from "./private.js";
 ```
 

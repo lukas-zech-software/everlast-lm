@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BenchmarkObservationSchema, PrivateClockCalibrationSchema } from "@everlast/contracts";
+import { BenchmarkObservationSchema, PrivateClockCalibrationSchema } from "@everlast-lm/contracts";
 import { buildScaleBenchmarkReport, type ScaleBenchmarkReport } from "./report.ts";
 import { correlateScaleEvidence } from "./v3-scale.ts";
 import { loadScaleFixture, type ScaleFixture } from "./v3-scale-fixture.ts";

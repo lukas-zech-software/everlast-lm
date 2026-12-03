@@ -1,7 +1,7 @@
 import {
   GcsPrivateBridgeObjects,
   type PrivateBridgeObjects,
-} from "@everlast/cloud/private-benchmark";
+} from "@everlast-lm/cloud/private-benchmark";
 import { readdirSync, readFileSync, lstatSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -9,7 +9,7 @@ import { createOperationalProbePorts } from "./services/source-context.ts";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { GoogleAuth } from "google-auth-library";
-import { createPool, runMigrations, getAvailableMigrations, type Pool } from "@everlast/db";
+import { createPool, runMigrations, getAvailableMigrations, type Pool } from "@everlast-lm/db";
 import { createApp, type AppDeps } from "./app.ts";
 import {
   loadApiConfig,
@@ -36,15 +36,15 @@ import {
   VertexEmbedder,
   vertexConfigFromEnv,
   type ObjectStorage,
-} from "@everlast/cloud";
+} from "@everlast-lm/cloud";
 import { ChatService } from "./chat/service.ts";
 import { createGroundedModelFromEnv, type GroundedModel } from "./chat/model.ts";
 import { createV2Runtime } from "./v2/runtime.ts";
 import { GoogleDelegationBroker } from "./routes/connections.ts";
-import { VertexTopicEmojiClient, VertexTopicEmojiSelector } from "@everlast/cloud/topic-emoji";
+import { VertexTopicEmojiClient, VertexTopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { createVertexReportModelFromEnv, type VertexReportModel } from "@everlast/worker/studio/reports/vertex-model";
+import { createVertexReportModelFromEnv, type VertexReportModel } from "@everlast-lm/worker/studio/reports/vertex-model";
 import type { StructuredGenerationClient } from "./source-guides/package-v2-2.ts";
 
 /**

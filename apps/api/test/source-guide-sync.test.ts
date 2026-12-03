@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { uuidv7 } from "@everlast/contracts";
+import { uuidv7 } from "@everlast-lm/contracts";
 import {
   claimSourceOperation,
   commitSyncReplacement,
@@ -8,13 +8,13 @@ import {
   requestSourceSync,
   resetPackageV22Store,
   runWithV2Persistence,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
+} from "@everlast-lm/db/testing";
 import type { StructuredGenerationClient } from "../src/source-guides/package-v2-2.ts";
 import { createV2Runtime } from "../src/v2/runtime.ts";
 

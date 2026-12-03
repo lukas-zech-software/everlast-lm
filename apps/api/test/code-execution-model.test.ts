@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { uuidv7, type UnifiedDocumentChunk } from "@everlast/contracts";
+import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import {
   GROUNDED_DRAFT_RESPONSE_SCHEMA,
   GroundedDraftSchema,

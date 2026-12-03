@@ -1,4 +1,4 @@
-import type { ObjectStorage } from "@everlast/cloud";
+import type { ObjectStorage } from "@everlast-lm/cloud";
 import { createDriveAdapter, GoogleDriveRestApi, SecretManagerTokenProvider } from "./drive.ts";
 import { createOfficeAdapter } from "./office.ts";
 import { CloudRunJobRenderer, renderJobConfigFromEnv } from "./render-client.ts";

@@ -33,8 +33,8 @@ describe("NFR-PERF-01 D13 private stage records", () => {
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
-import { seedReadySource } from "@everlast/db/testing";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import { ChatService } from "../src/chat/service.ts";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
 import type { PrivateStageRecord } from "../src/observability/benchmark.ts";

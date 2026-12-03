@@ -1,4 +1,4 @@
-import { InvalidScopeError } from "@everlast/contracts";
+import { InvalidScopeError } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
   getNotebookOwner,
@@ -8,7 +8,7 @@ import {
   verifyScopeSnapshot,
   type Pool,
   type StudioArtifactRecord,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { createStudioPluginRegistry, type StudioRegistryOptions } from "./registry.ts";
 import { StudioJobRunner } from "./runner.ts";
 

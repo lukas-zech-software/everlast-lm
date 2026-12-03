@@ -4,8 +4,8 @@ import {
   type StudioGenerationContext,
   type StudioGenerationOutcome,
   type StudioGeneratorPlugin,
-} from "@everlast/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
 import { StudioJobRunner } from "../src/studio/runner.ts";
 import {
   FakeAccess,

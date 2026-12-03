@@ -4,7 +4,7 @@ import {
   CodeExecutionPrivateMeasurementSchema,
   CodeExecutionTraceSchema,
   type CodeExecutionPrivateMeasurement,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   collectCodeExecutionCohorts,
   type CollectionManifest,

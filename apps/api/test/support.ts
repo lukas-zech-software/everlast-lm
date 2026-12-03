@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { createTestDatabase, type TestDatabase } from "@everlast/db/testing";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
 import { createApp, type AppDeps } from "../src/app.ts";
 import { LocalIdentityIssuer } from "../src/auth/identity.ts";
 import type { ApiConfig } from "../src/config.ts";

@@ -14,7 +14,7 @@ import {
   type StudioPluginType,
   type StudioProgress,
   type StudioSubtype,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 /**
  * Studio artifact repository (C-03, FR-ST-08/09/10/11/18). `PostgresStudioArtifactRepository` (table `studio_artifacts`,

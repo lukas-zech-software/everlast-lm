@@ -5,10 +5,10 @@ import {
   getNotebookMetadata,
   resetPocBridge,
   resetWorkspacePreferenceStore,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { applyTopicIcon } from "../../src/source-guides/ready-hooks.ts";
-import { selectTopicEmoji, type TopicEmojiClient } from "@everlast/cloud/topic-emoji";
-import { allowV2MemoryStores } from "@everlast/db";
+import { selectTopicEmoji, type TopicEmojiClient } from "@everlast-lm/cloud/topic-emoji";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

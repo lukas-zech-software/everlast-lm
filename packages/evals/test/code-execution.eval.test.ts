@@ -3,15 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createNotebook, deleteSource } from "@everlast/db";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createNotebook, deleteSource } from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
+} from "@everlast-lm/db/testing";
 import {
   AMBIGUOUS_STDDEV_QUESTION,
   CAGR_2021_2025,
@@ -27,15 +27,15 @@ import {
   SAMPLE_STDDEV_QUESTION,
   TINY_PNG_BASE64,
   UNKNOWN_CHUNK_ID,
-} from "@everlast/testkit/code-execution-fixtures";
-import { ChatService, type TurnObservation } from "@everlast/api/chat/service";
-import type { GroundedDraft } from "@everlast/api/chat/draft";
+} from "@everlast-lm/testkit/code-execution-fixtures";
+import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
+import type { GroundedDraft } from "@everlast-lm/api/chat/draft";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import type { CodeCorrectionInput, GroundedModel, GroundedModelInput } from "@everlast/api/chat/model";
+import type { CodeCorrectionInput, GroundedModel, GroundedModelInput } from "@everlast-lm/api/chat/model";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import type { RawExecution, SandboxFile, SandboxHandle, SandboxRuntime } from "@everlast/api/chat/execution/runtime";
+import type { RawExecution, SandboxFile, SandboxHandle, SandboxRuntime } from "@everlast-lm/api/chat/execution/runtime";
 import {
   assertDatasetMinimums,
   buildGoldenDataset,

@@ -2,7 +2,7 @@ import {
   CanonicalNumberSchema,
   type CodeExecutionFailureCode,
   type ComputedResult,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { plainLabel } from "../sanitize.ts";
 import { OUTPUT_FILE_RE, type HarnessResult, type SandboxFile } from "./runtime.ts";
 

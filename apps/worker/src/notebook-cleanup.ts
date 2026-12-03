@@ -1,11 +1,11 @@
-import type { Pool } from "@everlast/db";
+import type { Pool } from "@everlast-lm/db";
 import {
   getCleanupOperation,
   markCleanupPurged,
   markCleanupRetry,
   markCleanupRunning,
-} from "@everlast/db";
-import { RetainedObjectError, type ObjectStorage } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import { RetainedObjectError, type ObjectStorage } from "@everlast-lm/cloud";
 
 /**
  * Idempotent notebook cleanup (FR-WM-01, FR-WM-04). Deletes every live and noncurrent generation under the

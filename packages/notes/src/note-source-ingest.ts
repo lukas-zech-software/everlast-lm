@@ -7,9 +7,9 @@ import {
   type Pool,
   type PublishChunk,
   type SourceRecord,
-} from "@everlast/db";
-import { MAX_SOURCE_BYTES, MAX_SOURCE_WORDS } from "@everlast/contracts";
-import type { Embedder, ObjectStorage } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import { MAX_SOURCE_BYTES, MAX_SOURCE_WORDS } from "@everlast-lm/contracts";
+import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
 import { chunkDocumentAnchored } from "./chunker.ts";
 import {
   IngestionFailure,
@@ -26,7 +26,7 @@ import {
  * Markdown as the raw object, receives it, normalizes it (Markdown sections, 300–600-token chunks), embeds with
  * RETRIEVAL_DOCUMENT and publishes atomically to `Ready` through the existing fenced publication. Any failure marks
  * the source Failed (slot released) and purges its objects; nothing is retried later. Persistence adapter: all SQL
- * stays behind `@everlast/db`; callers (API services) see only this function.
+ * stays behind `@everlast-lm/db`; callers (API services) see only this function.
  */
 
 export interface NoteSourceIngestDeps {

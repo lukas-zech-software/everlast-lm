@@ -14,7 +14,7 @@ import {
   type CreateNoteInput,
   type Note,
   type PatchNoteInput,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 // Notes store (FR-NM-01, FR-NM-02, FR-GC-09): PostgreSQL table `notes` (0007, specs/013) when configured, else
 // the TEST-ONLY in-memory double. Every write stores sanitized Markdown (FR-NM-01 FR-002): raw HTML and unsafe link targets never reach the store,

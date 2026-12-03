@@ -3,7 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 import { parseHtml, readArticle, type HtmlDocument, type HtmlElement } from "./dom.ts";
-import { MAX_SOURCE_BYTES, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast/contracts";
+import { MAX_SOURCE_BYTES, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast-lm/contracts";
 import {
   IngestionFailure,
   extractPdf,

@@ -8,7 +8,7 @@ import type {
   NotebookOverview,
   PersistedMessageFollowUps,
   SourceGuide,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   ChatConfigurationSchema,
   FollowUpSuggestionsSchema,
@@ -16,7 +16,7 @@ import {
   NotebookOverviewSchema,
   PersistedMessageFollowUpsSchema,
   SourceGuideSchema,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { Pool } from "pg";
 import { getChatMessages, onNotebookForgotten, persistChatMessage } from "./poc-bridge.ts";
 import { v2Pool } from "./v2-persistence.ts";

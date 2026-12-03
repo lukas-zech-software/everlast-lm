@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDatabase, type TestDatabase } from "@everlast/db/testing";
-import { HashingTestEmbedder, NoOcrEngine } from "@everlast/cloud";
-import { createNotebook } from "@everlast/db";
-import type { TurnObservation } from "@everlast/api/chat/service";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
+import { HashingTestEmbedder, NoOcrEngine } from "@everlast-lm/cloud";
+import { createNotebook } from "@everlast-lm/db";
+import type { TurnObservation } from "@everlast-lm/api/chat/service";
 import { buildGoldenDataset } from "../src/dataset.ts";
 import { AdversarialCitingModel, LexicalCitingModel } from "../src/deterministic-models.ts";
 import { runCase, runEvaluation, type NotebookContext } from "../src/runner.ts";

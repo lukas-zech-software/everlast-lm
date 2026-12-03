@@ -1,4 +1,4 @@
-import { runWithV2Persistence, type JobRecord, type Pool } from "@everlast/db";
+import { runWithV2Persistence, type JobRecord, type Pool } from "@everlast-lm/db";
 import type { JobHandler, JobResult } from "../jobs.ts";
 import type { StudioJobRunner } from "./runner.ts";
 

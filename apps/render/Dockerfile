@@ -5,9 +5,9 @@ WORKDIR /app
 ENV CI=true
 RUN npm install --global pnpm@12.0.0
 COPY . .
-RUN pnpm install --frozen-lockfile --filter @everlast/render... \
+RUN pnpm install --frozen-lockfile --filter @everlast-lm/render... \
   && find . -name node_modules -type d -prune -exec rm -rf {} + \
-  && pnpm install --frozen-lockfile --prod --filter @everlast/render...
+  && pnpm install --frozen-lockfile --prod --filter @everlast-lm/render...
 
 FROM node:26-slim
 RUN apt-get update \

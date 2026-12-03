@@ -4,16 +4,16 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { uuidv7 } from "@everlast/contracts";
-import { seedReadySource } from "@everlast/db/testing";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { uuidv7 } from "@everlast-lm/contracts";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import {
   claimSourceOperation,
   hasOperationalExecutionEvidence,
   commitSyncReplacement,
   deleteSource,
   requestSourceSync,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   DECOY_MARKER,
   DECOY_PAGE,
@@ -23,7 +23,7 @@ import {
   RND_2025_PAGE,
   UNKNOWN_CHUNK_ID,
   UNKNOWN_SOURCE_ID,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import { ChatService, selectEligibleHistory } from "../src/chat/service.ts";
 import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
@@ -1030,7 +1030,7 @@ it.each(["local-files", "remote-bridge", "clock-bootstrap"])(
         PrivateBenchmarkOperator,
         privateDigest,
         privateBridgePrefix,
-      } = await import("@everlast/cloud/private-benchmark");
+      } = await import("@everlast-lm/cloud/private-benchmark");
       const campaign = randomUUID(),
         objects = new LocalPrivateBridgeObjects(join(dir, "objects"));
       const remoteEnv = {

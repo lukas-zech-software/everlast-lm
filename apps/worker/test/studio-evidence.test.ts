@@ -3,7 +3,7 @@ import {
   buildFiftySourceFixture,
   buildThreeSourceStudioFixture,
   LATE_ORIGINAL_FACT_TOKEN,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import {
   processAllOriginalEvidenceBatches,
   verifyEvidenceCoverage,

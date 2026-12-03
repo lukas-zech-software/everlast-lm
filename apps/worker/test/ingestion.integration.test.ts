@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { UUID_V7_REGEX } from "@everlast/contracts";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
-import { getQuotaSummary } from "@everlast/db";
+import { UUID_V7_REGEX } from "@everlast-lm/contracts";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
+import { getQuotaSummary } from "@everlast-lm/db";
 import { createWorkerHarness, prose, type WorkerHarness } from "./support.ts";
 
 /**

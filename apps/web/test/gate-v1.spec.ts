@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { UnifiedDocumentChunkSchema } from "@everlast/contracts";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+import { UnifiedDocumentChunkSchema } from "@everlast-lm/contracts";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { codePoints } from "../src/lib/text.ts";
 import { apiCall, createNotebook, signIn, uniqueEmail, waitReady } from "./helpers.ts";
 

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { captureScopeSnapshot, createNotebook } from "@everlast/db";
+} from "@everlast-lm/db/testing";
+import { captureScopeSnapshot, createNotebook } from "@everlast-lm/db";
 import { StudioContextCache } from "../src/studio/context-cache.ts";
 
 let db: TestDatabase;

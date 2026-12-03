@@ -177,7 +177,7 @@ through caches or chat history is the product's core enterprise guarantee.
   - Harness code is never loaded by a deployed service: package-level `test/`/`tests/`
     directories, `__tests__/` directories and `*.test.*`/`*.spec.*` files (a `test/` directory
     nested under `src/` is production code), `devDependencies` manifest edges, and declared
-    harness packages (`@everlast/evals`). Harness code MAY depend on deployment applications
+    harness packages (`@everlast-lm/evals`). Harness code MAY depend on deployment applications
     only through their declared public exports and remains subject to public-entrypoint,
     deep-import and relative-escape rules. Production code MUST NOT import harness code,
     including within its own package. Declaring another harness package requires a recorded

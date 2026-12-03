@@ -5,7 +5,7 @@ import {
   StudioSlideDeckPayloadSchema,
   type SlideItem,
   type StudioSlideDeckPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { exportSlideDeckArtifact } from "../src/studio/slide-export.ts";
 
 /**

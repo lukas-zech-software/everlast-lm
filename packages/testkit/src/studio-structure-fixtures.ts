@@ -1,4 +1,4 @@
-import type { SourceRevisionPair, UnifiedDocumentChunk } from "@everlast/contracts";
+import type { SourceRevisionPair, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 
 /**
  * [011-studio-mindmaps-data-tables] T002 — Shared synthetic UUIDv7 chunk/source fixtures for Package 3.3

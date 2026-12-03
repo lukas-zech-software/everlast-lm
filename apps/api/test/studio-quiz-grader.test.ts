@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StructuredGenerationInput, StructuredGenerator } from "@everlast/cloud";
-import type { QuizQuestion } from "@everlast/contracts";
+import type { StructuredGenerationInput, StructuredGenerator } from "@everlast-lm/cloud";
+import type { QuizQuestion } from "@everlast-lm/contracts";
 import {
   gradeQuizQuestion,
   MC_GRADING_MAX_ELAPSED_MS,

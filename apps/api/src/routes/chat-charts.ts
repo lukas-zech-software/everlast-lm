@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import {
   chartProvenanceAvailable,
   findPublishedChart,
   isUuid,
   requireOwnedNotebook,
   type PublishedChart,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { requireParam } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

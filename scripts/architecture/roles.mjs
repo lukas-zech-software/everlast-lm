@@ -3,7 +3,7 @@
 // devDependencies manifest edges, and importers in a declared harness package. Only the dependency-direction
 // rules exempt harness edges; public-entrypoint still applies to them, and no-production-harness-import keeps
 // production code from loading harness files. A new harness package requires a Dn.
-export const HARNESS_PACKAGES = new Set(["@everlast/evals"]);
+export const HARNESS_PACKAGES = new Set(["@everlast-lm/evals"]);
 
 // Narrower than utils.isTest: a test/ directory nested under src/ is production code.
 const HARNESS_PATH =

@@ -10,7 +10,7 @@ import {
   type StudioInfographicParams,
   type StudioJobPlan,
   type StudioJobRequest,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicInfographicModel, type InfographicModelClient } from "./model.ts";
 import { generateInfographic } from "./pipeline.ts";

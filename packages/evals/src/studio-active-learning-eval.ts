@@ -13,7 +13,7 @@ import {
   type StudioLearningOverviewPayload,
   type StudioQuizPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildFiftySourceFixture,
   buildThreeSourceStudioFixture,

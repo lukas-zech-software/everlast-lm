@@ -4,7 +4,7 @@ import {
   EvidenceSegmentSchema,
   type EvidenceSegment,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { z } from "zod";
 
 export type ContextMode = z.infer<typeof ContextModeSchema>;

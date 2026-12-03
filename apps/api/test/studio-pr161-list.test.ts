@@ -3,8 +3,8 @@ import {
   SourceSnapshotInvalidError,
   StudioPluginRegistry,
   type StudioMindmapPayload,
-} from "@everlast/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
 import { StudioService } from "../src/studio/service.ts";
 import { buildMindmapExportScene } from "../src/studio/map-export.ts";
 

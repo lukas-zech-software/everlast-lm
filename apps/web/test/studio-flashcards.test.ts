@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LearningProgressDto, StudioFlashcardsPayload } from "@everlast/contracts";
+import type { LearningProgressDto, StudioFlashcardsPayload } from "@everlast-lm/contracts";
 import { createFlashcardsViewer } from "../src/studio/flashcards-viewer.ts";
 import { createStudioPanel } from "../src/studio/panel.ts";
 import { requestUrl, setupMockDOM, type MockElement } from "./mock-dom.ts";

@@ -1,4 +1,4 @@
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
 
 export interface BatchLimits {
   maxTokens: number;

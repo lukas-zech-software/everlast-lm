@@ -1,4 +1,4 @@
-import { uuidv7, type UnifiedDocumentChunk } from "@everlast/contracts";
+import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import type { CanonicalDocument, CanonicalPage } from "./normalizer.ts";
 
 /**

@@ -5,12 +5,12 @@ import {
   DOCX_MEDIA_TYPE,
   MAX_SOURCE_BYTES,
   PPTX_MEDIA_TYPE,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   getActiveDelegatedConnection,
   registerSyncChannel,
   type DelegatedConnection,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { IngestionFailure } from "./extract.ts";
 import { normalizeOffice, type OfficeAdapterOptions } from "./office.ts";
 import {

@@ -3,12 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createPocNotebook } from "@everlast/db";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createPocNotebook } from "@everlast-lm/db";
 import { createV2Runtime } from "../src/v2/runtime.ts";
 import { WorkspacePreferencesService } from "../src/services/workspace-preferences.ts";
 import { startTestApi, type TestApi } from "./support.ts";
-import { allowV2MemoryStores } from "@everlast/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

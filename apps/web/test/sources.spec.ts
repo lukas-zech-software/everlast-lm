@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { addTextSource, createNotebook, signIn, uniqueEmail, waitReady } from "./helpers.ts";
 
 /** T014–T027 / T037 — FR-SI-01, FR-SI-03, FR-SI-04 browser journeys against the real server and worker. */

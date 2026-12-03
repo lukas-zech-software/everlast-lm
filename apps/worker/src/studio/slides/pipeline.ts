@@ -5,7 +5,7 @@ import type {
   StudioProgress,
   StudioSlideDeckPayload,
   UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   processAllOriginalEvidenceBatches,
   verifyEvidenceCoverage,

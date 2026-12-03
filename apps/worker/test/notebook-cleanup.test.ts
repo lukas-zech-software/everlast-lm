@@ -2,16 +2,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Pool } from "@everlast/db";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast/db/testing";
+import type { Pool } from "@everlast-lm/db";
+import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
 import {
   createNotebook,
   deleteNotebook,
   getCleanupStatus,
   notebookObjectPrefix,
   reserveSources,
-} from "@everlast/db";
-import { LocalObjectStorage } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import { LocalObjectStorage } from "@everlast-lm/cloud";
 import { processNotebookCleanup } from "../src/notebook-cleanup.ts";
 import { drainJobs } from "../src/jobs.ts";
 

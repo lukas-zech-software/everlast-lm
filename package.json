@@ -87,6 +87,6 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "@everlast/cloud": "workspace:*"
+    "@everlast-lm/cloud": "workspace:*"
   }
 }

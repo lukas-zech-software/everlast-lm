@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DELEGATED_ACCESS_DENIED_MESSAGE, PPTX_MEDIA_TYPE } from "@everlast/contracts";
+import { DELEGATED_ACCESS_DENIED_MESSAGE, PPTX_MEDIA_TYPE } from "@everlast-lm/contracts";
 import {
   admitLinkedImport,
   createDelegatedConnection,
   getSourceById,
   resolveSyncChannel,
   revokeDelegatedConnection,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   driveDocsExportFixture,
   driveSlidesExportFixture,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import {
   createDriveAdapter,
   DriveApiError,

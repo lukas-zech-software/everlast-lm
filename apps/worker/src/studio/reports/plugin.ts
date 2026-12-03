@@ -8,7 +8,7 @@ import {
   type StudioGeneratorPlugin,
   type StudioJobPlan,
   type StudioJobRequest,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { BatchLimits } from "./batching.ts";
 import type { ReportModelClient } from "./model.ts";
 import { generateReport } from "./pipeline.ts";

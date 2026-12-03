@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ADVERSARIAL_CODE } from "@everlast/testkit/code-execution-fixtures";
+import { ADVERSARIAL_CODE } from "@everlast-lm/testkit/code-execution-fixtures";
 import {
   AgentPlatformSandboxRuntime,
   buildHarness,

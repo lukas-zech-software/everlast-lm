@@ -2,8 +2,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   OwnerNotebookPreferencesPatchSchema,
   OwnerWorkspacePreferencesPatchSchema,
-} from "@everlast/contracts";
-import { NotebookPreferenceScopeError } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { NotebookPreferenceScopeError } from "@everlast-lm/db";
 import { parseJsonBody, parseRequestUrl, sendJson } from "../http.ts";
 import type { WorkspacePreferencesService as WorkspaceService } from "../services/workspace-preferences.ts";
 

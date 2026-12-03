@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createWorkerHandler } from "@everlast/worker";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createWorkerHandler } from "@everlast-lm/worker";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
 
 /**

@@ -1,7 +1,7 @@
 import http from "node:http";
 import { fileURLToPath } from "node:url";
-import type { Pool } from "@everlast/db";
-import { createPool } from "@everlast/db";
+import type { Pool } from "@everlast-lm/db";
+import { createPool } from "@everlast-lm/db";
 import {
   createEnterpriseStructuredGenerator,
   createObjectStorage,
@@ -13,7 +13,7 @@ import {
   type Embedder,
   type ObjectStorage,
   type OcrEngine,
-} from "@everlast/cloud";
+} from "@everlast-lm/cloud";
 import { processIngestJob, type AdapterKey, type SourceAdapter } from "./ingestion/pipeline.ts";
 import type { ContentScreener } from "./ingestion/screening.ts";
 import { processSyncJob } from "./ingestion/sync.ts";
@@ -23,7 +23,7 @@ import { processNotebookCleanup } from "./notebook-cleanup.ts";
 import { createDurableStudioRunner } from "./studio/durable-runner.ts";
 import { createStudioOutboxHandler } from "./studio/handler.ts";
 import type { StudioJobRunner } from "./studio/runner.ts";
-import type { JobKind } from "@everlast/db";
+import type { JobKind } from "@everlast-lm/db";
 
 /**
  * Worker service (FR-WM-01, FR-SI-01). Internal ingress only; on Cloud Run the `roles/run.invoker` IAM

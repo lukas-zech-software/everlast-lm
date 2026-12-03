@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   InfographicResolvedStyleSchema,
   renderInfographicSvg,
@@ -8,7 +8,7 @@ import {
   type StudioEvidenceRef,
   type StudioInfographicPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

@@ -3,17 +3,17 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { captureScopeSnapshot, createNotebook } from "@everlast/db";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { captureScopeSnapshot, createNotebook } from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { ChatService, type TurnObservation } from "@everlast/api/chat/service";
-import type { GroundedModel } from "@everlast/api/chat/model";
-import { createPostgresNoteSources } from "@everlast/notes/note-sources";
+} from "@everlast-lm/db/testing";
+import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
+import type { GroundedModel } from "@everlast-lm/api/chat/model";
+import { createPostgresNoteSources } from "@everlast-lm/notes/note-sources";
 
 /**
  * Deterministic NFR-EVAL-02 (citation ID precision) and NFR-EVAL-04 (scope leakage) for note-sources

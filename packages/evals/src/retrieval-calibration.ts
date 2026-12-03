@@ -4,7 +4,7 @@ import {
   type Pool,
   type ScopeSnapshot,
   type RetrievedChunk,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 
 export interface CalibrationResult {
   retrievedChunks: RetrievedChunk[];

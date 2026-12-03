@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { AppError } from "@everlast/contracts";
-import { logFailure } from "@everlast/cloud/log";
+import { AppError } from "@everlast-lm/contracts";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Native Node HTTP helpers (FR-WM-01, FR-WM-04). Error bodies follow the workspace API contract:

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { createNotebook, saveSourceGuide, runWithV2Persistence } from "@everlast/db";
+} from "@everlast-lm/db/testing";
+import { createNotebook, saveSourceGuide, runWithV2Persistence } from "@everlast-lm/db";
 import { RequestScopedContextProvider } from "../src/services/source-context.ts";
 
 let db: TestDatabase;

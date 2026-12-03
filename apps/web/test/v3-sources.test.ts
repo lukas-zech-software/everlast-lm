@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as contracts from "@everlast/contracts";
+import * as contracts from "@everlast-lm/contracts";
 import * as web from "../src/lib/v3-sources.ts";
 
 /** [009-multimodal-ingestion-sync] T017 — SPA mirrors stay identical to the shared package 3.1 helpers (FR-SI-01/04/05). */

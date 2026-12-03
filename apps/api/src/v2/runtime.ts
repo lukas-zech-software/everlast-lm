@@ -13,8 +13,8 @@ import {
   type SourceGuideState,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
-import type { Embedder, ObjectStorage, StructuredGenerator } from "@everlast/cloud";
+} from "@everlast-lm/contracts";
+import type { Embedder, ObjectStorage, StructuredGenerator } from "@everlast-lm/cloud";
 import {
   captureScopeSnapshot,
   configureChatMessageReader,
@@ -52,7 +52,7 @@ import {
   verifyScopeSnapshot,
   type Pool,
   type SourceRecord,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { createPackageV22Runtime } from "../source-guides/package-v2-2-runtime.ts";
 import type { StructuredGenerationClient } from "../source-guides/package-v2-2.ts";
 import {
@@ -61,22 +61,22 @@ import {
   type ReadySourceEvent,
   type ReadySourceHook,
 } from "../source-guides/ready-hooks.ts";
-import type { TopicEmojiSelector } from "@everlast/cloud/topic-emoji";
-import { DurableStudioDispatcher } from "@everlast/worker/studio/dispatcher";
-import { createStudioPluginRegistry } from "@everlast/worker/studio/registry";
-import { StudioJobRunner } from "@everlast/worker/studio/runner";
-import type { MindmapModelClient } from "@everlast/worker/studio/mindmaps/model";
+import type { TopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
+import { DurableStudioDispatcher } from "@everlast-lm/worker/studio/dispatcher";
+import { createStudioPluginRegistry } from "@everlast-lm/worker/studio/registry";
+import { StudioJobRunner } from "@everlast-lm/worker/studio/runner";
+import type { MindmapModelClient } from "@everlast-lm/worker/studio/mindmaps/model";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import type { ReportModelClient, ReportSuggestionModel } from "@everlast/worker/studio/reports/model";
+import type { ReportModelClient, ReportSuggestionModel } from "@everlast-lm/worker/studio/reports/model";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { ReportSuggestionService, structuredSuggestionModel } from "@everlast/worker/studio/reports/suggestions";
-import type { DataTableModelClient } from "@everlast/worker/studio/tables/model";
+import { ReportSuggestionService, structuredSuggestionModel } from "@everlast-lm/worker/studio/reports/suggestions";
+import type { DataTableModelClient } from "@everlast-lm/worker/studio/tables/model";
 import type { GroundedModel } from "../chat/model.ts";
 import type { ResponsePreferences } from "../chat/prompt.ts";
 import { GroundedNoteAssistant } from "../notes/assistant-model.ts";
-import { createPostgresNoteSources } from "@everlast/notes/note-sources";
+import { createPostgresNoteSources } from "@everlast-lm/notes/note-sources";
 import { NotesService, type NoteAssistantContext } from "../notes/service.ts";
 import { handleNotesRoute } from "../routes/notes.ts";
 import {
@@ -88,7 +88,7 @@ import { handleStudioRoute } from "../routes/studio.ts";
 import { handleWorkspacePreferencesRoute } from "../routes/workspace-preferences.ts";
 import { WorkspacePreferencesService } from "../services/workspace-preferences.ts";
 import type { StudioServiceDeps } from "../studio/service.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Release v2 runtime (D16; persistence since specs/013, DEV-04 closed).

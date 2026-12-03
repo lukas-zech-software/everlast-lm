@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ChatMessage, Notebook } from "@everlast/contracts";
+import type { ChatMessage, Notebook } from "@everlast-lm/contracts";
 import { v2Pool } from "./v2-persistence.ts";
 
 /**

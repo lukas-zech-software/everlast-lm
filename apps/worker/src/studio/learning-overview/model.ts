@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   LEARNING_OVERVIEW_DEFAULT_SECTIONS,
   LEARNING_OVERVIEW_MAX_SECTIONS,
@@ -11,7 +11,7 @@ import {
   type StudioEvidenceRef,
   type StudioLearningOverviewPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

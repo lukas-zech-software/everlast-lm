@@ -12,7 +12,7 @@ import {
   UNSUPPORTED_UPLOAD_MESSAGE,
   type QuotaSummary,
   type SourceMediaType,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { isUuid, requireOwnedNotebook } from "./notebooks.ts";
 import { enqueueJob } from "./jobs.ts";

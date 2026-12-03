@@ -4,7 +4,7 @@ import type {
   LearningItemState,
   LearningProgressDto,
   StudioPluginType,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { withTransaction } from "./transaction.ts";
 
 /**

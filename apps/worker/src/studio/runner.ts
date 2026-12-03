@@ -1,6 +1,6 @@
 import { StudioContextSessions, type StudioContextRuntime } from "./context-cache.ts";
-import type { CorpusTokenizer } from "@everlast/db";
-import type { ScopedCorpusManifest } from "@everlast/contracts";
+import type { CorpusTokenizer } from "@everlast-lm/db";
+import type { ScopedCorpusManifest } from "@everlast-lm/contracts";
 import {
   InvalidScopeError,
   requiredReportSections,
@@ -12,12 +12,12 @@ import {
   type StudioPluginType,
   type StudioReportPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   StudioLeaseFenceError,
   type StudioArtifactRecord,
   type StudioArtifactRepository,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { validateMindmapPayload } from "./mindmaps/validation.ts";
 import { splitSentences } from "./reports/sentences.ts";
 import { QUESTION_SECTIONS } from "./reports/templates.ts";
@@ -27,7 +27,7 @@ import { validateQuizPayload } from "./quizzes/validation.ts";
 import { validateLearningOverviewPayload } from "./learning-overview/validation.ts";
 import { validateSlideDeckPayload } from "./slides/validation.ts";
 import { validateInfographicPayload } from "./infographics/validation.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /** Re-verifies owner access and source revisions (D12); throws InvalidScopeError / SourceSnapshotInvalidError. */
 export interface StudioAccessVerifier {

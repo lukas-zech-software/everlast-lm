@@ -8,18 +8,18 @@ import {
   type StudioGeneratorPlugin,
   type StudioJobPlan,
   type StudioJobRequest,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   createNotebook,
   PostgresStudioArtifactRepository,
   verifyScopeSnapshot,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
+} from "@everlast-lm/db/testing";
 import { drainJobs } from "../src/jobs.ts";
 import { StudioJobRunner } from "../src/studio/runner.ts";
 import { createStudioOutboxHandler, DurableStudioDispatcher } from "../src/studio/handler.ts";

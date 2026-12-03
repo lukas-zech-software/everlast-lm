@@ -1,5 +1,5 @@
 import { deflateRawSync } from "node:zlib";
-import type { OoxmlZipEntry } from "@everlast/contracts";
+import type { OoxmlZipEntry } from "@everlast-lm/contracts";
 
 /**
  * [015-studio-visuals-presentations] T012 — Lightweight OOXML ZIP packager (`deflateRawSync` + CRC32)

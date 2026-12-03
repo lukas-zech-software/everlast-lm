@@ -237,3 +237,27 @@ Traceability: CC-09 (constitution 2.4.0), D21, D25, C-01..C-03, FR-SI-02; grill 
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-SI-02, C-02 | `apps/api/src/source-guides/{package-v2-2,package-v2-2-runtime,ready-hooks}.ts`, @lukas-zech-software | Source Guide / overview / follow-up workflow and Ready-hook dispatch | `@everlast/api/source-guides/package-v2-2` (harness consumers only) | `@everlast/contracts`, `@everlast/db`, `@everlast/cloud` | `apps/api/src/v2/runtime.ts`, `apps/api/src/server.ts` | `apps/api/test/source-guides/*.test.ts`, `apps/api/test/package-v2-2*.test.ts`, `apps/api/test/source-guide-sync.test.ts`, `packages/evals/test/source-guide-gate.eval.test.ts` (104 tests before and after the move) |
 | CC-09, D25 | `scripts/architecture/roles.mjs`, `scripts/architecture/rules/{no-cross-app,no-shared-to-app}.mjs` | Static dependency-direction enforcement | `isHarnessPath(relPath)`, `isHarnessEdge(edge)`, `HARNESS_PACKAGES`, rule `no-production-harness-import` | — | `scripts/check-architecture.mjs` | HARNESS-01..09 and the existing `scripts/test/architecture*.test.mjs` |
+
+## Architecture Boundary Evidence — workspace package scope (CC-09, D21, D25)
+
+The scope migration changes package and import names. The dependency graph, public
+subpaths, composition roots, contract schemas, and workflow ownership stay the same.
+Authorization, scope checks, transactions, quota reservation, dispatch, cancellation,
+and publication follow the existing code paths.
+
+| SRS / contract | Module path and owner | Responsibility | Public exports / ports | Allowed consumers / dependencies | Composition root | Regression evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| C-01..C-03 | `apps/*` and `packages/*` manifests and consumers, project owner | API, Worker, Web, Render, shared contracts and adapters, and test harnesses | Existing map of exports, now under `@everlast-lm/*` | Existing manifest dependency graph and D21/D25 constraints | API and Worker startup, Render entry point, Web build | Frozen workspace install, full build, unit and integration suites |
+| CC-09, C-01..C-03, NFR-EVAL-02/04 | `scripts/check-architecture.mjs` and `scripts/architecture/`, project owner | Recognize the new scope, reject obsolete references, and retain the original fingerprint spelling for renamed workspace dependency identifiers | Existing checker CLI and D21 policy format | Existing workspace resolution and exact exception comparison | CI spec-integrity job and lint entry point | Architecture fixtures and standalone/PR-base checks |
+
+The D21 records remain byte-identical across the migration. The existing expiry,
+removal task, exact occurrence counts, statement syntax, and importer/target checks apply.
+
+The two scope regression fixtures failed before the checker update and passed afterward.
+All 67 architecture fixtures passed. Standalone and `origin/main` comparisons found
+zero dependency or artifact findings and matched all nine D21 exceptions.
+
+Frozen install, `pnpm lint`, `pnpm build`, and the Render workspace filter passed.
+`pnpm test:unit` passed 644 tests. `pnpm test:integration` passed 891 with four
+skipped. Chromium passed all 70 tests. `pnpm eval:deterministic` passed its
+deterministic checks. Vertex AI judged metrics were outside this run.

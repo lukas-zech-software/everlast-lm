@@ -1,4 +1,4 @@
-import type { SavedResponseNote } from "@everlast/contracts";
+import type { SavedResponseNote } from "@everlast-lm/contracts";
 import { codePointLength } from "./lib/text.ts";
 import { ChatConfigurationSchema } from "./lib/v2-contracts.ts";
 export interface SourceRevision {

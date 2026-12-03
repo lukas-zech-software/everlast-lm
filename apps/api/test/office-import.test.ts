@@ -9,18 +9,18 @@ import {
   SourceDtoSchema,
   SourceImportAcceptedSchema,
   UNSUPPORTED_UPLOAD_MESSAGE,
-} from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createDelegatedConnection, revokeDelegatedConnection } from "@everlast/db";
-import { createWorkerHandler } from "@everlast/worker";
-import { createOfficeAdapter } from "@everlast/worker/ingestion/office";
-import { createDriveAdapter, type DriveApi } from "@everlast/worker/ingestion/drive";
-import { buildDocx } from "@everlast/testkit/ooxml-builder";
+} from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createDelegatedConnection, revokeDelegatedConnection } from "@everlast-lm/db";
+import { createWorkerHandler } from "@everlast-lm/worker";
+import { createOfficeAdapter } from "@everlast-lm/worker/ingestion/office";
+import { createDriveAdapter, type DriveApi } from "@everlast-lm/worker/ingestion/drive";
+import { buildDocx } from "@everlast-lm/testkit/ooxml-builder";
 import {
   docxFixture,
   driveSlidesExportFixture,
   pptxFixture,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
 import type { DelegationBroker } from "../src/routes/connections.ts";
 

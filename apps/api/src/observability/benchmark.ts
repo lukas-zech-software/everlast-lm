@@ -3,9 +3,9 @@ import {
   PrivateClockBridge,
   OwnerPrivateDirectory,
   type PrivateBridgeObjects,
-} from "@everlast/cloud/private-benchmark";
+} from "@everlast-lm/cloud/private-benchmark";
 import { GoogleGenAI } from "@google/genai";
-import { resolveEnterpriseGeminiConfig } from "@everlast/cloud";
+import { resolveEnterpriseGeminiConfig } from "@everlast-lm/cloud";
 import {
   BenchmarkPrivateEvidenceSchema,
   CodeExecutionPrivateEvidenceFileSchema,
@@ -25,7 +25,7 @@ import {
   type ScopedCorpusManifest,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { randomUUID, createHash, createPublicKey, verify as verifySignature } from "node:crypto";
 import {
   constants,
@@ -51,9 +51,9 @@ import {
   type CorpusTokenizer,
   type Pool,
   type ScopeSnapshot,
-} from "@everlast/db";
-export { classifyReadiness, OPERATIONAL_PROVIDER_BUDGET } from "@everlast/contracts";
-export type { ReadinessEvidence } from "@everlast/contracts";
+} from "@everlast-lm/db";
+export { classifyReadiness, OPERATIONAL_PROVIDER_BUDGET } from "@everlast-lm/contracts";
+export type { ReadinessEvidence } from "@everlast-lm/contracts";
 export type BenchmarkStage =
   "admission" | "retrieval" | "generation" | "verification" | "publication";
 export type PrivateStageRecord = BenchmarkPrivateEvidence;

@@ -10,7 +10,7 @@ import {
   type OwnerNotebookPreferences,
   type OwnerWorkspacePreferences,
   type OutputLanguageResolutionInput,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { Pool } from "pg";
 import {
   getNotebookRaw,

@@ -6,8 +6,8 @@ import {
   commitSyncReplacement,
   getSourceById,
   requestSourceSync,
-} from "@everlast/db";
-import { roadmapHtml } from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/db";
+import { roadmapHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { processIngestJob, type IngestionDeps } from "../src/ingestion/pipeline.ts";
 import { processSyncJob } from "../src/ingestion/sync.ts";
 import { createWebAdapter, type Transport } from "../src/ingestion/web.ts";

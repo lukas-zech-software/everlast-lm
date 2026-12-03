@@ -4,7 +4,7 @@ import type {
   LearningProgressDto,
   StudioEvidenceRef,
   StudioLearningOverviewPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 import { renderMarkdownNodes } from "./markdown.ts";
 

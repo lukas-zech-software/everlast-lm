@@ -121,7 +121,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { afterEach } from "vitest";
-import { OPERATIONAL_PROVIDER_BUDGET } from "@everlast/contracts";
+import { OPERATIONAL_PROVIDER_BUDGET } from "@everlast-lm/contracts";
 import {
   PrivateBenchmarkOperator,
   LocalPrivateBridgeObjects,

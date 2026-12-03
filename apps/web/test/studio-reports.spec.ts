@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { buildPdf } from "@everlast/testkit/pdf-builder";
+import { buildPdf } from "@everlast-lm/testkit/pdf-builder";
 import { createNotebook, signIn, uniqueEmail, uploadSource, waitReady } from "./helpers.ts";
 
 /**

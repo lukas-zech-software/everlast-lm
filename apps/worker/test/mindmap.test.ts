@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { StudioMindmapPayload } from "@everlast/contracts";
+import type { StudioMindmapPayload } from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   makeCodePointString,
   makeStudioChunk,
   makeStudioSourceId,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import { DeterministicMindmapModel } from "../src/studio/mindmaps/model.ts";
 import { generateMindmap } from "../src/studio/mindmaps/pipeline.ts";
 import { MindmapGeneratorPlugin } from "../src/studio/mindmaps/plugin.ts";

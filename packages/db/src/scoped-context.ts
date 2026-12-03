@@ -7,7 +7,7 @@ import {
   UnifiedDocumentChunkSchema,
   type ChunkLocator,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { withTransaction, type Queryable } from "./transaction.ts";
 import { captureInspectionScope, verifyScopeSnapshot, type ScopeSnapshot } from "./scope-guard.ts";
 import { toVectorLiteral } from "./ingestion.ts";

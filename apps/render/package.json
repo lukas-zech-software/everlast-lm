@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/render",
+  "name": "@everlast-lm/render",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,13 +16,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@everlast/cloud": "workspace:*",
+    "@everlast-lm/cloud": "workspace:*",
     "jsdom": "^31.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2",
-    "@everlast/testkit": "workspace:*",
+    "@everlast-lm/testkit": "workspace:*",
     "@types/jsdom": "^30.0.0"
   }
 }

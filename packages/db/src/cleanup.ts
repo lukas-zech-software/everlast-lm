@@ -1,6 +1,6 @@
 import type { Queryable } from "./transaction.ts";
 import { toIso } from "./transaction.ts";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import { isUuid } from "./notebooks.ts";
 
 /**

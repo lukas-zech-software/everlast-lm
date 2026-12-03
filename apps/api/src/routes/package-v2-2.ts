@@ -14,7 +14,7 @@ import {
   type ChatMessage,
   type Note,
   type SavedResponseNote,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   getChatConfiguration,
   getOverviewForUser,
@@ -25,7 +25,7 @@ import {
   getChatMessages,
   getMessageFollowUps,
   saveMessageFollowUps,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { parseJsonBody, parseRequestUrl, sendJson } from "../http.ts";
 import type { NotesService } from "../notes/service.ts";
 

@@ -2,24 +2,24 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SavedResponseNote } from "@everlast/contracts";
+import type { SavedResponseNote } from "@everlast-lm/contracts";
 import {
   getChatConfiguration,
   persistChatMessage,
   resetChatStore,
   resetPackageV22Store,
   saveSourceGuide,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   handlePackageV22Route,
   savedResponseNoteSaver,
   type PackageV22ApiDependencies,
 } from "../src/routes/package-v2-2.ts";
 import { NotesService } from "../src/notes/service.ts";
-import { getMessageFeedback, listNotes, resetNoteStore } from "@everlast/db";
+import { getMessageFeedback, listNotes, resetNoteStore } from "@everlast-lm/db";
 import { createPackageV22Runtime } from "../src/source-guides/package-v2-2-runtime.ts";
-import { getMessageFollowUps } from "@everlast/db";
-import { allowV2MemoryStores } from "@everlast/db";
+import { getMessageFollowUps } from "@everlast-lm/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

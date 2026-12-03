@@ -30,7 +30,7 @@ Forbids wildcard patterns (`*`) in `package.json` `exports` keys or target value
 
 ```json
 {
-  "name": "@everlast/db",
+  "name": "@everlast-lm/db",
   "exports": {
     "./*": "./src/*.ts"
   }
@@ -41,7 +41,7 @@ Forbids wildcard patterns (`*`) in `package.json` `exports` keys or target value
 
 ```json
 {
-  "name": "@everlast/db",
+  "name": "@everlast-lm/db",
   "exports": {
     ".": "./src/index.ts",
     "./ports": "./src/ports.ts"

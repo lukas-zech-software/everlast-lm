@@ -6,7 +6,7 @@ import {
   type ManifestValue,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { SandboxFile } from "./runtime.ts";
 
 /**

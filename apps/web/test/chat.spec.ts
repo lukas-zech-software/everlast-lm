@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import {
   addTextSource,
   createNotebook,

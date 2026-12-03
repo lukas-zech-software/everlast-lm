@@ -9,8 +9,8 @@ import {
   type StudioFlashcardsPayload,
   type StudioLearningOverviewPayload,
   type StudioQuizPayload,
-} from "@everlast/contracts";
-import type { StoredCitation, StudioArtifactRecord } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import type { StoredCitation, StudioArtifactRecord } from "@everlast-lm/db";
 import { StudioSupportingSourcesRequiredError, type StudioDrilldownPort } from "./drilldown.ts";
 
 /**

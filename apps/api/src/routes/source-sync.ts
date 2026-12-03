@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { AppError, SourceSyncRequestSchema } from "@everlast/contracts";
+import { AppError, SourceSyncRequestSchema } from "@everlast-lm/contracts";
 import {
   admitLinkedImport,
   deleteSource,
@@ -9,7 +9,7 @@ import {
   renameSource,
   requestSourceSync,
   resolveSyncChannel,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { readJson, requireParam, sendJson, sendNoContent, validationError } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

@@ -32,17 +32,17 @@ Evaluated after all manifests and source files have been scanned (`checkDependen
 
 ```ts
 // packages/db/src/a.ts
-import "@everlast/contracts";
+import "@everlast-lm/contracts";
 
 // packages/contracts/src/b.ts
-import "@everlast/db";
+import "@everlast-lm/db";
 ```
 
 **Valid (`packages/db/src/a.ts`):**
 
 ```ts
-// packages/db/src/a.ts -> @everlast/contracts (acyclic DAG)
-import "@everlast/contracts";
+// packages/db/src/a.ts -> @everlast-lm/contracts (acyclic DAG)
+import "@everlast-lm/contracts";
 ```
 
 ## ESLint Feasibility & Existing Plugin Comparison

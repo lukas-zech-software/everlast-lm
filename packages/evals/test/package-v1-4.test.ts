@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDatabase, type TestDatabase } from "@everlast/db/testing";
-import { HashingTestEmbedder, NoOcrEngine } from "@everlast/cloud";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
+import { HashingTestEmbedder, NoOcrEngine } from "@everlast-lm/cloud";
 import {
   buildGoldenDataset,
   datasetCounts,

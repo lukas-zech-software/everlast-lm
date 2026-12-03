@@ -5,7 +5,7 @@ import {
   validateSafeDeterministicSvg,
   type StudioInfographicExportScene,
   type StudioInfographicPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 /**
  * [015-studio-visuals-presentations] T019 — Infographic SVG / 2x PNG export scene builder

@@ -6,7 +6,7 @@ import {
   SourceNotReadyError,
   SourceSnapshotInvalidError,
   EmptyScopeError,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { createTestDatabase, createTestUser, type TestDatabase } from "../src/testing.ts";
 import {
   createNotebook,

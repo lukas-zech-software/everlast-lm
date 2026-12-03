@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   resolveFlashcardTargetCount,
   type FlashcardCountInput,
@@ -8,7 +8,7 @@ import {
   type StudioEvidenceRef,
   type StudioFlashcardsPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

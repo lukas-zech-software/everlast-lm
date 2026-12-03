@@ -3,13 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SourceImportAcceptedSchema, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createWorkerHandler } from "@everlast/worker";
+import { SourceImportAcceptedSchema, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createWorkerHandler } from "@everlast-lm/worker";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { createWebAdapter, type Transport, type TransportRequest } from "@everlast/worker/ingestion/web";
-import { WEB_GOLDEN, articleHtml } from "@everlast/testkit/multimodal-fixtures";
+import { createWebAdapter, type Transport, type TransportRequest } from "@everlast-lm/worker/ingestion/web";
+import { WEB_GOLDEN, articleHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**

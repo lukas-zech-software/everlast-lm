@@ -1,4 +1,4 @@
-import type { SourceGuide, UnifiedDocumentChunk } from "@everlast/contracts";
+import type { SourceGuide, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 
 /**
  * Grounding instruction and request payload (FR-GC-01, FR-GC-02). Non-overridable guardrails: answer only from

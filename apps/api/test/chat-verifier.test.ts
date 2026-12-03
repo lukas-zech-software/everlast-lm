@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { uuidv7, type UnifiedDocumentChunk } from "@everlast/contracts";
+import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { verifyDraft, notInSourcesMessage, REFUSAL_UNVERIFIED } from "../src/chat/verifier.ts";
 import { GROUNDING_INSTRUCTION, buildUserPayload } from "../src/chat/prompt.ts";
 

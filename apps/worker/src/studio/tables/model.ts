@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   DATA_TABLE_COLUMN_ID_PATTERN,
   DATA_TABLE_MAX_COLUMNS,
@@ -14,7 +14,7 @@ import {
   StudioEvidenceRefSchema,
   type StudioEvidenceRef,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

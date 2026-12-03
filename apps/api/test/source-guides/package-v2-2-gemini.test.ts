@@ -4,13 +4,13 @@ import {
   createVertexStructuredGenerationFromEnv,
   type GenAiFactoryOptions,
   type StructuredGenerationInput,
-} from "@everlast/cloud";
+} from "@everlast-lm/cloud";
 import {
   generateSourceGuide,
   type ScopedSourceMaterial,
 } from "../../src/source-guides/package-v2-2.ts";
-import { getSourceGuide, resetPackageV22Store } from "@everlast/db";
-import { allowV2MemoryStores } from "@everlast/db";
+import { getSourceGuide, resetPackageV22Store } from "@everlast-lm/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

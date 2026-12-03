@@ -30,13 +30,13 @@ Evaluated once per source file (`checkSourceFile`):
 **Invalid (`apps/api/src/broken.ts`):**
 
 ```ts
-import { x from "@everlast/worker";
+import { x from "@everlast-lm/worker";
 ```
 
 **Valid (`apps/api/src/valid.ts`):**
 
 ```ts
-import { x } from "@everlast/contracts";
+import { x } from "@everlast-lm/contracts";
 ```
 
 ## ESLint Feasibility & Existing Plugin Comparison

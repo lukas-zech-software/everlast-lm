@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   InvalidScopeError,
   SourceSnapshotInvalidError,
@@ -25,7 +25,7 @@ import {
   type StudioPluginType,
   type StudioQuizPayload,
   type StudioSlideDeckPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   extractArtifactLearningItemIds,
   InMemoryLearningProgressRepository,
@@ -34,7 +34,7 @@ import {
   type StudioArtifactRecord,
   type StudioArtifactRepository,
   type StudioArtifactSummary,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { executeMindmapDrilldown, type StudioDrilldownPort } from "./drilldown.ts";
 import { executeStudioItemExplain } from "./explain.ts";
 import { buildInfographicExportScene } from "./infographic-export.ts";

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { buildPdf } from "@everlast/testkit/pdf-builder";
+import { buildPdf } from "@everlast-lm/testkit/pdf-builder";
 import { createNotebook, signIn, uniqueEmail, uploadSource, waitReady } from "./helpers.ts";
 
 /**

@@ -2,15 +2,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast/db/testing";
+import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
 import {
   acceptReceivedSource,
   createNotebook,
   getSourceById,
   reserveSources,
   type SourceRecord,
-} from "@everlast/db";
-import { HashingTestEmbedder, LocalObjectStorage, type OcrEngine } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import { HashingTestEmbedder, LocalObjectStorage, type OcrEngine } from "@everlast-lm/cloud";
 import {
   processIngestJob,
   type IngestionDeps,

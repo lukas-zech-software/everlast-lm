@@ -85,7 +85,7 @@ export async function seedReadySource(
 ): Promise<{ sourceId: string; revision: number; chunkIds: string[] }> {
   const { reserveSources, acceptReceivedSource } = await import("./quota.ts");
   const { publishReadySource } = await import("./ingestion.ts");
-  const { uuidv7 } = await import("@everlast/contracts");
+  const { uuidv7 } = await import("@everlast-lm/contracts");
   const attemptId = randomUUID();
   const mediaType = input.mediaType ?? "application/pdf";
   const bytes = Buffer.byteLength(input.pages.join("\n"));

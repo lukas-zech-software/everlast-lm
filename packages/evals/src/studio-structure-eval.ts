@@ -1,9 +1,9 @@
-import { DeterministicMindmapModel } from "@everlast/worker/studio/mindmaps/model";
-import { generateMindmap } from "@everlast/worker/studio/mindmaps/pipeline";
-import { validateMindmapPayload } from "@everlast/worker/studio/mindmaps/validation";
-import { DeterministicDataTableModel } from "@everlast/worker/studio/tables/model";
-import { generateDataTable } from "@everlast/worker/studio/tables/pipeline";
-import { validateDataTablePayload } from "@everlast/worker/studio/tables/validation";
+import { DeterministicMindmapModel } from "@everlast-lm/worker/studio/mindmaps/model";
+import { generateMindmap } from "@everlast-lm/worker/studio/mindmaps/pipeline";
+import { validateMindmapPayload } from "@everlast-lm/worker/studio/mindmaps/validation";
+import { DeterministicDataTableModel } from "@everlast-lm/worker/studio/tables/model";
+import { generateDataTable } from "@everlast-lm/worker/studio/tables/pipeline";
+import { validateDataTablePayload } from "@everlast-lm/worker/studio/tables/validation";
 import {
   buildFiftySourceFixture,
   buildThreeSourceStudioFixture,

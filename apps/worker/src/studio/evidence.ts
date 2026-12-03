@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { OriginalCoverageSchema, type EvidenceSegment } from "@everlast/contracts";
+import { OriginalCoverageSchema, type EvidenceSegment } from "@everlast-lm/contracts";
 import type {
   SourceRevisionPair,
   StudioCoverageManifest,
   UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { DEFAULT_BATCH_LIMITS } from "./reports/batching.ts";
 /** NFR-PERF-01 / C-02/C-03 / D12: one bounded original page plus <=4 model batches, no corpus array. */
 export interface EvidenceBatchLimits {
@@ -278,4 +278,4 @@ export function verifyEvidenceCoverage(
 }
 
 /** Verifies every citation badge resolves to an in-snapshot chunk containing the exact snippet (NFR-EVAL-02 / D13). */
-export { verifyStudioCitations } from "@everlast/contracts";
+export { verifyStudioCitations } from "@everlast-lm/contracts";

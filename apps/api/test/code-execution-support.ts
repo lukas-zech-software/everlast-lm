@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
-import { TINY_PNG_BASE64 } from "@everlast/testkit/code-execution-fixtures";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import { TINY_PNG_BASE64 } from "@everlast-lm/testkit/code-execution-fixtures";
 import type {
   RawExecution,
   SandboxFile,

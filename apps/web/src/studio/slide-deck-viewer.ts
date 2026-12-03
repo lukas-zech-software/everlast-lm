@@ -3,7 +3,7 @@ import type {
   SlideItem,
   StudioEvidenceRef,
   StudioSlideDeckPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 
 /**

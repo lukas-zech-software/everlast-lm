@@ -6,7 +6,7 @@ import {
   MAX_NOTEBOOKS_PER_USER,
   validateNotebookTitle,
   type NotebookDto,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { enqueueJob } from "./jobs.ts";
 

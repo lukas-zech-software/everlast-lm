@@ -6,7 +6,7 @@ import {
   type PrivateBridgeIdentity,
   type PrivateBridgeObjectRef,
   type PrivateBridgePolicy,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   PrivateObjectConflict,
   type PrivateBridgeObjects,

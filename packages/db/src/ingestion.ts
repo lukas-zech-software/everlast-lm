@@ -9,7 +9,7 @@ import {
   sourceTitleCodePoints,
   UnifiedDocumentChunkSchema,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { withTransaction, type Queryable } from "./transaction.ts";
 import { lockSourceForTransition, type SourceRecord } from "./quota.ts";
 

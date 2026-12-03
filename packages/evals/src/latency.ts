@@ -1,4 +1,4 @@
-import { BenchmarkObservationSchema, type BenchmarkObservation } from "@everlast/contracts";
+import { BenchmarkObservationSchema, type BenchmarkObservation } from "@everlast-lm/contracts";
 
 export type ScaleLatencyResultStatus = "PASS" | "FAIL" | "UNAVAILABLE";
 

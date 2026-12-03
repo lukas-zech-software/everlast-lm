@@ -13,6 +13,16 @@ export const MANIFEST_DEPENDENCY_SECTIONS = [
   "optionalDependencies",
 ];
 
+export const WORKSPACE_SCOPE = "@everlast-lm/";
+export const LEGACY_WORKSPACE_SCOPE = "@everlast/";
+
+// Keep the D21 fingerprint input stable for an existing workspace dependency.
+export function workspaceSpecifierForFingerprint(specifier) {
+  return specifier.startsWith(WORKSPACE_SCOPE)
+    ? LEGACY_WORKSPACE_SCOPE + specifier.slice(WORKSPACE_SCOPE.length)
+    : specifier;
+}
+
 export const sourcePattern = /\.(?:[cm]?[jt]sx?)$/;
 
 export const readJson = (filePath) => JSON.parse(readFileSync(filePath, "utf8"));
@@ -89,8 +99,10 @@ export function sourceFile(filePath) {
   return candidates.find((candidate) => ts.sys.fileExists(candidate));
 }
 
-export function moduleTokens(node, sf) {
+export function moduleTokens(node, sf, workspaceSpecifier) {
   // Ignore trivia, retain imported names and syntax so widening an import changes its exception.
+  const start = node.getStart(sf);
+  const specifierStart = workspaceSpecifier?.getStart(sf);
   const scanner = ts.createScanner(
     ts.ScriptTarget.Latest,
     true,
@@ -99,7 +111,12 @@ export function moduleTokens(node, sf) {
   );
   const result = [];
   for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    result.push([token, scanner.getTokenText()]);
+    const tokenText = scanner.getTokenText();
+    const text =
+      start + scanner.getTokenStart() === specifierStart
+        ? tokenText[0] + workspaceSpecifierForFingerprint(tokenText.slice(1))
+        : tokenText;
+    result.push([token, text]);
   }
   return result;
 }

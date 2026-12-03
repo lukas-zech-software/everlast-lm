@@ -11,7 +11,7 @@ import type {
   StudioMindmapPayload,
   StudioQuizPayload,
   StudioSlideDeckPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { ChatMessage } from "../lib/types.ts";
 import { clear, confirmDialog, h, toast } from "../lib/dom.ts";
 import { codePointLength } from "../lib/text.ts";

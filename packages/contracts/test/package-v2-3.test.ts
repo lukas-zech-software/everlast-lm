@@ -17,7 +17,7 @@ import {
   DEFAULT_NOTE_TITLE,
   NOTE_TITLE_MAX_CODE_POINTS,
   NOTE_BODY_MAX_WORDS,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

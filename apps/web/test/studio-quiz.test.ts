@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { LearningProgressDto, StudioQuizPayload } from "@everlast/contracts";
+import type { LearningProgressDto, StudioQuizPayload } from "@everlast-lm/contracts";
 import { createQuizViewer } from "../src/studio/quiz-viewer.ts";
 import { setupMockDOM, type MockElement } from "./mock-dom.ts";
 

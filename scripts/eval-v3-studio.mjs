@@ -52,7 +52,7 @@ try {
       )?.trim()
     ) {
       await withDevTestEnvironment({ env: process.env }, async () => {
-        const { createEnterpriseStructuredGenerator } = await import("@everlast/cloud");
+        const { createEnterpriseStructuredGenerator } = await import("@everlast-lm/cloud");
         const { VertexMindmapModel } = await import("../apps/worker/src/studio/mindmaps/model.ts");
         const { generateMindmap } = await import("../apps/worker/src/studio/mindmaps/pipeline.ts");
         const { validateMindmapPayload } =

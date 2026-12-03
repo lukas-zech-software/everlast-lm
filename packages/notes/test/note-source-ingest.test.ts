@@ -3,10 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { UnifiedDocumentChunkSchema } from "@everlast/contracts";
-import { countOccupiedSources, createNotebook, getSourceById, reserveSources } from "@everlast/db";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast/db/testing";
-import { HashingTestEmbedder, LocalObjectStorage, type Embedder } from "@everlast/cloud";
+import { UnifiedDocumentChunkSchema } from "@everlast-lm/contracts";
+import {
+  countOccupiedSources,
+  createNotebook,
+  getSourceById,
+  reserveSources,
+} from "@everlast-lm/db";
+import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
+import { HashingTestEmbedder, LocalObjectStorage, type Embedder } from "@everlast-lm/cloud";
 import { ingestNoteSource } from "../src/note-source-ingest.ts";
 
 interface Harness {

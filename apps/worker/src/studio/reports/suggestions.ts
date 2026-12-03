@@ -5,8 +5,8 @@ import {
   type ReportSuggestionsResult,
   type SourceGuideState,
   type SourceRevisionPair,
-} from "@everlast/contracts";
-import type { ReportSuggestionInput } from "@everlast/cloud";
+} from "@everlast-lm/contracts";
+import type { ReportSuggestionInput } from "@everlast-lm/cloud";
 import { ReportGenerationError, type ReportSuggestionModel } from "./model.ts";
 
 /** FR-SI-02 consumer port: Source Guide states of a snapshot, for the effective output language when given. */

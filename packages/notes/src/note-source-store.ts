@@ -1,4 +1,4 @@
-import type { Citation, NoteSource, NoteSourceOrigin } from "@everlast/contracts";
+import type { Citation, NoteSource, NoteSourceOrigin } from "@everlast-lm/contracts";
 
 /** Port: note-sources as v1 sources (FR-NM-03, FR-WM-07, D21). The API service depends only on this interface. */
 export interface NoteSourceStore {

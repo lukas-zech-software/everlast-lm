@@ -11,7 +11,7 @@ import {
   OwnerPrivateDirectory,
   GcsPrivateBridgeObjects,
   LocalPrivateBridgeObjects,
-} from "@everlast/cloud/private-benchmark";
+} from "@everlast-lm/cloud/private-benchmark";
 
 const VALID_COMMANDS = new Set([
   "discover",

@@ -16,7 +16,7 @@ import type {
   StudioExplainResponse,
   StudioInfographicExportScene,
   StudioMindmapExportScene,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 export type ArtifactDto = StudioArtifact;
 

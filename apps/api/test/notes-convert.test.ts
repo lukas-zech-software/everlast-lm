@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { countCodePoints, type Note, type NoteSource } from "@everlast/contracts";
+import { countCodePoints, type Note, type NoteSource } from "@everlast-lm/contracts";
 import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-pg-support.ts";
 
 /**

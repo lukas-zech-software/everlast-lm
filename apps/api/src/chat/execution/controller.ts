@@ -6,7 +6,7 @@ import {
   type CodeExecutionFailureCode,
   type CodeExecutionTrace,
   type ComputedResult,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   admitCodeExecution,
   finishCodeExecution,
@@ -22,9 +22,9 @@ import {
   renewCodeExecutionLease,
   type ChatThreadRecord,
   type Pool,
-} from "@everlast/db";
-import type { ObjectStorage } from "@everlast/cloud";
-import type { SourceRevisionPair } from "@everlast/contracts";
+} from "@everlast-lm/db";
+import type { ObjectStorage } from "@everlast-lm/cloud";
+import type { SourceRevisionPair } from "@everlast-lm/contracts";
 import type { CodeCorrectionInput } from "../model.ts";
 import type { InputManifest } from "./manifest.ts";
 import {

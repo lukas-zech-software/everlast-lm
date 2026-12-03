@@ -5,10 +5,10 @@ import {
   HashingTestEmbedder,
   LocalObjectStorage,
   type GenerateContentRequest,
-} from "@everlast/cloud";
-import type * as CloudNamespace from "@everlast/cloud";
-import { createNotebook, PostgresStudioArtifactRepository } from "@everlast/db";
-import { createTestDatabase, createTestUser, seedReadySource } from "@everlast/db/testing";
+} from "@everlast-lm/cloud";
+import type * as CloudNamespace from "@everlast-lm/cloud";
+import { createNotebook, PostgresStudioArtifactRepository } from "@everlast-lm/db";
+import { createTestDatabase, createTestUser, seedReadySource } from "@everlast-lm/db/testing";
 import { expect, it, vi } from "vitest";
 import { startWorker } from "../src/server.ts";
 
@@ -17,7 +17,7 @@ const transport = vi.hoisted(() => ({
   requests: [] as GenerateContentRequest[],
 }));
 
-vi.mock("@everlast/cloud", async (importOriginal) => {
+vi.mock("@everlast-lm/cloud", async (importOriginal) => {
   const cloud = await importOriginal<typeof CloudNamespace>();
   return {
     ...cloud,

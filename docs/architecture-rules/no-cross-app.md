@@ -31,15 +31,15 @@ Evaluated on every cross-package dependency edge (`checkDependencyEdge`):
 **Invalid (`apps/api/src/route.ts`):**
 
 ```ts
-import { runJob } from "@everlast/worker";
+import { runJob } from "@everlast-lm/worker";
 import type { JobState } from "../../worker/src/index.ts";
 ```
 
 **Valid (`apps/api/src/route.ts`):**
 
 ```ts
-import { JobSchema } from "@everlast/contracts";
-import { createJobRecord } from "@everlast/db";
+import { JobSchema } from "@everlast-lm/contracts";
+import { createJobRecord } from "@everlast-lm/db";
 ```
 
 ## Harness exemption (D25)
@@ -47,10 +47,10 @@ import { createJobRecord } from "@everlast/db";
 Test-file importers and `devDependencies` manifest edges between apps are harness edges (`scripts/architecture/roles.mjs`, Constitution IV/CC-09 2.4.0) and are not reported
 by this rule. A harness edge is one of three kinds: an importer in a package-level `test/`/`tests/` directory, a
 `__tests__/` directory or a `*.test.*`/`*.spec.*` file (a `test/` directory under `src/` is production code); a
-`devDependencies` manifest edge; or an importer in `@everlast/evals`. Harness code still reaches other packages
+`devDependencies` manifest edge; or an importer in `@everlast-lm/evals`. Harness code still reaches other packages
 only through declared `exports`, because `public-entrypoint` reports deep imports and relative escapes.
 `no-production-harness-import` keeps production code from loading harness files, and `no-production-testkit`
-keeps it from importing `@everlast/evals`.
+keeps it from importing `@everlast-lm/evals`.
 
 ## ESLint Feasibility & Existing Plugin Comparison
 

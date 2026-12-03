@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { BenchmarkObservation } from "@everlast/contracts";
+import type { BenchmarkObservation } from "@everlast-lm/contracts";
 import { aggregateScaleLatency, aggregateScaleConcurrency } from "../src/latency.ts";
 import { buildScaleBenchmarkReport } from "../src/report.ts";
 const sample = (ms = 10000): BenchmarkObservation => ({

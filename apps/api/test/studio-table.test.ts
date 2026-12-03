@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast/db/testing";
-import { makeCodePointString } from "@everlast/testkit/studio-structure-fixtures";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
 import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 /**

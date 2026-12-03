@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Note, SavedResponseNote } from "@everlast/contracts";
+import type { Note, SavedResponseNote } from "@everlast-lm/contracts";
 import {
   startNotesApi,
   type ApiErrorBody,

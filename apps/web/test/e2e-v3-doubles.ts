@@ -1,24 +1,24 @@
-import type { DelegationBroker } from "@everlast/api/routes/connections";
-import { createDriveAdapter, type DriveApi } from "@everlast/worker/ingestion/drive";
-import { createOfficeAdapter } from "@everlast/worker/ingestion/office";
-import type { AdapterKey, SourceAdapter } from "@everlast/worker/ingestion/pipeline";
-import type { ContentScreener } from "@everlast/worker/ingestion/screening";
-import { createWebAdapter, type Transport } from "@everlast/worker/ingestion/web";
+import type { DelegationBroker } from "@everlast-lm/api/routes/connections";
+import { createDriveAdapter, type DriveApi } from "@everlast-lm/worker/ingestion/drive";
+import { createOfficeAdapter } from "@everlast-lm/worker/ingestion/office";
+import type { AdapterKey, SourceAdapter } from "@everlast-lm/worker/ingestion/pipeline";
+import type { ContentScreener } from "@everlast-lm/worker/ingestion/screening";
+import { createWebAdapter, type Transport } from "@everlast-lm/worker/ingestion/web";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { createAudioAdapter, createVideoAdapter, type Transcriber } from "@everlast/worker/ingestion/media";
-import type { ObjectStorage } from "@everlast/cloud";
+import { createAudioAdapter, createVideoAdapter, type Transcriber } from "@everlast-lm/worker/ingestion/media";
+import type { ObjectStorage } from "@everlast-lm/cloud";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import type { RawExecution, SandboxFile, SandboxHandle, SandboxRuntime } from "@everlast/api/chat/execution/runtime";
-import { TINY_PNG_BASE64 } from "@everlast/testkit/code-execution-fixtures";
+import type { RawExecution, SandboxFile, SandboxHandle, SandboxRuntime } from "@everlast-lm/api/chat/execution/runtime";
+import { TINY_PNG_BASE64 } from "@everlast-lm/testkit/code-execution-fixtures";
 import {
   articleHtml,
   driveSlidesExportFixture,
   interviewWords,
   PROMPT_INJECTION_TEXT,
   roadmapHtml,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 /**

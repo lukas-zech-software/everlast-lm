@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { WEB_GOLDEN } from "@everlast/testkit/multimodal-fixtures";
+import { WEB_GOLDEN } from "@everlast-lm/testkit/multimodal-fixtures";
 import { createNotebook, signIn, uniqueEmail } from "./helpers.ts";
 
 /**

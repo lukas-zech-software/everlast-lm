@@ -16,6 +16,7 @@ import {
 import { ARCHITECTURE_RULES } from "./architecture/rules/index.mjs";
 import {
   fingerprint,
+  workspaceSpecifierForFingerprint,
   isTest,
   MANIFEST_DEPENDENCY_SECTIONS,
   moduleTokens,
@@ -62,7 +63,7 @@ function inspectManifestDependencies(pkg, ctx, rules, graphEdges) {
           toPkg: targetPkg,
           fromDirRel: ctx.rel(pkg.dir),
           toDirRel: ctx.rel(targetPkg.dir),
-          statement: [section, name, version],
+          statement: [section, workspaceSpecifierForFingerprint(name), version],
           line: 1,
           isTest: section === "devDependencies",
         },
@@ -131,6 +132,10 @@ function inspectSourceReference({ ctx, rules, graphEdges, fileState, node, argum
   }
   const edgeTarget = resolveCrossPackageTarget(pkg, target, targetOwner, entry.targetPkg, ctx.rel);
   if (edgeTarget) {
+    const edgeStatement =
+      target && entry.publicEntry && entry.targetPkg === edgeTarget.toPkg
+        ? moduleTokens(node, sf, argument)
+        : statement;
     dispatchDependencyEdge(
       {
         from,
@@ -139,7 +144,7 @@ function inspectSourceReference({ ctx, rules, graphEdges, fileState, node, argum
         toPkg: edgeTarget.toPkg,
         fromDirRel: ctx.rel(pkg.dir),
         toDirRel: ctx.rel(edgeTarget.toPkg.dir),
-        statement,
+        statement: edgeStatement,
         line,
         isTest: isTestFile,
       },

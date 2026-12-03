@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { StudioDataTablePayloadSchema, type StudioDataTablePayload } from "@everlast/contracts";
+import { StudioDataTablePayloadSchema, type StudioDataTablePayload } from "@everlast-lm/contracts";
 import {
   buildDataTableExportGrid,
   serializeDataTableCsv,

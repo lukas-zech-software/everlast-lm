@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/cloud",
+  "name": "@everlast-lm/cloud",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -62,7 +62,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast/contracts": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
     "@google-cloud/storage": "^9.0.0",
     "@google/genai": "^3.6.1",
     "google-auth-library": "^11.3.4"

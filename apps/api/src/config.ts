@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { parseSourceLimitsConfig } from "@everlast/contracts";
+import { parseSourceLimitsConfig } from "@everlast-lm/contracts";
 
 /**
  * API runtime configuration (FR-WM-07, NFR-SEC-01, D3, D6). Invalid configuration fails startup.

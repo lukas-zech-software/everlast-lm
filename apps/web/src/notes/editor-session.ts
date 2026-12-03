@@ -1,4 +1,4 @@
-import type { PatchNoteInput } from "@everlast/contracts";
+import type { PatchNoteInput } from "@everlast-lm/contracts";
 import { NOTE_AUTOSAVE_DEBOUNCE_MS } from "../lib/v2-contracts.ts";
 
 export type SaveStatus = "idle" | "pending" | "saving" | "saved" | "error";

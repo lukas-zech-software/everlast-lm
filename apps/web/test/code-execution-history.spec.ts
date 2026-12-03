@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LATENCY_TABLE_PAGE } from "@everlast/testkit/code-execution-fixtures";
+import { LATENCY_TABLE_PAGE } from "@everlast-lm/testkit/code-execution-fixtures";
 import { addTextSource, createNotebook, signIn, uniqueEmail, waitReady } from "./helpers.ts";
 
 /**

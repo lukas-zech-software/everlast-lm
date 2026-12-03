@@ -2,7 +2,7 @@ import type {
   InfographicExportFormat,
   StudioEvidenceRef,
   StudioInfographicPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 import { buildSafeSvgElement } from "./learning-overview-viewer.ts";
 

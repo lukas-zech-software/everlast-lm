@@ -1,10 +1,10 @@
-const TEST_ONLY_PACKAGES = new Set(["@everlast/testkit", "@everlast/evals"]);
+const TEST_ONLY_PACKAGES = new Set(["@everlast-lm/testkit", "@everlast-lm/evals"]);
 
 export const noProductionTestkitRule = {
   id: "no-production-testkit",
   category: "package-role",
   description:
-    "Forbid non-test production modules from importing @everlast/testkit or @everlast/evals.",
+    "Forbid non-test production modules from importing @everlast-lm/testkit or @everlast-lm/evals.",
   docPath: "docs/architecture-rules/no-production-testkit.md",
   checkDependencyEdge(edge, ctx) {
     if (

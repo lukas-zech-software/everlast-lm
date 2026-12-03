@@ -3,13 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SourceOperationDtoSchema, SourceSyncAcceptedSchema } from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { registerSyncChannel } from "@everlast/db";
-import { seedReadySource } from "@everlast/db/testing";
-import { createWorkerHandler } from "@everlast/worker";
-import { createWebAdapter, type Transport } from "@everlast/worker/ingestion/web";
-import { roadmapHtml } from "@everlast/testkit/multimodal-fixtures";
+import { SourceOperationDtoSchema, SourceSyncAcceptedSchema } from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { registerSyncChannel } from "@everlast-lm/db";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { createWorkerHandler } from "@everlast-lm/worker";
+import { createWebAdapter, type Transport } from "@everlast-lm/worker/ingestion/web";
+import { roadmapHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**

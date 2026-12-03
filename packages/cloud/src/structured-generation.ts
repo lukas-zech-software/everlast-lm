@@ -4,7 +4,7 @@ import {
   OverviewGenerationSchema,
   ReportSuggestionsOutputSchema,
   SourceGuideGenerationSchema,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   resolveEnterpriseGeminiConfig,
   type EnterpriseGeminiConfig,

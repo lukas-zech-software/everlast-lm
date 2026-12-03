@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeCodePointString } from "@everlast/testkit/studio-structure-fixtures";
-import { renderInfographicSvg, type StudioInfographicPayload } from "@everlast/contracts";
+import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
+import { renderInfographicSvg, type StudioInfographicPayload } from "@everlast-lm/contracts";
 import { createInfographicViewer } from "../src/studio/infographic-viewer.ts";
 import { createStudioPanel } from "../src/studio/panel.ts";
 import { requestUrl, setupMockDOM, type MockElement } from "./mock-dom.ts";

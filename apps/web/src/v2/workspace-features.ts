@@ -1,6 +1,6 @@
 import { authFetch } from "../lib/api.ts";
 import { h } from "../lib/dom.ts";
-import type { SavedResponseNote } from "@everlast/contracts";
+import type { SavedResponseNote } from "@everlast-lm/contracts";
 import type { ChatMessage, SourceDto } from "../lib/types.ts";
 import {
   ChatControlController,

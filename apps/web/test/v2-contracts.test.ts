@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as contracts from "@everlast/contracts";
+import * as contracts from "@everlast-lm/contracts";
 import * as local from "../src/lib/v2-contracts.ts";
 
 /** The SPA's browser copies (no bundler) must stay equal to packages/contracts (FR-UI-02, FR-GC-07, FR-NM-01..04). */

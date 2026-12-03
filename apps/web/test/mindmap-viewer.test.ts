@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { MindmapNode, StudioMindmapPayload } from "@everlast/contracts";
+import type { MindmapNode, StudioMindmapPayload } from "@everlast-lm/contracts";
 import { computeMindmapLayout, defaultExpandedNodeIds } from "../src/studio/mindmap-layout.ts";
 import { createMindmapViewer } from "../src/studio/mindmap-viewer.ts";
 import { setupMockDOM, type MockElement } from "./mock-dom.ts";

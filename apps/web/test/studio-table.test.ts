@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DATA_TABLE_MISSING_MARKER, type StudioDataTablePayload } from "@everlast/contracts";
+import { DATA_TABLE_MISSING_MARKER, type StudioDataTablePayload } from "@everlast-lm/contracts";
 import { createStudioPanel, type StudioPanel } from "../src/studio/panel.ts";
 import { requestUrl, setupMockDOM, type MockElement } from "./mock-dom.ts";
 
@@ -318,7 +318,7 @@ describe("[011-studio-mindmaps-data-tables] T041: Studio Data Table tile, modal 
 /** PR #161 review — every schema the Data Table modal offers is one the API accepts (FR-ST-18). */
 describe("[011-studio-mindmaps-data-tables] review: Data Table schema options", () => {
   it("offers exactly the contract's schema IDs", async () => {
-    const { DataTableSchemaIdSchema } = await import("@everlast/contracts");
+    const { DataTableSchemaIdSchema } = await import("@everlast-lm/contracts");
     const { DATA_TABLE_SCHEMA_OPTIONS } = await import("../src/studio/panel.ts");
     expect(DATA_TABLE_SCHEMA_OPTIONS.map((o: { value: string }) => o.value)).toEqual(
       DataTableSchemaIdSchema.options,

@@ -3,18 +3,18 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { seedReadySource } from "@everlast/db/testing";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import {
   admitCodeExecution,
   getOrCreateThread,
   markSandboxActive,
   registerSandbox,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import { ChatService } from "../src/chat/service.ts";
 import { reconcileCodeExecutions } from "../src/chat/execution/reconcile.ts";
 import type { SandboxRuntime } from "../src/chat/execution/runtime.ts";
