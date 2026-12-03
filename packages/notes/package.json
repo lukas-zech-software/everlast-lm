@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/notes",
+  "name": "@everlast-lm/notes",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -42,9 +42,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast/cloud": "workspace:*",
-    "@everlast/contracts": "workspace:*",
-    "@everlast/db": "workspace:*"
+    "@everlast-lm/cloud": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

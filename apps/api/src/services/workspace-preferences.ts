@@ -5,7 +5,7 @@ import {
   type NotebookSortOrder,
   type OwnerNotebookPreferences,
   type OwnerWorkspacePreferences,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildNotebookOverview,
   getNotebookMetadata,
@@ -20,7 +20,7 @@ import {
   setNotebookPinned,
   sortNotebookOverview,
   type NotebookOverviewItem,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 
 /**
  * Package 2.1 workspace comfort service (FR-WM-02, FR-WM-03, FR-UI-02). Preferences, icons and pins are stored in

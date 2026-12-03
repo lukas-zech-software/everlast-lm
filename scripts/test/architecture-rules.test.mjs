@@ -69,10 +69,10 @@ function createFixture(t, files = {}) {
     "packages/evals",
   ]) {
     put(`${dir}/package.json`, {
-      name: `@everlast/${dir.split("/")[1]}`,
+      name: `@everlast-lm/${dir.split("/")[1]}`,
       type: "module",
       exports: { ".": "./src/index.ts" },
-      dependencies: { "@everlast/contracts": "workspace:*", zod: "*" },
+      dependencies: { "@everlast-lm/contracts": "workspace:*", zod: "*" },
     });
     put(`${dir}/src/index.ts`, "export const value = 1;");
     put(`${dir}/src/private.ts`, "export const secret = 1;");
@@ -110,7 +110,7 @@ test("architecture rule registry and docs cover all 15 rules", () => {
 test("wildcard-export rejects wildcard exports and allows explicit exports", (t) => {
   const invalidRoot = createFixture(t, {
     "packages/db/package.json": {
-      name: "@everlast/db",
+      name: "@everlast-lm/db",
       exports: { "./*": "./src/*.ts" },
     },
   });
@@ -121,7 +121,7 @@ test("wildcard-export rejects wildcard exports and allows explicit exports", (t)
 
   const validRoot = createFixture(t, {
     "packages/db/package.json": {
-      name: "@everlast/db",
+      name: "@everlast-lm/db",
       exports: { ".": "./src/index.ts", "./private": "./src/private.ts" },
     },
   });
@@ -131,7 +131,7 @@ test("wildcard-export rejects wildcard exports and allows explicit exports", (t)
 test("invalid-export rejects non-relative and escaping targets", (t) => {
   const nonRelativeRoot = createFixture(t, {
     "packages/db/package.json": {
-      name: "@everlast/db",
+      name: "@everlast-lm/db",
       exports: { ".": "src/index.ts" },
     },
   });
@@ -142,7 +142,7 @@ test("invalid-export rejects non-relative and escaping targets", (t) => {
 
   const escapingRoot = createFixture(t, {
     "packages/db/package.json": {
-      name: "@everlast/db",
+      name: "@everlast-lm/db",
       exports: { "./leak": "./../contracts/src/index.ts" },
     },
   });
@@ -157,7 +157,7 @@ test("invalid-export rejects non-relative and escaping targets", (t) => {
 
 test("no-cross-app rejects apps-to-apps imports and allows apps-to-packages", (t) => {
   const invalidRoot = createFixture(t, {
-    "apps/api/src/new.ts": "import '@everlast/worker';",
+    "apps/api/src/new.ts": "import '@everlast-lm/worker';",
   });
   assert.deepEqual(
     runSingleRule(invalidRoot, "no-cross-app").map((v) => v.rule),
@@ -165,14 +165,14 @@ test("no-cross-app rejects apps-to-apps imports and allows apps-to-packages", (t
   );
 
   const validRoot = createFixture(t, {
-    "apps/api/src/new.ts": "import '@everlast/db';",
+    "apps/api/src/new.ts": "import '@everlast-lm/db';",
   });
   assert.deepEqual(runSingleRule(validRoot, "no-cross-app"), []);
 });
 
 test("no-shared-to-app rejects packages-to-apps imports and allows packages-to-packages", (t) => {
   const invalidRoot = createFixture(t, {
-    "packages/db/src/new.ts": "import '@everlast/api';",
+    "packages/db/src/new.ts": "import '@everlast-lm/api';",
   });
   assert.deepEqual(
     runSingleRule(invalidRoot, "no-shared-to-app").map((v) => v.rule),
@@ -180,14 +180,14 @@ test("no-shared-to-app rejects packages-to-apps imports and allows packages-to-p
   );
 
   const validRoot = createFixture(t, {
-    "packages/db/src/new.ts": "import '@everlast/contracts';",
+    "packages/db/src/new.ts": "import '@everlast-lm/contracts';",
   });
   assert.deepEqual(runSingleRule(validRoot, "no-shared-to-app"), []);
 });
 
-test("contracts-only restricts @everlast/contracts to zod and local files", (t) => {
+test("contracts-only restricts @everlast-lm/contracts to zod and local files", (t) => {
   const invalidRoot = createFixture(t, {
-    "packages/contracts/src/a.ts": "import '@everlast/db';",
+    "packages/contracts/src/a.ts": "import '@everlast-lm/db';",
     "packages/contracts/src/b.ts": "import 'pg';",
   });
   assert.deepEqual(
@@ -202,28 +202,28 @@ test("contracts-only restricts @everlast/contracts to zod and local files", (t) 
   assert.deepEqual(runSingleRule(validRoot, "contracts-only"), []);
 });
 
-test("browser-safe blocks server packages and node/cloud specifiers in @everlast/web", (t) => {
+test("browser-safe blocks server packages and node/cloud specifiers in @everlast-lm/web", (t) => {
   const invalidRoot = createFixture(t, {
     "apps/web/src/a.ts":
-      "import '@everlast/db'; import 'node:fs'; import 'pg'; import '@google/genai'; import '@google-cloud/storage';",
+      "import '@everlast-lm/db'; import 'node:fs'; import 'pg'; import '@google/genai'; import '@google-cloud/storage';",
   });
   assert.equal(runSingleRule(invalidRoot, "browser-safe").length, 5);
 
   const validRoot = createFixture(t, {
-    "apps/web/src/a.ts": "import '@everlast/contracts';",
-    "apps/web/test/e2e.test.ts": "import '@everlast/db';",
+    "apps/web/src/a.ts": "import '@everlast-lm/contracts';",
+    "apps/web/test/e2e.test.ts": "import '@everlast-lm/db';",
   });
   assert.deepEqual(runSingleRule(validRoot, "browser-safe"), []);
 });
 
 test("no-production-testkit blocks testkit/evals in production code but allows tests", (t) => {
   const invalidRoot = createFixture(t, {
-    "apps/api/src/a.ts": "import '@everlast/testkit'; import '@everlast/evals';",
+    "apps/api/src/a.ts": "import '@everlast-lm/testkit'; import '@everlast-lm/evals';",
   });
   assert.equal(runSingleRule(invalidRoot, "no-production-testkit").length, 2);
 
   const validRoot = createFixture(t, {
-    "apps/api/test/a.test.ts": "import '@everlast/testkit'; import '@everlast/evals';",
+    "apps/api/test/a.test.ts": "import '@everlast-lm/testkit'; import '@everlast-lm/evals';",
   });
   assert.deepEqual(runSingleRule(validRoot, "no-production-testkit"), []);
 });
@@ -231,12 +231,12 @@ test("no-production-testkit blocks testkit/evals in production code but allows t
 test("public-entrypoint enforces declared non-wildcard package exports", (t) => {
   const invalidRoot = createFixture(t, {
     "apps/api/src/a.ts":
-      "import '@everlast/db/src/private'; import '../../../packages/db/src/private.ts';",
+      "import '@everlast-lm/db/src/private'; import '../../../packages/db/src/private.ts';",
   });
   assert.equal(runSingleRule(invalidRoot, "public-entrypoint").length, 2);
 
   const validRoot = createFixture(t, {
-    "apps/api/src/a.ts": "import '@everlast/db'; import './private.js';",
+    "apps/api/src/a.ts": "import '@everlast-lm/db'; import './private.js';",
   });
   assert.deepEqual(runSingleRule(validRoot, "public-entrypoint"), []);
 });
@@ -275,18 +275,18 @@ test("outside-workspace rejects workspace escapes outside apps/* and packages/*"
   assert.deepEqual(runSingleRule(validRoot, "outside-workspace"), []);
 });
 
-test("unresolved-internal rejects missing @everlast/* manifest deps and internal imports", (t) => {
+test("unresolved-internal rejects missing @everlast-lm/* manifest deps and internal imports", (t) => {
   const invalidRoot = createFixture(t, {
     "apps/api/package.json": {
-      name: "@everlast/api",
-      dependencies: { "@everlast/missing": "workspace:*" },
+      name: "@everlast-lm/api",
+      dependencies: { "@everlast-lm/missing": "workspace:*" },
     },
     "apps/api/src/a.ts": "import './missing.js';",
   });
   assert.equal(runSingleRule(invalidRoot, "unresolved-internal").length, 2);
 
   const validRoot = createFixture(t, {
-    "apps/api/src/a.ts": "import './private.js'; import '@everlast/contracts';",
+    "apps/api/src/a.ts": "import './private.js'; import '@everlast-lm/contracts';",
   });
   assert.deepEqual(runSingleRule(validRoot, "unresolved-internal"), []);
 });
@@ -301,14 +301,14 @@ test("computed-module rejects non-literal dynamic imports and allows literal imp
   );
 
   const validRoot = createFixture(t, {
-    "apps/api/src/a.ts": "export const load = () => import('@everlast/contracts');",
+    "apps/api/src/a.ts": "export const load = () => import('@everlast-lm/contracts');",
   });
   assert.deepEqual(runSingleRule(validRoot, "computed-module"), []);
 });
 
 test("parse-error rejects syntax errors and passes valid syntax", (t) => {
   const invalidRoot = createFixture(t, {
-    "apps/api/src/broken.ts": "import { from '@everlast/contracts';",
+    "apps/api/src/broken.ts": "import { from '@everlast-lm/contracts';",
   });
   assert.deepEqual(
     runSingleRule(invalidRoot, "parse-error").map((v) => v.rule),
@@ -316,22 +316,22 @@ test("parse-error rejects syntax errors and passes valid syntax", (t) => {
   );
 
   const validRoot = createFixture(t, {
-    "apps/api/src/valid.ts": "import { value } from '@everlast/contracts'; export { value };",
+    "apps/api/src/valid.ts": "import { value } from '@everlast-lm/contracts'; export { value };",
   });
   assert.deepEqual(runSingleRule(validRoot, "parse-error"), []);
 });
 
 test("package-cycle rejects circular package dependencies and allows acyclic graphs", (t) => {
   const invalidRoot = createFixture(t, {
-    "packages/db/src/a.ts": "import '@everlast/contracts';",
-    "packages/contracts/src/b.ts": "import '@everlast/db';",
+    "packages/db/src/a.ts": "import '@everlast-lm/contracts';",
+    "packages/contracts/src/b.ts": "import '@everlast-lm/db';",
   });
   const violations = runSingleRule(invalidRoot, "package-cycle");
   assert.equal(violations.length, 3);
   assert.ok(violations.every((v) => v.rule === "package-cycle"));
 
   const validRoot = createFixture(t, {
-    "packages/db/src/a.ts": "import '@everlast/contracts';",
+    "packages/db/src/a.ts": "import '@everlast-lm/contracts';",
   });
   assert.deepEqual(runSingleRule(validRoot, "package-cycle"), []);
 });
@@ -341,7 +341,7 @@ const rulesOf = (root) => inspectArchitecture(root).map((v) => v.rule);
 
 test("D25 HARNESS-01 an app test may import another app's declared export", (t) => {
   const root = createFixture(t, {
-    "apps/api/test/x.test.ts": "import { value } from '@everlast/worker';",
+    "apps/api/test/x.test.ts": "import { value } from '@everlast-lm/worker';",
   });
   assert.ok(!rulesOf(root).includes("no-cross-app"));
 });
@@ -355,38 +355,38 @@ test("D25 HARNESS-02 an app test may not deep-import another app", (t) => {
 
 test("D25 HARNESS-03 production app code may not import another app", (t) => {
   const root = createFixture(t, {
-    "apps/api/src/y.ts": "import { value } from '@everlast/worker';",
+    "apps/api/src/y.ts": "import { value } from '@everlast-lm/worker';",
   });
   assert.ok(rulesOf(root).includes("no-cross-app"));
 });
 
 test("D25 HARNESS-04 the evals harness may import an app's declared export", (t) => {
   const root = createFixture(t, {
-    "packages/evals/src/z.ts": "import { value } from '@everlast/api';",
+    "packages/evals/src/z.ts": "import { value } from '@everlast-lm/api';",
   });
   assert.ok(!rulesOf(root).includes("no-shared-to-app"));
 });
 
 test("D25 HARNESS-05 other shared packages may not import apps", (t) => {
   const root = createFixture(t, {
-    "packages/db/src/z.ts": "import { value } from '@everlast/api';",
+    "packages/db/src/z.ts": "import { value } from '@everlast-lm/api';",
   });
   assert.ok(rulesOf(root).includes("no-shared-to-app"));
 });
 
 test("D25 HARNESS-06 production code may not import the evals harness", (t) => {
   const root = createFixture(t, {
-    "apps/api/src/y.ts": "import { value } from '@everlast/evals';",
+    "apps/api/src/y.ts": "import { value } from '@everlast-lm/evals';",
   });
   assert.ok(rulesOf(root).includes("no-production-testkit"));
 });
 
 test("D25 HARNESS-07 only devDependencies manifest edges between apps are harness", (t) => {
   const manifest = (section) => ({
-    name: "@everlast/web",
+    name: "@everlast-lm/web",
     type: "module",
     exports: { ".": "./src/index.ts" },
-    [section]: { "@everlast/api": "workspace:*" },
+    [section]: { "@everlast-lm/api": "workspace:*" },
   });
   const devRoot = createFixture(t, { "apps/web/package.json": manifest("devDependencies") });
   assert.ok(!rulesOf(devRoot).includes("no-cross-app"));
@@ -397,19 +397,19 @@ test("D25 HARNESS-07 only devDependencies manifest edges between apps are harnes
 test("D25 HARNESS-08 production code may not import a harness file, even within its own package", (t) => {
   const appRoot = createFixture(t, {
     "apps/api/src/y.ts": "import { value } from '../test/bridge.ts';",
-    "apps/api/test/bridge.ts": "export { value } from '@everlast/worker';",
+    "apps/api/test/bridge.ts": "export { value } from '@everlast-lm/worker';",
   });
   assert.ok(rulesOf(appRoot).includes("no-production-harness-import"));
   const sharedRoot = createFixture(t, {
     "packages/db/src/y.ts": "import { value } from '../test/bridge.ts';",
-    "packages/db/test/bridge.ts": "export { value } from '@everlast/api';",
+    "packages/db/test/bridge.ts": "export { value } from '@everlast-lm/api';",
   });
   assert.ok(rulesOf(sharedRoot).includes("no-production-harness-import"));
 });
 
 test("D25 HARNESS-09 a nested test/ directory under src is production code", (t) => {
   const root = createFixture(t, {
-    "apps/api/src/routes/test/connection.ts": "import { value } from '@everlast/worker';",
+    "apps/api/src/routes/test/connection.ts": "import { value } from '@everlast-lm/worker';",
   });
   assert.ok(rulesOf(root).includes("no-cross-app"));
 });

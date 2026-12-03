@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast/db/testing";
-import { DeterministicReportModel } from "@everlast/worker/studio/reports/deterministic-model";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { DeterministicReportModel } from "@everlast-lm/worker/studio/reports/deterministic-model";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import type { ComposeRequest, ExtractRequest, ReportModelClient } from "@everlast/worker/studio/reports/model";
+import type { ComposeRequest, ExtractRequest, ReportModelClient } from "@everlast-lm/worker/studio/reports/model";
 import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 /**
@@ -148,7 +148,7 @@ describe("T040 Studio jobs read every scoped chunk in bounded batches (D12, C-02
 
 describe("T043 composition: the Vertex Flash report adapter is wired when Vertex is configured (model routing, D3)", () => {
   it("createV2ReportModel returns the Vertex adapter only under the grounded-model condition", async () => {
-    const { VertexReportModel } = await import("@everlast/worker/studio/reports/vertex-model");
+    const { VertexReportModel } = await import("@everlast-lm/worker/studio/reports/vertex-model");
     const { createV2ReportModel } = await import("../src/server.ts");
     expect(createV2ReportModel({ VERTEX_PROJECT: "everlast-eu" }, true)).toBeInstanceOf(
       VertexReportModel,

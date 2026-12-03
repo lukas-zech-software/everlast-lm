@@ -1,9 +1,9 @@
 import { performance } from "node:perf_hooks";
 import { createHash } from "node:crypto";
-import { allowV2MemoryStores, resetPackageV22Store } from "@everlast/db";
+import { allowV2MemoryStores, resetPackageV22Store } from "@everlast-lm/db";
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { generateSourceGuide, type PackageV22SourceReader, type ScopedSourceMaterial, type StructuredGenerationClient } from "@everlast/api/source-guides/package-v2-2";
+import { generateSourceGuide, type PackageV22SourceReader, type ScopedSourceMaterial, type StructuredGenerationClient } from "@everlast-lm/api/source-guides/package-v2-2";
 import { buildCorpus } from "./corpus.ts";
 
 /**
@@ -202,7 +202,7 @@ export async function runSourceGuideReleaseGate(
   env: NodeJS.ProcessEnv,
   options: { maxSources?: number } = {},
 ): Promise<SourceGuideReleaseGateResult> {
-  const { createVertexStructuredGenerationFromEnv } = await import("@everlast/cloud");
+  const { createVertexStructuredGenerationFromEnv } = await import("@everlast-lm/cloud");
   const model = createVertexStructuredGenerationFromEnv(env);
   if (!model)
     return {

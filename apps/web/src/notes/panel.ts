@@ -1,4 +1,4 @@
-import type { Note, NoteAssistantAction, SavedResponseNote } from "@everlast/contracts";
+import type { Note, NoteAssistantAction, SavedResponseNote } from "@everlast-lm/contracts";
 import { clear, confirmDialog, h, toast } from "../lib/dom.ts";
 import type { ChatMessage } from "../lib/types.ts";
 import {

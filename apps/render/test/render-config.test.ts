@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildZip } from "@everlast/testkit/ooxml-builder";
+import { buildZip } from "@everlast-lm/testkit/ooxml-builder";
 import {
   buildAudioCommand,
   buildOfficeCommand,

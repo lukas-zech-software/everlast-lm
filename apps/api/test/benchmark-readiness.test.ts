@@ -188,7 +188,7 @@ it("FR-GC-08 NFR-PERF-01 binds canonical private trace, requires actual dependen
   const { mkdtempSync, readFileSync, statSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { CodeExecutionPrivateEvidenceFileSchema } = await import("@everlast/contracts");
+  const { CodeExecutionPrivateEvidenceFileSchema } = await import("@everlast-lm/contracts");
   const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
   const dir = mkdtempSync(join(tmpdir(), "012-code-evidence-")),
     notebook = randomUUID(),
@@ -662,7 +662,7 @@ it("NFR-PERF-01 API-owned cache adapter counts actual scoped bytes and enforces 
 });
 
 it("NFR-PERF-01 signed retrieval setup limits actual embedding RPC attempts and carries abort, preserving ordinary retry defaults (SDK double)", async () => {
-  const { VertexEmbedder, createVertexClient } = await import("@everlast/cloud");
+  const { VertexEmbedder, createVertexClient } = await import("@everlast-lm/cloud");
   const embedder = new VertexEmbedder({
     client: createVertexClient({ project: "local", location: "europe-west4" }),
   });

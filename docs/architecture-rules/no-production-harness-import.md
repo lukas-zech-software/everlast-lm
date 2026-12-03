@@ -11,13 +11,13 @@
 
 ## Purpose & Rationale
 
-`D25` exempts harness edges from `no-cross-app` and `no-shared-to-app`. Without this rule, production code could reach another application through a harness file, for example `apps/api/src/server.ts` → `../test/bridge.ts` → `@everlast/worker`. That would give a production cross-app dependency with zero findings. Harness code is never loaded by a deployed service, and this rule enforces that.
+`D25` exempts harness edges from `no-cross-app` and `no-shared-to-app`. Without this rule, production code could reach another application through a harness file, for example `apps/api/src/server.ts` → `../test/bridge.ts` → `@everlast-lm/worker`. That would give a production cross-app dependency with zero findings. Harness code is never loaded by a deployed service, and this rule enforces that.
 
 ## Detection Logic
 
 Evaluated on every resolved module reference (`checkModuleReference`):
 
-- The importer is not a harness file (`isHarnessPath(from)` in [`roles.mjs`](../../scripts/architecture/roles.mjs)), and its package is not a declared harness package (`@everlast/evals`).
+- The importer is not a harness file (`isHarnessPath(from)` in [`roles.mjs`](../../scripts/architecture/roles.mjs)), and its package is not a declared harness package (`@everlast-lm/evals`).
 - The resolved target is a workspace file whose path is a harness path. Harness paths are package-level `test/` or `tests/` directories, `__tests__/` directories, and `*.test.*`/`*.spec.*` files.
 - Relative imports within the same package are checked too.
 - A `test/` directory nested under `src/` is production code, not a harness path.

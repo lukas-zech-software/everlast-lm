@@ -4,7 +4,7 @@ import {
   InvalidScopeError,
   SourceSnapshotInvalidError,
   StudioParamsError,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { parseJsonBody, parseRequestUrl, sendJson } from "../http.ts";
 import {
   StudioConflictError,

@@ -6,7 +6,7 @@ import {
   type PrivateClockCalibrationSchema,
   type BenchmarkObservation,
   type BenchmarkPrivateEvidence,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { loadScaleFixture, type ScaleFixture } from "./v3-scale-fixture.ts";
 import { collectFreshFinal, type FinalReceipt } from "./v3-scale-client.ts";
 import { buildScaleBenchmarkReport, type ScaleBenchmarkReport } from "./report.ts";

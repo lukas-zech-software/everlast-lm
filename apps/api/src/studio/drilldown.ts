@@ -8,8 +8,8 @@ import {
   type StudioDrilldownResponse,
   type StudioMindmapPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
-import type { StoredCitation, VisibleMessage } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import type { StoredCitation, VisibleMessage } from "@everlast-lm/db";
 import type { NoteAssistantModel } from "../notes/assistant-model.ts";
 
 /**

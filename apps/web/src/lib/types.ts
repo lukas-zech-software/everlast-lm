@@ -1,4 +1,4 @@
-import type { CodeExecutionTrace } from "@everlast/contracts";
+import type { CodeExecutionTrace } from "@everlast-lm/contracts";
 
 /** Wire types consumed by the SPA (mirrors packages/contracts DTOs and the chat API projection). */
 export type {
@@ -7,7 +7,7 @@ export type {
   QuotaSummary,
   SourceDto,
   UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 export interface PageSpan {
   page_number: number;

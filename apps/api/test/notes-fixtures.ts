@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { createPocNotebook, resetChatStore, resetNoteStore, resetPocBridge } from "@everlast/db";
+import { createPocNotebook, resetChatStore, resetNoteStore, resetPocBridge } from "@everlast-lm/db";
 import { handleNotesRoute } from "../src/routes/notes.ts";
 import { NotesService, type NotesServiceDeps } from "../src/notes/service.ts";
 

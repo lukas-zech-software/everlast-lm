@@ -262,7 +262,7 @@ export function renderMarkdown(report: GateReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-import type { BenchmarkObservation } from "@everlast/contracts";
+import type { BenchmarkObservation } from "@everlast-lm/contracts";
 import { aggregateScaleLatency, aggregateScaleConcurrency } from "./latency.ts";
 
 export interface ScaleBenchmarkReport {

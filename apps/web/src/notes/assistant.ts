@@ -1,4 +1,4 @@
-import type { NoteAssistantAction } from "@everlast/contracts";
+import type { NoteAssistantAction } from "@everlast-lm/contracts";
 import { NOTE_ASSISTANT_MAX_NOTES, NOTE_ERROR_MESSAGES } from "../lib/v2-contracts.ts";
 
 export const ASSISTANT_DISCLOSURE =

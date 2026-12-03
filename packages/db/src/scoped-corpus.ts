@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ScopedCorpusManifestSchema, type ScopedCorpusManifest } from "@everlast/contracts";
+import { ScopedCorpusManifestSchema, type ScopedCorpusManifest } from "@everlast-lm/contracts";
 import type { Queryable } from "./transaction.ts";
 import { verifyScopeSnapshot, type ScopeSnapshot } from "./scope-guard.ts";
 import { streamSnapshotChunks } from "./scoped-context.ts";

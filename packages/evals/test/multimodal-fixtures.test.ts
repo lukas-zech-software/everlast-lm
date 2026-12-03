@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { UUID_V7_REGEX } from "@everlast/contracts";
+import { UUID_V7_REGEX } from "@everlast-lm/contracts";
 import {
   fixtureDigests,
   INTERVIEW_CITED_MS,

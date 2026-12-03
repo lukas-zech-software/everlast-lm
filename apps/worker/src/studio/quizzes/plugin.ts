@@ -13,7 +13,7 @@ import {
   type StudioJobPlan,
   type StudioJobRequest,
   type StudioQuizParams,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicQuizModel, type QuizModelClient } from "./model.ts";
 import { generateQuiz } from "./pipeline.ts";

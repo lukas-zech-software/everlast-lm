@@ -5,7 +5,7 @@ import {
   StudioParamsError,
   StudioSlideDeckPayloadSchema,
   type StudioSlideDeckPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { writeOoxmlZip } from "./ooxml-zip.ts";
 
 /**

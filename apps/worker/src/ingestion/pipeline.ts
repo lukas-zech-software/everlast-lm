@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Pool } from "@everlast/db";
+import type { Pool } from "@everlast-lm/db";
 import {
   claimSourceOperation,
   failSource,
@@ -15,7 +15,7 @@ import {
   type PublishChunk,
   type RevisionManifest,
   type SourceRecord,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   AppError,
   CONTENT_QUARANTINED_MESSAGE,
@@ -25,8 +25,8 @@ import {
   isOfficeMediaType,
   type SourceProgress,
   type ViewerKind,
-} from "@everlast/contracts";
-import type { Embedder, ObjectStorage, OcrEngine } from "@everlast/cloud";
+} from "@everlast-lm/contracts";
+import type { Embedder, ObjectStorage, OcrEngine } from "@everlast-lm/cloud";
 import {
   IngestionFailure,
   MSG_NO_TEXT,
@@ -38,7 +38,7 @@ import {
 } from "./extract.ts";
 import { chunkDocumentAnchored, chunkTranscript, type ChunkerOptions } from "./chunker.ts";
 import type { ContentScreener } from "./screening.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Deterministic ingestion pipeline (FR-SI-01, FR-WM-07, C-01): read or fetch the source, normalize it to canonical

@@ -1,6 +1,6 @@
-import { claimTopicIconSelection, setTopicIconIfDefault } from "@everlast/db";
-import type { TopicEmojiSelector } from "@everlast/cloud/topic-emoji";
-import { logFailure } from "@everlast/cloud/log";
+import { claimTopicIconSelection, setTopicIconIfDefault } from "@everlast-lm/db";
+import type { TopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Release v2 follow-up work after a source reaches Ready (FR-WM-02 topic icon, FR-SI-02 Source Guide).

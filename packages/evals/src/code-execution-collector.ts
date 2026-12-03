@@ -4,7 +4,7 @@ import {
   CodeExecutionTraceSchema,
   type CodeExecutionPrivateMeasurement,
   type CodeExecutionTrace,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {

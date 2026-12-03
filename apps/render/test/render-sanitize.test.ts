@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildZip } from "@everlast/testkit/ooxml-builder";
+import { buildZip } from "@everlast-lm/testkit/ooxml-builder";
 import { sanitizeOoxml } from "../src/main.ts";
 import { readZipEntries } from "../src/zip.ts";
 

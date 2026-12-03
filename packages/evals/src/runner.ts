@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { UnifiedDocumentChunkSchema, isAppError } from "@everlast/contracts";
+import { UnifiedDocumentChunkSchema, isAppError } from "@everlast-lm/contracts";
 import {
   acceptReceivedSource,
   clearThread,
@@ -10,13 +10,13 @@ import {
   getSourceById,
   reserveSources,
   type Pool,
-} from "@everlast/db";
-import { LocalObjectStorage, type Embedder, type OcrEngine } from "@everlast/cloud";
-import { ChatService, type TurnObservation } from "@everlast/api/chat/service";
-import type { GroundedModel } from "@everlast/api/chat/model";
-import { stripBadges } from "@everlast/api/chat/verifier";
-import { processIngestJob } from "@everlast/worker/ingestion/pipeline";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+} from "@everlast-lm/db";
+import { LocalObjectStorage, type Embedder, type OcrEngine } from "@everlast-lm/cloud";
+import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
+import type { GroundedModel } from "@everlast-lm/api/chat/model";
+import { stripBadges } from "@everlast-lm/api/chat/verifier";
+import { processIngestJob } from "@everlast-lm/worker/ingestion/pipeline";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { buildCorpus, type CorpusDocument } from "./corpus.ts";
 import type { GoldenCaseV1 } from "./dataset.ts";
 import type { Judge, JudgeAttempt } from "./judge.ts";

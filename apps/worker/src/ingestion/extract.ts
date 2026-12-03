@@ -1,5 +1,5 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import type { OcrEngine } from "@everlast/cloud";
+import type { OcrEngine } from "@everlast-lm/cloud";
 import {
   IngestionFailure,
   MSG_EMPTY,
@@ -7,10 +7,10 @@ import {
   pageSection,
   type CanonicalDocument,
   type CanonicalPage,
-} from "@everlast/notes/normalizer";
+} from "@everlast-lm/notes/normalizer";
 
-/** Canonical text extraction (FR-SI-01); the format-neutral parts live in `@everlast/notes/normalizer`. */
-export * from "@everlast/notes/normalizer";
+/** Canonical text extraction (FR-SI-01); the format-neutral parts live in `@everlast-lm/notes/normalizer`. */
+export * from "@everlast-lm/notes/normalizer";
 
 interface PdfTextItem {
   str: string;

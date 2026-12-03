@@ -1,4 +1,4 @@
-import type { MindmapNode } from "@everlast/contracts";
+import type { MindmapNode } from "@everlast-lm/contracts";
 
 /**
  * [011-studio-mindmaps-data-tables] T030 — Deterministic tree layout for native SVG mindmap viewer and exports

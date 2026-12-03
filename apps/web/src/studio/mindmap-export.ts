@@ -1,4 +1,4 @@
-import type { StudioMindmapExportScene } from "@everlast/contracts";
+import type { StudioMindmapExportScene } from "@everlast-lm/contracts";
 
 /**
  * [011-studio-mindmaps-data-tables] T033 — Browser SVG download, 2x Canvas PNG conversion,

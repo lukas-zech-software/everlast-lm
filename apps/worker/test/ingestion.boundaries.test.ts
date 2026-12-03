@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
-import { getQuotaSummary } from "@everlast/db";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
+import { getQuotaSummary } from "@everlast-lm/db";
 import { createWorkerHarness, FixtureOcr, prose, type WorkerHarness } from "./support.ts";
 
 /** T008 [US1] — FR-SI-01 / FR-WM-07 boundary and error cases (exact messages, inclusive limits). */

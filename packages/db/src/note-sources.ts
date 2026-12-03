@@ -1,4 +1,4 @@
-import type { Citation, NoteSourceOrigin } from "@everlast/contracts";
+import type { Citation, NoteSourceOrigin } from "@everlast-lm/contracts";
 import type { Queryable } from "./transaction.ts";
 import { requireOwnedNotebook } from "./notebooks.ts";
 

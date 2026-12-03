@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import type { Note } from "@everlast/contracts";
+import type { Note } from "@everlast-lm/contracts";
 import { newNotebook, resetAll, startApi } from "./notes-fixtures.ts";
-import { allowV2MemoryStores } from "@everlast/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

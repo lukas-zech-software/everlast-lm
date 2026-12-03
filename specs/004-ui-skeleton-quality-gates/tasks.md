@@ -228,3 +228,7 @@ Deferred application remediation (outside this tooling amendment; scope each own
 - [x] T038 [P] [specs/004-ui-skeleton-quality-gates] Add red regressions for diagnostic sample eligibility and preserving original failed release evidence, then implement report fixes (NFR-EVAL-01..04).
 - [x] T039 [specs/004-ui-skeleton-quality-gates] Wire real adapter identity (including `DeterministicMindmapModel` and `DeterministicDataTableModel` in `studio-structure-eval.ts` / `cli.ts`) and enterprise Gemini/embedding separation (`EVS-05`) in release evaluation; recheck D23 preflight and CI (NFR-SEC-01, NFR-EVAL-01..04).
 - [x] T040 [specs/004-ui-skeleton-quality-gates] Recheck final candidate boundaries (`88` exact `T035` records), reconcile fixed-sample/deterministic release gate evidence with `D24`/`DEV-07` (`hallucination < 0.10`, `rejection >= 0.90`, `Precision_ID = 1.0`, `Leakage = 0`), and verify all CI/deterministic gates pass (C-01..C-03, NFR-EVAL-01..04).
+
+## Workspace package scope (CC-09)
+
+- [x] T041 [specs/004-ui-skeleton-quality-gates] Rename the workspace scope and verify resolution and D21 fingerprint compatibility with a failing regression fixture followed by a passing run. Recheck the architecture gate against the PR base (C-01..C-03, ARCH-01..04).

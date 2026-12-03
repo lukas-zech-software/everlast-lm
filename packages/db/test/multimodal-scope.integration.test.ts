@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { uuidv7 } from "@everlast/contracts";
+import { uuidv7 } from "@everlast-lm/contracts";
 import {
   createTestDatabase,
   createTestUser,

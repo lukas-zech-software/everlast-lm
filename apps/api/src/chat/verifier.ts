@@ -1,6 +1,6 @@
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
-import type { StoredCitation } from "@everlast/db";
-import type { CodeExecutionFailureCode, ComputedResult } from "@everlast/contracts";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import type { StoredCitation } from "@everlast-lm/db";
+import type { CodeExecutionFailureCode, ComputedResult } from "@everlast-lm/contracts";
 import type { Computation, GroundedDraft } from "./draft.ts";
 import { numericTokens } from "./execution/manifest.ts";
 import { neutralizeMarkers } from "./sanitize.ts";

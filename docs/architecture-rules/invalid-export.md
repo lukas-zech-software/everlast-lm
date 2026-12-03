@@ -30,7 +30,7 @@ Requires every `package.json` `exports` target path to start with `./` and resol
 
 ```json
 {
-  "name": "@everlast/db",
+  "name": "@everlast-lm/db",
   "exports": {
     ".": "src/index.ts",
     "./leak": "./../api/src/secret.ts"
@@ -42,7 +42,7 @@ Requires every `package.json` `exports` target path to start with `./` and resol
 
 ```json
 {
-  "name": "@everlast/db",
+  "name": "@everlast-lm/db",
   "exports": {
     ".": "./src/index.ts"
   }

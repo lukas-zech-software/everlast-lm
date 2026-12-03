@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { NoteSource } from "@everlast/contracts";
+import type { NoteSource } from "@everlast-lm/contracts";
 import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-pg-support.ts";
 
 /**

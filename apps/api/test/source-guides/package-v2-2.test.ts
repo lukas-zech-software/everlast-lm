@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetPackageV22Store } from "@everlast/db";
+import { resetPackageV22Store } from "@everlast-lm/db";
 import {
   generateFollowUps,
   generateNotebookOverview,
@@ -10,7 +10,7 @@ import {
   readSourceGuide,
 } from "../../src/source-guides/package-v2-2.ts";
 import { createReadySourceDispatcher } from "../../src/source-guides/ready-hooks.ts";
-import { allowV2MemoryStores } from "@everlast/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

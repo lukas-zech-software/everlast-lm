@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ContextCacheEntrySchema, type ContextCacheEntry } from "@everlast/contracts";
+import { ContextCacheEntrySchema, type ContextCacheEntry } from "@everlast-lm/contracts";
 
 export interface CreateCacheOptions {
   notebookId: string;
@@ -118,8 +118,8 @@ export class StudioContextCache {
   }
 }
 
-import type { ScopedCorpusManifest, UnifiedDocumentChunk } from "@everlast/contracts";
-import type { CorpusTokenizer } from "@everlast/db";
+import type { ScopedCorpusManifest, UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import type { CorpusTokenizer } from "@everlast-lm/db";
 export interface StudioCacheProvider {
   create: (input: {
     chunks: AsyncIterable<UnifiedDocumentChunk[]>;

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Note, NoteSource, SavedResponseNote } from "@everlast/contracts";
+import type { Note, NoteSource, SavedResponseNote } from "@everlast-lm/contracts";
 import { startNotesApi, type NotesApi, type TurnMessage } from "./notes-pg-support.ts";
 
 /**

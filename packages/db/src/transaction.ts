@@ -1,7 +1,7 @@
 import pg from "pg";
 import { GoogleAuth } from "google-auth-library";
 import type { Pool, PoolClient, PoolConfig, QueryResultRow } from "pg";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 
 /**
  * Cloud SQL PostgreSQL access, transactions and lock hierarchy (FR-WM-01, FR-WM-04, FR-WM-07, D4).

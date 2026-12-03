@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   gradeQuizQuestionDeterministic,
   isPromptInjectionAttempt,
@@ -6,7 +6,7 @@ import {
   SHORT_ANSWER_GRADING_MAX_ELAPSED_MS,
   type DeterministicQuizGradeResult,
   type QuizQuestion,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 
 /**

@@ -1,5 +1,5 @@
-import type { GroundedModel, GroundedModelInput } from "@everlast/api/chat/model";
-import type { GroundedDraft } from "@everlast/api/chat/draft";
+import type { GroundedModel, GroundedModelInput } from "@everlast-lm/api/chat/model";
+import type { GroundedDraft } from "@everlast-lm/api/chat/draft";
 
 /**
  * TEST DOUBLES for the deterministic suite (NFR-EVAL-02 ID precision, NFR-EVAL-04 leakage). They make the

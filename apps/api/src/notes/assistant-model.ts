@@ -1,5 +1,5 @@
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
-import type { StoredCitation } from "@everlast/db";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import type { StoredCitation } from "@everlast-lm/db";
 import { ModelUnavailableError, type GroundedModel } from "../chat/model.ts";
 import { verifyDraft, REFUSAL_UNVERIFIED } from "../chat/verifier.ts";
 

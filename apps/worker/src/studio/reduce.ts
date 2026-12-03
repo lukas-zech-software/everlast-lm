@@ -1,4 +1,4 @@
-import { OriginalCoverageSchema } from "@everlast/contracts";
+import { OriginalCoverageSchema } from "@everlast-lm/contracts";
 
 export function validateCoverageManifest(raw: unknown): void {
   OriginalCoverageSchema.parse(raw);

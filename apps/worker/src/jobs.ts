@@ -1,4 +1,4 @@
-import type { Pool } from "@everlast/db";
+import type { Pool } from "@everlast-lm/db";
 import {
   claimDueJobs,
   completeJob,
@@ -6,7 +6,7 @@ import {
   failJob,
   type JobKind,
   type JobRecord,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 
 /**
  * Outbox drain (FR-WM-01, FR-SI-01): claims due jobs with SKIP LOCKED and runs their handler. A crash

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   renderDeterministicConceptDiagramSvg,
   type StudioLearningOverviewPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { createLearningOverviewViewer } from "../src/studio/learning-overview-viewer.ts";
 import { setupMockDOM, type MockElement } from "./mock-dom.ts";
 

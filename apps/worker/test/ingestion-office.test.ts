@@ -4,10 +4,10 @@ import {
   DOCX_MEDIA_TYPE,
   PPTX_MEDIA_TYPE,
   UnifiedDocumentChunkSchema,
-} from "@everlast/contracts";
-import { buildDocx, buildPptx, buildZip } from "@everlast/testkit/ooxml-builder";
-import { buildPdf } from "@everlast/testkit/pdf-builder";
-import { OFFICE_GOLDEN, docxFixture, pptxFixture } from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/contracts";
+import { buildDocx, buildPptx, buildZip } from "@everlast-lm/testkit/ooxml-builder";
+import { buildPdf } from "@everlast-lm/testkit/pdf-builder";
+import { OFFICE_GOLDEN, docxFixture, pptxFixture } from "@everlast-lm/testkit/multimodal-fixtures";
 import { ZipArchive } from "../src/ingestion/zip.ts";
 import {
   createOfficeAdapter,

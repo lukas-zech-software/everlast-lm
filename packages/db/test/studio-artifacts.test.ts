@@ -3,7 +3,7 @@ import {
   InvalidStudioTransitionError,
   StudioArtifactSchema,
   type StudioReportPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   InMemoryStudioArtifactRepository,
   StudioRetryNotAllowedError,

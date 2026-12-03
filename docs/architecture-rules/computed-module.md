@@ -39,7 +39,7 @@ export async function loadPlugin(name: string) {
 
 ```ts
 export async function loadContracts() {
-  return import("@everlast/contracts");
+  return import("@everlast-lm/contracts");
 }
 ```
 

@@ -128,7 +128,7 @@ importers:
 
   .:
     dependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:packages/cloud
     devDependencies:
@@ -180,19 +180,19 @@ importers:
 
   apps/api:
     dependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@everlast/db':
+      '@everlast-lm/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@everlast/notes':
+      '@everlast-lm/notes':
         specifier: workspace:*
         version: link:../../packages/notes
-      '@everlast/worker':
+      '@everlast-lm/worker':
         specifier: workspace:*
         version: link:../worker
       '@google/adk':
@@ -211,7 +211,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@everlast/testkit':
+      '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
       '@types/node':
@@ -226,14 +226,14 @@ importers:
 
   apps/render:
     dependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@napi-rs/canvas@1.0.13)
     devDependencies:
-      '@everlast/testkit':
+      '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
       '@types/jsdom':
@@ -248,23 +248,23 @@ importers:
 
   apps/web:
     dependencies:
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
     devDependencies:
-      '@everlast/api':
+      '@everlast-lm/api':
         specifier: workspace:*
         version: link:../api
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
-      '@everlast/db':
+      '@everlast-lm/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@everlast/testkit':
+      '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
-      '@everlast/worker':
+      '@everlast-lm/worker':
         specifier: workspace:*
         version: link:../worker
       '@playwright/test':
@@ -279,16 +279,16 @@ importers:
 
   apps/worker:
     dependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@everlast/db':
+      '@everlast-lm/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@everlast/notes':
+      '@everlast-lm/notes':
         specifier: workspace:*
         version: link:../../packages/notes
       '@google/genai':
@@ -310,7 +310,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@everlast/testkit':
+      '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
       '@google-cloud/storage':
@@ -325,7 +325,7 @@ importers:
 
   packages/cloud:
     dependencies:
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
       '@google-cloud/storage':
@@ -357,7 +357,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
       google-auth-library:
@@ -367,7 +367,7 @@ importers:
         specifier: ^8.13.3
         version: 8.23.1
     devDependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../cloud
       '@types/pg':
@@ -379,25 +379,25 @@ importers:
 
   packages/evals:
     dependencies:
-      '@everlast/api':
+      '@everlast-lm/api':
         specifier: workspace:*
         version: link:../../apps/api
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../cloud
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@everlast/db':
+      '@everlast-lm/db':
         specifier: workspace:*
         version: link:../db
-      '@everlast/notes':
+      '@everlast-lm/notes':
         specifier: workspace:*
         version: link:../notes
-      '@everlast/testkit':
+      '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../testkit
-      '@everlast/worker':
+      '@everlast-lm/worker':
         specifier: workspace:*
         version: link:../../apps/worker
       '@google/genai':
@@ -419,13 +419,13 @@ importers:
 
   packages/notes:
     dependencies:
-      '@everlast/cloud':
+      '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../cloud
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@everlast/db':
+      '@everlast-lm/db':
         specifier: workspace:*
         version: link:../db
     devDependencies:
@@ -438,7 +438,7 @@ importers:
 
   packages/testkit:
     dependencies:
-      '@everlast/contracts':
+      '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:

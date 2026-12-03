@@ -5,8 +5,8 @@ import {
   SourceNotReadyError,
   SourceSnapshotInvalidError,
   UnifiedDocumentChunkSchema,
-} from "@everlast/contracts";
-import { HashingTestEmbedder } from "@everlast/cloud";
+} from "@everlast-lm/contracts";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,

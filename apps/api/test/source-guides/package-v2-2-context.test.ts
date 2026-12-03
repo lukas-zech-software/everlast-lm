@@ -3,7 +3,7 @@ import type {
   ScopedContextProvider,
   ScopedContextEnvelope,
   SourceRevisionPair,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { createC02PackageV22SourceReader } from "../../src/source-guides/package-v2-2.ts";
 
 const notebook = "11111111-1111-4111-8111-111111111111";

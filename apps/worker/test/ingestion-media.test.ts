@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NO_TRANSCRIPT_MESSAGE, TimeSpanLocatorSchema } from "@everlast/contracts";
-import { admitLinkedImport, getSourceById } from "@everlast/db";
+import { NO_TRANSCRIPT_MESSAGE, TimeSpanLocatorSchema } from "@everlast-lm/contracts";
+import { admitLinkedImport, getSourceById } from "@everlast-lm/db";
 import {
   INTERVIEW_CITED_MS,
   INTERVIEW_CITED_STATEMENT,
@@ -12,7 +12,7 @@ import {
   m4aFixture,
   shortWav,
   videoPageHtml,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import {
   assembleSegments,
   createAudioAdapter,

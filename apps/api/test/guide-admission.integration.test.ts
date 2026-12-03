@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { seedReadySource } from "@everlast/db/testing";
-import type { ReportSuggestion } from "@everlast/contracts";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import type { ReportSuggestion } from "@everlast-lm/contracts";
 import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 /** [008-studio-text-reports] T072 — FR-SI-02, FR-ST-11, NFR-SEC-02. Model is a held test double. */
 // API-owned suggestion-port double: valid output makes accidental invocation observable

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MINDMAP_MAX_NODES, type MindmapNode } from "@everlast/contracts";
+import { MINDMAP_MAX_NODES, type MindmapNode } from "@everlast-lm/contracts";
 import { DeterministicMindmapModel, type MindmapFinding } from "../src/studio/mindmaps/model.ts";
 
 /** [011-studio-mindmaps-data-tables] PR #161 review — every selected source keeps a branch (FR-ST-08). */

@@ -1,4 +1,4 @@
-import { REQUIRED_REPORT_SECTIONS, type ReportSubtype } from "@everlast/contracts";
+import { REQUIRED_REPORT_SECTIONS, type ReportSubtype } from "@everlast-lm/contracts";
 
 /**
  * Report templates (FR-ST-10, FR-ST-11). Template subtypes carry the card's required section keys

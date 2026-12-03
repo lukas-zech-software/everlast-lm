@@ -11,7 +11,7 @@ import {
   type StudioJobPlan,
   type StudioJobRequest,
   type StudioLearningOverviewParams,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicLearningOverviewModel, type LearningOverviewModelClient } from "./model.ts";
 import { generateLearningOverview } from "./pipeline.ts";

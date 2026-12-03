@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { CodeExecutionRuntimeConfigSchema } from "@everlast/contracts";
-import type { CodeExecutionFailureCode } from "@everlast/contracts";
+import { CodeExecutionRuntimeConfigSchema } from "@everlast-lm/contracts";
+import type { CodeExecutionFailureCode } from "@everlast-lm/contracts";
 
 /**
  * Managed sandbox adapter + per-attempt lifecycle (FR-GC-08, NFR-SEC-01/02; specs/010 T012/T028; D18, D19, D20).

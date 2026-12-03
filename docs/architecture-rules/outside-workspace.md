@@ -38,7 +38,7 @@ import "../../../scripts/check-architecture.mjs";
 
 ```ts
 import { z } from "zod";
-import { ChunkSchema } from "@everlast/contracts";
+import { ChunkSchema } from "@everlast-lm/contracts";
 ```
 
 ## ESLint Feasibility & Existing Plugin Comparison

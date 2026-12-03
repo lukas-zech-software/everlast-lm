@@ -8,7 +8,7 @@ import {
   type StudioGenerationOutcome,
   type StudioProgress,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   processAllOriginalEvidenceBatches,
   verifyEvidenceCoverage,

@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/evals",
+  "name": "@everlast-lm/evals",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,13 +17,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast/api": "workspace:*",
-    "@everlast/cloud": "workspace:*",
-    "@everlast/contracts": "workspace:*",
-    "@everlast/db": "workspace:*",
-    "@everlast/notes": "workspace:*",
-    "@everlast/testkit": "workspace:*",
-    "@everlast/worker": "workspace:*",
+    "@everlast-lm/api": "workspace:*",
+    "@everlast-lm/cloud": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/db": "workspace:*",
+    "@everlast-lm/notes": "workspace:*",
+    "@everlast-lm/testkit": "workspace:*",
+    "@everlast-lm/worker": "workspace:*",
     "@google/genai": "^3.6.1",
     "pdfjs-dist": "^6.5.438",
     "zod": "^4.6.7",

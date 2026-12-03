@@ -8,8 +8,8 @@ import {
   validateCustomReportPrompt,
   type ReportSuggestionsResult,
   type StudioGeneratorPlugin,
-} from "@everlast/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
 import { handleStudioRoute, type StudioRouteDeps } from "../src/routes/studio.ts";
 import { readJson } from "./support.ts";
 

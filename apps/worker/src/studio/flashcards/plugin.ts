@@ -13,7 +13,7 @@ import {
   type StudioGeneratorPlugin,
   type StudioJobPlan,
   type StudioJobRequest,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicFlashcardsModel, type FlashcardsModelClient } from "./model.ts";
 import { generateFlashcards } from "./pipeline.ts";

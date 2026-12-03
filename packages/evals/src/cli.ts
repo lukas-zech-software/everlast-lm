@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { GoogleAuth } from "google-auth-library";
 import { GoogleGenAI } from "@google/genai";
-import { createTestDatabase } from "@everlast/db/testing";
+import { createTestDatabase } from "@everlast-lm/db/testing";
 import {
   createOcrEngine,
   createVertexClient,
@@ -11,8 +11,8 @@ import {
   resolveEnterpriseGeminiConfig,
   vertexConfigFromEnv,
   VertexEmbedder,
-} from "@everlast/cloud";
-import { AdkGroundedModel } from "@everlast/api/chat/model";
+} from "@everlast-lm/cloud";
+import { AdkGroundedModel } from "@everlast-lm/api/chat/model";
 import {
   assertDatasetMinimums,
   buildGoldenDataset,
@@ -26,7 +26,7 @@ import {
 import {
   ensureDevEnvironmentForTests,
   type DevEnvironmentLease,
-} from "@everlast/testkit/live-fixtures";
+} from "@everlast-lm/testkit/live-fixtures";
 import { AdversarialCitingModel, LexicalCitingModel } from "./deterministic-models.ts";
 import { VertexJudge } from "./judge.ts";
 import { createResponseLengthRunner, runEvaluation, type EvalRunResult } from "./runner.ts";

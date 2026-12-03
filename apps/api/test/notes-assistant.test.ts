@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createPocNotebook, createNote, resetNoteStore, resetPocBridge } from "@everlast/db";
-import type { Note, NoteSource, SavedResponseNote } from "@everlast/contracts";
+import { createPocNotebook, createNote, resetNoteStore, resetPocBridge } from "@everlast-lm/db";
+import type { Note, NoteSource, SavedResponseNote } from "@everlast-lm/contracts";
 import {
   NotesService,
   type NotesServiceError,
@@ -15,7 +15,7 @@ import {
   type NotesApi,
   type TurnMessage,
 } from "./notes-pg-support.ts";
-import { allowV2MemoryStores } from "@everlast/db";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

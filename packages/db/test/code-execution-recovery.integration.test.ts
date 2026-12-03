@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { CodeExecutionTrace } from "@everlast/contracts";
+import type { CodeExecutionTrace } from "@everlast-lm/contracts";
 import {
   createTestDatabase,
   createTestUser,

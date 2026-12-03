@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/web",
+  "name": "@everlast-lm/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,16 +8,16 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@everlast/contracts": "workspace:*"
+    "@everlast-lm/contracts": "workspace:*"
   },
   "devDependencies": {
-    "@everlast/api": "workspace:*",
-    "@everlast/cloud": "workspace:*",
-    "@everlast/db": "workspace:*",
-    "@everlast/worker": "workspace:*",
+    "@everlast-lm/api": "workspace:*",
+    "@everlast-lm/cloud": "workspace:*",
+    "@everlast-lm/db": "workspace:*",
+    "@everlast-lm/worker": "workspace:*",
     "@playwright/test": "^1.65.1",
     "pdfjs-dist": "^6.5.438",
     "typescript": "^7.0.2",
-    "@everlast/testkit": "workspace:*"
+    "@everlast-lm/testkit": "workspace:*"
   }
 }

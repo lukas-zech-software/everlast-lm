@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   getSourceGuide,
   persistChatMessage,
   resetPackageV22Store,
   runWithV2Persistence,
-} from "@everlast/db";
-import { seedReadySource } from "@everlast/db/testing";
+} from "@everlast-lm/db";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import type { StructuredGenerationClient } from "../src/source-guides/package-v2-2.ts";
 import { createV2Generation } from "../src/server.ts";
 import { createV2Runtime, type V2Runtime } from "../src/v2/runtime.ts";

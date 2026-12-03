@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { STUDIO_SLIDE_DECK_PLUGIN_TYPE, StudioSlideDeckPayloadSchema } from "@everlast/contracts";
+import {
+  STUDIO_SLIDE_DECK_PLUGIN_TYPE,
+  StudioSlideDeckPayloadSchema,
+} from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   makeStudioChunk,
   makeStudioSourceId,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import { DeterministicSlideDeckModel } from "../src/studio/slides/model.ts";
 import { generateSlideDeck } from "../src/studio/slides/pipeline.ts";
 import { SlideDeckGeneratorPlugin } from "../src/studio/slides/plugin.ts";

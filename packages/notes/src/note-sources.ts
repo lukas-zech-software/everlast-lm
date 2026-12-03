@@ -6,7 +6,7 @@ import {
   type Citation,
   type NoteSource,
   type NoteSourceOrigin,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   countOccupiedSources,
   failSource,
@@ -18,11 +18,11 @@ import {
   reserveSources,
   type Pool,
   type SourceRecord,
-} from "@everlast/db";
-import type { Embedder, ObjectStorage } from "@everlast/cloud";
+} from "@everlast-lm/db";
+import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
 import { ingestNoteSource } from "./note-source-ingest.ts";
 import type { NoteSourceStore } from "./note-source-store.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Note-sources as v1 PostgreSQL sources (FR-NM-03, FR-NM-04, FR-WM-07, FR-SI-01, C-01; owner decision 2026-10-20,

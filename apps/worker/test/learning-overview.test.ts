@@ -3,11 +3,11 @@ import {
   STUDIO_LEARNING_OVERVIEW_PLUGIN_TYPE,
   validateSafeDeterministicSvg,
   type StudioLearningOverviewPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import {
   DeterministicLearningOverviewModel,
   type LearningOverviewModelClient,

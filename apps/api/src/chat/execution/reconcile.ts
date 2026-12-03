@@ -1,4 +1,4 @@
-import type { ObjectStorage } from "@everlast/cloud";
+import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
   invalidateChartsOfUnavailableSources,
   listArtifactsToPurge,
@@ -8,7 +8,7 @@ import {
   markSandboxDestroyPending,
   reconcileExpiredExecutions,
   type Pool,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import type { SandboxRuntime } from "./runtime.ts";
 
 /**

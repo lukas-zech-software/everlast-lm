@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { uuidv7, type UnifiedDocumentChunk } from "@everlast/contracts";
+import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import {
   LATENCY_VALUES,
   MONTHS,
@@ -8,7 +8,7 @@ import {
   RND_2025_PAGE,
   DECOY_MARKER,
   UNKNOWN_CHUNK_ID,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import {
   buildInputManifest,
   evidencePlan,

@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { InvalidScopeError } from "@everlast/contracts";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { InvalidScopeError } from "@everlast-lm/contracts";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { createNotebook, retrieveScopedChunks, captureScopeSnapshot } from "@everlast/db";
+} from "@everlast-lm/db/testing";
+import { createNotebook, retrieveScopedChunks, captureScopeSnapshot } from "@everlast-lm/db";
 
 /**
  * T027/T030 — deterministic NFR-EVAL-04 isolation evals from packages/evals/fixtures/workspace-isolation.json,

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { StudioPluginRegistry } from "@everlast/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast/db";
+import { StudioPluginRegistry } from "@everlast-lm/contracts";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
 import { StudioJobRunner } from "../src/studio/runner.ts";
 import { ReportGeneratorPlugin } from "../src/studio/reports/plugin.ts";
 import { DeterministicReportModel } from "../src/studio/reports/deterministic-model.ts";

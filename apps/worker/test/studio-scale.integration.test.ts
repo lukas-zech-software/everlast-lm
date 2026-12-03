@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { createNotebook } from "@everlast/db";
-import { captureScopeSnapshot } from "@everlast/db";
+} from "@everlast-lm/db/testing";
+import { createNotebook } from "@everlast-lm/db";
+import { captureScopeSnapshot } from "@everlast-lm/db";
 import { processAllOriginalEvidenceBatches } from "../src/studio/evidence.ts";
 
 let db: TestDatabase;
@@ -31,7 +31,7 @@ describe("NFR-PERF-01 C-02/C-03 studio scale & mode integration", () => {
     });
 
     const scope = await captureScopeSnapshot(db.pool, owner, notebook.id, [s1.sourceId]);
-    const { listSnapshotChunks } = await import("@everlast/db");
+    const { listSnapshotChunks } = await import("@everlast-lm/db");
     const chunks = await listSnapshotChunks(db.pool, scope);
 
     const controller = new AbortController();

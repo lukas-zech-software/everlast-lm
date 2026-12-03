@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Gemini, InMemoryRunner, LlmAgent, isFinalResponse } from "@google/adk";
-import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "@everlast/cloud";
-import type { SourceGuide, UnifiedDocumentChunk } from "@everlast/contracts";
+import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "@everlast-lm/cloud";
+import type { SourceGuide, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { groundedDraftResponseSchema, GroundedDraftSchema, type GroundedDraft } from "./draft.ts";
 import {
   buildCorrectionPayload,

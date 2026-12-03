@@ -3,15 +3,15 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTestDatabase } from "@everlast/db/testing";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { createApp, type AppDeps } from "@everlast/api/app";
-import { LocalIdentityIssuer } from "@everlast/api/auth/identity";
-import { ChatService } from "@everlast/api/chat/service";
-import { createV2Runtime } from "@everlast/api/v2/runtime";
-import type { GroundedModel, GroundedModelInput } from "@everlast/api/chat/model";
-import type { GroundedDraft } from "@everlast/api/chat/draft";
-import { createWorkerHandler } from "@everlast/worker";
+import { createTestDatabase } from "@everlast-lm/db/testing";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { createApp, type AppDeps } from "@everlast-lm/api/app";
+import { LocalIdentityIssuer } from "@everlast-lm/api/auth/identity";
+import { ChatService } from "@everlast-lm/api/chat/service";
+import { createV2Runtime } from "@everlast-lm/api/v2/runtime";
+import type { GroundedModel, GroundedModelInput } from "@everlast-lm/api/chat/model";
+import type { GroundedDraft } from "@everlast-lm/api/chat/draft";
+import { createWorkerHandler } from "@everlast-lm/worker";
 import {
   e2eAdapters,
   e2eDelegationBroker,

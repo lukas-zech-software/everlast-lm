@@ -9,22 +9,22 @@ import {
   hasOperationalExecutionEvidence,
   verifyScopeSnapshot,
   streamSnapshotChunks,
-} from "@everlast/db";
-import type { Pool } from "@everlast/db";
+} from "@everlast-lm/db";
+import type { Pool } from "@everlast-lm/db";
 import {
   captureScopeSnapshot,
   listSnapshotChunks,
   retrieveScopedChunks,
   type ScopeSnapshot,
   type RetrievedChunk,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   InvalidScopeError,
   type ScopedContextProvider,
   type SourceGuide,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
-import type { Embedder } from "@everlast/cloud";
+} from "@everlast-lm/contracts";
+import type { Embedder } from "@everlast-lm/cloud";
 
 /**
  * Request-bound C-02 ScopedContextProvider (C-02, FR-SI-03, NFR-EVAL-04).
@@ -124,7 +124,7 @@ export class RequestScopedContextProvider implements ScopedContextProvider {
    * NFR-PERF-01, FR-SI-02: Reads all ready source guides within the captured snapshot.
    */
   async readScopedGuides(outputLanguage?: string): Promise<SourceGuide[]> {
-    const { getScopedSourceGuides } = await import("@everlast/db");
+    const { getScopedSourceGuides } = await import("@everlast-lm/db");
     return getScopedSourceGuides(
       this.pool,
       this.snapshot.notebook_id,

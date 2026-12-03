@@ -4,7 +4,7 @@ import {
   SourceNotReadyError,
   SourceSnapshotInvalidError,
   type SourceRevisionPair,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { Queryable } from "./transaction.ts";
 import { isUuid, requireOwnedNotebook } from "./notebooks.ts";
 

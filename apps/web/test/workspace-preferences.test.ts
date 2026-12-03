@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SUPPORTED_OUTPUT_LANGUAGES } from "@everlast/contracts";
+import { SUPPORTED_OUTPUT_LANGUAGES } from "@everlast-lm/contracts";
 import type { SourceDto } from "../src/lib/types.ts";
 import { renderHome, renderIconPicker } from "../src/home.ts";
 import { createWorkspaceFeatures } from "../src/v2/workspace-features.ts";

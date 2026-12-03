@@ -38,7 +38,7 @@ export interface CanonicalDocument {
   ocrPages: number[];
 }
 
-export { countWords } from "@everlast/contracts";
+export { countWords } from "@everlast-lm/contracts";
 
 /** Logical page size for text-only sources (bounded rows and inspector pagination for 500k-word files). */
 export const TEXT_PAGE_TARGET = 20_000;

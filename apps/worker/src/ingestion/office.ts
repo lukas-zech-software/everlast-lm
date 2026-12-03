@@ -1,5 +1,5 @@
-import { DOCX_MEDIA_TYPE, PPTX_MEDIA_TYPE } from "@everlast/contracts";
-import type { OcrEngine } from "@everlast/cloud";
+import { DOCX_MEDIA_TYPE, PPTX_MEDIA_TYPE } from "@everlast-lm/contracts";
+import type { OcrEngine } from "@everlast-lm/cloud";
 import {
   IngestionFailure,
   MSG_EMPTY,

@@ -11,9 +11,9 @@ import {
   createScopedContextEnvelope,
   type ScopedContextProvider,
   type ScopedContextEnvelope,
-} from "@everlast/contracts";
-import type { ReportSuggestionInput } from "@everlast/cloud";
-import { getOverview, getSourceGuide, saveOverview, saveSourceGuide } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import type { ReportSuggestionInput } from "@everlast-lm/cloud";
+import { getOverview, getSourceGuide, saveOverview, saveSourceGuide } from "@everlast-lm/db";
 
 export interface ScopedSourceMaterial {
   source_id: string;

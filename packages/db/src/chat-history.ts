@@ -5,7 +5,7 @@ import {
   type ChunkLocator,
   type CodeExecutionTrace,
   type SourceRevisionPair,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { requireOwnedNotebook } from "./notebooks.ts";
 import { verifyScopeSnapshot, type ScopeSnapshot } from "./scope-guard.ts";

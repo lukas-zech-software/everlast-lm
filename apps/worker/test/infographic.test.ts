@@ -3,13 +3,13 @@ import {
   STUDIO_INFOGRAPHIC_PLUGIN_TYPE,
   StudioInfographicPayloadSchema,
   validateSafeDeterministicSvg,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   makeStudioChunk,
   makeStudioSourceId,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import { DeterministicInfographicModel } from "../src/studio/infographics/model.ts";
 import { generateInfographic } from "../src/studio/infographics/pipeline.ts";
 import { InfographicGeneratorPlugin } from "../src/studio/infographics/plugin.ts";

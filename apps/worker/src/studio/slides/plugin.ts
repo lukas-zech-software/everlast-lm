@@ -10,7 +10,7 @@ import {
   type StudioJobPlan,
   type StudioJobRequest,
   type StudioSlideDeckParams,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { EvidenceBatchLimits } from "../evidence.ts";
 import { DeterministicSlideDeckModel, type SlideDeckModelClient } from "./model.ts";
 import { generateSlideDeck } from "./pipeline.ts";

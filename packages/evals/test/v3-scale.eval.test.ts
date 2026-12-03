@@ -67,7 +67,7 @@ describe("NFR-EVAL-01..04 sample and strict scale assertions", () => {
 // These exercise the existing publication verifier; no model outputs are synthesized as measured evidence.
 // Preserve exact D21 legacy exception fingerprint (specs/004 T035)
 // prettier-ignore
-import { verifyDraft } from '@everlast/api/chat/verifier';
+import { verifyDraft } from '@everlast-lm/api/chat/verifier';
 import { ratio, judgeMetric } from "../src/metrics.ts";
 describe("FR-GC-02 NFR-EVAL-01..04 scaled publication boundaries", () => {
   it("refuses unsupported and foreign-citation drafts without publishing stripped content", () => {

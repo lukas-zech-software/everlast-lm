@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { ReportSubtype } from "@everlast/contracts";
+import type { ReportSubtype } from "@everlast-lm/contracts";
 import { generateReport } from "../src/studio/reports/pipeline.ts";
 import { DeterministicReportModel } from "../src/studio/reports/deterministic-model.ts";
 import type { ReportModelClient } from "../src/studio/reports/model.ts";

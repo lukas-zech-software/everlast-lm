@@ -1,4 +1,4 @@
-import type { ReportSubtype, ReportSuggestion, SourceGuideState, UnifiedDocumentChunk } from "@everlast/contracts";
+import type { ReportSubtype, ReportSuggestion, SourceGuideState, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 
 export type FindingKind = "summary" | "fact" | "quote" | "term" | "event" | "person" | "qa" | "risk";
 

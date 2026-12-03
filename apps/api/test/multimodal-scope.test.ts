@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
-import { seedReadySource } from "@everlast/db/testing";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import { ChatService } from "../src/chat/service.ts";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 

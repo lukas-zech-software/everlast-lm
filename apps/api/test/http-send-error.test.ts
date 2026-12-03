@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { sendError } from "../src/http.ts";
 

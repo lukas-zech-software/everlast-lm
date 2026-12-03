@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CONTENT_QUARANTINED_MESSAGE } from "@everlast/contracts";
+import { CONTENT_QUARANTINED_MESSAGE } from "@everlast-lm/contracts";
 import {
   admitLinkedImport,
   captureScopeSnapshot,
   getSourceById,
   requestSourceSync,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import {
   PROMPT_INJECTION_TEXT,
   articleHtml,
   roadmapHtml,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import {
   ModelArmorScreener,
   modelArmorConfigFromEnv,

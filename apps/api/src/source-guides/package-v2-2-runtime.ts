@@ -5,7 +5,7 @@ import type {
   ScopedContextEnvelope,
   SourceGuide,
   SourceRevisionPair,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   createC02PackageV22SourceReader,
   generateFollowUps,

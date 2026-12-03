@@ -4,7 +4,7 @@ import { GoogleAuth } from "google-auth-library";
 import {
   ensureDevEnvironmentForTests,
   type DevEnvironmentLease,
-} from "@everlast/testkit/live-fixtures";
+} from "@everlast-lm/testkit/live-fixtures";
 import {
   AgentPlatformSandboxRuntime,
   REQUIRED_LIBRARIES,

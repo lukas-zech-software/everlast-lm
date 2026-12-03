@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GcsObjectStorage } from "@everlast/cloud";
+import { GcsObjectStorage } from "@everlast-lm/cloud";
 import { Storage } from "@google-cloud/storage";
 import {
   createNotebook,
@@ -7,13 +7,13 @@ import {
   getCleanupStatus,
   notebookObjectPrefix,
   reserveSources,
-} from "@everlast/db";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast/db/testing";
+} from "@everlast-lm/db";
+import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
 import {
   approvedLiveFixture,
   ensureDevEnvironmentForTests,
   type DevEnvironmentLease,
-} from "@everlast/testkit/live-fixtures";
+} from "@everlast-lm/testkit/live-fixtures";
 import { processNotebookCleanup } from "../src/notebook-cleanup.ts";
 
 /**

@@ -3,15 +3,15 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { seedReadySource } from "@everlast/db/testing";
-import { insertChartCandidate } from "@everlast/db";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { insertChartCandidate } from "@everlast-lm/db";
 import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
   SAFE_SVG,
   TINY_PNG_BASE64,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import { ChatService } from "../src/chat/service.ts";
 import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";

@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/db",
+  "name": "@everlast-lm/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -22,12 +22,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast/contracts": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
     "pg": "^8.13.3",
     "google-auth-library": "^11.3.4"
   },
   "devDependencies": {
-    "@everlast/cloud": "workspace:*",
+    "@everlast-lm/cloud": "workspace:*",
     "@types/pg": "^8.11.11",
     "typescript": "^7.0.2"
   }

@@ -26,7 +26,7 @@ import {
   type PatchNoteInput,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   convertToEditable,
   createNote,
@@ -38,8 +38,8 @@ import {
   updateNote,
   type StoredCitation,
   type VisibleMessage,
-} from "@everlast/db";
-import type { NoteSourceStore } from "@everlast/notes/note-source-store";
+} from "@everlast-lm/db";
+import type { NoteSourceStore } from "@everlast-lm/notes/note-source-store";
 import { ModelUnavailableError } from "../chat/model.ts";
 import type { NoteAssistantModel } from "./assistant-model.ts";
 
@@ -64,7 +64,7 @@ const err = (code: string, status: number, message = code) =>
   new NotesServiceError(code, status, message);
 const INGESTION_FAILED = "The notes could not be converted to a source. Please try again.";
 
-export type { NoteSourceStore } from "@everlast/notes/note-source-store";
+export type { NoteSourceStore } from "@everlast-lm/notes/note-source-store";
 
 /** FR-NM-04 / C-02 / FR-GC-06: scoped reads and publication for the Note Assistant. */
 export interface NoteAssistantContext {

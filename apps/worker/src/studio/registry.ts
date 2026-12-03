@@ -1,5 +1,5 @@
-import { StudioPluginRegistry } from "@everlast/contracts";
-import type { StructuredGenerator } from "@everlast/cloud";
+import { StudioPluginRegistry } from "@everlast-lm/contracts";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import type { EvidenceBatchLimits } from "./evidence.ts";
 import {
   DeterministicMindmapModel,

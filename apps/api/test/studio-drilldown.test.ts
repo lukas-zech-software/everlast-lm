@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast/db/testing";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 /**

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import { requireOwnedNotebook } from "./notebooks.ts";
 import { withTransaction } from "./transaction.ts";
 /** [008-studio-text-reports] T073 — FR-SI-02, FR-ST-11, NFR-SEC-02. */

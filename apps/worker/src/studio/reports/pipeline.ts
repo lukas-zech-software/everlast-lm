@@ -6,7 +6,7 @@ import type {
   StudioProgress,
   StudioReportPayload,
   UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import type { BatchLimits } from "./batching.ts";
 import { processAllOriginalEvidenceBatches } from "../evidence.ts";
 import type { ComposeRequest, Finding, ReportBlock, ReportModelClient } from "./model.ts";

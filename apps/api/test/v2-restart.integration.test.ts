@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDatabase, seedReadySource, type TestDatabase } from "@everlast/db/testing";
+import { createTestDatabase, seedReadySource, type TestDatabase } from "@everlast-lm/db/testing";
 import {
   resetNoteStore,
   resetPackageV22Store,
   resetPocBridge,
   resetWorkspacePreferenceStore,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import type { StructuredGenerationClient } from "../src/source-guides/package-v2-2.ts";
 import { citeAll, startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 

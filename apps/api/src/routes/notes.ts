@@ -6,7 +6,7 @@ import {
   NOTE_ERROR_MESSAGES,
   NoteAssistantInputSchema,
   PatchNoteInputSchema,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   getNote,
   listNotes,
@@ -14,7 +14,7 @@ import {
   NoteReadOnlyError,
   NotSavedResponseError,
   RevisionConflictError,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { parseJsonBody, parseRequestUrl, sendJson } from "../http.ts";
 import { type NotesService, NotesServiceError } from "../notes/service.ts";
 

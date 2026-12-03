@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GoogleAuth } from "google-auth-library";
-import type { ObjectStorage } from "@everlast/cloud";
+import type { ObjectStorage } from "@everlast-lm/cloud";
 import type { OfficeRenderer, OfficeRenderInput } from "./office.ts";
 
 /**

@@ -5,7 +5,7 @@ import {
   ensureDevEnvironmentForTests,
   requiredFixtureValue,
   type DevEnvironmentLease,
-} from "@everlast/testkit/live-fixtures";
+} from "@everlast-lm/testkit/live-fixtures";
 import {
   GoogleSecureTokenKeys,
   IdentityToolkitRevocationChecker,

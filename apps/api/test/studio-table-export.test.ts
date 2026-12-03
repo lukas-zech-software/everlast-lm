@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { seedReadySource } from "@everlast/db/testing";
-import { FORMULA_PREFIX_ADVERSARIES } from "@everlast/testkit/studio-structure-fixtures";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { FORMULA_PREFIX_ADVERSARIES } from "@everlast-lm/testkit/studio-structure-fixtures";
 import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 /**

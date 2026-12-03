@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { UnifiedDocumentChunkSchema } from "@everlast/contracts";
-import { buildPdf, wrapLines } from "@everlast/testkit/pdf-builder";
+import { UnifiedDocumentChunkSchema } from "@everlast-lm/contracts";
+import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { processIngestJob } from "../src/ingestion/pipeline.ts";
 import { createWorkerHarness, FixtureOcr, prose, type WorkerHarness } from "./support.ts";
 

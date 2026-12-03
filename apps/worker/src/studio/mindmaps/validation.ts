@@ -12,7 +12,7 @@ import {
   type StudioEvidenceRef,
   type StudioMindmapPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 type CitationVerifier = (cite: StudioEvidenceRef, context: string) => string | null;
 

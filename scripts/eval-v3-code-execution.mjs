@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { OwnerPrivateDirectory } from "@everlast/cloud/private-benchmark";
+import { OwnerPrivateDirectory } from "@everlast-lm/cloud/private-benchmark";
 import {
   assertDevOnlyEnvironment,
   withDevTestEnvironment,

@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript-compiler";
-import { exportMap, leaves, sourceFile } from "./utils.mjs";
+import { exportMap, leaves, sourceFile, WORKSPACE_SCOPE } from "./utils.mjs";
 
 export function createOptionsResolver(root) {
   const optionCache = new Map();
@@ -146,7 +146,7 @@ export function isInternalUnresolved(specifier, options) {
   return (
     specifier.startsWith(".") ||
     specifier.startsWith("/") ||
-    specifier.startsWith("@everlast/") ||
+    specifier.startsWith(WORKSPACE_SCOPE) ||
     specifier.startsWith("#") ||
     Object.keys(options.paths || {}).some((pattern) => specifier.startsWith(pattern.split("*")[0]))
   );

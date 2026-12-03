@@ -11,11 +11,11 @@ import {
   validateSlideDeckPayload,
   type SlideItem,
   type StudioEvidenceRef,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 
 /**
  * [015-studio-visuals-presentations] T021 — Deterministic Gate v4.0 #3 quality, citation-grounding,

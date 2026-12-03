@@ -38,7 +38,7 @@ import {
   type PrivateBridgeObjectRef,
   type PrivateBridgeChallenge,
   type PrivateBridgeExportKind,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { PrivateObjectConflict, type PrivateBridgeObjects } from "./private-benchmark-store.ts";
 export {
   GcsPrivateBridgeObjects,

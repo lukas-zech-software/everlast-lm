@@ -1,4 +1,4 @@
-import type { ReportSuggestion } from "@everlast/contracts";
+import type { ReportSuggestion } from "@everlast-lm/contracts";
 import type {
   ComposeRequest,
   ExtractRequest,

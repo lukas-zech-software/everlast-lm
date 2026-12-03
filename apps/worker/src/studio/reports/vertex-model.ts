@@ -5,7 +5,7 @@ import {
   ReportExtractOutputSchema,
   requiredReportSections,
   type ReportSubtype,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   createEnterpriseStructuredGenerator,
   resolveEnterpriseGeminiConfig,
@@ -14,7 +14,7 @@ import {
   type GenAiFactory,
   type StructuredGenerator,
   type StructuredOutputConfig,
-} from "@everlast/cloud";
+} from "@everlast-lm/cloud";
 import type { StudioContextRuntime } from "../context-cache.ts";
 import {
   ReportGenerationError,

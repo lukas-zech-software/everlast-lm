@@ -4,7 +4,7 @@ import type {
   QuizQuestion,
   StudioEvidenceRef,
   StudioQuizPayload,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 import { codePointLength } from "../lib/text.ts";
 

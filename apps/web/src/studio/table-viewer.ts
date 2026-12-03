@@ -3,11 +3,11 @@ import type {
   DataTableRow,
   StudioDataTablePayload,
   StudioEvidenceRef,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 
 /**
- * Literal missing-cell marker (FR-008). Mirrors `DATA_TABLE_MISSING_MARKER` in @everlast/contracts; the browser
+ * Literal missing-cell marker (FR-008). Mirrors `DATA_TABLE_MISSING_MARKER` in @everlast-lm/contracts; the browser
  * build has no bundler and cannot resolve runtime imports from workspace packages (type-only imports only).
  */
 export const DATA_TABLE_MISSING_MARKER = "N/A (Not in sources)";

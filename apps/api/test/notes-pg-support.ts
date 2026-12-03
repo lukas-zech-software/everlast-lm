@@ -7,10 +7,10 @@ import {
   LocalObjectStorage,
   type Embedder,
   type EmbeddingTask,
-} from "@everlast/cloud";
-import { seedReadySource } from "@everlast/db/testing";
-import { createWorkerHandler } from "@everlast/worker";
-import type { SavedResponseNote } from "@everlast/contracts";
+} from "@everlast-lm/cloud";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { createWorkerHandler } from "@everlast-lm/worker";
+import type { SavedResponseNote } from "@everlast-lm/contracts";
 import { ChatService } from "../src/chat/service.ts";
 import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";

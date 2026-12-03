@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { BenchmarkPrivateEvidenceSchema } from "../packages/contracts/src/index.ts";
-import { OwnerPrivateDirectory } from "@everlast/cloud/private-benchmark";
+import { OwnerPrivateDirectory } from "@everlast-lm/cloud/private-benchmark";
 import {
   assertDevOnlyEnvironment,
   withDevTestEnvironment,

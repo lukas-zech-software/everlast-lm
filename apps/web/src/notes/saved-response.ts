@@ -1,4 +1,4 @@
-import type { Citation } from "@everlast/contracts";
+import type { Citation } from "@everlast-lm/contracts";
 
 export interface SavedResponseNote {
   origin_type: "manual" | "saved_response";

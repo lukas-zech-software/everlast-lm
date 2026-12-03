@@ -2,7 +2,7 @@ import { codePointLength } from "./text.ts";
 
 /**
  * Browser copies of the release v2 contract values the SPA needs at runtime (FR-UI-02, FR-GC-07, FR-NM-01..04).
- * The SPA is plain tsc output without a bundler, so it may import `@everlast/contracts` for types only.
+ * The SPA is plain tsc output without a bundler, so it may import `@everlast-lm/contracts` for types only.
  * `apps/web/test/v2-contracts.test.ts` keeps every value here equal to packages/contracts.
  */
 

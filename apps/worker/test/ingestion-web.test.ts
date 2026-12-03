@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DomPathLocatorSchema, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast/contracts";
-import { admitLinkedImport, getSourceById } from "@everlast/db";
+import { DomPathLocatorSchema, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast-lm/contracts";
+import { admitLinkedImport, getSourceById } from "@everlast-lm/db";
 import {
   EMPTY_ARTICLE_HTML,
   JS_SHELL_HTML,
   WEB_GOLDEN,
   articleHtml,
   webPdfFixture,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import {
   createWebAdapter,
   extractArticle,

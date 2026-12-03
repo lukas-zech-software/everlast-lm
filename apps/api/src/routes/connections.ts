@@ -1,14 +1,14 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { GoogleAuth } from "google-auth-library";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import {
   consumeOAuthState,
   createDelegatedConnection,
   createOAuthState,
   listDelegatedConnections,
   revokeDelegatedConnection,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { readJson, requireParam, sendJson, sendNoContent } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

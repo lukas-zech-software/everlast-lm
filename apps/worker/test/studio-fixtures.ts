@@ -4,7 +4,7 @@ import {
   type SourceGuideState,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 
 export const NB = "11111111-1111-4111-8111-111111111111";
 export const OWNER = "owner-subject-1";

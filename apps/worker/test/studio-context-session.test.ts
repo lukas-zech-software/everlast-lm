@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import type { ScopedCorpusManifest } from "@everlast/contracts";
+import type { ScopedCorpusManifest } from "@everlast-lm/contracts";
 import { StudioContextSessions } from "../src/studio/context-cache.ts";
 /** NFR-PERF-01 C-02/C-03 provider expiry, reauthorization, cleanup and complete envelope. */
 describe("NFR-PERF-01 private Studio context sessions", () => {

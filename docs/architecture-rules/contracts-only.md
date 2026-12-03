@@ -5,18 +5,18 @@
 | **Rule ID** | `contracts-only` |
 | **Category** | Package role |
 | **Authority** | Constitution IV (`C-01..C-03`, `CC-05`, `CC-09`), `D2`, `D21` |
-| **Inspected Surfaces** | `packages/contracts/package.json` and non-test TS/JS files in `@everlast/contracts` |
+| **Inspected Surfaces** | `packages/contracts/package.json` and non-test TS/JS files in `@everlast-lm/contracts` |
 | **Implementation** | [`contracts-only.mjs`](../../scripts/architecture/rules/contracts-only.mjs) |
 | **Index** | [Architecture Rules Index](README.md) |
 
 ## Purpose & Rationale
 
-Restricts `@everlast/contracts` production code and manifest dependencies strictly to `zod` (its schema library) and contract-local relative modules. Prevents runtime adapters, database clients, SDKs, or other workspace packages from leaking into canonical `C-01..C-03` schema definitions.
+Restricts `@everlast-lm/contracts` production code and manifest dependencies strictly to `zod` (its schema library) and contract-local relative modules. Prevents runtime adapters, database clients, SDKs, or other workspace packages from leaking into canonical `C-01..C-03` schema definitions.
 
 ## Detection Logic
 
-1. **Manifest & cross-package edges (`checkDependencyEdge`)**: Any dependency or import from `@everlast/contracts` to *any* other workspace package (including `devDependencies` in `package.json`) triggers `contracts-only`.
-2. **External source imports (`checkModuleReference`)**: In non-test files inside `@everlast/contracts`, any non-relative import (`!specifier.startsWith(".")`) that has no workspace `targetOwner` and is neither `"zod"` nor `"zod/*"` triggers `contracts-only`.
+1. **Manifest & cross-package edges (`checkDependencyEdge`)**: Any dependency or import from `@everlast-lm/contracts` to *any* other workspace package (including `devDependencies` in `package.json`) triggers `contracts-only`.
+2. **External source imports (`checkModuleReference`)**: In non-test files inside `@everlast-lm/contracts`, any non-relative import (`!specifier.startsWith(".")`) that has no workspace `targetOwner` and is neither `"zod"` nor `"zod/*"` triggers `contracts-only`.
 3. Test files (`isTest(from)`) in `packages/contracts` are permitted to import external test runners such as `vitest`.
 
 ## Fingerprinting & Exception Semantics
@@ -29,7 +29,7 @@ Restricts `@everlast/contracts` production code and manifest dependencies strict
 **Invalid (`packages/contracts/src/chunk.ts`):**
 
 ```ts
-import "@everlast/db";
+import "@everlast-lm/db";
 import { Pool } from "pg";
 ```
 

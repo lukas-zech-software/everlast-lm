@@ -1,4 +1,4 @@
-import type { ReportCitation, ReportSection, ReportSubtype, StudioReportPayload, UnifiedDocumentChunk } from "@everlast/contracts";
+import type { ReportCitation, ReportSection, ReportSubtype, StudioReportPayload, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import type { ReportBlock, ReportItem } from "./model.ts";
 import { noDatedEventsNotice, reportTitle, sectionHeading, TEMPLATES } from "./templates.ts";
 import { splitSentences } from "./sentences.ts";

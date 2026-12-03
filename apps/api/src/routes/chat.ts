@@ -1,8 +1,8 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
-import { AppError, OutputLanguageSchema, isAppError } from "@everlast/contracts";
-import { clearThread, getOrCreateThread, loadVisibleThread, searchThread } from "@everlast/db";
-import { logFailure } from "@everlast/cloud/log";
+import { AppError, OutputLanguageSchema, isAppError } from "@everlast-lm/contracts";
+import { clearThread, getOrCreateThread, loadVisibleThread, searchThread } from "@everlast-lm/db";
+import { logFailure } from "@everlast-lm/cloud/log";
 import { readJson, requireParam, sendJson, validationError } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

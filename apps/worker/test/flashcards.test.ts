@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { STUDIO_FLASHCARDS_PLUGIN_TYPE, StudioFlashcardsPayloadSchema } from "@everlast/contracts";
+import {
+  STUDIO_FLASHCARDS_PLUGIN_TYPE,
+  StudioFlashcardsPayloadSchema,
+} from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   makeStudioChunk,
   makeStudioSourceId,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import { DeterministicFlashcardsModel } from "../src/studio/flashcards/model.ts";
 import { generateFlashcards } from "../src/studio/flashcards/pipeline.ts";
 import { FlashcardsGeneratorPlugin } from "../src/studio/flashcards/plugin.ts";

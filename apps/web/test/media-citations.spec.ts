@@ -5,7 +5,7 @@ import {
   interviewMp3,
   shortWav,
   videoPageHtml,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import { createNotebook, signIn, uniqueEmail } from "./helpers.ts";
 
 /**

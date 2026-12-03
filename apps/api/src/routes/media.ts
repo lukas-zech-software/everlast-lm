@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { AppError } from "@everlast/contracts";
-import { getSource, requireOwnedNotebook, type Pool } from "@everlast/db";
+import { AppError } from "@everlast-lm/contracts";
+import { getSource, requireOwnedNotebook, type Pool } from "@everlast-lm/db";
 import { requireParam, sendJson } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

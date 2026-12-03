@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { UnifiedDocumentChunk } from "@everlast/contracts";
+import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { planStudioContext } from "../src/studio/context-plan.ts";
 
 describe("NFR-PERF-01 C-02/C-03 studio context planning and token boundaries", () => {

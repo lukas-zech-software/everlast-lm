@@ -5,7 +5,7 @@ import {
   TINY_PNG_BASE64,
   UNSAFE_SVGS,
   UNKNOWN_CHUNK_ID,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import {
   MAX_CHART_BYTES,
   sanitizeSvg,

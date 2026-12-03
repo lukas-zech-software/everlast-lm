@@ -1,4 +1,4 @@
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 import {
   claimSourceOperation,
   commitSyncReplacement,
@@ -9,7 +9,7 @@ import {
   renewOperationLease,
   setOperationProgress,
   MAX_JOB_ATTEMPTS,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { IngestionFailure } from "./extract.ts";
 import {
   normalizeSource,
@@ -17,7 +17,7 @@ import {
   toPublishPages,
   type IngestionDeps,
 } from "./pipeline.ts";
-import { logFailure } from "@everlast/cloud/log";
+import { logFailure } from "@everlast-lm/cloud/log";
 
 /**
  * Re-sync executor (FR-SI-05, FR-SI-02, C-01/C-02, D15; specs/009 T041/T042).

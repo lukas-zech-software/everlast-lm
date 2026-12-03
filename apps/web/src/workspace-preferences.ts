@@ -1,4 +1,4 @@
-import type { NotebookSortOrder, NotebookTheme, NotebookViewMode } from "@everlast/contracts";
+import type { NotebookSortOrder, NotebookTheme, NotebookViewMode } from "@everlast-lm/contracts";
 import {
   InputLanguageSchema,
   NotebookSortOrderSchema,

@@ -304,6 +304,8 @@ Progress is tracked in the **[Everlast LM – Produkt-Roadmap](https://github.co
 
 ### Install & verify all static, unit, and architectural gates
 
+Workspace packages use the `@everlast-lm/*` scope for imports and pnpm filters.
+
 ```bash
 pnpm install --frozen-lockfile
 

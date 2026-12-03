@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { uuidv7, type UnifiedDocumentChunk } from "@everlast/contracts";
+import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import {
   createTestDatabase,
   createTestUser,

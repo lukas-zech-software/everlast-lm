@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { STUDIO_QUIZ_PLUGIN_TYPE, StudioQuizPayloadSchema } from "@everlast/contracts";
+import { STUDIO_QUIZ_PLUGIN_TYPE, StudioQuizPayloadSchema } from "@everlast-lm/contracts";
 import {
   buildThreeSourceStudioFixture,
   makeStudioChunk,
   makeStudioSourceId,
   STUDIO_LEAK_PROBE,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import { DeterministicQuizModel } from "../src/studio/quizzes/model.ts";
 import { generateQuiz } from "../src/studio/quizzes/pipeline.ts";
 import { QuizGeneratorPlugin } from "../src/studio/quizzes/plugin.ts";

@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
-import { seedReadySource } from "@everlast/db/testing";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import {
   buildScopedCorpusLedger,
   captureScopeSnapshot,
   runWithV2Persistence,
   saveSourceGuide,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import type { V2RuntimeOptions } from "../src/v2/runtime.ts";
 type StudioContextRuntime = NonNullable<V2RuntimeOptions["studioContext"]>;
 type ReportModelClient = NonNullable<V2RuntimeOptions["reportModel"]>;

@@ -8,14 +8,14 @@ import {
   UnifiedDocumentChunkSchema,
   uuidv7,
   type TranscriptSegmentView,
-} from "@everlast/contracts";
-import { HashingTestEmbedder, LocalObjectStorage } from "@everlast/cloud";
-import { getSourceById, publishReadySource } from "@everlast/db";
+} from "@everlast-lm/contracts";
+import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
+import { getSourceById, publishReadySource } from "@everlast-lm/db";
 import {
   INTERVIEW_CITED_MS,
   INTERVIEW_CITED_STATEMENT,
   shortWav,
-} from "@everlast/testkit/multimodal-fixtures";
+} from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**

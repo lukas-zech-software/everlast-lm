@@ -3,13 +3,13 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder, LocalObjectStorage, type ObjectStorage } from "@everlast/cloud";
-import { admitCodeExecution, finishCodeExecution, type ChatThreadRecord } from "@everlast/db";
-import { seedReadySource } from "@everlast/db/testing";
+import { HashingTestEmbedder, LocalObjectStorage, type ObjectStorage } from "@everlast-lm/cloud";
+import { admitCodeExecution, finishCodeExecution, type ChatThreadRecord } from "@everlast-lm/db";
+import { seedReadySource } from "@everlast-lm/db/testing";
 import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
-} from "@everlast/testkit/code-execution-fixtures";
+} from "@everlast-lm/testkit/code-execution-fixtures";
 import { ChatService } from "../src/chat/service.ts";
 import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { docxFixture, OFFICE_GOLDEN, pptxFixture } from "@everlast/testkit/multimodal-fixtures";
+import { docxFixture, OFFICE_GOLDEN, pptxFixture } from "@everlast-lm/testkit/multimodal-fixtures";
 import { createNotebook, signIn, uniqueEmail } from "./helpers.ts";
 
 /**

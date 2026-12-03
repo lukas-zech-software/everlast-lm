@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HashingTestEmbedder } from "@everlast/cloud";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
-} from "@everlast/db/testing";
-import { createNotebook } from "@everlast/db";
-import { captureScopeSnapshot } from "@everlast/db";
-import { streamSnapshotChunks } from "@everlast/db";
+} from "@everlast-lm/db/testing";
+import { createNotebook } from "@everlast-lm/db";
+import { captureScopeSnapshot } from "@everlast-lm/db";
+import { streamSnapshotChunks } from "@everlast-lm/db";
 
 let db: TestDatabase;
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });

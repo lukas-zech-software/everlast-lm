@@ -9,7 +9,7 @@ import {
   type CodeExecutionState,
   type CodeExecutionTrace,
   type SourceRevisionPair,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import type { ChatThreadRecord } from "./chat-history.ts";
 

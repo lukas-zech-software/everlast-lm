@@ -1,5 +1,5 @@
 {
-  "name": "@everlast/worker",
+  "name": "@everlast-lm/worker",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,10 +8,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast/cloud": "workspace:*",
-    "@everlast/contracts": "workspace:*",
-    "@everlast/db": "workspace:*",
-    "@everlast/notes": "workspace:*",
+    "@everlast-lm/cloud": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/db": "workspace:*",
+    "@everlast-lm/notes": "workspace:*",
     "@google/genai": "^3.6.1",
     "@mozilla/readability": "^0.6.0",
     "google-auth-library": "^11.3.4",
@@ -20,7 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@everlast/testkit": "workspace:*",
+    "@everlast-lm/testkit": "workspace:*",
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2",
     "@google-cloud/storage": "^9.0.0"

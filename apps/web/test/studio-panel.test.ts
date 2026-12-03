@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReportSuggestionsResult } from "@everlast/contracts";
+import type { ReportSuggestionsResult } from "@everlast-lm/contracts";
 import { createStudioPanel, type StudioPanel } from "../src/studio/panel.ts";
 import { requestUrl, setupMockDOM, type MockElement } from "./mock-dom.ts";
 

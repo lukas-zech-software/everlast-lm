@@ -7,7 +7,7 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { GoogleAuth } from "google-auth-library";
-import { AppError } from "@everlast/contracts";
+import { AppError } from "@everlast-lm/contracts";
 
 /**
  * Identity Platform ID-token verification (FR-WM-04, NFR-SEC-01, D6).

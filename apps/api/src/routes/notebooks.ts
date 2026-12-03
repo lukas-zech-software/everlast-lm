@@ -4,7 +4,7 @@ import {
   NotebookIconSchema,
   NotebookSortOrderSchema,
   type NotebookDto,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   countReadySources,
   createNotebook,
@@ -16,7 +16,7 @@ import {
   listNotebooks,
   renameNotebook,
   setReadySourceCount,
-} from "@everlast/db";
+} from "@everlast-lm/db";
 import { readJson, requireParam, sendJson, sendNoContent, validationError } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { AppDeps } from "../app.ts";

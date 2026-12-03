@@ -5,13 +5,13 @@ import {
   DATA_TABLE_MISSING_MARKER,
   StudioDataTablePayloadSchema,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import {
   buildFiftySourceFixture,
   buildThreeVendorTableFixture,
   makeStudioChunk,
   makeStudioSourceId,
-} from "@everlast/testkit/studio-structure-fixtures";
+} from "@everlast-lm/testkit/studio-structure-fixtures";
 import {
   DeterministicDataTableModel,
   type DataTableModelClient,

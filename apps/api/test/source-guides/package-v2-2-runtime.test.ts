@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getSourceGuide, resetPackageV22Store } from "@everlast/db";
+import { getSourceGuide, resetPackageV22Store } from "@everlast-lm/db";
 import { createPackageV22Runtime } from "../../src/source-guides/package-v2-2-runtime.ts";
 import type { StructuredGenerationClient } from "../../src/source-guides/package-v2-2.ts";
 import { createReadySourceDispatcher } from "../../src/source-guides/ready-hooks.ts";
-import type { ScopedContextEnvelope, ScopedContextProvider } from "@everlast/contracts";
-import { allowV2MemoryStores } from "@everlast/db";
+import type { ScopedContextEnvelope, ScopedContextProvider } from "@everlast-lm/contracts";
+import { allowV2MemoryStores } from "@everlast-lm/db";
 
 // TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
 allowV2MemoryStores();

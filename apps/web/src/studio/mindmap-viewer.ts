@@ -1,4 +1,4 @@
-import type { MindmapNode, StudioMindmapPayload } from "@everlast/contracts";
+import type { MindmapNode, StudioMindmapPayload } from "@everlast-lm/contracts";
 import { clear, h } from "../lib/dom.ts";
 import { computeMindmapLayout, defaultExpandedNodeIds } from "./mindmap-layout.ts";
 

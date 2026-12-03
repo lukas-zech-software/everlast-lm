@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   SLIDE_COUNT_DEFAULT,
   SLIDE_COUNT_MAX,
@@ -11,7 +11,7 @@ import {
   type StudioEvidenceRef,
   type StudioSlideDeckPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

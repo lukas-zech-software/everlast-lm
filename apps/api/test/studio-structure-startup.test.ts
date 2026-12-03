@@ -2,14 +2,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type * as GenAiSdk from "@google/genai";
-import type * as cloudPkg from "@everlast/cloud";
+import type * as cloudPkg from "@everlast-lm/cloud";
 import {
   HashingTestEmbedder,
   LocalObjectStorage,
   type GenAiFactoryOptions,
   type GenerateContentRequest,
-} from "@everlast/cloud";
-import { createTestDatabase, seedReadySource } from "@everlast/db/testing";
+} from "@everlast-lm/cloud";
+import { createTestDatabase, seedReadySource } from "@everlast-lm/db/testing";
 import { expect, it, vi } from "vitest";
 import { startApiServer } from "../src/server.ts";
 import { readJson } from "./support.ts";
@@ -36,7 +36,7 @@ vi.mock("@google/genai", async (importOriginal) => {
   };
 });
 
-vi.mock("@everlast/cloud", async (importOriginal) => {
+vi.mock("@everlast-lm/cloud", async (importOriginal) => {
   const cloud = await importOriginal<typeof cloudPkg>();
   return {
     ...cloud,

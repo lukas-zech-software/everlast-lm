@@ -1,4 +1,4 @@
-import type { StructuredGenerator } from "@everlast/cloud";
+import type { StructuredGenerator } from "@everlast-lm/cloud";
 import {
   MINDMAP_LABEL_MAX_CODE_POINTS,
   MINDMAP_MAX_DEPTH,
@@ -10,7 +10,7 @@ import {
   type StudioEvidenceRef,
   type StudioMindmapPayload,
   type UnifiedDocumentChunk,
-} from "@everlast/contracts";
+} from "@everlast-lm/contracts";
 import { z } from "zod";
 import { splitSentences } from "../reports/sentences.ts";
 

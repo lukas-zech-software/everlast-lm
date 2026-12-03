@@ -1,1 +1,1 @@
-export * from "@everlast/notes/chunker";
+export * from "@everlast-lm/notes/chunker";

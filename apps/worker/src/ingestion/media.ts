@@ -1,7 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import { parseHtml } from "./dom.ts";
-import { NO_TRANSCRIPT_MESSAGE } from "@everlast/contracts";
-import type { ObjectStorage } from "@everlast/cloud";
+import { NO_TRANSCRIPT_MESSAGE } from "@everlast-lm/contracts";
+import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
   IngestionFailure,
   MSG_NO_TEXT,
