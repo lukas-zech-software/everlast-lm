@@ -281,8 +281,32 @@ export interface StructuredGenerator {
   generateStructured: <T>(input: StructuredGenerationInput<T>) => Promise<T>;
 }
 
+const JSON_SCHEMA_TYPES = new Map<string, string>([
+  ["OBJECT", "object"],
+  ["ARRAY", "array"],
+  ["STRING", "string"],
+  ["INTEGER", "integer"],
+  ["NUMBER", "number"],
+  ["BOOLEAN", "boolean"],
+]);
+
+function toStandardJsonSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(toStandardJsonSchema);
+  if (!schema || typeof schema !== "object") return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === "type" && typeof v === "string") {
+      out[k] = JSON_SCHEMA_TYPES.get(v) ?? v;
+    } else {
+      out[k] = toStandardJsonSchema(v);
+    }
+  }
+  return out;
+}
+
 export interface StructuredTransportOptions {
   timeoutMs?: number | undefined;
+  useJsonSchema?: boolean | undefined;
   createClient?: GenAiFactory | undefined;
 }
 
@@ -310,11 +334,13 @@ export class VertexStructuredGenerationClient<
   readonly model: string;
   private readonly clientOptions: GenAiFactoryOptions;
   private readonly thinkingConfig?: EnterpriseGeminiConfig["thinkingConfig"];
+  private readonly useJsonSchema: boolean;
   private readonly createClient: GenAiFactory;
   private client?: GenAiClientLike;
 
   constructor(options: Options) {
     const timeout = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.useJsonSchema = options.useJsonSchema ?? false;
     if ("role" in options) {
       const route = resolveEnterpriseGeminiConfig(options.role, options.env);
       this.model = route.model;
@@ -429,7 +455,9 @@ export class VertexStructuredGenerationClient<
           temperature: 0,
           candidateCount: 1,
           responseMimeType: "application/json",
-          responseSchema: input.responseSchema,
+          ...(this.useJsonSchema
+            ? { responseJsonSchema: toStandardJsonSchema(input.responseSchema) }
+            : { responseSchema: input.responseSchema }),
         },
       });
       text = response.text ?? "";

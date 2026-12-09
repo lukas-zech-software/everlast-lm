@@ -196,6 +196,7 @@ export async function startWorker(
       ? createDurableStudioRunner(pool, {
           structureGenerator: createEnterpriseStructuredGenerator("flash", env, {
             timeoutMs: 120_000,
+            useJsonSchema: true,
           }),
         })
       : undefined;
