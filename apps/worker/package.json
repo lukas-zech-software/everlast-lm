@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@everlast-lm/testkit": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "@google-cloud/storage": "^9.0.0"
   },
