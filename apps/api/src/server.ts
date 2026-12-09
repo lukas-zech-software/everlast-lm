@@ -372,7 +372,7 @@ function createV2RuntimeForServer(params: {
     generation: createV2Generation(params.env, params.modelConfigured),
     reportModel: params.reportModel,
     structureGenerator: params.modelConfigured
-      ? createEnterpriseStructuredGenerator("flash", params.env, { timeoutMs: 60_000 })
+      ? createEnterpriseStructuredGenerator("flash", params.env, { timeoutMs: 120_000 })
       : undefined,
     studioContext: params.reportModel?.contextRuntime,
     // FR-SI-02 / Gate v2.0 #1: Source Guides start from the Ready transition, not from a source listing.

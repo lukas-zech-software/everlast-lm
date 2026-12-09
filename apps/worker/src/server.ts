@@ -195,7 +195,7 @@ export async function startWorker(
     !extra.studioRunner && !extra.handlers?.studio && useEnterpriseStudio
       ? createDurableStudioRunner(pool, {
           structureGenerator: createEnterpriseStructuredGenerator("flash", env, {
-            timeoutMs: 60_000,
+            timeoutMs: 120_000,
           }),
         })
       : undefined;
