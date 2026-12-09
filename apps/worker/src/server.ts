@@ -194,7 +194,10 @@ export async function startWorker(
   const studioRunner =
     !extra.studioRunner && !extra.handlers?.studio && useEnterpriseStudio
       ? createDurableStudioRunner(pool, {
-          structureGenerator: createEnterpriseStructuredGenerator("flash", env),
+          structureGenerator: createEnterpriseStructuredGenerator("flash", env, {
+            timeoutMs: 120_000,
+            useJsonSchema: true,
+          }),
         })
       : undefined;
   // Package 3.1 (specs/009): format adapters and Model Armor screening from configuration (absent → fail clearly).

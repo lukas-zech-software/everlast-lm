@@ -148,6 +148,7 @@ export const PACKAGES = {
     slug: "014-studio-active-learning-suite",
     initialPr: 207,
     convergePr: null,
+    acceptancePr: 228,
   },
   4.2: {
     release: "v4.0",
@@ -156,6 +157,7 @@ export const PACKAGES = {
     slug: "015-studio-visuals-presentations",
     initialPr: 208,
     convergePr: null,
+    acceptancePr: 228,
   },
   5.1: {
     release: "v5.0",
@@ -305,7 +307,7 @@ export function resolveIssueState(_issueNumber, packageState) {
 }
 
 export function resolveGateState(release) {
-  if (["v1.0", "v2.0", "v3.0"].includes(release)) {
+  if (["v1.0", "v2.0", "v3.0", "v4.0"].includes(release)) {
     return "Done";
   }
   return "Backlog";
@@ -368,7 +370,13 @@ function buildDesiredIssueStates(mergedPrNumbers, openPrs) {
     comment:
       "Gate v3.0 cleared under D24/DEV-07 (Constitution v2.3.0). See docs/gate-v3-live-evaluation.md and PR #192.",
   });
-  for (const rel of ["v4.0", "v5.0", "v6.0"]) {
+  desiredIssueState.set(RELEASE_GATES["v4.0"], {
+    status: resolveGateState("v4.0"),
+    release: "v4.0",
+    comment:
+      "Gate v4.0 cleared against live Google Cloud dev environment. See docs/gate-v4-live-evaluation.md and PR #228.",
+  });
+  for (const rel of ["v5.0", "v6.0"]) {
     desiredIssueState.set(RELEASE_GATES[rel], {
       status: resolveGateState(rel),
       release: rel,
