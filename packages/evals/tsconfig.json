@@ -5,5 +5,10 @@
     "outDir": "./dist",
     "resolveJsonModule": true
   },
-  "include": ["src/**/*", "test/**/*", "fixtures/**/*"]
+  "include": ["src/**/*", "test/**/*", "fixtures/**/*"],
+  "references": [
+    {
+      "path": "../../apps/api/tsconfig.build.json"
+    }
+  ]
 }

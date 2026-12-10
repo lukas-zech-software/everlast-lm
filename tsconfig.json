@@ -21,6 +21,9 @@
       "path": "packages/testkit"
     },
     {
+      "path": "apps/api/tsconfig.build.json"
+    },
+    {
       "path": "packages/evals"
     },
     {

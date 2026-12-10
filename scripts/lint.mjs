@@ -53,7 +53,10 @@ console.log("Checking ESLint clean-code conventions...");
 execFileSync(process.execPath, [resolveBin("eslint"), "."], { stdio: "inherit" });
 
 console.log("Checking TypeScript compilation...");
-// Direct compiler call: `npx` enforces devEngines and refuses other Node majors.
+// Ensure apps/api ./testing declarations exist before workspace-wide tsc -b --noEmit, then typecheck.
+execFileSync(process.execPath, [resolveBin("typescript", "tsc"), "-p", "apps/api/tsconfig.build.json"], {
+  stdio: "inherit",
+});
 execFileSync(process.execPath, [resolveBin("typescript", "tsc"), "-b", "--noEmit"], {
   stdio: "inherit",
 });
