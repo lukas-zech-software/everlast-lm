@@ -15,6 +15,11 @@
 - `FR-PL-01` rules for endpoint types that arrive later (upload ordering, media and chart headers, SSE error event) are tested here through test-only routes on the backend's `./testing` entry and again on the real endpoints in 4.5.2 and 4.5.4.
 - The chat-based `FR-WM-04` scenarios are verified with chat in 4.5.2; this package covers notebook-level isolation and keeps the existing `C-02` tests passing.
 
+**Plan decisions** (builder, 2026-12-10, [`specs/016-platform-foundation/research.md`](../../../specs/016-platform-foundation/research.md))
+- Validation failures answer `422` with code `ValidationFailed` and the field issues in `details`; the error-code enum stays `AppErrorCode` in `@everlast-lm/contracts` (4.5.1 adds `ServiceUnavailable` for readiness).
+- URL paths keep the v4.0 names (`/healthz`, `/readyz`, `/auth/config`, `/auth/local/login`, `/api/notebooks…`, `/api/notebook-deletions/{id}`); `GET /auth/config` returns one `SignInMethod` union (`local`, `password`, `oidc`, `saml`).
+- Proof carriers: P1 notebook mapper; P2 notebook card title; P3 home notebook counter; P4 sign-in method switch; P5 `updated_at` in mapper and card.
+
 **Package duties** (design: [`docs/v4.5-platform-rebuild-design.md`](../../../docs/v4.5-platform-rebuild-design.md) §6, §7.1, §10)
 - Run the five feasibility checks of design §10 first and record results and any fallback taken in the feature's `research.md`: decorator metadata under TypeScript 7, NestJS parameter decorators under Vitest, `next build` under TypeScript 7, install scripts blocked by `allowBuilds`, and the legacy-test porting approach.
 - Done at the v4.5 kickoff (2026-12-10): the `v4.0-legacy` tag and the integration branch `release/v4.5` exist (see the [integration branch](../README.md#integration-branch-v45) rule); this package's branch starts from `release/v4.5`.
