@@ -14,6 +14,7 @@ const UNIT = [
   "apps/api/test/error-envelope.test.ts",
   "apps/api/test/module-coverage.test.ts",
   "apps/api/test/notebooks.service.test.ts",
+  "apps/api/test/endpoint-types.test.ts",
   "packages/cloud/test/private-benchmark.test.ts",
   "packages/evals/test/v3-scale-runner.test.ts",
   "apps/worker/test/studio-context-session.test.ts",

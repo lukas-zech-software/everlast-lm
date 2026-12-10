@@ -1,0 +1,12 @@
+diff --git a/packages/contracts/src/auth.ts b/packages/contracts/src/auth.ts
+index 005f612..8d1c84b 100644
+--- a/packages/contracts/src/auth.ts
++++ b/packages/contracts/src/auth.ts
+@@ -19,6 +19,7 @@ export type FirebaseWebConfig = z.infer<typeof FirebaseWebConfigSchema>;
+ /** The configured sign-in method; views switch over `kind` exhaustively (FR-PL-03 proof P4). */
+ export const SignInMethodSchema = z.discriminatedUnion("kind", [
+   z.object({ kind: z.literal("local") }).strict(),
++  z.object({ kind: z.literal("passkey") }).strict(),
+   z.object({ kind: z.literal("password"), firebase: FirebaseWebConfigSchema }).strict(),
+   z
+     .object({

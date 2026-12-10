@@ -1,0 +1,13 @@
+diff --git a/packages/contracts/src/notebooks.ts b/packages/contracts/src/notebooks.ts
+index f0ddc1a..0a1c4b1 100644
+--- a/packages/contracts/src/notebooks.ts
++++ b/packages/contracts/src/notebooks.ts
+@@ -58,7 +58,7 @@ export type NotebookResponse = z.infer<typeof NotebookResponseSchema>;
+ export const NotebookListResponseSchema = z
+   .object({
+     notebooks: z.array(NotebookDtoSchema),
+-    notebooks_used: z.number().int().nonnegative(),
++    notebooks_used: z.string(),
+     notebook_limit: z.number().int().positive(),
+   })
+   .strict();

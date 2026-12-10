@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { AppError, type HealthResponse, type ReadinessResponse } from "@everlast-lm/contracts";
+import { AppError, type EndpointResponse } from "@everlast-lm/contracts";
 import { Public } from "../common/public.decorator.ts";
 import { LifecycleService } from "../lifecycle/lifecycle.service.ts";
 
@@ -10,12 +10,12 @@ export class HealthController {
   constructor(private readonly lifecycle: LifecycleService) {}
 
   @Get("healthz")
-  health(): HealthResponse {
+  health(): EndpointResponse<"health"> {
     return { status: "ok" };
   }
 
   @Get("readyz")
-  readiness(): ReadinessResponse {
+  readiness(): EndpointResponse<"readiness"> {
     if (!this.lifecycle.isReady()) {
       throw new AppError("ServiceUnavailable", 503, "Service is not ready");
     }
