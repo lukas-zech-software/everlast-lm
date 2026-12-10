@@ -61,7 +61,7 @@ an auth port with local and Firebase adapters.
 | `FR-PL-01`, `NFR-SEC-01` | `apps/api/src/common/` (`error-envelope.filter.ts`, `request-id.middleware.ts`, `public.decorator.ts`, `current-user.decorator.ts`, `media-headers.ts`, `sse.ts`) | transport cross-cutting | `ErrorEnvelopeFilter`, `Public`, `CurrentUser`, `applyEmbeddableMediaHeaders`, `SseResponder` | used by `apps/api` modules only | `app.module.ts` (`APP_FILTER`) | `error-envelope.test.ts` (HTTP-LOG-01/02 port, 401/403/404/422/409/413/500 envelopes, no content in logs), `test-only-routes.test.ts` (media headers, SSE error event) |
 | `FR-PL-01`, `FR-WM-04`, `NFR-SEC-02`, `D22` | `apps/api/src/auth/` (`auth.module.ts`, `auth.guard.ts`, `identity.ts`, `local-identity.ts`, `auth.controller.ts`) | transport guard + identity adapter | `TOKEN_VERIFIER` token, `AuthGuard` (`APP_GUARD`), `GET /auth/config`, `POST /auth/local/login` | depends on `@everlast-lm/db` (`ensureUser`), contracts, `google-auth-library` (revocation) | `auth.module.ts` | `identity.test.ts` (AUTH-01..14 port), `auth.guard.test.ts`, `identity.integration.test.ts` (opt-in, `UNAVAILABLE` without fixtures) |
 | `FR-WM-01`, `FR-WM-04`, `FR-WM-07` | `apps/api/src/notebooks/` (`notebooks.module.ts`, `notebooks.controller.ts`, `deletions.controller.ts`, `notebooks.service.ts`, `notebook-ownership.guard.ts`) | transport (controllers, guard) + service | `NotebooksService`, `NotebookOwnershipGuard`, `NOTEBOOK_LIMITS` token | depends on `@everlast-lm/db`, contracts, `config` | `notebooks.module.ts` | `notebooks.test.ts` (API-01..10, 13, 16, 17 port), `notebook-ownership.guard.test.ts`, `notebooks.service.test.ts` |
-| `FR-PL-01` | `apps/api/src/health/` | transport | `GET /healthz`, `GET /readyz` | `lifecycle` readiness state | `health.module.ts` | `health.test.ts` |
+| `FR-PL-01` | `apps/api/src/health/` | transport | `GET /healthz`, `GET /readyz` | `lifecycle` readiness state | `health.module.ts` | `lifecycle.test.ts` (`/healthz`, `/readyz` states) |
 | `FR-PL-01` (test-only) | `apps/api/src/testing/` (`index.ts`, `test-only.module.ts`) | harness entry | `createTestApp(options)`, `TestApp` | harnesses only (`apps/api/test`, later evals/E2E); never imported by `main.ts` | `testing/index.ts` | `test-only-routes.test.ts`; `check:architecture` no-production-harness-import = 0 |
 | `FR-PL-02`, `FR-WM-01`, `FR-UI-01` | `apps/web/src/` (`proxy.ts`, `app/`, `lib/api/`, `lib/auth/`, `lib/format/`, `features/{sign-in,home,workspace}/`, `components/`) | frontend transport client, views | `src/lib/api/client.ts` (`createApiClient`), `AuthClient` port | production workspace dependency `@everlast-lm/contracts` only (`browser-safe`); `fetch` only in `src/lib/api/**` (ESLint) | `app/layout.tsx` + `app/providers.tsx` | `apps/web/test/*.test.tsx` (web project), `apps/web/test/e2e/*.spec.ts` (WM-E01..E04, E06; UI-E01..E03 shell), P2–P5 proofs, `check:architecture` browser-safe = 0 |
 | `FR-PL-03` | `scripts/db-types.mjs`, `scripts/type-proofs.mjs`, `scripts/type-proofs/P1..P5-*.patch` | build/CI tooling | CLI only | dev tooling; reads repo, temp worktree | `.github/workflows/ci.yml` (`integration-tests`, `type-proofs`) | `scripts/test/type-proofs.test.mjs`, `scripts/test/db-types.test.mjs` |
@@ -119,6 +119,26 @@ The Package 1.1 database tests (`packages/db/test/workspace.integration.test.ts`
 `workspace-cascade.integration.test.ts`), `packages/evals/test/workspace-isolation.test.ts` and
 `apps/worker/test/notebook-cleanup*.test.ts` stay in place; only call sites change where the repository moves to
 Kysely (field names/paths only).
+
+## Analyze Decisions (2026-12-10, `/speckit-analyze` run 1)
+
+Taken with the recommended option under the owner's standing authorisation; none adds a `DEV-xx`/`Dn`, changes the
+constitution, requests an architecture exception or recalibrates a KPI.
+
+1. **`FR-WM-07` split is not a package move (Constitution V).** SRS §5.3 assigns 4.5.1 only the "Basis-Quoten aus
+   `FR-WM-07`"; the 200 MB / 500,000-word limits and slot reservation are enforced on upload, which SRS §5.3 assigns to
+   4.5.2 through `FR-SI-01` subset A (its card lists them as input constraints). The owner clarification (spec FR-046)
+   and both cards record the split; the feature still ships in release v4.5 before Gate v4.5. No `Dn` required.
+2. **v3 eval scripts removed entirely** (`eval-v3-scale.mjs`, `eval-v3-code-execution.mjs`, `eval-v3-context.mjs`,
+   `eval-v3-mindmap-viewer.mjs`), not only their private-benchmark parts: all four import the removed apps
+   (`FR-052`, `DEV-08`); the local scale eval returns in 4.5.4 (`D27`, `DEV-09`); Principle III's `release/v4.5`
+   exception covers the gap.
+3. **Judged release job and `eval:judged` removed until 4.5.2/4.5.5**: the judged CLI depends on the old API's chat model
+   (`FR-052`; Principle III `release/v4.5` exception; Gate v4.5 live evaluation in 4.5.5).
+4. **Harness boundary**: `createTestApp` receives a `databaseUrl`; test databases are created only in harness code
+   (`apps/api/test/support.ts`) (`CC-09`, `D25`).
+5. **Coverage additions**: WM-NAV journey (`FR-018`), standalone two-process runtime-config test T100 (`FR-019`,
+   `SC-005`), unchanged `C-02` suites T101 (`FR-042`), plus boundary values and identity cases in T014/T045/T082/T087.
 
 ## Phase 1 Design Artifacts
 

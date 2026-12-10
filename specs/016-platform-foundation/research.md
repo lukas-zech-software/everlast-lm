@@ -176,8 +176,9 @@ introspected all 33 tables (pgvector columns become `string`, which no 4.5.1 rep
   the old API (`packages/evals` `cli.ts`, `runner.ts`, `deterministic-models.ts`, `source-guide-gate.ts` and the six
   eval tests that load them, plus their exports), the judged CI job and `eval:judged` script (return with 4.5.2/4.5.5),
   the old Playwright journeys, `scripts/build-web.mjs`, the old-API parts of `scripts/start.mjs`/`scripts/dev.mjs`,
-  `scripts/eval-v3-context.mjs` and `scripts/eval-v3-mindmap-viewer.mjs` (they import the old apps); the
-  private-benchmark tooling of `FR-053`; and the `apps/api/src/...` entries of the Vitest unit list.
+  `scripts/eval-v3-context.mjs`, `scripts/eval-v3-mindmap-viewer.mjs`, `scripts/eval-v3-scale.mjs` and
+  `scripts/eval-v3-code-execution.mjs` (all four import the old apps; the last two also hold the private-benchmark parts
+  named by `FR-053`; the local 100k-token scale eval returns in 4.5.4 per `D27`); the private-benchmark tooling of `FR-053`; and the `apps/api/src/...` entries of the Vitest unit list.
   `pnpm eval:deterministic` runs the remaining deterministic eval suites of `packages/evals` with Vitest; the chat
   evals that needed the old API are reported `UNAVAILABLE` until 4.5.2. `scripts/test-cloud-dev.mjs` stays (ported in
   4.5.5) with its reference to the removed identity integration test repointed to the ported file. The root
