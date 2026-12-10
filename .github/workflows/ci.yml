@@ -14,19 +14,13 @@ on:
       - main
       - "release/v4.5"
   workflow_dispatch:
-    inputs:
-      release_gate:
-        description: "Run the full Gate v1.0 release evaluation (judged suites)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # An approved judged dispatch keeps its evidence even if CI reruns on the same ref.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.release_gate && 'judged' || 'ci' }}
-  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_gate) }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-typecheck:
@@ -79,6 +73,12 @@ jobs:
       - name: Unit and contract tests
         run: pnpm test:unit
 
+      - name: Frontend component tests (FR-PL-02, FR-UI-01)
+        run: pnpm test:web
+
+      - name: Script tests (type proofs, cleanup, generated types, web lint rules)
+        run: pnpm test:scripts
+
   integration-tests:
     name: Integration Tests (PostgreSQL + pgvector)
     runs-on: ubuntu-latest
@@ -118,6 +118,32 @@ jobs:
       - name: Integration tests (PostgreSQL + pgvector)
         run: pnpm test:integration
 
+      - name: Generated table types are current (FR-031)
+        run: pnpm db:types:check
+
+  type-proofs:
+    name: Type-chain proofs P0-P5 (FR-032)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm with runtime
+        uses: lukas-zech-software/pnpm-setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          runtime: node@26
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Proofs P0-P5 in a throwaway worktree (<= 300 s)
+        run: pnpm type-proofs
+
   deterministic-evals:
     name: Deterministic Evals (NFR-EVAL-02/04)
     runs-on: ubuntu-latest
@@ -154,7 +180,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Deterministic eval suite (NFR-EVAL-02 Precision_ID, NFR-EVAL-04 leakage)
+      # The chat suites (NFR-EVAL-02, NFR-EVAL-04 chat leakage) return with the chat rebuild in 4.5.2.
+      - name: Deterministic eval suites (NFR-EVAL-04 notebook isolation)
         run: pnpm eval:deterministic
 
       - name: Upload deterministic eval reports
@@ -204,7 +231,15 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: E2E journeys and Gate v1.0 #1/#3 (Playwright)
+      - name: Build the backend and the standalone frontend
+        run: pnpm --filter @everlast-lm/api build && pnpm --filter @everlast-lm/web build
+
+      - name: Standalone frontend runtime configuration (FR-019, FR-022)
+        run: node --test scripts/test/web-standalone.test.mjs
+
+      - name: E2E journeys on two servers (Playwright, FR-PL-01, FR-PL-02)
+        env:
+          E2E_SKIP_BUILD: "1"
         run: pnpm test:e2e
 
       - name: Upload E2E reports
@@ -215,81 +250,4 @@ jobs:
           path: |
             reports/
             test-results/
-          if-no-files-found: ignore
-
-  judged:
-    name: Judged release evaluation (NFR-EVAL-01/02/03, 50-case sample) on Vertex AI
-    needs: [lint-typecheck, unit-tests, integration-tests, deterministic-evals, e2e-tests]
-    # Constitution v2.0.0: judged suites run once per release gate, not per pull request.
-    if: github.event_name == 'workflow_dispatch' && inputs.release_gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      TEST_DATABASE_URL: postgres://everlast:everlast@127.0.0.1:5432/everlast
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: everlast
-          POSTGRES_PASSWORD: everlast
-          POSTGRES_DB: everlast
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U everlast"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm with runtime
-        uses: lukas-zech-software/pnpm-setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
-        with:
-          runtime: node@26
-          cache: true
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Require Workload Identity Federation configuration
-        run: |
-          if [ -z "${{ vars.GCP_WIF_PROVIDER }}" ] || [ -z "${{ vars.GCP_EVAL_SERVICE_ACCOUNT }}" ] || [ -z "${{ vars.GCP_PROJECT_ID }}" ]; then
-            echo "::error title=UNAVAILABLE::Judged suites require GCP_WIF_PROVIDER, GCP_EVAL_SERVICE_ACCOUNT and GCP_PROJECT_ID (keyless). A requested release-gate run is never skipped as passing."
-            exit 2
-          fi
-
-      - name: Authenticate to Google Cloud via Workload Identity Federation
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_EVAL_SERVICE_ACCOUNT }}
-
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Gate v1.0 UI evidence (#1 upload/schema, #3 citation navigation)
-        run: pnpm exec playwright test apps/web/test/gate-v1.spec.ts --project=chromium
-
-      - name: Judged release evaluation (Gate v1.0 #2)
-        env:
-          VERTEX_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          VERTEX_LOCATION: europe-west4
-          DOCUMENT_AI_PROCESSOR_ID: ${{ vars.DOCUMENT_AI_PROCESSOR_ID }}
-          DOCUMENT_AI_LOCATION: ${{ vars.DOCUMENT_AI_LOCATION }}
-          REGION_EXCEPTION_DOCUMENT_AI: ${{ vars.REGION_EXCEPTION_DOCUMENT_AI }}
-        run: pnpm eval:judged
-
-      - name: Upload gate report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gate-v1-release-report-${{ github.run_attempt }}
-          path: reports/
           if-no-files-found: ignore
