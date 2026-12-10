@@ -5,7 +5,7 @@
 **Status**: Draft
 **Package Source**: `spec/requirements/v[N]/package_[N]_[M]_[name].md`
 **SRS IDs in Scope**: `[FR-*, NFR-*, C-01..C-03]`
-**Release & Gate**: `v[N].0` (`Gate v[N].0`)
+**Release & Gate**: `v[N].0` (`Gate v[N].0`), or `v4.5` (`Gate v4.5`) for the platform release
 **Input**: User description: "$ARGUMENTS"
 
 ## Source Traceability & Package Scope *(mandatory)*

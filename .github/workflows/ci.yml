@@ -8,9 +8,11 @@ on:
       - "feature/**"
       - "spec/**"
       - "implement_**"
+      - "release/v4.5"
   pull_request:
     branches:
       - main
+      - "release/v4.5"
   workflow_dispatch:
     inputs:
       release_gate:

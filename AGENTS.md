@@ -8,7 +8,7 @@
 
 ## Worktree Prerequisite (Mandatory First Step)
 - **Every work in this repository ALWAYS has to start with creating a Git worktree and working solely in that. It must be the very first step before doing anything else.**
-- Never work, edit files, run specifications, or execute tasks directly in the root repository checkout or on `main`.
+- Never work, edit files, run specifications, or execute tasks directly in the root repository checkout, on `main` or on the v4.5 integration branch `release/v4.5`.
 
 ## Spec Kit workflow
 
@@ -19,8 +19,8 @@
 - **Bidirectional flow-back**: Downstream clarifications, contract refinements, or implementation discoveries must flow back into `spec.md`/`plan.md` and upstream to FR cards, SRS, or architecture decisions (`Dn`).
 - **Templates & gates**: Follow `.specify/memory/constitution.md` (`CC-01`..`CC-09`) and `.specify/templates/overrides/{spec,plan,tasks}-template.md` (do not edit managed `.specify/templates/*.md` or `{.agents,.github}/skills/speckit-*` directly).
 - **Traceability & TDD**: Cite SRS IDs on every requirement, plan section, task, and test (`CC-01`). Spec-derived failing tests precede implementation (`CC-02`, Red → Green → Refactor); report non-existent runners as `UNAVAILABLE`.
-- **Worktree isolation & feature pinning**: Work in dedicated Git worktrees on feature branches (never directly on `main`). Pin the active feature via `.specify/feature.json` (avoiding persistent `SPECIFY_FEATURE_DIRECTORY` env vars). Qualify task references with `[<feature-slug>] T001`.
-- **Verification & PR**: Pass `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity`, and applicable test/eval gates (`NFR-EVAL-01..04`) before opening a PR to `main`.
+- **Worktree isolation & feature pinning**: Work in dedicated Git worktrees on feature branches (never directly on `main` or `release/v4.5`). Release v4.5 package branches start from the current `release/v4.5` and merge back into it (`D26`, [integration branch](spec/requirements/README.md#integration-branch-v45)). Pin the active feature via `.specify/feature.json` (avoiding persistent `SPECIFY_FEATURE_DIRECTORY` env vars). Qualify task references with `[<feature-slug>] T001`.
+- **Verification & PR**: Pass `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity`, and applicable test/eval gates (`NFR-EVAL-01..04`) before opening a PR to `main` (to `release/v4.5` for v4.5 packages).
 
 ## Hobby-Tier Proportionality & Anti-Ceremony Guardrails (`D24` / `DEV-07`)
 - **Single-developer hobby scope**: Never invent or preserve enterprise-SLA KPIs (`>= 500k` active tokens, `< 16.7 ms` `rAF` frame budgets on `60 Hz` displays, `< 5 s` buffered LLM TTFT, `>= 15` live cloud repetitions, or probabilistic LLM-judge bars stricter than `< 10%` hallucination / `>= 90%` rejection).

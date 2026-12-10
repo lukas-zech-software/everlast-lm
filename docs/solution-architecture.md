@@ -558,7 +558,7 @@ own PR (2.4.0).
 - *Next.js static export* — rejected: dynamic `/notebook/[id]` routes are unknown at build time, and the backend URL would be baked in per environment.
 
 **Calls made** (details in the design, §7):
-- `apps/api` is the new NestJS backend (Express platform, one module per domain, ports bound to injection tokens, Standard Schema validation with the shared Zod contracts, one error envelope `{ error: { code, message, details? }, request_id }`, global auth guard and ownership guard). It is the only workspace with a compile step; no production code imports it, and harnesses use only its `./testing` entry.
+- `apps/api` is the new NestJS backend (Express platform, one module per domain, ports bound to injection tokens, Standard Schema validation with the shared Zod contracts, one error envelope `{ error: { code, message, details? }, request_id }`, global auth guard and ownership guard). It is the only workspace compiled with `tsc` (`apps/web` has its own `next build`); no production code imports it, and harnesses use only its `./testing` entry.
 - `apps/web` is the new Next.js App Router frontend, deployed as `output: "standalone"` on its own Cloud Run service `everlast-<env>-web` (minimum 0 instances), reading the backend URL at runtime and setting a nonce-based CSP in `proxy.ts`. It depends only on `@everlast-lm/contracts`.
 - Table types are generated from the migrated schema (default Kysely with `kysely-codegen`); typed mappers, contract-typed controllers and API client, typed formatters and `assertNever` close the chain; CI proofs mutate a throwaway Git worktree and run the real type-check.
 - `apps/worker` and `apps/render` stay plain Node services. `packages/studio` is extracted from `apps/worker` in 4.5.3.

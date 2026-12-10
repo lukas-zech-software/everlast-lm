@@ -2,7 +2,7 @@
 
 **Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
 **Package Source**: `spec/requirements/v[N]/package_[N]_[M]_[name].md`
-**SRS IDs in Scope**: `[FR-*, NFR-*, C-01..C-03]` | **Release Gate**: `Gate v[N].0`
+**SRS IDs in Scope**: `[FR-*, NFR-*, C-01..C-03]` | **Release Gate**: `Gate v[N].0` or `Gate v4.5`
 **Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
 
 **Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
@@ -42,7 +42,7 @@
 | `CC-03` | **III. Scope & Snapshot** | `[PASS / FAIL]` | `[PASS / FAIL]` | All source reads go exclusively through `C-02` with explicit `Ready` source IDs, submission-time `(source_id, revision)` snapshots, and access re-checks. |
 | `CC-04` | **III. Citations & Leakage** | `[PASS / FAIL]` | `[PASS / FAIL]` | Pre-publication citation ID validation (`D13`, `NFR-EVAL-02/03`), immediate refusal on failure, and zero deselected/revoked source leakage (`NFR-EVAL-04`) across history, caches, and drilldowns. |
 | `CC-05` | **IV. Contracts & Pipelines** | `[PASS / FAIL]` | `[PASS / FAIL]` | Uses shared `C-01..C-03` Zod schemas in `packages/contracts`; uses deterministic pipelines unless dynamic tool selection requires ADK `LlmAgent`. |
-| `CC-06` | **V. Release & Package Order** | `[PASS / FAIL]` | `[PASS / FAIL]` | Honors `Gate v(k)` and within-release package prerequisites; excludes deferred items (`D5`/`DEV-03`, `D8`/`DEV-02`, `D10` before `v6.0`). |
+| `CC-06` | **V. Release & Package Order** | `[PASS / FAIL]` | `[PASS / FAIL]` | Honors `Gate v(k)` and within-release package prerequisites; v4.5 packages branch from and merge into `release/v4.5`; excludes deferred items (`D5`/`DEV-03`, `D8`/`DEV-02`, `D10` before `v6.0`). |
 | `CC-07` | **VI. Security, RBAC & Residency** | `[PASS / FAIL]` | `[PASS / FAIL]` | Enforces server-side auth (`Owner`-only in `v1–v5`, RBAC in `v6`), atomic quota slot reservation, enterprise no-training endpoints (`NFR-SEC-01`), and `europe-west4` residency. |
 | `CC-08` | **Platform & Cost** | `[PASS / FAIL]` | `[PASS / FAIL]` | Fits the pnpm TypeScript / Cloud Run / single Cloud SQL Postgres stack without unrecorded frameworks, datastores, or fixed-idle-cost resources, and passes hobby-tier proportionality (`D24` / `DEV-07`, `pnpm check:kpi-sanity`). |
 | `CC-09` | **IV. Architectural Boundaries & Evidence** | `[PASS / FAIL]` | `[PASS / FAIL]` | Boundary inventory, workflow/transaction ownership, explicit exports, regression evidence and valid scoped legacy exceptions; report automated checker availability separately. |
