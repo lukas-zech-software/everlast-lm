@@ -12,10 +12,10 @@
 
 | Test ID / Selector | Behaviour |
 | :- | :- |
-| `sources-quota-counter` | `"<used> / <limit> sources"` (plus `"50 / 50 sources used"` semantics) |
-| `add-sources-button` | `"+ Add source"` button in Sources header; `disabled` when `sources_used >= source_limit` |
-| `add-sources-modal` / `close-add-sources` | Dropzone (`Upload files: PDF, .txt, Markdown`, disabled at limit), file `<input type="file" multiple>`, `"Copied text"` chip (`add-sources-copied-chip`), textarea (`copied-text-input`) + `"Insert"` (`copied-text-insert`) |
-| `select-all-sources` | Master checkbox: checked / indeterminate (`aria-checked="mixed"` / `.indeterminate`) / unchecked |
+| `source-quota` | `"<used> / <limit> sources"` |
+| `add-source` | `"+ Add source"` button in Sources header; `disabled` when `sources_used >= source_limit` |
+| `add-sources-modal` / `close-add-sources` | Dropzone (`Upload files: PDF, .txt, Markdown`, disabled at limit), file `<input type="file" multiple>`, `"Copied text"` chip (`copied-text`), textarea (`paste-text`) + `"Insert"` (`insert-text`) |
+| `select-all` | Master checkbox: checked / indeterminate (`aria-checked="mixed"` / `.indeterminate`) / unchecked |
 | `source-row` (`data-source-id`) | Per-source checkbox (`source-checkbox`, disabled unless `Ready`), `SourceStatusBadge` (`assertNever` over `SourceStatus` & `SourceMediaType`), clickable title (`source-title`), dismiss error button (`dismiss-source-error`) for `Failed` rows |
 
 - Newly transitioning `Ready` sources auto-select into `activeSourceIds` in the current session only.
@@ -24,9 +24,9 @@
 
 | Test ID / Selector | Behaviour |
 | :- | :- |
-| `source-inspector` | Replaces source list inside Left Panel; widens Left Panel while open; close button `close-inspector` returns to source list |
+| `source-inspector` | Replaces source list inside Left Panel; widens Left Panel while open; close button `inspector-close` returns to source list |
 | `inspector-title` | Displays inspected source title |
-| `[data-chunk-id="<id>"]` | Chunk passage span inside windowed page view; active cited chunk gets `.highlighted` / `data-highlighted="true"` and scrolls deterministically into viewport (`<= 300 ms`) |
+| `[data-chunk-id="<id>"]` | Chunk passage span inside `inspector-scroll` windowed page view; active cited chunk gets `.chunk-highlight` and scrolls deterministically into viewport (`<= 300 ms`) |
 | `inspector-pages-window` | Virtualized/windowed rendering around active page range so `400,000`-word sources jump to late chunks (e.g. `chk_1500`) without tab freeze |
 
 ## Grounded Chat Panel & Citations (`FR-GC-01..03`, `FR-GC-06`, `FR-UI-01`)

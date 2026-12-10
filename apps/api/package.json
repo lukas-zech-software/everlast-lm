@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@everlast-lm/testkit": "workspace:*",
+    "@everlast-lm/worker": "workspace:*",
     "@nestjs/testing": "^12.6.3",
     "@types/body-parser": "^2.2.0",
     "@types/express": "^5.0.6",

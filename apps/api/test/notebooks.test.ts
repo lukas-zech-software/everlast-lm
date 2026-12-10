@@ -257,6 +257,40 @@ describe("FR-WM-01 / FR-WM-04: notebook HTTP contract", () => {
     }
   });
 
+  it("API-14 (specs/017 T018): dismissing a failed row removes it without changing occupancy; non-failed rows are 409", async () => {
+    const nb = await create("api14");
+    const failed = randomUUID();
+    const uploading = randomUUID();
+    await api.db.pool.query(
+      `INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes)
+       VALUES ($1, $3, $4, 't', 'text/plain', 'Failed', 1), ($2, $3, $5, 't', 'text/plain', 'Uploading', 1)`,
+      [failed, uploading, nb.id, randomUUID(), randomUUID()],
+    );
+    const before = await readJson<{ sources_used: number }>(
+      await api.fetch(`/api/notebooks/${nb.id}/quota`, { as: "api14" }),
+    );
+    expect(
+      (
+        await api.fetch(`/api/notebooks/${nb.id}/sources/${failed}/error`, {
+          method: "DELETE",
+          as: "api14",
+        })
+      ).status,
+    ).toBe(204);
+    const after = await readJson<{ sources_used: number }>(
+      await api.fetch(`/api/notebooks/${nb.id}/quota`, { as: "api14" }),
+    );
+    expect(after.sources_used).toBe(before.sources_used);
+    expect(
+      (
+        await api.fetch(`/api/notebooks/${nb.id}/sources/${uploading}/error`, {
+          method: "DELETE",
+          as: "api14",
+        })
+      ).status,
+    ).toBe(409);
+  });
+
   it("API-16: 100-notebook limit returns 409 NotebookQuotaExceeded", async () => {
     await create("api16");
     const owner = (

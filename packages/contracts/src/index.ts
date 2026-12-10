@@ -4,6 +4,8 @@ export * from "./auth.ts";
 export * from "./endpoints.ts";
 export * from "./health.ts";
 export * from "./notebooks.ts";
+export * from "./sources.ts";
+export * from "./chat.ts";
 export * from "./document-chunk.ts";
 export * from "./scoped-context.ts";
 export * from "./workspace.ts";

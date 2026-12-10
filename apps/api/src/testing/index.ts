@@ -14,6 +14,17 @@ import { TestOnlyModule } from "./test-only.module.ts";
 export { testOnlyProbe } from "./test-only.module.ts";
 export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
+export {
+  UnverifiableDraftError,
+  type DraftSentence,
+  type GroundedDraft,
+  type GroundedModel,
+  type GroundedModelInput,
+  type HistoryTurn,
+  type JobNotifier,
+  type TurnObservation,
+  type TurnObserver,
+} from "../cloud/tokens.ts";
 
 export interface TestAppOptions {
   databaseUrl: string;

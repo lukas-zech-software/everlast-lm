@@ -1,0 +1,275 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { ObjectStorage } from "@everlast-lm/cloud";
+import {
+  AppError,
+  DEFAULT_COPIED_TEXT_TITLE,
+  MAX_SOURCE_BYTES,
+  MAX_SOURCE_WORDS,
+  SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE,
+  countWords,
+  mediaTypeForFileName,
+  type EndpointResponse,
+  type InitSourceUploadItem,
+  type InitSourceUploadResult,
+} from "@everlast-lm/contracts";
+import {
+  acceptReceivedSource,
+  dismissSourceError,
+  getNotebookSource,
+  getSource,
+  listNotebookSources,
+  readSourceForInspection,
+  reserveSources,
+  toSourceDto,
+  type AdmissionEntry,
+  type Database,
+  type Pool,
+} from "@everlast-lm/db";
+import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
+import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
+import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
+import { DATABASE, PG_POOL } from "../database/database.module.ts";
+
+/**
+ * Source ingestion & quota workflow (FR-SI-01 Subset A, FR-WM-07, C-01).
+ * Atomic slot reservation and state transitions happen in `packages/db` under notebook/source locks.
+ */
+
+const UPLOAD_TTL_MS = 3600 * 1000;
+
+export function rawObjectName(notebookId: string, sourceId: string): string {
+  return `notebooks/${notebookId}/sources/${sourceId}/raw`;
+}
+
+function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
+  items: InitSourceUploadResult[];
+  admissible: Array<{ index: number; entry: AdmissionEntry }>;
+} {
+  const items = new Array<InitSourceUploadResult>(files.length);
+  const admissible: Array<{ index: number; entry: AdmissionEntry }> = [];
+  for (const [index, file] of files.entries()) {
+    const mediaType = mediaTypeForFileName(file.file_name);
+    if (!mediaType) {
+      items[index] = {
+        attempt_id: file.attempt_id,
+        admitted: false,
+        error: { code: "UnsupportedMediaType", message: SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE },
+      };
+    } else if (file.declared_bytes > MAX_SOURCE_BYTES) {
+      items[index] = {
+        attempt_id: file.attempt_id,
+        admitted: false,
+        error: { code: "SourceOversized", message: "File exceeds the 200 MB limit" },
+      };
+    } else {
+      admissible.push({
+        index,
+        entry: {
+          attempt_id: file.attempt_id,
+          title: file.file_name.trim(),
+          media_type: mediaType,
+          declared_bytes: file.declared_bytes,
+        },
+      });
+    }
+  }
+  return { items, admissible };
+}
+
+@Injectable()
+export class SourcesService {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(API_CONFIG) private readonly config: ApiConfig,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
+  ) {}
+
+  async list(
+    user: AuthenticatedUser,
+    notebookId: string,
+  ): Promise<EndpointResponse<"listSources">> {
+    const sources = await listNotebookSources(this.database, user.userId, notebookId);
+    return { sources };
+  }
+
+  async get(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+  ): Promise<EndpointResponse<"getSource">> {
+    const source = await getNotebookSource(this.database, user.userId, notebookId, sourceId);
+    return { source };
+  }
+
+  async initUploads(
+    user: AuthenticatedUser,
+    notebookId: string,
+    files: readonly InitSourceUploadItem[],
+  ): Promise<EndpointResponse<"initSourceUploads">> {
+    const { items, admissible } = partitionUploadFiles(files);
+    if (admissible.length > 0) {
+      const results = await reserveSources(
+        this.pool,
+        user.userId,
+        notebookId,
+        admissible.map((a) => a.entry),
+        { sourceLimit: this.config.sourceLimit },
+      );
+      for (const [i, result] of results.entries()) {
+        const targetIndex = admissible[i]?.index;
+        if (targetIndex === undefined) continue;
+        const item: InitSourceUploadResult = {
+          attempt_id: result.attempt_id,
+          admitted: result.admitted,
+          ...(result.source ? { source: toSourceDto(result.source) } : {}),
+          ...(result.error ? { error: result.error } : {}),
+        };
+        if (result.admitted && result.source && result.source.status === "Uploading") {
+          item.upload = await this.storage.createUploadUrl(
+            rawObjectName(notebookId, result.source.id),
+            {
+              contentType: result.source.media_type,
+              maxBytes: MAX_SOURCE_BYTES,
+              expiresAt: new Date(Date.now() + UPLOAD_TTL_MS),
+            },
+          );
+        }
+        items[targetIndex] = item;
+      }
+    }
+    return { items };
+  }
+
+  async completeUpload(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+    attemptId: string,
+  ): Promise<EndpointResponse<"completeSourceUpload">> {
+    const source = await getSource(this.pool, user.userId, notebookId, sourceId);
+    if (source.attempt_id !== attemptId) {
+      throw new AppError("ValidationFailed", 409, "attempt_id does not match this source");
+    }
+    if (source.status !== "Uploading") {
+      return { source: toSourceDto(source) };
+    }
+    const objectName = rawObjectName(source.notebook_id, source.id);
+    const metadata = await this.storage.stat(objectName);
+    if (!metadata) {
+      throw new AppError("ValidationFailed", 409, "Upload has not been received");
+    }
+    const outcome = await acceptReceivedSource(this.pool, {
+      sourceId: source.id,
+      attemptId: source.attempt_id,
+      actualBytes: metadata.size,
+      objectName,
+      objectGeneration: metadata.generation,
+    });
+    if (outcome.outcome === "rejected") {
+      if (outcome.reason === "fenced") {
+        throw new AppError("NotebookNotFound", 404, "Notebook no longer exists");
+      }
+      const current = await getSource(this.pool, user.userId, notebookId, sourceId);
+      return { source: toSourceDto(current) };
+    }
+    if (outcome.outcome === "failed") {
+      const versions = await this.storage.listVersions(
+        `notebooks/${source.notebook_id}/sources/${source.id}/`,
+      );
+      for (const version of versions) {
+        await this.storage.deleteVersion(version.name, version.generation).catch(() => undefined);
+      }
+    } else {
+      this.notifyJobs();
+    }
+    return { source: toSourceDto(outcome.source) };
+  }
+
+  async createCopiedText(
+    user: AuthenticatedUser,
+    notebookId: string,
+    input: { attempt_id: string; text: string },
+  ): Promise<EndpointResponse<"createCopiedTextSource">> {
+    if (input.text.trim().length < 1) {
+      throw new AppError(
+        "ValidationFailed",
+        422,
+        "Pasted text must contain at least one character",
+      );
+    }
+    const bytes = Buffer.from(input.text, "utf8");
+    if (bytes.length > MAX_SOURCE_BYTES) {
+      throw new AppError("SourceOversized", 413, "Exceeds 200,000,000 bytes limit");
+    }
+    if (countWords(input.text) > MAX_SOURCE_WORDS) {
+      throw new AppError("SourceOversizedWords", 422, "Exceeds 500,000 words limit");
+    }
+    const [result] = await reserveSources(
+      this.pool,
+      user.userId,
+      notebookId,
+      [
+        {
+          attempt_id: input.attempt_id,
+          title: DEFAULT_COPIED_TEXT_TITLE,
+          media_type: "copied_text",
+          declared_bytes: bytes.length,
+        },
+      ],
+      { sourceLimit: this.config.sourceLimit, uploadTtlSeconds: null },
+    );
+    if (!result?.admitted || !result.source) {
+      const error = result?.error ?? {
+        code: "SourceQuotaExceeded",
+        message: "Source limit reached",
+      };
+      throw new AppError(
+        error.code as AppError["code"],
+        error.code === "SourceQuotaExceeded" ? 409 : 422,
+        error.message,
+      );
+    }
+    let source = result.source;
+    if (source.status === "Uploading") {
+      const objectName = rawObjectName(source.notebook_id, source.id);
+      const written = await this.storage.write(objectName, bytes, "text/plain; charset=utf-8");
+      const outcome = await acceptReceivedSource(this.pool, {
+        sourceId: source.id,
+        attemptId: source.attempt_id,
+        actualBytes: written.size,
+        objectName,
+        objectGeneration: written.generation,
+      });
+      if (outcome.outcome === "processing" || outcome.outcome === "failed") {
+        source = outcome.source;
+      }
+      if (outcome.outcome === "processing") {
+        this.notifyJobs();
+      }
+    }
+    return { source: toSourceDto(source) };
+  }
+
+  async dismissError(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+  ): Promise<EndpointResponse<"dismissFailedSource">> {
+    await dismissSourceError(this.pool, user.userId, notebookId, sourceId);
+    return undefined;
+  }
+
+  async inspectContent(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+    query: { chunk_id?: string | undefined; cursor?: string | undefined },
+  ): Promise<EndpointResponse<"getSourceContent">> {
+    return readSourceForInspection(this.pool, user.userId, notebookId, sourceId, {
+      highlightChunkId: query.chunk_id,
+      cursor: query.cursor,
+    });
+  }
+}
