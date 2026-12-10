@@ -19,11 +19,16 @@ test("FR-020: fetch is a restricted global in frontend views", async () => {
 
 test("FR-020: the typed API client may call fetch", async () => {
   const config = await eslint.calculateConfigForFile("apps/web/src/lib/api/client.ts");
-  assert.ok(!isOn(config.rules["no-restricted-globals"]), "src/lib/api/** is the only fetch caller");
+  assert.ok(
+    !isOn(config.rules["no-restricted-globals"]),
+    "src/lib/api/** is the only fetch caller",
+  );
 });
 
 test("FR-030: .tsx files get the type-aware rules incl. switch-exhaustiveness-check", async () => {
-  const config = await eslint.calculateConfigForFile("apps/web/src/features/sign-in/sign-in-screen.tsx");
+  const config = await eslint.calculateConfigForFile(
+    "apps/web/src/features/sign-in/sign-in-screen.tsx",
+  );
   assert.ok(isOn(config.rules["@typescript-eslint/switch-exhaustiveness-check"]));
   assert.ok(isOn(config.rules["@typescript-eslint/no-floating-promises"]));
 });
