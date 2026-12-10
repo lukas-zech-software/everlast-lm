@@ -10,10 +10,11 @@
 
 **Package duties** (design: [`docs/v4.5-platform-rebuild-design.md`](../../../docs/v4.5-platform-rebuild-design.md) §6, §7.1, §10)
 - Run the five feasibility checks of design §10 first and record results and any fallback taken in the feature's `research.md`: decorator metadata under TypeScript 7, NestJS parameter decorators under Vitest, `next build` under TypeScript 7, install scripts blocked by `allowBuilds`, and the legacy-test porting approach.
-- Tag the last v4.0 commit of `main` as `v4.0-legacy` and create the integration branch `release/v4.5` from it.
+- Done at the v4.5 kickoff (2026-12-10): the `v4.0-legacy` tag and the integration branch `release/v4.5` exist (see the [integration branch](../README.md#integration-branch-v45) rule); this package's branch starts from `release/v4.5`.
+- Port the Package 1.1 behaviour tests from the `v4.0-legacy` tag before writing code (`CC-02`); a ported test may change only in paths, field names, status codes and error codes (`DEV-08`).
 - Remove the old `apps/api` and `apps/web`. This retires the nine `D21` cross-app exceptions in `scripts/architecture-policy.json` and closes `specs/004` task `T035` as resolved by `D26`.
 - Remove the deterministic evals and Playwright journeys that import the old API; they return with packages 4.5.2–4.5.5 (`DEV-08`).
-- Make CI run on pull requests into `release/v4.5`.
+- Done at the v4.5 kickoff: CI (`ci.yml`, and `opentofu.yml` validation) runs on pull requests into `release/v4.5`. Keep it running when the old apps and their jobs are removed.
 - Remove the private `NFR-PERF-01` benchmark tooling retired by `D27` that lives outside the old apps: the `private-benchmark` modules and export of `packages/cloud`, the private measurement schemas in `packages/contracts`, the code-execution collector in `packages/evals`, `scripts/private-benchmark.mjs` with the `benchmark:private` script, and the private-benchmark parts of the v3 eval scripts. Its infrastructure variables are removed in package 4.5.5.
 
 ---
@@ -38,7 +39,7 @@
 - *Ubiquitous:* One global exception filter shall emit every error in the envelope `{ error: { code, message, details? }, request_id }`.
 - *Unwanted:* If a body, query or parameter fails validation, then the backend shall respond with one fixed validation status and code and list the field issues in `details`.
 - *Unwanted:* If a protected route is called without a valid ID token, then the backend shall respond `401`.
-- *Unwanted:* If the notebook exists but belongs to another user, then the backend shall respond `403`; if it does not exist, `404`.
+- *Unwanted:* If the notebook exists but belongs to another user, then the backend shall respond `403`; if it does not exist or its ID is malformed, `404` (the ownership guard runs before validation, so it must not pass a malformed ID to the database).
 - *Unwanted:* If an unexpected error occurs, then the backend shall respond `500` and include no model output, chunk text or source content in the response or logs (`NFR-SEC-01`).
 - *Ubiquitous:* No other workspace shall import backend production code. Harnesses (evals, the E2E server) may use only the backend's `./testing` entry.
 
@@ -87,6 +88,7 @@ Scenario: Backend image serves no web assets
 
 **Edge & error cases**
 - Unknown path → `404` in the shared envelope (no stack trace, no framework default page).
+- Malformed notebook ID in a notebook-scoped path → `404` in the shared envelope, never `500`.
 - Request from an origin other than the frontend origin → no CORS headers granted; media and chart responses without valid authorisation → `401`/`403`, never cached.
 - Error raised after an SSE stream has started → the stream ends with the error event defined by the chat card; no JSON envelope mid-stream.
 - Domain errors that encode card behaviour (e.g. empty scope, invalid snapshot, revision conflict) keep their own codes from one enum in `@everlast-lm/contracts`.

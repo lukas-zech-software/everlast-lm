@@ -135,7 +135,7 @@ the cited SRS requirements; they do not introduce new release packages.
 
 ### Rebuild parity (v4.5)
 
-Binding for packages 4.5.2–4.5.5 (`FR-PL-01..03`, `D26`, `DEV-08`). Release v4.5 rebuilds what v1–v4
+Binding for packages 4.5.1–4.5.5 (`FR-PL-01..03`, `D26`, `DEV-08`). Release v4.5 rebuilds what v1–v4
 delivered on a separate NestJS backend and a separate Next.js single-page frontend.
 
 - Every v1–v4 FR card stays normative for behaviour, numeric limits, error cases and release-gate checks.
@@ -146,19 +146,21 @@ delivered on a separate NestJS backend and a separate Next.js single-page fronte
   v4.0 and no data migration; the `dev` database is reset.
 - `C-01`, `C-02` and `C-03` stay frozen: field names, the locator union and the interfaces as well as their
   meaning.
-- Every intentional behaviour change needs its own `DEV-xx` entry in SRS §5.5 before it is implemented.
+- Every intentional behaviour change needs its own `DEV-xx` entry in SRS §5.5 and a matching `Dn` decision in
+  `docs/solution-architecture.md` before it is implemented (Constitution Principle I).
 - Each package ports the matching behaviour tests from the `v4.0-legacy` tag before writing code.
 
 ### Integration branch (v4.5)
 
-- Package 4.5.1 tags the last v4.0 commit of `main` as `v4.0-legacy` and creates the long-lived integration
-  branch `release/v4.5` from it. Every v4.5 package branch starts from the current `release/v4.5` and merges
+- The v4.5 kickoff (2026-12-10) tagged `main` as `v4.0-legacy` — the last v4.0 application code, with the
+  v4.5 specifications already merged — and created the long-lived integration branch `release/v4.5` from
+  it. Every v4.5 package branch starts from the current `release/v4.5` and merges
   back into it.
 - `main` stays on v4.0, unchanged and with every constitutional check intact, until package 4.5.5 merges the
   finished release into `main` after Gate v4.5 passes.
 - On `release/v4.5`, the suites removed together with the legacy apps (deterministic evals, Playwright
-  journeys, API tests) return with the package that rebuilds their feature (`DEV-08`). Package 4.5.1 makes
-  CI run on pull requests into `release/v4.5`.
+  journeys, API tests) return with the package that rebuilds their feature (`DEV-08`). CI runs on pushes to
+  and pull requests into `release/v4.5` (added at the kickoff).
 
 ## Package prerequisites
 

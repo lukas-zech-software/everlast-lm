@@ -7,7 +7,7 @@ description: "Task list template for feature implementation"
 
 **Input**: Design documents from `/specs/[###-feature-name]/` (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`)
 **Package Source**: `spec/requirements/v[N]/package_[N]_[M]_[name].md` + `spec/requirements/README.md`
-**SRS IDs in Scope**: `[FR-*, NFR-*, C-01..C-03]` | **Release Gate**: `Gate v[N].0`
+**SRS IDs in Scope**: `[FR-*, NFR-*, C-01..C-03]` | **Release Gate**: `Gate v[N].0` or `Gate v4.5`
 
 **Prerequisites**: `plan.md` (with `CC-01`..`CC-09` passing), `spec.md` (with all clarification markers resolved), `research.md`, `data-model.md`, `contracts/`
 
@@ -19,7 +19,7 @@ description: "Task list template for feature implementation"
 
 - **[P]**: Can run in parallel (disjoint files, no dependencies on incomplete tasks, shared contracts already fixed)
 - **[Story]**: Which user story this task belongs to (e.g., `[US1]`, `[US2]`, `[US3]`)
-- **SRS ID Citation (`CC-01`)**: Every task MUST cite at least one SRS ID (`FR-*`, `NFR-*`, `C-01..C-03`, or `Gate vN.0`)
+- **SRS ID Citation (`CC-01`)**: Every task MUST cite at least one SRS ID (`FR-*`, `NFR-*`, `C-01..C-03`, `Gate vN.0` or `Gate v4.5`)
 - **File Paths**: Use exact `pnpm` TypeScript monorepo paths (`packages/contracts/`, `packages/db/`, `packages/evals/`, `apps/api/`, `apps/worker/`, `apps/web/`, `apps/live/`, `apps/render/`, `infra/`)
 
 <!--
@@ -116,7 +116,7 @@ description: "Task list template for feature implementation"
 - [ ] TXXX [P] Verify deterministic citation-ID (`NFR-EVAL-02` = 1.0) and zero-leakage (`NFR-EVAL-04` = 0) eval suites in `packages/evals/test/[feature].eval.test.ts`
 - [ ] TXXX [P] Verify LLM-judged faithfulness (`NFR-EVAL-01` < 5 %) and refusal (`NFR-EVAL-03` ≥ 99 %) suites (if touching retrieval, prompt, or chat) in `packages/evals/test/[feature].judged.test.ts`
 - [ ] TXXX Verify Flow-back spec synchronization (`CC-01`): confirm any clarifications, contract/limit refinements, or implementation/convergence edge cases are flowed back into `specs/[###-feature-name]/spec.md` and upstream into `spec/requirements/v[N]/package_[N]_[M]_[name].md`, the SRS, `docs/solution-architecture.md` (`Dn`), and GitHub issues
-- [ ] TXXX Run `quickstart.md` end-to-end validation and `node scripts/check-spec-integrity.mjs` (`Gate v[N].0`)
+- [ ] TXXX Run `quickstart.md` end-to-end validation and `node scripts/check-spec-integrity.mjs` (`Gate v[N].0` or `Gate v4.5`)
 
 ---
 

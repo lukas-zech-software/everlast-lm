@@ -212,7 +212,7 @@ Für eine saubere Aufgabentrennung im Backend soll die Plattform als orchestrier
 
 ## 5. Inkrementelle Release-Roadmap & Versionspakete (Spec-Driven Milestones)
 
-Um eine konfliktfreie, agentische Entwicklung zu gewährleisten, wird das Gesamtsystem in **sechs aufeinander aufbauende Releases ($V_{1.0}$ bis $V_{6.0}$)** unterteilt. Jede Version erweitert das System um fachlich und technisch kohärente Funktionspakete, stellt einen **vollständig lauffähigen, produktiv nutzbaren Anwendungsstand** dar und bildet die geplante Gesamtmenge der aktiven Anforderungen; FR-SI-01 und FR-WM-07 werden in gestuften Teilmengen geliefert, FR-INT-01 bleibt gemäß D5 außerhalb dieser Releases:
+Um eine konfliktfreie, agentische Entwicklung zu gewährleisten, wird das Gesamtsystem in **sechs aufeinander aufbauende Releases ($V_{1.0}$ bis $V_{6.0}$)** sowie das Plattform-Release $V_{4.5}$ (Neuaufbau ohne neue Fachfunktionen, `D26`) unterteilt. Jede Version erweitert das System um fachlich und technisch kohärente Funktionspakete, stellt einen **vollständig lauffähigen, produktiv nutzbaren Anwendungsstand** dar und bildet die geplante Gesamtmenge der aktiven Anforderungen; FR-SI-01 und FR-WM-07 werden in gestuften Teilmengen geliefert, FR-INT-01 bleibt gemäß D5 außerhalb dieser Releases:
 
 $$\text{Gesamtsystem} = V_{1.0\text{ (MVP)}} \cup V_{2.0} \cup V_{3.0} \cup V_{4.0} \cup V_{4.5} \cup V_{5.0} \cup V_{6.0}$$
 
@@ -289,7 +289,7 @@ Damit spätere Releases niemals zu Breaking Changes oder Refactoring-Konflikten 
 ---
 
 #### Version 4.5: Plattform-Neuaufbau (NestJS-API & Next.js-SPA)
-* **Lauffähiger Zustand:** Am Ende von $V_{4.5}$ bietet die Anwendung exakt den Funktionsumfang von $V_{4.0}$, jetzt als zwei getrennte Dienste: ein NestJS-Backend, das alle HTTP-API-Endpunkte bereitstellt, und ein Next.js-Single-Page-Frontend als eigener Cloud-Run-Dienst. Typen fließen durchgängig vom Datenbankschema bis in die React-Views; CI schlägt bei nicht nachgezogenen Typänderungen fehl. Abwärtskompatibilität zu v4.0 (Pfade, HTTP/SSE-Formen, HTTP-Statuscodes, Fehlercodes, Tabellen) und eine Datenmigration sind nicht vorgesehen (`DEV-08`); die `dev`-Datenbank wird neu aufgesetzt.
+* **Lauffähiger Zustand:** Am Ende von $V_{4.5}$ bietet die Anwendung exakt den Funktionsumfang von $V_{4.0}$ (optional ergänzt um die installierbare PWA, `FR-PL-04`), jetzt als zwei getrennte Dienste: ein NestJS-Backend, das alle HTTP-API-Endpunkte bereitstellt, und ein Next.js-Single-Page-Frontend als eigener Cloud-Run-Dienst. Typen fließen durchgängig vom Datenbankschema bis in die React-Views; CI schlägt bei nicht nachgezogenen Typänderungen fehl. Abwärtskompatibilität zu v4.0 (Pfade, HTTP/SSE-Formen, HTTP-Statuscodes, Fehlercodes, Tabellen) und eine Datenmigration sind nicht vorgesehen (`DEV-08`); die `dev`-Datenbank wird neu aufgesetzt.
 * **Zugeordnete Funktionspakete:**
   * *Paket 4.5.1 – Plattform-Fundament & Walking Skeleton:* `FR-PL-01`, `FR-PL-02`, `FR-PL-03`; Neuaufbau von Paket 1.1 (`FR-WM-01`, `FR-WM-04`, Basis-Quoten aus `FR-WM-07`) und der leeren `FR-UI-01`-Drei-Spalten-Hülle. → [Paketkarte](requirements/v4.5/package_4_5_1_platform_foundation.md)
   * *Paket 4.5.2 – Core Grounded Workspace:* Neuaufbau der Pakete 1.2–1.4 (`FR-SI-01` Teilmenge A, `FR-SI-03`, `FR-SI-04`, `FR-GC-01..03`, `FR-GC-06`, `FR-UI-01`, `NFR-SEC-01`, `NFR-EVAL-01..04`). → [Paketkarte](requirements/v4.5/package_4_5_2_core_grounded_workspace.md)
