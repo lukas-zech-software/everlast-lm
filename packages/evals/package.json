@@ -17,7 +17,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@everlast-lm/api": "workspace:*",
     "@everlast-lm/cloud": "workspace:*",
     "@everlast-lm/contracts": "workspace:*",
     "@everlast-lm/db": "workspace:*",
@@ -31,8 +30,5 @@
   },
   "devDependencies": {
     "typescript": "^7.0.2"
-  },
-  "bin": {
-    "everlast-eval": "./src/cli.ts"
   }
 }

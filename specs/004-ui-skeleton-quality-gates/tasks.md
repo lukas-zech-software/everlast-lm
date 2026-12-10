@@ -219,7 +219,7 @@ Only T030–T034 are active for this amendment; earlier tasks retain their histo
 
 Deferred application remediation (outside this tooling amendment; scope each owning package before execution):
 
-- [ ] T035 [specs/004-ui-skeleton-quality-gates] Coordinate R1 extraction and retire cross-app/shared-to-app debt records via the owning package's workflow (C-01..C-03).
+- [x] T035 [specs/004-ui-skeleton-quality-gates] Coordinate R1 extraction and retire cross-app/shared-to-app debt records via the owning package's workflow (C-01..C-03). *Closed 2026-12-10 as resolved by `D26`: package 4.5.1 ([specs/016-platform-foundation](../016-platform-foundation/spec.md) `T003`/`T004`) removed the v4.0 `apps/api` with its nine remaining `D21` `no-cross-app` records; no record was added or widened.*
 - [x] T036 [specs/004-ui-skeleton-quality-gates] Retire remaining contracts `node:crypto` and `./*` wildcard export debt records in `packages/contracts/` and `scripts/architecture-policy.json` (`90 -> 88`, leaving only `T035` R1 exceptions) (C-01..C-03, CC-09).
 
 ## Phase 7: Pre-V4 ownership and judged evidence (CC-09, D21, D23, D24)
