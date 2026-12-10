@@ -16,6 +16,7 @@ import {
   RevisionConflictError,
   saveResponseAsNote,
   updateNote,
+  createDatabase,
 } from "../src/index.ts";
 import { createTestDatabase, createTestUser, type TestDatabase } from "../src/testing.ts";
 
@@ -38,7 +39,7 @@ afterAll(async () => {
 
 async function setup() {
   const owner = await createTestUser(db.pool);
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   return { owner, nb };
 }
 const citation: Citation = {

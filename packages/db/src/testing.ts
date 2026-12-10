@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Pool } from "pg";
 import { runMigrations } from "./migrate.ts";
-import { ensureUser } from "./users.ts";
+import { createDatabase } from "./kysely.ts";
+import { ensureUser } from "./workspace/user-repository.ts";
 
 /**
  * TEST-ONLY helpers (not exported from the package index). Each call creates an isolated, freshly migrated
@@ -63,7 +64,10 @@ export async function createTestUser(
   pool: Pool,
   subject = `subject-${randomUUID()}`,
 ): Promise<string> {
-  const user = await ensureUser(pool, { issuer: "https://test.everlast.local", subject });
+  const user = await ensureUser(createDatabase(pool), {
+    issuer: "https://test.everlast.local",
+    subject,
+  });
   return user.id;
 }
 

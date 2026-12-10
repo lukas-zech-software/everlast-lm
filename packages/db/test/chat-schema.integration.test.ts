@@ -8,7 +8,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook, deleteNotebook } from "../src/notebooks.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import {
   clearThread,
@@ -43,7 +44,7 @@ afterAll(async () => {
 
 async function setup() {
   const owner = await createTestUser(pool);
-  const { notebook } = await createNotebook(pool, owner, {});
+  const { notebook } = await createNotebook(createDatabase(pool), owner, {});
   const source = await seedReadySource(pool, owner, notebook.id, {
     pages: ["Fact one."],
     embed: (t) => embedder.embed(t),
@@ -144,7 +145,7 @@ describe("FR-GC-06 chat persistence", () => {
       question: "Q",
       answer: { kind: "refusal", content: "R", citations: [] },
     });
-    await deleteNotebook(pool, owner, notebook.id);
+    await deleteNotebook(createDatabase(pool), owner, notebook.id);
     expect(
       (await pool.query("SELECT 1 FROM chat_threads WHERE id = $1", [thread.id])).rowCount,
     ).toBe(0);

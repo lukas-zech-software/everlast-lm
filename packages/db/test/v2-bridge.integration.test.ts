@@ -6,6 +6,7 @@ import {
   getNotebookRecord,
   getReadySourceCount,
   touchNotebookModified,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -38,7 +39,8 @@ const embed = (texts: string[]): Promise<number[][]> =>
 describe("FR-007: notebook bridge over PostgreSQL", () => {
   it("reads owner and notebook from `notebooks` without any prior request mirroring it", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, { title: "Research" })).notebook;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, { title: "Research" }))
+      .notebook;
     expect(await getNotebookOwner(nb.id)).toBe(owner);
     expect(await getNotebookRecord(nb.id)).toMatchObject({
       id: nb.id,
@@ -53,7 +55,7 @@ describe("FR-007: notebook bridge over PostgreSQL", () => {
 
   it("FR-WM-03: counts Ready sources from `sources`", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     expect(await getReadySourceCount(nb)).toBe(0);
     await seedReadySource(db.pool, owner, nb, {
       title: "A",
@@ -72,7 +74,7 @@ describe("FR-007: notebook bridge over PostgreSQL", () => {
 
   it("FR-WM-03: touchNotebookModified bumps notebooks.updated_at strictly monotonically", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook;
     const a = await touchNotebookModified(nb.id);
     const b = await touchNotebookModified(nb.id);
     expect(a).not.toBeNull();

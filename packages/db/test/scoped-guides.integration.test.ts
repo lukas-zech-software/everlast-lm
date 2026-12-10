@@ -6,7 +6,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { saveSourceGuide, getScopedSourceGuides } from "../src/package-v2-2.ts";
 import { runWithV2Persistence } from "../src/v2-persistence.ts";
@@ -28,7 +29,7 @@ describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
   it("reads all matching source guides within captured snapshot and excludes foreign/deselected guides", async () => {
     await runWithV2Persistence(db.pool, async () => {
       const owner = await createTestUser(db.pool);
-      const { notebook } = await createNotebook(db.pool, owner, {});
+      const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
       const s1 = await seedReadySource(db.pool, owner, notebook.id, {
         pages: ["Source 1 contents"],
         embed: (t) => embedder.embed(t),

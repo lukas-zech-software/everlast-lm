@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook, deleteNotebook } from "../src/notebooks.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import {
   clearThread,
@@ -94,7 +95,7 @@ afterAll(async () => {
 });
 
 async function setupTwoSources(user = owner) {
-  const notebookId = (await createNotebook(db.pool, user, {})).notebook.id;
+  const notebookId = (await createNotebook(createDatabase(db.pool), user, {})).notebook.id;
   const s1 = await seedReadySource(db.pool, user, notebookId, {
     title: "Latency2025.pdf",
     pages: ["Jan 2025: 1 ms"],
@@ -503,7 +504,7 @@ describe("T033 clear-chat hygiene, notebook deletion cascade, and app-pool isola
       "projects/p/locations/europe-west4/reasoningEngines/1/sandboxEnvironments/nb-del",
     );
 
-    await deleteNotebook(db.pool, owner, ctx.notebookId);
+    await deleteNotebook(createDatabase(db.pool), owner, ctx.notebookId);
 
     expect(
       (
@@ -553,7 +554,8 @@ describe("T033 clear-chat hygiene, notebook deletion cascade, and app-pool isola
     const otherDb = await createTestDatabase();
     try {
       const otherOwner = await createTestUser(otherDb.pool);
-      const otherNb = (await createNotebook(otherDb.pool, otherOwner, {})).notebook.id;
+      const otherNb = (await createNotebook(createDatabase(otherDb.pool), otherOwner, {})).notebook
+        .id;
       expect(await loadVisibleThread(otherDb.pool, otherOwner, otherNb)).toEqual([]);
       expect(
         await findPublishedChart(otherDb.pool, {

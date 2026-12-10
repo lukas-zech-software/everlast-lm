@@ -37,10 +37,16 @@ export const RenameNotebookBodySchema = z.object({ title: NotebookTitleInputSche
 
 export type RenameNotebookBody = z.input<typeof RenameNotebookBodySchema>;
 
-/** `Idempotency-Key` header of `POST /api/notebooks`: 1–128 visible ASCII characters. */
+/**
+ * `Idempotency-Key` header of `POST /api/notebooks`: a UUID, as in v4.0 (`notebook_create_requests.idempotency_key`
+ * is a `UUID` column and 4.5.1 adds no migration; specs/016 implementation decision I1).
+ */
 export const IdempotencyKeySchema = z
   .string()
-  .regex(/^[\x21-\x7E]{1,128}$/, "Idempotency-Key must be 1–128 visible ASCII characters");
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    "Idempotency-Key must be a UUID",
+  );
 
 export const NotebookResponseSchema = z.object({ notebook: NotebookDtoSchema }).strict();
 

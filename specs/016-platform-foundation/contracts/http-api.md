@@ -53,7 +53,7 @@ schemas are strict: unknown fields fail validation.
 | Method & path | Request | Success | Errors |
 | :- | :- | :- | :- |
 | `GET /api/notebooks` | — | `200 { notebooks: NotebookDto[], notebooks_used, notebook_limit }` (caller's only, `created_at DESC`) | 401 |
-| `POST /api/notebooks` | body `{ title?: string }`; header `Idempotency-Key?` (1–128 visible ASCII) | `201 { notebook: NotebookDto }`; same key → same notebook, `201` | 401, 409 `NotebookQuotaExceeded`, 404 `NotebookNotFound` (replay after delete), 422 |
+| `POST /api/notebooks` | body `{ title?: string }`; header `Idempotency-Key?` (a UUID, as in v4.0; the key column is `UUID` and no migration is added — implementation decision I1) | `201 { notebook: NotebookDto }`; same key → same notebook, `201` | 401, 409 `NotebookQuotaExceeded`, 404 `NotebookNotFound` (replay after delete), 422 |
 | `GET /api/notebooks/{notebookId}` | — | `200 { notebook: NotebookDto, quota: NotebookQuota }` | 401, 403, 404 |
 | `PATCH /api/notebooks/{notebookId}` | body `{ title: string }` (trimmed, 1–100 code points) | `200 { notebook: NotebookDto }` | 401, 403, 404, 422 |
 | `DELETE /api/notebooks/{notebookId}` | — | `202 { deletion_id, status: "Pending" }` | 401, 403, 404 |

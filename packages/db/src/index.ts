@@ -1,6 +1,37 @@
 export * from "./transaction.ts";
+// Package 4.5.1 (specs/016, FR-PL-03): Kysely over the pool, generated table types and the workspace repository.
+export {
+  createDatabase,
+  inTransaction,
+  type Database,
+  type DatabaseTransaction,
+} from "./kysely.ts";
+export type { DB } from "./generated/db.ts";
+export {
+  ensureUser,
+  type UserRecord,
+  type VerifiedPrincipal,
+} from "./workspace/user-repository.ts";
+export {
+  createNotebook,
+  deleteNotebook,
+  findNotebookOwner,
+  getNotebook,
+  getNotebookDeletion,
+  listNotebooks,
+  readNotebookQuota,
+  renameNotebook,
+  type CreateNotebookOptions,
+  type CreateNotebookResult,
+  type NotebookQuotaLimits,
+} from "./workspace/notebook-repository.ts";
+export {
+  formatTimestamp,
+  toNotebookDeletion,
+  toNotebookDto,
+  toNotebookQuota,
+} from "./workspace/notebook-mappers.ts";
 export * from "./migrate.ts";
-export * from "./users.ts";
 export * from "./jobs.ts";
 export * from "./notebooks.ts";
 export * from "./quota.ts";

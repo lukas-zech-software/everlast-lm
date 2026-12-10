@@ -3,6 +3,7 @@ import {
   createNotebook,
   PostgresStudioArtifactRepository,
   sweepInterruptedStudioArtifacts,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -32,7 +33,8 @@ afterAll(async () => {
 
 async function setupNotebookWithReadySource() {
   const owner = await createTestUser(db.pool);
-  const nb = (await createNotebook(db.pool, owner, { title: "Studio 3.3 NB" })).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, { title: "Studio 3.3 NB" }))
+    .notebook.id;
   const seeded = await seedReadySource(db.pool, owner, nb, {
     title: "Architecture Spec.pdf",
     mediaType: "application/pdf",

@@ -9,16 +9,19 @@ import {
 } from "@everlast-lm/contracts";
 import { createTestDatabase, createTestUser, type TestDatabase } from "../src/testing.ts";
 import {
-  createNotebook,
-  deleteNotebook,
-  getNotebook,
-  listNotebooks,
-  renameNotebook,
   NotebookForbiddenError,
   NotebookNotFoundError,
   NotebookQuotaExceededError,
   InvalidTitleError,
 } from "../src/notebooks.ts";
+import {
+  createNotebook,
+  deleteNotebook,
+  getNotebook,
+  listNotebooks,
+  renameNotebook,
+} from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import {
   reserveSources,
   acceptReceivedSource,
@@ -29,7 +32,7 @@ import {
 } from "../src/quota.ts";
 import { captureScopeSnapshot, verifyScopeSnapshot } from "../src/scope-guard.ts";
 import { getCleanupStatus } from "../src/cleanup.ts";
-import { ensureUser } from "../src/users.ts";
+import { ensureUser } from "../src/workspace/user-repository.ts";
 import { getAvailableMigrations, runMigrations } from "../src/migrate.ts";
 import { withTransaction } from "../src/transaction.ts";
 
@@ -104,17 +107,17 @@ describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
   });
 
   it("DB-02: users map a unique verified (issuer, subject); email is not the ownership key", async () => {
-    const a = await ensureUser(pool, {
+    const a = await ensureUser(createDatabase(pool), {
       issuer: "iss",
       subject: "sub-1",
       email: "same@example.test",
     });
-    const again = await ensureUser(pool, {
+    const again = await ensureUser(createDatabase(pool), {
       issuer: "iss",
       subject: "sub-1",
       email: "changed@example.test",
     });
-    const other = await ensureUser(pool, {
+    const other = await ensureUser(createDatabase(pool), {
       issuer: "iss",
       subject: "sub-2",
       email: "same@example.test",
@@ -170,7 +173,7 @@ describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
 
   it("DB-04: sources are keyed (notebook_id, id) and cascade with their notebook", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const [admitted] = await reserveSources(pool, owner, notebook.id, [entry()]);
     expect(
       await sqlState(
@@ -187,7 +190,7 @@ describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
 
   it("DB-05: source metadata is non-negative and limits are enforced by constraints", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const insert = (bytes: number, status = "Uploading", words: number | null = null) =>
       pool.query(
         "INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes, word_count) VALUES ($1, $2, $3, 't', 'text/plain', $4, $5, $6)",
@@ -216,12 +219,12 @@ describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
 describe("T014 notebook repository (FR-WM-01, FR-WM-04)", () => {
   it("DB-09: create persists a UUID v4 notebook with the default title and reopens unchanged", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     expect(notebook.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(notebook.title).toBe("Untitled notebook");
-    expect(await getNotebook(pool, owner, notebook.id)).toEqual(notebook);
+    expect(await getNotebook(createDatabase(pool), owner, notebook.id)).toEqual(notebook);
     expect(Object.keys(notebook)).not.toContain("owner_id");
   });
 
@@ -232,39 +235,46 @@ describe("T014 notebook repository (FR-WM-01, FR-WM-04)", () => {
       [owner],
     );
     const outcomes = await Promise.allSettled([
-      createNotebook(pool, owner, {}),
-      createNotebook(pool, owner, {}),
+      createNotebook(createDatabase(pool), owner, {}),
+      createNotebook(createDatabase(pool), owner, {}),
     ]);
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
     const rejected = outcomes.find((o) => o.status === "rejected")!;
     expect(rejected.reason).toBeInstanceOf(NotebookQuotaExceededError);
-    expect((await listNotebooks(pool, owner)).notebooks_used).toBe(100);
+    expect((await listNotebooks(createDatabase(pool), owner)).notebooks_used).toBe(100);
   });
 
   it("DB-11: rename trims, accepts 100 code points, advances updated_at; failure leaves row unchanged", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, { title: "Original" });
-    const renamed = await renameNotebook(pool, owner, notebook.id, "  Updated Title 🔬  ");
+    const { notebook } = await createNotebook(createDatabase(pool), owner, { title: "Original" });
+    const renamed = await renameNotebook(
+      createDatabase(pool),
+      owner,
+      notebook.id,
+      "  Updated Title 🔬  ",
+    );
     expect(renamed.title).toBe("Updated Title 🔬");
     expect(Date.parse(renamed.updated_at)).toBeGreaterThan(Date.parse(notebook.updated_at));
     const hundred = "🔬".repeat(100);
-    expect((await renameNotebook(pool, owner, notebook.id, hundred)).title).toBe(hundred);
-    const before = await getNotebook(pool, owner, notebook.id);
-    await expect(renameNotebook(pool, owner, notebook.id, "   ")).rejects.toBeInstanceOf(
-      InvalidTitleError,
+    expect((await renameNotebook(createDatabase(pool), owner, notebook.id, hundred)).title).toBe(
+      hundred,
     );
-    await expect(renameNotebook(pool, owner, notebook.id, "a".repeat(101))).rejects.toBeInstanceOf(
-      InvalidTitleError,
-    );
-    expect(await getNotebook(pool, owner, notebook.id)).toEqual(before);
+    const before = await getNotebook(createDatabase(pool), owner, notebook.id);
+    await expect(
+      renameNotebook(createDatabase(pool), owner, notebook.id, "   "),
+    ).rejects.toBeInstanceOf(InvalidTitleError);
+    await expect(
+      renameNotebook(createDatabase(pool), owner, notebook.id, "a".repeat(101)),
+    ).rejects.toBeInstanceOf(InvalidTitleError);
+    expect(await getNotebook(createDatabase(pool), owner, notebook.id)).toEqual(before);
   });
 
   it("DB-12: delete cascades rows, records a payload-free cleanup operation and outbox job atomically", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, { title: "To Delete" });
+    const { notebook } = await createNotebook(createDatabase(pool), owner, { title: "To Delete" });
     await seedReadySources(notebook.id, owner, 2);
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
-    await expect(getNotebook(pool, owner, notebook.id)).rejects.toBeInstanceOf(
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
+    await expect(getNotebook(createDatabase(pool), owner, notebook.id)).rejects.toBeInstanceOf(
       NotebookNotFoundError,
     );
     expect(
@@ -279,7 +289,7 @@ describe("T014 notebook repository (FR-WM-01, FR-WM-04)", () => {
       [deletion_id],
     );
     expect(job.rows).toEqual([{ kind: "cleanup", payload: { deletion_id } }]);
-    await expect(deleteNotebook(pool, owner, notebook.id)).rejects.toBeInstanceOf(
+    await expect(deleteNotebook(createDatabase(pool), owner, notebook.id)).rejects.toBeInstanceOf(
       NotebookNotFoundError,
     );
   });
@@ -287,44 +297,44 @@ describe("T014 notebook repository (FR-WM-01, FR-WM-04)", () => {
   it("DB-13: another owner gets 403 on read/rename/delete/status; unknown IDs are 404", async () => {
     const alpha = await createTestUser(pool);
     const beta = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, alpha, { title: "Alpha Only" });
-    await expect(getNotebook(pool, beta, notebook.id)).rejects.toBeInstanceOf(
+    const { notebook } = await createNotebook(createDatabase(pool), alpha, { title: "Alpha Only" });
+    await expect(getNotebook(createDatabase(pool), beta, notebook.id)).rejects.toBeInstanceOf(
       NotebookForbiddenError,
     );
-    await expect(renameNotebook(pool, beta, notebook.id, "x")).rejects.toBeInstanceOf(
+    await expect(
+      renameNotebook(createDatabase(pool), beta, notebook.id, "x"),
+    ).rejects.toBeInstanceOf(NotebookForbiddenError);
+    await expect(deleteNotebook(createDatabase(pool), beta, notebook.id)).rejects.toBeInstanceOf(
       NotebookForbiddenError,
     );
-    await expect(deleteNotebook(pool, beta, notebook.id)).rejects.toBeInstanceOf(
-      NotebookForbiddenError,
-    );
-    await expect(getNotebook(pool, beta, randomUUID())).rejects.toBeInstanceOf(
+    await expect(getNotebook(createDatabase(pool), beta, randomUUID())).rejects.toBeInstanceOf(
       NotebookNotFoundError,
     );
-    await expect(getNotebook(pool, beta, "not-a-uuid")).rejects.toBeInstanceOf(
+    await expect(getNotebook(createDatabase(pool), beta, "not-a-uuid")).rejects.toBeInstanceOf(
       NotebookNotFoundError,
     );
-    const { deletion_id } = await deleteNotebook(pool, alpha, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), alpha, notebook.id);
     await expect(getCleanupStatus(pool, beta, deletion_id)).rejects.toMatchObject({
       code: "Forbidden",
       status: 403,
     });
-    expect((await listNotebooks(pool, beta)).notebooks).toEqual([]);
+    expect((await listNotebooks(createDatabase(pool), beta)).notebooks).toEqual([]);
   });
 
   it("DB-14: same create key replays the same notebook; replay after deletion never resurrects it", async () => {
     const owner = await createTestUser(pool);
     const key = randomUUID();
-    const first = await createNotebook(pool, owner, {}, { idempotencyKey: key });
-    const second = await createNotebook(pool, owner, {}, { idempotencyKey: key });
+    const first = await createNotebook(createDatabase(pool), owner, {}, { idempotencyKey: key });
+    const second = await createNotebook(createDatabase(pool), owner, {}, { idempotencyKey: key });
     expect(second).toEqual({ notebook: first.notebook, replayed: true });
     const other = await createTestUser(pool);
-    const foreign = await createNotebook(pool, other, {}, { idempotencyKey: key });
+    const foreign = await createNotebook(createDatabase(pool), other, {}, { idempotencyKey: key });
     expect(foreign.notebook.id).not.toBe(first.notebook.id);
-    await deleteNotebook(pool, owner, first.notebook.id);
-    await expect(createNotebook(pool, owner, {}, { idempotencyKey: key })).rejects.toBeInstanceOf(
-      NotebookNotFoundError,
-    );
-    expect((await listNotebooks(pool, owner)).notebooks_used).toBe(0);
+    await deleteNotebook(createDatabase(pool), owner, first.notebook.id);
+    await expect(
+      createNotebook(createDatabase(pool), owner, {}, { idempotencyKey: key }),
+    ).rejects.toBeInstanceOf(NotebookNotFoundError);
+    expect((await listNotebooks(createDatabase(pool), owner)).notebooks_used).toBe(0);
   });
 
   it("DB-14b: a failed transaction commits nothing (create rollback)", async () => {
@@ -338,7 +348,7 @@ describe("T014 notebook repository (FR-WM-01, FR-WM-04)", () => {
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
-    expect((await listNotebooks(pool, owner)).notebooks_used).toBe(0);
+    expect((await listNotebooks(createDatabase(pool), owner)).notebooks_used).toBe(0);
   });
 });
 
@@ -346,9 +356,9 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
   it("DB-15: two owners / two notebooks keep identical-file sources independent; foreign IDs reject whole request", async () => {
     const alpha = await createTestUser(pool);
     const beta = await createTestUser(pool);
-    const { notebook: nbA } = await createNotebook(pool, alpha, {});
-    const { notebook: nbA2 } = await createNotebook(pool, alpha, {});
-    const { notebook: nbB } = await createNotebook(pool, beta, {});
+    const { notebook: nbA } = await createNotebook(createDatabase(pool), alpha, {});
+    const { notebook: nbA2 } = await createNotebook(createDatabase(pool), alpha, {});
+    const { notebook: nbB } = await createNotebook(createDatabase(pool), beta, {});
     const [a1] = await seedReadySources(nbA.id, alpha, 1);
     const [a2] = await seedReadySources(nbA2.id, alpha, 1);
     const [b1] = await seedReadySources(nbB.id, beta, 1);
@@ -375,13 +385,13 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
     );
 
     // Deleting notebook A leaves the identical upload in notebook A2 untouched.
-    await deleteNotebook(pool, alpha, nbA.id);
+    await deleteNotebook(createDatabase(pool), alpha, nbA.id);
     expect((await captureScopeSnapshot(pool, alpha, nbA2.id, [a2])).sources).toHaveLength(1);
   });
 
   it("DB-16: the captured snapshot is immutable; non-Ready selections are rejected", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const [s1, s2] = await seedReadySources(notebook.id, owner, 2);
     const snapshot = await captureScopeSnapshot(pool, owner, notebook.id, [s1, s1]);
     expect(snapshot.sources).toEqual([{ source_id: s1, revision: 1 }]);
@@ -398,7 +408,7 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
 
   it("DB-17: revision replacement or source deletion between capture and read invalidates the snapshot", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const [s1, s2] = await seedReadySources(notebook.id, owner, 2);
     const snapshot = await captureScopeSnapshot(pool, owner, notebook.id, [s1, s2]);
     await pool.query("UPDATE sources SET active_revision = 2 WHERE id = $1", [s1]);
@@ -416,16 +426,16 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
   it("DB-18: publication fence serializes with deletion in both orders", async () => {
     const owner = await createTestUser(pool);
     // Order A: deletion commits first → publication fails.
-    const { notebook: nbA } = await createNotebook(pool, owner, {});
+    const { notebook: nbA } = await createNotebook(createDatabase(pool), owner, {});
     const [a] = await seedReadySources(nbA.id, owner, 1);
     const snapA = await captureScopeSnapshot(pool, owner, nbA.id, [a]);
-    await deleteNotebook(pool, owner, nbA.id);
+    await deleteNotebook(createDatabase(pool), owner, nbA.id);
     await expect(
       withTransaction(pool, (tx) => verifyScopeSnapshot(tx, snapA, { lock: "share" })),
     ).rejects.toBeInstanceOf(SourceSnapshotInvalidError);
 
     // Order B: publication holds the fence → deletion waits until publication commits, then deletes.
-    const { notebook: nbB } = await createNotebook(pool, owner, {});
+    const { notebook: nbB } = await createNotebook(createDatabase(pool), owner, {});
     const [b] = await seedReadySources(nbB.id, owner, 1);
     const snapB = await captureScopeSnapshot(pool, owner, nbB.id, [b]);
     const events: string[] = [];
@@ -440,7 +450,9 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
       events.push("published");
     });
     await acquired;
-    const deletion = deleteNotebook(pool, owner, nbB.id).then(() => events.push("deleted"));
+    const deletion = deleteNotebook(createDatabase(pool), owner, nbB.id).then(() =>
+      events.push("deleted"),
+    );
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(events).toEqual([]);
     releaseFence();
@@ -452,7 +464,7 @@ describe("T025 isolation and snapshot races (FR-WM-04, C-02)", () => {
 describe("T033 atomic admission (FR-WM-07)", () => {
   it("DB-19: two connections race for the final slot at 49/50: exactly one admits", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySources(notebook.id, owner, 49);
     const [r1, r2] = await Promise.all([
       reserveSources(pool, owner, notebook.id, [entry()], { sourceLimit: 50 }),
@@ -466,7 +478,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-20: winner failure releases its slot immediately so another attempt can be admitted", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySources(notebook.id, owner, 49);
     const [winner] = await reserveSources(pool, owner, notebook.id, [entry()], { sourceLimit: 50 });
     const [blocked] = await reserveSources(pool, owner, notebook.id, [entry()], {
@@ -487,7 +499,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-21: duplicate failure or dismissal cannot double-release a slot", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySources(notebook.id, owner, 48);
     const [a] = await reserveSources(pool, owner, notebook.id, [entry()], { sourceLimit: 50 });
     const failure = {
@@ -516,7 +528,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-22: batch of 10 at 45/50 admits the first five in order and rejects the rest", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySources(notebook.id, owner, 45);
     const batch = Array.from({ length: 10 }, () => entry());
     const results = await reserveSources(pool, owner, notebook.id, batch, { sourceLimit: 50 });
@@ -538,7 +550,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-23: Uploading, Processing and Ready occupy slots; Failed does not; configured 300 limit holds", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const [u, p, f] = await reserveSources(pool, owner, notebook.id, [entry(), entry(), entry()]);
     await pool.query("UPDATE sources SET status = 'Processing' WHERE id = $1", [p!.source!.id]);
     await failSource(pool, {
@@ -550,7 +562,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
     expect(u!.source!.status).toBe("Uploading");
     expect((await getQuotaSummary(pool, owner, notebook.id)).sources_used).toBe(2);
 
-    const { notebook: big } = await createNotebook(pool, owner, {});
+    const { notebook: big } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySources(big.id, owner, 299);
     const [last, overflow] = await reserveSources(pool, owner, big.id, [entry(), entry()], {
       sourceLimit: 300,
@@ -565,7 +577,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-24: replay returns the existing attempt; oversize, foreign and deleted-notebook admissions fail", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const e = entry();
     const [first] = await reserveSources(pool, owner, notebook.id, [e]);
     const [replay] = await reserveSources(pool, owner, notebook.id, [e]);
@@ -589,7 +601,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
     await expect(reserveSources(pool, intruder, notebook.id, [entry()])).rejects.toBeInstanceOf(
       NotebookForbiddenError,
     );
-    await deleteNotebook(pool, owner, notebook.id);
+    await deleteNotebook(createDatabase(pool), owner, notebook.id);
     await expect(reserveSources(pool, owner, notebook.id, [entry()])).rejects.toBeInstanceOf(
       NotebookNotFoundError,
     );
@@ -597,7 +609,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
 
   it("DB-25: trusted receipt checks actual bytes; dishonest declarations fail and release the slot", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const [ok, liar, empty] = await reserveSources(pool, owner, notebook.id, [
       entry(),
       entry(),
@@ -637,7 +649,7 @@ describe("T033 atomic admission (FR-WM-07)", () => {
       objectGeneration: "2",
     });
     expect(replay).toEqual({ outcome: "rejected", reason: "not_uploading" });
-    await deleteNotebook(pool, owner, notebook.id);
+    await deleteNotebook(createDatabase(pool), owner, notebook.id);
     const late = await acceptReceivedSource(pool, {
       sourceId: ok!.source!.id,
       attemptId: ok!.attempt_id,

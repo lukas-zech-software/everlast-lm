@@ -10,6 +10,7 @@ import {
   admitOnDemandGuide,
   finishOnDemandGuide,
   recoverOnDemandGuides,
+  createDatabase,
 } from "../src/index.ts";
 /** [008-studio-text-reports] T072 — FR-SI-02/FR-ST-11/NFR-SEC-02, real PostgreSQL admission. */
 let db: TestDatabase;
@@ -23,7 +24,7 @@ afterAll(async () => {
 });
 async function fixture() {
   const owner = await createTestUser(db.pool);
-  const { notebook } = await createNotebook(db.pool, owner, {});
+  const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
   const source = await seedReadySource(db.pool, owner, notebook.id, {
     title: "facts",
     mediaType: "text/plain",

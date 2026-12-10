@@ -11,7 +11,8 @@ import {
   type TestDatabase,
 } from "../src/testing.ts";
 import { getAvailableMigrations, runMigrations } from "../src/migrate.ts";
-import { createNotebook, deleteNotebook } from "../src/notebooks.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { getSourceById } from "../src/quota.ts";
 import * as sync from "../src/source-sync.ts";
@@ -46,7 +47,7 @@ afterAll(async () => {
 });
 
 async function notebook(): Promise<string> {
-  return (await createNotebook(db.pool, owner, {})).notebook.id;
+  return (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
 }
 
 /** A Ready web source (linked) at revision 1, seeded through the real admission → publication path. */
@@ -409,7 +410,7 @@ describe("operation fencing and recovery (FR-SI-05; spec FR-011/012)", () => {
         "x",
       ),
     ).toEqual({ published: false, reason: "revision_changed" });
-    await deleteNotebook(db.pool, owner, notebookId);
+    await deleteNotebook(createDatabase(db.pool), owner, notebookId);
     expect(
       await commit(
         { operationId: op.operation.operation_id, fencingToken: claim.fencingToken },

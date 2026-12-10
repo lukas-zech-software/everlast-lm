@@ -140,6 +140,15 @@ constitution, requests an architecture exception or recalibrates a KPI.
 5. **Coverage additions**: WM-NAV journey (`FR-018`), standalone two-process runtime-config test T100 (`FR-019`,
    `SC-005`), unchanged `C-02` suites T101 (`FR-042`), plus boundary values and identity cases in T014/T045/T082/T087.
 
+## Implementation Decisions (2026-12-10, `/speckit-implement`)
+
+Recorded under the same authorisation and limits as the analyze decisions above.
+
+- **I1 — `Idempotency-Key` stays a UUID** (`FR-WM-01`, `DEV-08`, data-model "no migration"): the contract draft said
+  "1–128 visible ASCII", but `notebook_create_requests.idempotency_key` is a `UUID` column and v4.0 accepted UUIDs
+  only. Keeping the v4.0 rule avoids a migration; a malformed key is `422 ValidationFailed`.
+  [contracts/http-api.md](contracts/http-api.md) and `IdempotencyKeySchema` were aligned.
+
 ## Phase 1 Design Artifacts
 
 - [data-model.md](data-model.md) — entities, generated-type mapping, state transitions, transactions.

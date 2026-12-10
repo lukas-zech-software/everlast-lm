@@ -19,6 +19,7 @@ import {
   saveMessageFollowUps,
   saveOverview,
   saveSourceGuide,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -51,7 +52,7 @@ const hash = (u: string) => createHash("sha256").update(u).digest("hex");
 
 async function setup() {
   const owner = await createTestUser(db.pool);
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const { sourceId, chunkIds } = await seedReadySource(db.pool, owner, nb, {
     title: "S",
     mediaType: "text/plain",

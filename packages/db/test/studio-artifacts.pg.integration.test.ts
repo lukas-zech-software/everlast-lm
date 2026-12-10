@@ -9,6 +9,7 @@ import {
   createNotebook,
   PostgresStudioArtifactRepository,
   StudioRetryNotAllowedError,
+  createDatabase,
 } from "../src/index.ts";
 import { createTestDatabase, createTestUser, type TestDatabase } from "../src/testing.ts";
 
@@ -46,8 +47,8 @@ const payload: StudioReportPayload = {
 
 async function setup() {
   const owner = await createTestUser(db.pool);
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
-  const nb2 = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
+  const nb2 = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const input = {
     notebook_id: nb,
     owner_id: owner,

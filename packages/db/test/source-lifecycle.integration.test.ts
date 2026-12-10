@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { countOccupiedSources } from "../src/quota.ts";
 import { captureScopeSnapshot, verifyScopeSnapshot } from "../src/scope-guard.ts";
 import {
@@ -41,7 +42,7 @@ afterAll(async () => {
 });
 
 async function answered(text = "Release v1 in May.") {
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const { sourceId, chunkIds } = await seedReadySource(db.pool, owner, nb, {
     pages: [text],
     embed: (t) => Promise.resolve(t.map(() => vec)),

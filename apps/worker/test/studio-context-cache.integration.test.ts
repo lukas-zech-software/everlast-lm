@@ -6,7 +6,7 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { captureScopeSnapshot, createNotebook } from "@everlast-lm/db";
+import { captureScopeSnapshot, createNotebook, createDatabase } from "@everlast-lm/db";
 import { StudioContextCache } from "../src/studio/context-cache.ts";
 
 let db: TestDatabase;
@@ -24,7 +24,7 @@ describe("NFR-PERF-01 NFR-SEC-01/02 studio context cache integration", () => {
   it("manages context cache with real database scope and prevents cross-user access", async () => {
     const owner1 = await createTestUser(db.pool);
     await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner1, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner1, {});
     const s1 = await seedReadySource(db.pool, owner1, notebook.id, {
       pages: ["Confidential analysis document."],
       embed: (t) => embedder.embed(t),
