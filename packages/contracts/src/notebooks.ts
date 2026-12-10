@@ -31,11 +31,14 @@ export const CreateNotebookBodySchema = z
   .strict();
 
 export type CreateNotebookBody = z.input<typeof CreateNotebookBodySchema>;
+/** The body after validation: trimmed title, default applied. */
+export type ParsedCreateNotebookBody = z.output<typeof CreateNotebookBodySchema>;
 
 /** `PATCH /api/notebooks/{notebookId}`. */
 export const RenameNotebookBodySchema = z.object({ title: NotebookTitleInputSchema }).strict();
 
 export type RenameNotebookBody = z.input<typeof RenameNotebookBodySchema>;
+export type ParsedRenameNotebookBody = z.output<typeof RenameNotebookBodySchema>;
 
 /**
  * `Idempotency-Key` header of `POST /api/notebooks`: a UUID, as in v4.0 (`notebook_create_requests.idempotency_key`
