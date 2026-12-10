@@ -21,6 +21,10 @@ describe("FR-047: panels and empty states", () => {
     for (const id of ["panel-sources", "panel-chat", "panel-studio"]) {
       expect(screen.getByTestId(id).textContent.length).toBeGreaterThan(0);
     }
+    // US4/AC1 (specs/016 T102): the Studio panel's empty state.
+    expect(screen.getByTestId("panel-studio").textContent).toContain(
+      "Notes and Studio tools will appear here",
+    );
     expect(screen.getByTestId("workspace").getAttribute("data-layout")).toBe("columns");
     expect(screen.queryByTestId("workspace-tabs")).toBeNull();
   });

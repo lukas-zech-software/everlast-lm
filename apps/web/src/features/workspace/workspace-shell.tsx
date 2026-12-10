@@ -19,7 +19,7 @@ import styles from "./workspace-shell.module.css";
 const PANELS: Record<PanelTab, { title: string; empty: string }> = {
   sources: { title: "Sources", empty: "Sources you add will appear here." },
   chat: { title: "Chat", empty: "Add sources to start asking questions." },
-  studio: { title: "Studio", empty: "Studio outputs will appear here." },
+  studio: { title: "Studio", empty: "Notes and Studio tools will appear here." },
 };
 
 function Panel({ tab, actions }: { tab: PanelTab; actions?: ReactNode }) {
