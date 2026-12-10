@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
  * Vitest projects (Constitution II, SC-CADENCE):
  * - unit: pure logic, no external services.
  * - integration: real PostgreSQL 16 + pgvector via TEST_DATABASE_URL (fails with UNAVAILABLE when unset).
+ * - web: Next.js frontend components and client code in jsdom (FR-PL-02, specs/016).
  * Playwright journeys (*.spec.ts) run separately via `pnpm test:e2e`.
  */
 const UNIT = [
@@ -58,9 +59,17 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: "web",
+          include: ["apps/web/test/**/*.test.{ts,tsx}"],
+          environment: "jsdom",
+        },
+      },
+      {
+        extends: true,
+        test: {
           name: "integration",
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
-          exclude: [...UNIT, "**/node_modules/**", "**/dist/**"],
+          exclude: [...UNIT, "apps/web/**", "**/node_modules/**", "**/dist/**"],
           testTimeout: 60_000,
           hookTimeout: 60_000,
         },

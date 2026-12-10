@@ -216,6 +216,22 @@ test("browser-safe blocks server packages and node/cloud specifiers in @everlast
   assert.deepEqual(runSingleRule(validRoot, "browser-safe"), []);
 });
 
+test("browser-safe skips generated Next.js build output but still checks frontend sources (FR-PL-02, specs/016 T012)", (t) => {
+  const root = createFixture(t, {
+    "apps/web/.next/server/chunks/a.js": "import 'node:fs'; import 'pg';",
+    "apps/web/.next/standalone/apps/web/server.js": "import 'node:http';",
+  });
+  assert.deepEqual(runSingleRule(root, "browser-safe"), []);
+
+  const sourceRoot = createFixture(t, {
+    "apps/web/.next/server/chunks/a.js": "import 'node:fs';",
+    "apps/web/src/features/view.tsx": "import 'node:fs';",
+  });
+  const findings = runSingleRule(sourceRoot, "browser-safe");
+  assert.equal(findings.length, 1);
+  assert.match(JSON.stringify(findings[0]), /apps\/web\/src\/features\/view\.tsx/);
+});
+
 test("no-production-testkit blocks testkit/evals in production code but allows tests", (t) => {
   const invalidRoot = createFixture(t, {
     "apps/api/src/a.ts": "import '@everlast-lm/testkit'; import '@everlast-lm/evals';",

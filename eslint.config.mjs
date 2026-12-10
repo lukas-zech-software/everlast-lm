@@ -97,13 +97,15 @@ export default tseslint.config(
       "reports/**",
       "test-results/**",
       "playwright-report/**",
+      // FR-PL-03: generated from the migrated schema and Prettier-formatted by scripts/db-types.mjs.
+      "packages/db/src/generated/**",
     ],
   },
 
   eslint.configs.recommended,
 
   {
-    files: ["**/*.{ts,mts,cts}"],
+    files: ["**/*.{ts,mts,cts,tsx}"],
     extends: [...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       ecmaVersion: 2022,
@@ -203,11 +205,24 @@ export default tseslint.config(
 
   // Browser environment for web SPA source files
   {
-    files: ["apps/web/src/**/*.{ts,js,mjs,cjs}"],
+    files: ["apps/web/src/**/*.{ts,tsx,js,mjs,cjs}"],
     languageOptions: {
       globals: {
         ...globals.browser,
       },
+    },
+    rules: {
+      // FR-020: only the typed API client in src/lib/api/ talks to the backend.
+      "no-restricted-globals": [
+        "error",
+        { name: "fetch", message: "Call the backend through the typed API client in src/lib/api (FR-020)." },
+      ],
+    },
+  },
+  {
+    files: ["apps/web/src/lib/api/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": "off",
     },
   },
 
@@ -226,9 +241,9 @@ export default tseslint.config(
   // Test files & root config files: preserve strict type safety while relaxing test ergonomics
   {
     files: [
-      "**/*.test.{ts,mts,cts,js,mjs,cjs}",
-      "**/*.spec.{ts,mts,cts,js,mjs,cjs}",
-      "**/test/**/*.{ts,mts,cts,js,mjs,cjs}",
+      "**/*.test.{ts,tsx,mts,cts,js,mjs,cjs}",
+      "**/*.spec.{ts,tsx,mts,cts,js,mjs,cjs}",
+      "**/test/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
       "vitest.config.ts",
       "vitest.setup.ts",
       "playwright.config.ts",

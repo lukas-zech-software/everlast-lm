@@ -4,7 +4,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import ts from "typescript-compiler";
 
-const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", "coverage", ".git", ".tsbuild"]);
+// Generated build output is never source: `.next` is the Next.js build directory of apps/web (specs/016 R10).
+const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", "coverage", ".git", ".tsbuild", ".next"]);
 
 export const MANIFEST_DEPENDENCY_SECTIONS = [
   "dependencies",
