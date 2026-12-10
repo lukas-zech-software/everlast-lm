@@ -1,0 +1,12 @@
+diff --git a/packages/contracts/src/package-v1-2.ts b/packages/contracts/src/package-v1-2.ts
+--- a/packages/contracts/src/package-v1-2.ts
++++ b/packages/contracts/src/package-v1-2.ts
+@@ -46,7 +46,7 @@ export const SourceMediaTypeSchema = z.enum([
+ ]);
+ export type SourceMediaType = z.infer<typeof SourceMediaTypeSchema>;
+ 
+-export const SourceStatusSchema = z.enum(["Uploading", "Processing", "Ready", "Failed"]);
++export const SourceStatusSchema = z.enum(["Uploading", "Processing", "Ready", "Failed", "Archived"]);
+ export type SourceStatus = z.infer<typeof SourceStatusSchema>;
+ 
+ export const SourceSchema = z

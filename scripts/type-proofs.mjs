@@ -46,6 +46,16 @@ export const PROOFS = [
       "apps/web/src/features/home/notebook-card.tsx",
     ],
   },
+  {
+    id: "P6",
+    patch: "P6-source-column-rename.patch",
+    expected: ["packages/db/src/sources/source-mappers.ts"],
+  },
+  {
+    id: "P7",
+    patch: "P7-source-status-variant.patch",
+    expected: ["apps/web/src/features/sources/source-status-badge.tsx"],
+  },
 ];
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");

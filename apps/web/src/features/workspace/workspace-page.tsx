@@ -1,28 +1,66 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
-import type { EndpointResponse } from "@everlast-lm/contracts";
+import type {
+  EndpointResponse,
+  HydratedCitationDto,
+  InspectorContentDto,
+  NotebookQuota,
+  SourceDto,
+  SourceStatus,
+  VisibleChatMessageDto,
+} from "@everlast-lm/contracts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { ErrorState } from "../../components/error-state.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
+import { ApiError } from "../../lib/api/errors.ts";
 import { isNotFound, messageOf } from "../../lib/errors/messages.ts";
 import {
   consumePendingAddSources,
   hasPendingAddSources,
 } from "../../lib/navigation/pending-add-sources.ts";
-import { AddSourcesDialog } from "./add-sources-dialog.tsx";
+import { ChatPanel, type StreamingPhase } from "../chat/chat-panel.tsx";
+import { ChatSearch } from "../chat/chat-search.tsx";
+import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
+import { AddSourcesDialog } from "../sources/add-sources-dialog.tsx";
+import { SourceInspector } from "../sources/source-inspector.tsx";
+import { SourcesPanel } from "../sources/sources-panel.tsx";
+import {
+  initialLayout,
+  layoutModeFor,
+  saveLayoutPreference,
+  type LayoutState,
+  type PanelTab,
+} from "./layout-state.ts";
 import { WorkspaceHeader } from "./workspace-header.tsx";
+import {
+  pruneInspectorCache,
+  reconcileActiveSources,
+  resolveCachedInspectorContent,
+  saveSessionSelection,
+  uploadFilesBatch,
+} from "./workspace-hooks.ts";
 import { WorkspaceShell } from "./workspace-shell.tsx";
 import styles from "./workspace-page.module.css";
 
 /**
- * Notebook workspace (FR-033, FR-036..FR-039, FR-047, FR-018): loads the notebook, opens Add sources only right after
- * creation, and on `404` shows "Notebook no longer exists" without cached content before returning home.
+ * Notebook workspace (FR-UI-01, FR-SI-01/03/04, FR-GC-01..03/06, FR-WM-07).
+ * Coordinates Sources Panel, C-02 Source Inspector, Grounded Chat Panel, ChatSearch, and ClearChat
+ * while keeping the Studio placeholder intact for packages 4.5.3/4.5.4.
  */
 
 const RETURN_HOME_MS = 1500;
+const SOURCE_POLL_MS = 1000;
+const EMPTY_QUOTA: NotebookQuota = {
+  notebooks_used: 0,
+  notebook_limit: 100,
+  sources_used: 0,
+  source_limit: 50,
+  max_source_bytes: 200_000_000,
+  max_source_words: 500_000,
+};
 
 type PageState =
   | { kind: "loading" }
@@ -30,24 +68,93 @@ type PageState =
   | { kind: "failed"; message: string }
   | { kind: "ready"; data: EndpointResponse<"getNotebook"> };
 
-export function WorkspacePage({ notebookId }: { notebookId: string }): ReactNode {
+export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElement {
   const { api } = useSignedInSession();
   const router = useRouter();
   const toast = useToast();
+
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [addSources, setAddSources] = useState(() => hasPendingAddSources(notebookId));
-  const [confirming, setConfirming] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const [layout, setLayout] = useState<LayoutState>(() => initialLayout(globalThis.innerWidth));
+  const [sources, setSources] = useState<SourceDto[]>([]);
+  const [quota, setQuota] = useState<NotebookQuota>(EMPTY_QUOTA);
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  const [activeSourceIds, setActiveSourceIds] = useState<string[]>([]);
+  const selectionInitRef = useRef(false);
+  const knownStatusesRef = useRef<Map<string, SourceStatus>>(new Map());
+  const activeIdsRef = useRef<string[]>([]);
+  activeIdsRef.current = activeSourceIds;
+
+  const [inspectorContent, setInspectorContent] = useState<InspectorContentDto | null>(null);
+  const inspectorCacheRef = useRef<Map<string, InspectorContentDto>>(new Map());
+  const inspectSeqRef = useRef(0);
+
+  const [messages, setMessages] = useState<VisibleChatMessageDto[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [streamingPhase, setStreamingPhase] = useState<StreamingPhase>(null);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     consumePendingAddSources(notebookId);
+    selectionInitRef.current = false;
+    knownStatusesRef.current = new Map();
+    inspectorCacheRef.current.clear();
+    setSourcesLoaded(false);
+    setHistoryLoaded(false);
+    setInspectorContent(null);
   }, [notebookId]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setLayout((current) => {
+        const mode = layoutModeFor(globalThis.innerWidth);
+        return mode === current.mode
+          ? current
+          : { ...initialLayout(globalThis.innerWidth), tab: current.tab };
+      });
+    };
+    globalThis.addEventListener("resize", onResize);
+    return () => {
+      globalThis.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  const refreshSourcesAndQuota = useCallback(async () => {
+    const [sourceRes, quotaRes] = await Promise.all([
+      api.call("listSources", { params: { notebookId } }),
+      api.call("getNotebookQuota", { params: { notebookId } }),
+    ]);
+    const nextActive = reconcileActiveSources({
+      notebookId,
+      sources: sourceRes.sources,
+      initialized: selectionInitRef.current,
+      knownStatuses: knownStatusesRef.current,
+      currentActiveIds: activeIdsRef.current,
+    });
+    selectionInitRef.current = true;
+    pruneInspectorCache(inspectorCacheRef.current, sourceRes.sources);
+    setSources(sourceRes.sources);
+    setQuota(quotaRes);
+    setActiveSourceIds(nextActive);
+    setSourcesLoaded(true);
+  }, [api, notebookId]);
 
   useEffect(() => {
     let cancelled = false;
     api.call("getNotebook", { params: { notebookId } }).then(
       (data) => {
-        if (!cancelled) setState({ kind: "ready", data });
+        if (!cancelled) {
+          setQuota(data.quota);
+          setState({ kind: "ready", data });
+        }
       },
       (err: unknown) => {
         if (cancelled) return;
@@ -56,10 +163,35 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactNode
         );
       },
     );
+    void refreshSourcesAndQuota().catch(() => undefined);
+    api.call("getChatHistory", { params: { notebookId } }).then(
+      (res) => {
+        if (!cancelled) {
+          setMessages(res.messages);
+          setHistoryLoaded(true);
+        }
+      },
+      () => {
+        if (!cancelled) setHistoryLoaded(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [api, notebookId, attempt]);
+  }, [api, notebookId, attempt, refreshSourcesAndQuota]);
+
+  const hasPendingSource = sources.some(
+    (s) => s.status === "Uploading" || s.status === "Processing",
+  );
+  useEffect(() => {
+    if (!hasPendingSource) return undefined;
+    const timer = setInterval(() => {
+      void refreshSourcesAndQuota().catch(() => undefined);
+    }, SOURCE_POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [hasPendingSource, refreshSourcesAndQuota]);
 
   useEffect(() => {
     if (state.kind !== "missing") return undefined;
@@ -71,8 +203,220 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactNode
     };
   }, [state.kind, router]);
 
-  const remove = async () => {
-    setConfirming(false);
+  useEffect(
+    () => () => {
+      chatAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const handleSetCollapsed = (side: "left" | "right", collapsed: boolean) => {
+    setLayout((current) => {
+      const next =
+        side === "left"
+          ? { ...current, leftCollapsed: collapsed }
+          : { ...current, rightCollapsed: collapsed };
+      saveLayoutPreference(next);
+      return next;
+    });
+  };
+
+  const revealSourcesPanel = () => {
+    setLayout((current) => {
+      if (current.mode === "tabs") {
+        return { ...current, tab: "sources" };
+      }
+      if (!current.leftCollapsed) return current;
+      const next = { ...current, leftCollapsed: false };
+      saveLayoutPreference(next);
+      return next;
+    });
+  };
+
+  const handleToggleSource = (sourceId: string) => {
+    setActiveSourceIds((prev) => {
+      const next = prev.includes(sourceId)
+        ? prev.filter((id) => id !== sourceId)
+        : [...prev, sourceId];
+      saveSessionSelection(notebookId, next);
+      return next;
+    });
+  };
+
+  const handleToggleAllSources = () => {
+    const readyIds = sources.filter((s) => s.status === "Ready").map((s) => s.id);
+    const allSelected = readyIds.length > 0 && readyIds.every((id) => activeSourceIds.includes(id));
+    const next = allSelected ? [] : readyIds;
+    saveSessionSelection(notebookId, next);
+    setActiveSourceIds(next);
+  };
+
+  const handleUploadFiles = async (files: File[]) => {
+    setUploadBusy(true);
+    try {
+      await uploadFilesBatch({
+        api,
+        notebookId,
+        files,
+        onRejected: (msg) => {
+          toast(msg);
+        },
+        onAfterAdmit: async () => {
+          setAddSources(false);
+          await refreshSourcesAndQuota();
+        },
+        onError: (err) => {
+          toast(messageOf(err));
+        },
+      });
+      await refreshSourcesAndQuota();
+    } catch (err) {
+      toast(messageOf(err));
+    } finally {
+      setUploadBusy(false);
+    }
+  };
+
+  const handleSubmitCopiedText = async (text: string) => {
+    setUploadBusy(true);
+    try {
+      await api.call("createCopiedTextSource", {
+        params: { notebookId },
+        body: { attempt_id: globalThis.crypto.randomUUID(), text },
+      });
+      setAddSources(false);
+      await refreshSourcesAndQuota();
+    } catch (err) {
+      toast(messageOf(err));
+    } finally {
+      setUploadBusy(false);
+    }
+  };
+
+  const handleDismissError = async (sourceId: string) => {
+    try {
+      await api.call("dismissFailedSource", { params: { notebookId, sourceId } });
+      await refreshSourcesAndQuota();
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const openInspector = async (sourceId: string, chunkId?: string) => {
+    const seq = ++inspectSeqRef.current;
+    revealSourcesPanel();
+    const cached = resolveCachedInspectorContent(
+      inspectorCacheRef.current,
+      sources,
+      sourceId,
+      chunkId,
+    );
+    if (cached) {
+      setInspectorContent(cached);
+      return;
+    }
+    try {
+      const content = await api.call("getSourceContent", {
+        params: { notebookId, sourceId },
+        ...(chunkId ? { query: { chunk_id: chunkId } } : {}),
+      });
+      if (inspectSeqRef.current !== seq) return;
+      inspectorCacheRef.current.set(
+        `${content.source.id}:${String(content.source.revision)}`,
+        content,
+      );
+      setInspectorContent(content);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleSelectCitation = (citation: HydratedCitationDto) => {
+    if (citation.status === "deleted") return;
+    void openInspector(citation.source_id, citation.chunk_id);
+  };
+
+  const handleSend = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || !sourcesLoaded || !historyLoaded || activeSourceIds.length === 0) return;
+    const controller = new AbortController();
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = controller;
+    setDraft("");
+    setStreamError(null);
+    setHighlightedMessageId(null);
+    setStreamingPhase("retrieving");
+
+    void api
+      .streamChatTurn(
+        notebookId,
+        {
+          message: trimmed,
+          active_source_ids: activeSourceIds,
+          request_id: globalThis.crypto.randomUUID(),
+        },
+        {
+          signal: controller.signal,
+          onStatus: (ev) => {
+            if (
+              ev.phase === "retrieving" ||
+              ev.phase === "generating" ||
+              ev.phase === "verifying"
+            ) {
+              setStreamingPhase(ev.phase);
+            }
+          },
+        },
+      )
+      .then((res) => {
+        if (chatAbortRef.current !== controller) return;
+        setMessages((prev) => [...prev, ...res.messages]);
+        setStreamingPhase(null);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setStreamingPhase(null);
+        if (err instanceof ApiError && err.code === "SourceSnapshotInvalid") {
+          void refreshSourcesAndQuota();
+        }
+        setStreamError(messageOf(err));
+      });
+  };
+
+  const handleClearChat = async () => {
+    chatAbortRef.current?.abort();
+    setStreamingPhase(null);
+    setStreamError(null);
+    setHighlightedMessageId(null);
+    try {
+      await api.call("clearChatHistory", { params: { notebookId } });
+      setMessages([]);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleSearchChat = async (query: string) => {
+    const res = await api.call("searchChatHistory", {
+      params: { notebookId },
+      query: { q: query },
+    });
+    return res.results;
+  };
+
+  const handleJumpToMessage = (messageId: string) => {
+    setHighlightedMessageId(messageId);
+    const container = chatScrollRef.current;
+    const el = container?.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (el && typeof Reflect.get(el, "scrollIntoView") === "function") {
+      el.scrollIntoView({ block: "center" });
+    }
+  };
+
+  const removeNotebook = async () => {
+    setConfirmingDelete(false);
     try {
       await api.call("deleteNotebook", { params: { notebookId } });
       router.push("/");
@@ -102,39 +446,102 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactNode
           }}
         />
       );
-    case "ready":
+    case "ready": {
+      const leftContent = inspectorContent ? (
+        <SourceInspector
+          content={inspectorContent}
+          onClose={() => {
+            setInspectorContent(null);
+          }}
+        />
+      ) : (
+        <SourcesPanel
+          sources={sources}
+          quota={quota}
+          activeSourceIds={activeSourceIds}
+          onToggleSource={handleToggleSource}
+          onToggleAll={handleToggleAllSources}
+          onOpenAddSources={() => {
+            setAddSources(true);
+          }}
+          onInspectSource={(id) => {
+            void openInspector(id);
+          }}
+          onDismissError={handleDismissError}
+        />
+      );
+
       return (
         <div className={styles.page}>
           <WorkspaceHeader
             notebook={state.data.notebook}
             onDelete={() => {
-              setConfirming(true);
+              setConfirmingDelete(true);
             }}
             onMissing={() => {
               setState({ kind: "missing" });
             }}
           />
-          <WorkspaceShell />
-          {addSources && (
-            <AddSourcesDialog
-              onClose={() => {
-                setAddSources(false);
-              }}
-            />
-          )}
-          {confirming && (
+          <WorkspaceShell
+            layout={layout}
+            leftWide={inspectorContent !== null}
+            onSetCollapsed={handleSetCollapsed}
+            onSelectTab={(tab: PanelTab) => {
+              setLayout((current) => ({ ...current, tab }));
+            }}
+            sourcesContent={leftContent}
+            chatActions={
+              <>
+                <ChatSearch onSearch={handleSearchChat} onJumpToMessage={handleJumpToMessage} />
+                <ClearChatDialog
+                  hasMessages={messages.length > 0}
+                  busy={streamingPhase !== null}
+                  onConfirmClear={handleClearChat}
+                />
+              </>
+            }
+            chatContent={
+              <ChatPanel
+                messages={messages}
+                activeSourceCount={activeSourceIds.length}
+                readyToSend={sourcesLoaded && historyLoaded}
+                streamingPhase={streamingPhase}
+                streamError={streamError}
+                highlightedMessageId={highlightedMessageId}
+                draft={draft}
+                onDraftChange={setDraft}
+                onSend={handleSend}
+                onSelectCitation={handleSelectCitation}
+                scrollRef={(el) => {
+                  chatScrollRef.current = el;
+                }}
+              />
+            }
+          />
+          <AddSourcesDialog
+            open={addSources}
+            quota={quota}
+            busy={uploadBusy}
+            onClose={() => {
+              setAddSources(false);
+            }}
+            onUploadFiles={handleUploadFiles}
+            onSubmitCopiedText={handleSubmitCopiedText}
+          />
+          {confirmingDelete ? (
             <ConfirmDialog
               title="Delete notebook?"
               message={`"${state.data.notebook.title}" and everything in it will be deleted.`}
               confirmLabel="Delete"
-              onConfirm={() => void remove()}
+              onConfirm={() => void removeNotebook()}
               onCancel={() => {
-                setConfirming(false);
+                setConfirmingDelete(false);
               }}
             />
-          )}
+          ) : null}
         </div>
       );
+    }
     default:
       return state satisfies never;
   }

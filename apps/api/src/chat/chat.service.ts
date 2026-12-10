@@ -4,18 +4,22 @@ import type { Embedder } from "@everlast-lm/cloud";
 import {
   AppError,
   isTurnProvenanceEligible,
+  type EndpointResponse,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
   type VisibleChatMessageDto,
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
+  clearNotebookChatThread,
   findTurnByRequest,
   getOrCreateThread,
   listThreadMessages,
+  loadVisibleChatMessages,
   projectVisibleChatMessages,
   publishTurn,
   retrieveScopedChunks,
+  searchNotebookChatMessages,
   type Pool,
   type StoredMessage,
 } from "@everlast-lm/db";
@@ -119,6 +123,32 @@ export class ChatService {
     for (const controller of this.active.get(threadId) ?? []) {
       controller.abort(new AppError("GenerationCancelled", 409, "Chat cleared"));
     }
+  }
+
+  async getHistory(
+    ownerId: string,
+    notebookId: string,
+  ): Promise<EndpointResponse<"getChatHistory">> {
+    const messages = await loadVisibleChatMessages(this.pool, ownerId, notebookId);
+    return { messages };
+  }
+
+  async clearHistory(
+    ownerId: string,
+    notebookId: string,
+  ): Promise<EndpointResponse<"clearChatHistory">> {
+    const thread = await getOrCreateThread(this.pool, ownerId, notebookId);
+    this.abortThread(thread.id);
+    return clearNotebookChatThread(this.pool, ownerId, notebookId);
+  }
+
+  async searchHistory(
+    ownerId: string,
+    notebookId: string,
+    query: string,
+  ): Promise<EndpointResponse<"searchChatHistory">> {
+    const results = await searchNotebookChatMessages(this.pool, ownerId, notebookId, query);
+    return { results };
   }
 
   private registerActiveTurn(

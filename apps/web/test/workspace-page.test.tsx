@@ -31,7 +31,7 @@ describe("FR-033: Add sources frame", () => {
     renderSignedIn(<WorkspacePage notebookId={ID} />, api);
     const dialog = await screen.findByTestId("add-sources-modal");
     expect(dialog.textContent).toContain("Add sources");
-    expect(dialog.querySelector('input[type="file"]')).toBeNull();
+    expect(dialog.querySelector('input[type="file"]')).toBeTruthy();
     fireEvent.click(screen.getByTestId("close-add-sources"));
     expect(screen.queryByTestId("add-sources-modal")).toBeNull();
   });

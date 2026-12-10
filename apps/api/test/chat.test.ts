@@ -452,6 +452,202 @@ describe("FR-GC-02 / D13 verification and transport", () => {
   });
 });
 
+describe("FR-GC-03 / FR-GC-06 history, citations, clear and search", () => {
+  it("CHAT-10: conversation and hydrated citations persist across reloads in order", async () => {
+    const nb = await notebook("chat10");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      title: "Security_Policy.pdf",
+      pages: ["Passwords rotate every 90 days.", "Badges are required on page three."],
+      embed,
+    });
+    model.script = citeMatching;
+    await turn("chat10", nb.id, "How often do passwords rotate?", [s.sourceId]);
+    await turn("chat10", nb.id, "Are badges required?", [s.sourceId]);
+    const { messages } = await readJson<{ messages: ChatMessageView[] }>(
+      await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat10" }),
+    );
+    expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(messages[1]!.citations[0]).toMatchObject({
+      badge_number: 1,
+      source_title: "Security_Policy.pdf",
+      snippet: "Passwords rotate every 90 days.",
+      status: "available",
+    });
+    expect(messages[3]!.citations[0]!.locator.page_number).toBe(2);
+    expect((await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat10-x" })).status).toBe(403);
+  });
+
+  it("CHAT-11: clear chat removes only messages; sources stay Ready; a generation in flight is aborted", async () => {
+    const nb = await notebook("chat11");
+    const sources = await Promise.all(
+      [1, 2, 3].map((i) =>
+        seedReadySource(api.db.pool, nb.owner, nb.id, { pages: [`Doc ${i} content.`], embed }),
+      ),
+    );
+    model.script = citeMatching;
+    await turn(
+      "chat11",
+      nb.id,
+      "Doc content?",
+      sources.map((s) => s.sourceId),
+    );
+    await turn(
+      "chat11",
+      nb.id,
+      "Doc content again?",
+      sources.map((s) => s.sourceId),
+    );
+    let release!: () => void;
+    model.script = (input) =>
+      new Promise((resolve, reject) => {
+        input.signal?.addEventListener("abort", () =>
+          reject(
+            input.signal!.reason instanceof Error
+              ? input.signal!.reason
+              : new Error(
+                  typeof input.signal!.reason === "string" ? input.signal!.reason : "Aborted",
+                ),
+          ),
+        );
+        release = () => resolve(citeMatching(input));
+      });
+    const inflight = turn(
+      "chat11",
+      nb.id,
+      "Doc content late?",
+      sources.map((s) => s.sourceId),
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const cleared = await api.fetch(`/api/notebooks/${nb.id}/chat`, {
+      method: "DELETE",
+      as: "chat11",
+    });
+    expect(cleared.status).toBe(200);
+    expect(await readJson<{ cleared: boolean; generation_epoch: number }>(cleared)).toMatchObject({
+      cleared: true,
+    });
+    release();
+    const late = await inflight;
+    expect(late.error!.error.code).toBe("GenerationCancelled");
+    const { messages } = await readJson<{ messages: ChatMessageView[] }>(
+      await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat11" }),
+    );
+    expect(messages).toEqual([]);
+    const list = (
+      await readJson<{ sources: Array<{ status: string }> }>(
+        await api.fetch(`/api/notebooks/${nb.id}/sources`, { as: "chat11" }),
+      )
+    ).sources;
+    expect(list.map((s) => s.status)).toEqual(["Ready", "Ready", "Ready"]);
+  });
+
+  it("CHAT-12: a stale epoch cannot publish even without in-process abort (cross-instance clear)", async () => {
+    const nb = await notebook("chat12");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      pages: ["Epoch fact."],
+      embed,
+    });
+    model.script = async (input) => {
+      await api.db.pool.query(
+        "UPDATE chat_threads SET generation_epoch = generation_epoch + 1 WHERE notebook_id = $1",
+        [nb.id],
+      );
+      return citeMatching(input);
+    };
+    const { error } = await turn("chat12", nb.id, "epoch fact?", [s.sourceId]);
+    expect(error!.error.code).toBe("GenerationCancelled");
+    expect(
+      (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
+        .rowCount,
+    ).toBe(0);
+  });
+
+  it("CHAT-13: search finds exactly the one message containing 'mTLS'; no match returns []", async () => {
+    const nb = await notebook("chat13");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      pages: ["Port 8080 requires mTLS.", "Logs rotate weekly."],
+      embed,
+    });
+    model.script = () => ({ status: "not_in_sources", sentences: [] });
+    for (let i = 0; i < 10; i++) {
+      await turn("chat13", nb.id, i === 1 ? "Explain mTLS please" : `Question number ${i}`, [
+        s.sourceId,
+      ]);
+    }
+    const hits = (
+      await readJson<{ results: Array<{ message_id: string }> }>(
+        await api.fetch(`/api/notebooks/${nb.id}/chat/search?q=mtls`, { as: "chat13" }),
+      )
+    ).results;
+    expect(hits).toHaveLength(1);
+    const { messages } = await readJson<{ messages: ChatMessageView[] }>(
+      await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat13" }),
+    );
+    expect(messages.findIndex((m) => m.id === hits[0]!.message_id)).toBe(2);
+    expect(
+      (
+        await readJson<{ results: unknown[] }>(
+          await api.fetch(`/api/notebooks/${nb.id}/chat/search?q=kubernetes`, { as: "chat13" }),
+        )
+      ).results,
+    ).toEqual([]);
+  });
+
+  it("CHAT-14: a deleted source shows 'Source deleted' (no snippet), hides dependent answers and search hits", async () => {
+    const nb = await notebook("chat14");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      title: "Old_Draft.pdf",
+      pages: ["Draft budget is 7M."],
+      embed,
+    });
+    const keep = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      title: "Keep.pdf",
+      pages: ["Unrelated."],
+      embed,
+    });
+    model.script = citeMatching;
+    await turn("chat14", nb.id, "What is the draft budget?", [s.sourceId, keep.sourceId]);
+    await api.db.pool.query("DELETE FROM sources WHERE id = $1", [s.sourceId]);
+    const { messages } = await readJson<{ messages: ChatMessageView[] }>(
+      await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat14" }),
+    );
+    expect(messages[1]).toMatchObject({ content: null, unavailable_reason: "source_deleted" });
+    expect(messages[1]!.citations[0]).toMatchObject({
+      status: "deleted",
+      snippet: null,
+      source_title: null,
+    });
+    expect(JSON.stringify(messages)).not.toContain("7M");
+    expect(
+      (
+        await readJson<{ results: unknown[] }>(
+          await api.fetch(`/api/notebooks/${nb.id}/chat/search?q=budget%20is`, { as: "chat14" }),
+        )
+      ).results,
+    ).toEqual([]);
+  });
+
+  it("CHAT-15: mere deselection keeps history viewable with working citations", async () => {
+    const nb = await notebook("chat15");
+    const a = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      pages: ["Alpha visible fact."],
+      embed,
+    });
+    const b = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+      pages: ["Beta other."],
+      embed,
+    });
+    model.script = citeMatching;
+    await turn("chat15", nb.id, "alpha visible?", [a.sourceId]);
+    await turn("chat15", nb.id, "beta other?", [b.sourceId]);
+    const { messages } = await readJson<{ messages: ChatMessageView[] }>(
+      await api.fetch(`/api/notebooks/${nb.id}/chat`, { as: "chat15" }),
+    );
+    expect(messages[1]!.content).toContain("Alpha visible fact.");
+    expect(messages[1]!.citations[0]!.status).toBe("available");
+  });
+});
+
 describe("NFR-SEC-01 enterprise endpoint", () => {
   it("CHAT-16: the ADK adapter targets Vertex AI with ADC even when a developer API key is in the environment", () => {
     const previous = process.env.GEMINI_API_KEY;

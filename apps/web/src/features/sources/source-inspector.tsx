@@ -134,15 +134,20 @@ export function SourceInspector({
         `[data-chunk-id="${CSS.escape(highlightId)}"]`,
       );
       if (target && typeof Reflect.get(target, "scrollIntoView") === "function") {
-        target.scrollIntoView({ block: "center" });
+        target.scrollIntoView({ block: "center", behavior: "instant" });
       }
       return;
     }
     container.scrollTop = 0;
-  }, [content.source.id, highlightId, visiblePages]);
+  }, [content, highlightId, visiblePages]);
 
   return (
-    <div className={styles.inspector} data-testid="source-inspector">
+    <div
+      className={styles.inspector}
+      data-testid="source-inspector"
+      data-source-id={content.source.id}
+      data-highlight={highlightId ?? ""}
+    >
       <header className={styles.header}>
         <h3 className={styles.title} data-testid="inspector-title">
           {content.source.title}
@@ -173,12 +178,12 @@ export function SourceInspector({
         )}
 
         {visiblePages.map((page) => (
-          <article key={page.page_number} className={styles.page} data-page={page.page_number}>
+          <section key={page.page_number} className={styles.page} data-page={page.page_number}>
             <div className={styles.pageLabel}>Page {page.physical_page ?? page.page_number}</div>
             <div className={styles.pageText}>
               {renderPageSegments(page, chunksByPage.get(page.page_number) ?? [], highlightId)}
             </div>
-          </article>
+          </section>
         ))}
 
         {hasLater && (

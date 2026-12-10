@@ -1,10 +1,24 @@
-import { Body, Controller, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
 import type { Request, Response } from "express";
 import { logFailure } from "@everlast-lm/cloud/log";
 import {
+  ChatSearchQuerySchema,
   ChatTurnRequestSchema,
   EmptyScopeError,
   isAppError,
+  type EndpointResponse,
+  type ParsedChatSearchQuery,
   type ParsedChatTurnRequest,
 } from "@everlast-lm/contracts";
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
@@ -49,6 +63,31 @@ function logTurnFailure(err: unknown, requestId: string): void {
 @UseGuards(NotebookOwnershipGuard)
 export class ChatController {
   constructor(private readonly chat: ChatService) {}
+
+  @Get()
+  getHistory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+  ): Promise<EndpointResponse<"getChatHistory">> {
+    return this.chat.getHistory(user.userId, notebookId);
+  }
+
+  @Delete()
+  clearHistory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+  ): Promise<EndpointResponse<"clearChatHistory">> {
+    return this.chat.clearHistory(user.userId, notebookId);
+  }
+
+  @Get("search")
+  searchHistory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Query({ schema: ChatSearchQuerySchema }) query: ParsedChatSearchQuery,
+  ): Promise<EndpointResponse<"searchChatHistory">> {
+    return this.chat.searchHistory(user.userId, notebookId, query.q ?? "");
+  }
 
   @Post("turns")
   async streamTurn(

@@ -53,3 +53,76 @@ export async function createNotebook(
   );
   return body.notebook.id;
 }
+
+export async function addTextSource(
+  request: APIRequestContext,
+  email: string,
+  notebookId: string,
+  text: string,
+): Promise<string> {
+  const { source } = await apiCall<{ source: { id: string } }>(
+    request,
+    email,
+    "POST",
+    `/api/notebooks/${notebookId}/sources/text`,
+    { attempt_id: crypto.randomUUID(), text },
+  );
+  return source.id;
+}
+
+export async function uploadSource(
+  request: APIRequestContext,
+  email: string,
+  notebookId: string,
+  fileName: string,
+  bytes: Buffer,
+): Promise<string> {
+  const attempt = crypto.randomUUID();
+  const { items } = await apiCall<{
+    items: Array<{
+      admitted: boolean;
+      source?: { id: string };
+      upload?: { url: string; headers: Record<string, string> };
+    }>;
+  }>(request, email, "POST", `/api/notebooks/${notebookId}/sources/uploads`, {
+    files: [{ attempt_id: attempt, file_name: fileName, declared_bytes: bytes.length }],
+  });
+  const first = items[0];
+  expect(first?.admitted).toBe(true);
+  const putRes = await request.fetch(first!.upload!.url, {
+    method: "PUT",
+    headers: first!.upload!.headers,
+    data: bytes,
+  });
+  expect(putRes.ok()).toBe(true);
+  const { source } = await apiCall<{ source: { id: string } }>(
+    request,
+    email,
+    "POST",
+    `/api/notebooks/${notebookId}/sources/${first!.source!.id}/complete`,
+    { attempt_id: attempt },
+  );
+  return source.id;
+}
+
+export async function waitReady(
+  request: APIRequestContext,
+  email: string,
+  notebookId: string,
+  expectedReadyCount: number,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const { sources } = await apiCall<{ sources: Array<{ status: string }> }>(
+          request,
+          email,
+          "GET",
+          `/api/notebooks/${notebookId}/sources`,
+        );
+        return sources.filter((s) => s.status === "Ready").length;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(expectedReadyCount);
+}

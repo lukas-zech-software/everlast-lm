@@ -251,3 +251,82 @@
   color: #ffffff;
   font-weight: 600;
 }
+
+.searchWrap {
+  position: relative;
+}
+
+.searchInput {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border, #dde1e8);
+  font-size: 0.85rem;
+  width: 11rem;
+}
+
+.searchDropdown {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 25;
+  width: min(22rem, 85vw);
+  max-height: 16rem;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  padding: 0.35rem;
+}
+
+.searchResults {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.searchHit {
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 0.35rem;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+}
+
+.searchHit:hover {
+  background: #eff6ff;
+}
+
+.searchHitRole {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted, #5d6677);
+  text-transform: uppercase;
+}
+
+.searchHitExcerpt {
+  color: #0f172a;
+}
+
+.noSearchResults {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--muted, #5d6677);
+  font-size: 0.84rem;
+}
+
+.clearChatBtn {
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border, #dde1e8);
+  background: none;
+  font-size: 0.82rem;
+}

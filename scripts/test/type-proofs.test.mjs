@@ -80,7 +80,24 @@ test("the proof table matches contracts/type-proofs.md", () => {
       ["P3", "P3-scalar-change.patch"],
       ["P4", "P4-union-variant.patch"],
       ["P5", "P5-field-type-change.patch"],
+      ["P6", "P6-source-column-rename.patch"],
+      ["P7", "P7-source-status-variant.patch"],
     ],
+  );
+});
+
+test("P6 and P7 verify source-schema column rename and exhaustive SourceStatus union check", () => {
+  const p6 = PROOFS.find((proof) => proof.id === "P6");
+  const p7 = PROOFS.find((proof) => proof.id === "P7");
+  assert.deepEqual(p6?.expected, ["packages/db/src/sources/source-mappers.ts"]);
+  assert.deepEqual(p7?.expected, ["apps/web/src/features/sources/source-status-badge.tsx"]);
+  assert.equal(
+    evaluateProof(p7, {
+      applied: true,
+      exitCode: 2,
+      files: ["apps/web/src/features/sources/source-status-badge.tsx"],
+    }).pass,
+    true,
   );
 });
 
