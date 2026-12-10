@@ -317,23 +317,34 @@ pnpm lint
 pnpm test:architecture
 pnpm check:architecture
 
-# Run unit and contract suites (packages/contracts + 47 unit suites):
+# Run unit and contract suites, the frontend component tests and the script tests:
 pnpm test:unit
 pnpm test:contract
+pnpm test:web
+pnpm test:scripts
+
+# Prove that type changes break the build in the expected mapper or view (P0-P5, <= 5 min):
+pnpm type-proofs
 ```
 
 ### Run database integration tests, deterministic evals & local dev stack
 
 ```bash
-# Start local PostgreSQL 16 + pgvector container and apply migrations 0001..0011:
+# Start the local PostgreSQL 16 + pgvector container and apply the migrations:
 pnpm db:test:up
 
-# Run PostgreSQL + pgvector integration suites and the 222-case deterministic eval gate
-# (verifying NFR-EVAL-02 citation precision = 1.0 and NFR-EVAL-04 deselected-source leakage = 0):
+# Run PostgreSQL + pgvector integration suites, check the generated table types, and run the
+# deterministic eval suites (v4.5 rebuild: notebook isolation, NFR-EVAL-04; the chat suites for
+# NFR-EVAL-02 and chat leakage return with package 4.5.2):
 pnpm test:integration
+pnpm db:types:check
 pnpm eval:deterministic
 
-# Launch the full local development stack (API, Worker, Render & Web SPA):
+# Browser journeys against a separately started backend and frontend (builds both first):
+pnpm test:e2e
+
+# Launch the local development stack: NestJS backend :8080 (watch build), Next.js frontend :3000
+# (next dev) and the worker :8081; add `-- --offline` to run without Vertex AI:
 pnpm dev
 ```
 
@@ -354,7 +365,7 @@ GCS_WORKSPACE_BUCKET=<dev-workspace-bucket> \
 pnpm test:cloud:dev
 ```
 
-Individual suites also support `--smoke` (e.g., `pnpm eval:judged -- --smoke`, `node scripts/eval-v3-studio.mjs --smoke`, `node scripts/eval-v3-scale.mjs --smoke`). See [`docs/gate-v3-live-evaluation.md`](docs/gate-v3-live-evaluation.md) and [`infra/README.md`](infra/README.md) for cloud setup details.
+Individual suites also support `--smoke` (e.g., `node scripts/eval-v3-studio.mjs --smoke`). During the v4.5 rebuild the judged, context-cache and code-execution steps report `UNAVAILABLE` until the live runner is ported in package 4.5.5. See [`docs/gate-v3-live-evaluation.md`](docs/gate-v3-live-evaluation.md) and [`infra/README.md`](infra/README.md) for cloud setup details.
 
 </details>
 

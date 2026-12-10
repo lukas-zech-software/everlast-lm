@@ -9,7 +9,7 @@ vi.mock("next/navigation", async () => {
   return { useRouter: () => support.router };
 });
 
-/** specs/016 T065 — home actions (FR-033, FR-034, FR-036, FR-037). */
+/** specs/016 T065, T105 — home actions (FR-033, FR-034, FR-036, FR-037; card menu test IDs per contracts/web-ui.md). */
 
 const A = notebook("0b1c7a2e-8d5f-4c3a-9b2e-1f2a3b4c5d6e", "Alpha");
 const NEW = notebook("2b1c7a2e-8d5f-4c3a-9b2e-1f2a3b4c5d6e", "Untitled notebook");
@@ -60,7 +60,7 @@ describe("FR-034 / FR-036: card menu rename and delete", () => {
     });
     renderSignedIn(<HomePage />, api);
     fireEvent.click(await screen.findByTestId("card-menu"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    fireEvent.click(screen.getByTestId("card-rename"));
     const input = screen.getByTestId("card-title-input");
     fireEvent.change(input, { target: { value: "  Renamed  " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -68,7 +68,7 @@ describe("FR-034 / FR-036: card menu rename and delete", () => {
       expect(screen.getByTestId("card-title").textContent).toBe("Renamed");
     });
     fireEvent.click(screen.getByTestId("card-menu"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    fireEvent.click(screen.getByTestId("card-rename"));
     fireEvent.change(screen.getByTestId("card-title-input"), { target: { value: "Blurred" } });
     fireEvent.blur(screen.getByTestId("card-title-input"));
     await waitFor(() => {
@@ -83,13 +83,13 @@ describe("FR-034 / FR-036: card menu rename and delete", () => {
     });
     renderSignedIn(<HomePage />, api);
     fireEvent.click(await screen.findByTestId("card-menu"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByTestId("card-delete"));
     fireEvent.click(
       within(screen.getByTestId("confirm-dialog")).getByRole("button", { name: "Cancel" }),
     );
     expect(call.mock.calls.some(([name]) => name === "deleteNotebook")).toBe(false);
     fireEvent.click(screen.getByTestId("card-menu"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByTestId("card-delete"));
     fireEvent.click(
       within(screen.getByTestId("confirm-dialog")).getByRole("button", { name: "Delete" }),
     );

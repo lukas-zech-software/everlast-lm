@@ -90,6 +90,7 @@ export function NotebookCard({
               <button
                 type="button"
                 role="menuitem"
+                data-testid="card-rename"
                 onClick={() => {
                   setMenuOpen(false);
                   setDraft(notebook.title);
@@ -104,6 +105,7 @@ export function NotebookCard({
               <button
                 type="button"
                 role="menuitem"
+                data-testid="card-delete"
                 onClick={() => {
                   setMenuOpen(false);
                   onDelete();

@@ -321,8 +321,8 @@ task or small group, citing `[016-platform-foundation] T0xx`.
 
 ## Phase 11: Convergence
 
-- [ ] T102 Assert the Studio empty state "Notes and Studio tools will appear here" in `apps/web/test/workspace-shell.test.tsx` (failing first), then use that text in `apps/web/src/features/workspace/workspace-shell.tsx` per FR-047, US4/AC1 (contradicts)
-- [ ] T103 Add a workspace test: with the backend unreachable `/notebook/[id]` shows `error-state` and `error-retry` loads the notebook, in `apps/web/test/workspace-page.test.tsx` per US4/AC2, FR-023 (partial)
-- [ ] T104 Give the frontend process only its own environment (no `DATABASE_URL`, storage signing key or model settings) in `scripts/dev.mjs` and `scripts/serve-web.mjs` per FR-021 (contradicts)
-- [ ] T105 Add the `card-rename` and `card-delete` test IDs to the card menu items in `apps/web/src/features/home/notebook-card.tsx` and use them in `apps/web/test/home-actions.test.tsx` per contracts/web-ui.md, FR-034, FR-036 (partial)
-- [ ] T106 Update `README.md` (deterministic eval description, removed `eval:judged` / `eval-v3-scale.mjs` smoke commands, the two-app `pnpm dev`) per FR-052, FR-053 (partial)
+- [X] T102 Assert the Studio empty state "Notes and Studio tools will appear here" in `apps/web/test/workspace-shell.test.tsx` (failing first), then use that text in `apps/web/src/features/workspace/workspace-shell.tsx` per FR-047, US4/AC1 (contradicts)
+- [X] T103 Add a workspace test: with the backend unreachable `/notebook/[id]` shows `error-state` and `error-retry` loads the notebook, in `apps/web/test/workspace-page.test.tsx` per US4/AC2, FR-023 (partial)
+- [X] T104 Give the frontend process only its own environment (no `DATABASE_URL`, storage signing key or model settings) in `scripts/dev.mjs` and `scripts/serve-web.mjs` per FR-021 (contradicts)
+- [X] T105 Add the `card-rename` and `card-delete` test IDs to the card menu items in `apps/web/src/features/home/notebook-card.tsx` and use them in `apps/web/test/home-actions.test.tsx` per contracts/web-ui.md, FR-034, FR-036 (partial)
+- [X] T106 Update `README.md` (deterministic eval description, removed `eval:judged` / `eval-v3-scale.mjs` smoke commands, the two-app `pnpm dev`) per FR-052, FR-053 (partial)
