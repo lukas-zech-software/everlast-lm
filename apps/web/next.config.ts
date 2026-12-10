@@ -12,6 +12,9 @@ const config: NextConfig = {
   transpilePackages: ["@everlast-lm/contracts"],
   poweredByHeader: false,
   reactStrictMode: true,
+  // Agent instructions come from the repository's AGENTS.md (constitution, CC-09); `next dev` must not write its own.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default config;
