@@ -31,6 +31,7 @@ Rows 1–6 are the minimum for a card to be usable.
 - **One file per release package**, named `v<N>/package_<N>_<M>_<short_name>.md`
   (e.g. `v1/package_1_2_text_pdf_ingestion_inspector.md`): the package header
   first (see template), then one FR card per FR in that package.
+  Release v4.5 uses `v4.5/package_4_5_<M>_<short_name>.md`.
 - **Evidence** goes in `../evidence/<FR-ID>/` and is referenced by relative path.
 - **The SRS stays the index**: keep the one-sentence FR there and add a link to its card.
 - **Language**: German or English; generated specs are written in English.
@@ -132,6 +133,31 @@ the cited SRS requirements; they do not introduce new release packages.
   are measured/reported separately without a release-blocking latency threshold. Declare the
   warm-state classification before testing; do not restart the clock after submission.
 
+### Rebuild parity (v4.5)
+
+Binding for packages 4.5.2–4.5.5 (`FR-PL-01..03`, `D26`, `DEV-08`). Release v4.5 rebuilds what v1–v4
+delivered on a separate NestJS backend and a separate Next.js single-page frontend.
+
+- Every v1–v4 FR card stays normative for behaviour, numeric limits, error cases and release-gate checks.
+- URL paths, HTTP status choices, HTTP/SSE field names, error codes and table layouts may change, provided
+  they are consistent across the new backend, frontend, worker and evals. There is no compatibility with
+  v4.0 and no data migration; the `dev` database is reset.
+- `C-01`, `C-02` and `C-03` stay frozen: field names, the locator union and the interfaces as well as their
+  meaning.
+- Every intentional behaviour change needs its own `DEV-xx` entry in SRS §5.5 before it is implemented.
+- Each package ports the matching behaviour tests from the `v4.0-legacy` tag before writing code.
+
+### Integration branch (v4.5)
+
+- Package 4.5.1 tags the last v4.0 commit of `main` as `v4.0-legacy` and creates the long-lived integration
+  branch `release/v4.5` from it. Every v4.5 package branch starts from the current `release/v4.5` and merges
+  back into it.
+- `main` stays on v4.0, unchanged and with every constitutional check intact, until package 4.5.5 merges the
+  finished release into `main` after Gate v4.5 passes.
+- On `release/v4.5`, the suites removed together with the legacy apps (deterministic evals, Playwright
+  journeys, API tests) return with the package that rebuilds their feature (`DEV-08`). Package 4.5.1 makes
+  CI run on pull requests into `release/v4.5`.
+
 ## Package prerequisites
 
 Gate v(k) must pass before implementation of v(k+1). Within each release, use these
@@ -144,6 +170,7 @@ impossible requirement that each side be fully implemented first.
 | v2 | 2.1 language preferences precede language-sensitive generators; 2.2 response actions and 2.3 saved notes share one save-note contract (`POST /api/notebooks/{notebook_id}/chat/messages/{message_id}/note`). 2.4 defines C-03. Source Guide is asynchronous; overview generation can read chunks without waiting for it. |
 | v3 | 3.1 extends C-01 adapters without changing the locator union; 3.2 and 3.3 consume existing contracts; 3.4 benchmarks the integrated v3 result. |
 | v4 | 4.1 flashcards/quizzes and 4.2 infographics precede the composite FR-ST-12 Learning Overview. Each generator remains an independent C-03 plugin. |
+| v4.5 | Strictly sequential 4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5 on `release/v4.5`; 4.5.6 (optional PWA) any time after 4.5.2; Gate v4.5 before any v5 implementation. |
 | v5 | 5.1 TTS and v4 slide rendering precede 5.2 narrated video. Join-In also depends on the player in FR-ST-04. |
 | v6 | 6.1 identity/document authorization and quota policies precede 6.2 research. Package 6.3 and Gate v6.0 #3 remain deferred by D5; no feature spec is generated for 6.3. |
 
