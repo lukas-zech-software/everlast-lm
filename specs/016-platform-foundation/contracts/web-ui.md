@@ -10,8 +10,10 @@
 - Every page response: `Content-Security-Policy` with a fresh per-request nonce:
   `default-src 'self'; script-src 'self' 'nonce-<n>' 'strict-dynamic'; style-src 'self' 'nonce-<n>';
   img-src 'self' blob: data:; font-src 'self'; connect-src 'self' <API_BASE_URL origin> <Identity Platform hosts>;
-  frame-src <auth domain>; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+  frame-src 'self' https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
   No inline `style` attributes are rendered, so no `'unsafe-inline'`.
+  `frame-src` covers the default auth domain `<project>.firebaseapp.com` (plan I3); a custom
+  `IDENTITY_PLATFORM_AUTH_DOMAIN` needs the list extended.
 
 ## Routes
 

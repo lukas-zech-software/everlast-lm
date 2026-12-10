@@ -99,6 +99,48 @@ an auth port with local and Firebase adapters.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts`
   exist and are run per phase; manual review evidence (the inventory above) is recorded separately in convergence.
 
+## CC-09 Final-Diff Evidence (2026-12-10, T099)
+
+Checked on the final diff `release/v4.5...016-platform-foundation` (478 files, +13,648 / −73,029; the old `apps/api` and
+`apps/web` removed). Automated results and manual review are recorded separately.
+
+**Automated checkers** (run on the final commit):
+
+| Checker | Result |
+| :- | :- |
+| `pnpm test:architecture` | PASS, 72 tests (incl. the new walker test for `next-env.d.ts`) |
+| `pnpm check:architecture` | PASS, 0 findings, 0 legacy exceptions; also with `--base-ref release/v4.5` |
+| `pnpm check:architecture-artifacts` | PASS, 0 findings; also with `--base-ref release/v4.5` |
+| ESLint `no-restricted-globals` (`fetch` outside `src/lib/api/**`) | PASS (`pnpm lint`, `scripts/test/web-lint.test.mjs`) |
+| `scripts/test/platform-cleanup.test.mjs` | PASS, 7 tests (no retired tooling, no `D21` records, backend image without frontend output, `./testing` the only backend export with no production importer, frontend env limited to `API_BASE_URL`/`NODE_ENV`) |
+
+**Manual review** (inventory above against the actual files):
+
+- *Inventory vs. files*: every listed module exists. Deviations, all inside the listed owners: `apps/api/src/common/`
+  holds `request-context.ts` (the `X-Request-Id` middleware, first in the chain; replaces the planned `request-id.middleware.ts`),
+  `error-envelope.ts` (status/code mapping used by the filter) and `json-body.ts` (the `body-parser` JSON limit, Nest's
+  own parser disabled in `bootstrap.ts`); the filter is registered with `app.useGlobalFilters` in `bootstrap.ts` instead
+  of `APP_FILTER`, so body-parser failures before routing get the same envelope. `apps/web/src` adds
+  `lib/{config,errors,navigation,text}/`, `components/{toast,error-state,confirm-dialog}` and
+  `app/runtime-config-boundary.tsx`, all view or client helpers.
+- *Dependency directions*: `apps/api` → `@everlast-lm/contracts`, `@everlast-lm/db` and `@everlast-lm/cloud/log`
+  (structured failure logging only; the inventory omitted this pre-existing package edge), dev → `testkit`; no
+  `apps/worker`, `@everlast-lm/notes` or other application import (both edges removed). `apps/web` → `@everlast-lm/contracts`
+  only (plus `next`, `react`, `firebase`); `fetch` only in `src/lib/api/client.ts`; `process.env` only in `proxy.ts`
+  and `app/layout.tsx` (`API_BASE_URL`, `NODE_ENV`). `packages/evals` dropped `@everlast-lm/api`; its existing
+  `@everlast-lm/worker` edge (test harness package, unchanged from `release/v4.5`) is not new. No path aliases, no
+  dynamic imports in either application.
+- *Explicit exports*: `apps/api` exports only `./testing` (`dist/testing/index.js`); `packages/cloud` lost
+  `./private-benchmark`; `packages/db` exports `.` and `./testing`; no wildcard exports.
+- *Workflow owners*: as stated above. Controllers own HTTP (status, `Idempotency-Key`, schemas, `EndpointResponse<N>`
+  return types); `NotebooksService` owns limits, idempotency-key validation and outcome mapping; the repository owns
+  every transaction, row lock and the cleanup outbox insert; `AuthGuard`/`NotebookOwnershipGuard` own authorization
+  before body handling. `D16` (one instance, sweeps before `listen`) and `C-02` unchanged; the four `C-02` suites pass
+  with only their notebook setup calls repointed (T101).
+- *Removed `D21` records*: the nine `no-cross-app` records are gone from `scripts/architecture-policy.json` (0 `D21`
+  entries remain); `specs/004` `T035` is resolved by `D26`.
+- *Exceptions*: none requested or added. Result: no new violation; CC-09 evidence complete.
+
 ## Legacy Test Port Plan (CC-02, DEV-08)
 
 Ported before the code they cover. Allowed changes: paths, field names, status codes, error codes (`DEV-08`), plus the
@@ -152,6 +194,34 @@ Recorded under the same authorisation and limits as the analyze decisions above.
   `sessionStorage`, but the ported `WM-E04` opens the notebook in a second tab of the same browser, which must be
   signed in; v4.0 kept the local token in `localStorage` and the Firebase adapter persists across tabs as well. The
   local adapter is development/test only; the token still expires (`expires_in`) and sign-out clears it.
+- **I3 — CSP `frame-src` is the default Identity Platform auth domain** (`FR-021`, `FR-022`): the frontend reads
+  only `API_BASE_URL` and `NODE_ENV` ([contracts/web-ui.md](contracts/web-ui.md) environment list), so the proxy
+  cannot know a configured auth domain before the page asks `GET /auth/config`. `frame-src` is fixed to
+  `'self' https://*.firebaseapp.com`, which covers the backend default `<project>.firebaseapp.com`; a custom
+  `IDENTITY_PLATFORM_AUTH_DOMAIN` (none is configured in `infra/`) would need this list extended.
+- **I4 — the proofs re-check every project** (`FR-032`, `SC-006`): `tsc -b` skips a project whose outputs look up to
+  date by time stamp, which missed P2–P5 edits made in another project; the proof job runs `pnpm typecheck --force`
+  (recorded in [contracts/type-proofs.md](contracts/type-proofs.md)). All six proofs take about 90 s locally.
+- **I5 — endpoint type tests per application** (`FR-028`, `CC-09`): `apps/api/test/endpoint-types.test.ts` checks the
+  controllers' `EndpointResponse<N>` return types and `apps/web/test/endpoint-types.test.ts` the client; one shared
+  test would import across applications (`no-cross-app`).
+- **I6 — removed tests that drove removed tooling** (`FR-053`, `D27`, `DEV-09`): `CE-PERF-12..14` spawned the deleted
+  `scripts/eval-v3-code-execution.mjs`; the v3 scale capture/import modules and their runner test were private
+  evidence plumbing. Removed; the aggregation rules (`CE-PERF-01..11`), `v3-scale-client.ts` and
+  `v3-scale-fixture.ts` stay.
+- **I7 — images and CI** (`FR-001`, `FR-017`, `FR-052`, `D26`): the root `Dockerfile` is worker-only and
+  `scripts/start.mjs` exits `64` for `SERVICE_ROLE=api`; `infra/modules/compute` still starts the API from the root
+  image with `SERVICE_ROLE=api`, so the 4.5.5 cut-over must switch the `api` service to the `apps/api/Dockerfile`
+  image (flowed to the [4.5.5 card](../../spec/requirements/v4.5/package_4_5_5_active_learning_cutover.md)). CI's
+  judged job and the `release_gate` dispatch input are removed (the judged CLI went with the old apps) and return with
+  the ported live runner in 4.5.5; `eval:deterministic` runs `vitest run packages/evals/test`.
+  `scripts/test-cloud-dev.mjs` reports its judged, scale and code-execution steps as `UNAVAILABLE` until then.
+- **I8 — generated files stay out of checks and the tree** (`CC-09`): the architecture walker skips the generated,
+  gitignored `apps/web/next-env.d.ts` (it only imports `.next` types); `next.config.ts` sets `agentRules: false` and
+  `experimental.agentUpgrade: false` so `next dev` does not write an `apps/web/AGENTS.md` beside the repository's
+  agent instructions.
+
+No decision changes behaviour against v4.0 or a binding rule; no new `DEV-xx` or `Dn` is needed.
 
 ## Phase 1 Design Artifacts
 

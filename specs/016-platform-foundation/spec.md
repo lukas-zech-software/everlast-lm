@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-platform-foundation`
 **Created**: 2026-12-10
-**Status**: Clarified (session 2026-12-10)
+**Status**: Implemented locally (2026-12-10); deploy and Gate v4.5 live checks are package 4.5.5
 **Package Source**: `spec/requirements/v4.5/package_4_5_1_platform_foundation.md`
 **SRS IDs in Scope**: `FR-PL-01`, `FR-PL-02`, `FR-PL-03`; re-delivered: `FR-WM-01`, `FR-WM-04`, `FR-WM-07` (base quotas), `FR-UI-01` (empty shell); cross-cutting: `NFR-SEC-01`, `NFR-SEC-02`, `C-01`, `C-02`, `C-03` (frozen, unchanged), `NFR-PERF-01` (`D27` tooling removal only)
 **Release & Gate**: `v4.5` (`Gate v4.5`): package gate = the Package 1.1 tests pass on the new stack and the `FR-PL-01..03` checks pass; prepares `Gate v4.5` #3 (architecture checks) and #4 (type-propagation proof job), which are only passed in package 4.5.5
@@ -27,7 +27,7 @@ Authority, highest first: [constitution](../../.specify/memory/constitution.md) 
 - **Within-Release Prerequisites (`spec/requirements/README.md`, [package prerequisites](../../spec/requirements/README.md#package-prerequisites))**: First package of the strictly sequential v4.5 chain `4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5`. `Gate v4.0` passed on 2026-12-09 (`docs/gate-v4-live-evaluation.md`), so v4.5 implementation may start (`CC-06`). The `v4.0-legacy` tag and `release/v4.5` exist (kickoff 2026-12-10); this branch starts from `release/v4.5` and merges back into it. `C-01`, `C-02` and `C-03` already exist in `packages/contracts` and stay frozen (field names, locator union, interfaces, meaning).
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Owner-only. Accounts are admin-created (`D22`/`DEV-06`). No Editor or Viewer behaviour is specified.
 - **Data Residency (`D3`)**: `europe-west4` default. No new cloud resource, API or region exception; nothing is deployed in this package (deployment of the split services is package 4.5.5, `dev` only).
-- **Upstream Flow-Back Status (`CC-01`)**: Session 2026-12-10 answers flowed back to the [4.5.1 card](../../spec/requirements/v4.5/package_4_5_1_platform_foundation.md) (clarification note), the [4.5.2 card](../../spec/requirements/v4.5/package_4_5_2_core_grounded_workspace.md) (`FR-WM-07` upload-path quotas, `FR-PL-01` endpoint re-verification, `FR-WM-04` chat scenarios) and the [4.5.4 card](../../spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md) (`FR-PL-01` chart and multimodal media re-verification). No SRS change: the release scope of v4.5 is unchanged.
+- **Upstream Flow-Back Status (`CC-01`)**: Session 2026-12-10 answers flowed back to the [4.5.1 card](../../spec/requirements/v4.5/package_4_5_1_platform_foundation.md) (clarification note), the [4.5.2 card](../../spec/requirements/v4.5/package_4_5_2_core_grounded_workspace.md) (`FR-WM-07` upload-path quotas, `FR-PL-01` endpoint re-verification, `FR-WM-04` chat scenarios) and the [4.5.4 card](../../spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md) (`FR-PL-01` chart and multimodal media re-verification). No SRS change: the release scope of v4.5 is unchanged. Implementation discoveries (below, [plan](plan.md#implementation-decisions-2026-12-10-speckit-implement) I1–I8) flowed back to the 4.5.1 card (implementation note) and the [4.5.5 card](../../spec/requirements/v4.5/package_4_5_5_active_learning_cutover.md) (API image switch, judged CI job); none needs a new `DEV-xx` or `Dn`.
 
 ## Clarifications
 
@@ -38,6 +38,18 @@ Authority, highest first: [constitution](../../.specify/memory/constitution.md) 
 - Q: How much of the workspace layout behaviour belongs in the 4.5.1 empty shell? (FR-048) → A: The full layout behaviour: independent collapse of each side panel to a rail, the choice remembered in the browser, width-based defaults (>= 1280 px both open, 1024–1279 px Studio collapsed, < 1024 px tabs), transitions <= 200 ms. Content checks (source counter, chat draft, citations) stay in 4.5.2.
 - Q: How should 4.5.1 verify the backend rules for endpoint types it does not have yet? (FR-006, FR-010, FR-015) → A: Test the generic guards and filters now through routes that exist only in the test setup (registered through the backend's `./testing` entry, never shipped), and test again on the real endpoints in 4.5.2 (uploads, media, chat streams) and 4.5.4 (charts, multimodal media).
 - Q: Where are the two chat-based isolation scenarios of FR-WM-04 verified? (FR-042) → A: With chat in 4.5.2. 4.5.1 covers notebook-level isolation (ownership checks, per-owner lists, 403/404) and keeps the existing `C-02` tests and the workspace-isolation eval passing.
+
+### Implementation Flow-Back (2026-12-10)
+
+Discoveries during `/speckit-implement`, decided with the recommended option under the owner's authorisation; each keeps
+v4.0 behaviour or touches tooling only, so no `DEV-xx`/`Dn` is needed (details in [plan.md](plan.md) I1–I8):
+
+- `FR-038`: the `Idempotency-Key` header is a UUID, as in v4.0 and the existing `UUID` column; a malformed key is `422 ValidationFailed` (I1).
+- `FR-013`, `FR-039`: the local development sign-in keeps its token in `localStorage`, as in v4.0, so a second tab of the same browser is signed in (ported `WM-E04`) (I2).
+- `FR-021`, `FR-022`: the frontend reads only `API_BASE_URL` and `NODE_ENV`; the CSP `frame-src` is `'self' https://*.firebaseapp.com`, the default auth domain (I3).
+- `FR-032`: the proof job runs `pnpm typecheck --force`, because `tsc -b` time stamps hid edits in other projects (I4).
+- `FR-052`, `FR-053`: CI's judged job returns with the ported live runner in 4.5.5; `CE-PERF-12..14` and the v3 scale capture tests went with the tooling they drove (I6, I7).
+- `FR-001`, `FR-017`: the root image is worker-only; the `dev` stack still starts the API from it, so the 4.5.5 cut-over switches the `api` service to the `apps/api/Dockerfile` image (I7).
 
 ## User Scenarios & Testing *(mandatory)*
 

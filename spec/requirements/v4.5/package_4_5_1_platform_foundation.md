@@ -20,6 +20,12 @@
 - URL paths keep the v4.0 names (`/healthz`, `/readyz`, `/auth/config`, `/auth/local/login`, `/api/notebooks…`, `/api/notebook-deletions/{id}`); `GET /auth/config` returns one `SignInMethod` union (`local`, `password`, `oidc`, `saml`).
 - Proof carriers: P1 notebook mapper; P2 notebook card title; P3 home notebook counter; P4 sign-in method switch; P5 `updated_at` in mapper and card.
 
+**Implementation notes** (builder, 2026-12-10, [`specs/016-platform-foundation/plan.md`](../../../specs/016-platform-foundation/plan.md#implementation-decisions-2026-12-10-speckit-implement) I1–I8; v4.0 behaviour kept, no new `DEV-xx`)
+- `Idempotency-Key` stays a UUID; the local development sign-in token stays in `localStorage` (second tab signed in, `WM-E04`).
+- The frontend reads only `API_BASE_URL` and `NODE_ENV`; the CSP `frame-src` is the default auth domain `https://*.firebaseapp.com`.
+- The type proofs run `pnpm typecheck --force`; all six take about 90 s locally.
+- The root image is worker-only from this package on; the cut-over in [4.5.5](package_4_5_5_active_learning_cutover.md#package-duties) moves the `api` Cloud Run service to the `apps/api` image. CI's judged job returns with the ported live runner there.
+
 **Package duties** (design: [`docs/v4.5-platform-rebuild-design.md`](../../../docs/v4.5-platform-rebuild-design.md) §6, §7.1, §10)
 - Run the five feasibility checks of design §10 first and record results and any fallback taken in the feature's `research.md`: decorator metadata under TypeScript 7, NestJS parameter decorators under Vitest, `next build` under TypeScript 7, install scripts blocked by `allowBuilds`, and the legacy-test porting approach.
 - Done at the v4.5 kickoff (2026-12-10): the `v4.0-legacy` tag and the integration branch `release/v4.5` exist (see the [integration branch](../README.md#integration-branch-v45) rule); this package's branch starts from `release/v4.5`.

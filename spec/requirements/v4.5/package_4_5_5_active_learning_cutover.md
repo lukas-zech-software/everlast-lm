@@ -31,6 +31,8 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 - Infrastructure (design §7.7): new Cloud Run service `everlast-<env>-web` (minimum 0 instances) with a service account that may only write logs; deterministic service URLs; the web origin added to CORS (API and upload bucket) and to Identity Platform authorised domains; `web_image` added to the `dev` variables file kept outside the repository, which every `dev` plan uses.
 - Manual step outside IaC, recorded in the deploy notes: add the web origin to the Google OAuth client's authorised JavaScript origins and to any Picker API-key referrer restriction.
 - Remove the retired private-benchmark infrastructure variables (`private_benchmark_bridge_enabled`, `private_benchmark_env_vars`) from the modules, stacks and environment files and from the `dev` variables file kept outside the repository (`D27`).
+- Since 4.5.1 the root `Dockerfile` builds the worker only and `scripts/start.mjs` refuses `SERVICE_ROLE=api` (exit `64`): switch the `api` Cloud Run service in `infra/modules/compute` to the image built from `apps/api/Dockerfile` (no `SERVICE_ROLE`) and the new `web` service to `apps/web/Dockerfile` ([4.5.1 implementation notes](package_4_5_1_platform_foundation.md)).
+- Restore CI's judged eval job, removed in 4.5.1 with the old judged CLI, on the ported runner; until then `scripts/test-cloud-dev.mjs` reports its judged, scale and code-execution steps as `UNAVAILABLE`.
 - Port the live-evaluation runner (`scripts/test-cloud-dev.mjs`) to the new API. Implement the Gate v4.5 latency spot checks as plain client-side timing through the public API (`N >= 5`, P95 per `D24`), with no private evidence, signed authorisation, clock calibration or benchmark window (`D27`).
 
 ## Gate
