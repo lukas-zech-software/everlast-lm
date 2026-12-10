@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-core-grounded-workspace`
 **Created**: 2026-12-10
-**Status**: Draft
+**Status**: Implemented
 **Package Source**: `spec/requirements/v4.5/package_4_5_2_core_grounded_workspace.md`
 **SRS IDs in Scope**: `FR-PL-01`, `FR-PL-02`, `FR-PL-03`; re-delivered: `FR-SI-01` (subset A), `FR-SI-03`, `FR-SI-04`, `FR-GC-01`, `FR-GC-02`, `FR-GC-03`, `FR-GC-06`, `FR-UI-01` (full panels), `FR-WM-07` (upload path), `FR-WM-04` (chat isolation scenarios), `NFR-SEC-01`, `NFR-EVAL-01..04`; cross-cutting: `NFR-SEC-02`, `C-01`, `C-02`, `C-03` (frozen, unchanged)
 **Release & Gate**: `v4.5` (`Gate v4.5`): package gate = Gate v1.0 items 1–3 on the local suites (deterministic evals `NFR-EVAL-02/04`, PostgreSQL integration, unit tests, and Playwright journeys with deterministic model doubles); judged quality (`NFR-EVAL-01/03`) and live latency run only in Gate v4.5 live evaluation (package 4.5.5)

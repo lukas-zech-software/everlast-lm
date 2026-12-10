@@ -11,6 +11,7 @@
   },
   "exports": {
     "./testing": {
+      "source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
       "default": "./dist/testing/index.js"

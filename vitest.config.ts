@@ -52,6 +52,14 @@ const UNIT = [
   "apps/worker/test/slide-deck.test.ts",
   "apps/worker/test/infographic.test.ts",
   "packages/evals/test/studio-v4.eval.test.ts",
+  // Package 4.5.2 (specs/017 T044): pure chat pipeline, cloud config/module, and eval unit tests.
+  "apps/api/test/chat-verifier.test.ts",
+  "apps/api/test/chat-context-scope.test.ts",
+  "apps/api/test/chat-sanitize.test.ts",
+  "apps/api/test/chat-routing.test.ts",
+  "apps/api/test/chat-session-cleanup.test.ts",
+  "apps/api/test/cloud-module.test.ts",
+  "packages/evals/test/release-v1.test.ts",
 ];
 
 export default defineConfig({

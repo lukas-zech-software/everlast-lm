@@ -102,3 +102,22 @@ No Constitution Check violations or legacy architecture exceptions.
 - Harness boundary (`FR-PL-01`, `CC-09`, `platform-cleanup.test.mjs`): `@everlast-lm/api` is added ONLY to `packages/evals/package.json` `devDependencies` (never `dependencies`), and `apps/api` exports ONLY `./testing`.
 - Build-order guarantee (`T003`): `apps/api` builds `./testing` before `tsc -b --noEmit`, `pnpm typecheck`, and Vitest eval/integration runs so clean throwaway worktrees (`type-proofs.mjs`) and CI jobs resolve `@everlast-lm/api/testing`.
 
+## Implementation Decisions (2026-12-10, Convergence)
+
+- `apps/api/package.json` `./testing` exports adds `"source": "./src/testing/index.ts"` ahead of `types`/`import`/`default` so `scripts/check-architecture.mjs` resolves `@everlast-lm/api/testing` to scanned source (`apps/api/src/testing/index.ts`) both before and after `apps/api` builds while Node, Vitest, and `tsc` continue resolving `./dist/testing/index.{js,d.ts}` (preserving `FR-PL-01`/`FR-012` single `./testing` export and zero `unscanned-module` or `D21` exceptions).
+- `WorkspacePage` (`apps/web/src/features/workspace/workspace-page.tsx`) caches already-authorized `(sourceId, revision)` `InspectorContentDto` responses in memory (`inspectorCacheRef`, pruned when the source list refreshes) so repeated citation navigation in `GATE-3` meets `<= 300 ms` P95.
+- `specs/017-core-grounded-workspace/contracts/web-ui.md` synchronized with exact implemented and E2E selectors (`sources-pill`, `send`, `select-sources-prompt`, `message-user`, `message-assistant`, `chat-search`, `search-hit`, `no-search-results`, `clear-chat`, `inspector-scroll`).
+- `GroundedDraft` implements Subset A (`status: "answered" | "not_in_sources"` + `missing_topic`; `compute`/`clarify` arrive in Package 4.5.4).
+
+## CC-09 Final-Diff Evidence (2026-12-10)
+
+- **Module boundaries**: Feature modules stay encapsulated inside `apps/api/src/{cloud,sources,chat}/`, `packages/db/src/{sources,chat}/`, `packages/contracts/src/{sources,chat}.ts`, `apps/web/src/features/{sources,chat,workspace}/`, and `packages/evals/src/`.
+- **Dependency directions**:
+  - `apps/api` → `@everlast-lm/contracts`, `@everlast-lm/db`, `@everlast-lm/cloud` (`devDependencies`: `@everlast-lm/testkit`, `@everlast-lm/worker`).
+  - `apps/web` → `@everlast-lm/contracts` only (`devDependencies`: `@everlast-lm/testkit` for UI tests; `fetch` isolated to `apps/web/src/lib/api/client.ts`; `process.env` isolated to `apps/web/src/proxy.ts` and `app/layout.tsx`).
+  - `packages/evals` → `@everlast-lm/api` in `devDependencies` only, consuming only `@everlast-lm/api/testing`.
+  - No production package under `packages/*` imports `apps/*`; no cross-app production imports; no `D21` exceptions added or modified in `scripts/architecture-policy.json`.
+- **Explicit exports**: `apps/api/package.json` exports only `./testing`; `packages/contracts` and `packages/db` expose explicit non-wildcard exports.
+- **Workflow & boundary owners**: `SourcesController`/`ChatController` own HTTP/SSE transport, Zod/envelope serialization, and auth/ownership guards; `SourcesService`/`ChatService` own ingestion orchestration, quota/context planning, ADK grounding, and deterministic verification; `packages/db` repositories own Kysely SQL, transactions, and row locks.
+- **Architecture gate results vs `release/v4.5`**: `pnpm check:architecture --base-ref release/v4.5` (`0 finding(s); 0 exact legacy exception(s)`), `pnpm check:architecture-artifacts --base-ref release/v4.5` (`0 finding(s)`), and `pnpm test:architecture` (72 passed, 0 failed).
+

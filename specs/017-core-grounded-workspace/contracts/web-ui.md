@@ -24,19 +24,19 @@
 
 | Test ID / Selector | Behaviour |
 | :- | :- |
-| `source-inspector` | Replaces source list inside Left Panel; widens Left Panel while open; close button `inspector-close` returns to source list |
+| `source-inspector` (`data-source-id`, `data-highlight`) | Replaces source list inside Left Panel; widens Left Panel while open; close button `inspector-close` returns to source list |
 | `inspector-title` | Displays inspected source title |
-| `[data-chunk-id="<id>"]` | Chunk passage span inside `inspector-scroll` windowed page view; active cited chunk gets `.chunk-highlight` and scrolls deterministically into viewport (`<= 300 ms`) |
-| `inspector-pages-window` | Virtualized/windowed rendering around active page range so `400,000`-word sources jump to late chunks (e.g. `chk_1500`) without tab freeze |
+| `[data-chunk-id="<id>"]` | Chunk passage span inside `inspector-scroll`; active cited chunk sets `data-highlight="true"` and scrolls deterministically into viewport (`<= 300 ms`) |
+| `inspector-scroll` (`<section data-page>`) | Virtualized/windowed page rendering around active page range (`WINDOW_RADIUS`) so `400,000`-word sources jump to late chunks (e.g. `chk_1500`) without tab freeze |
 
 ## Grounded Chat Panel & Citations (`FR-GC-01..03`, `FR-GC-06`, `FR-UI-01`)
 
 | Test ID / Selector | Behaviour |
 | :- | :- |
-| `chat-messages` | Chronological turns; user messages and assistant markdown with inline `[n]` citation badges; deleted-source turns display unavailable placeholder without leaking text |
+| `chat-messages` (`message-user`, `message-assistant`) | Chronological turns; user messages and assistant markdown with inline `[n]` citation badges; deleted-source turns display unavailable placeholder without leaking text |
 | `chat-status` | Live phase indicator (`Retrieving`, `Generating`, `Verifying`) while streaming |
-| `chat-active-sources-pill` | `"<n> sources"` badge in prompt bar; updates in `<= 50 ms` on checkbox toggle |
-| `chat-input` / `chat-send` | Prompt textarea + Send button; `chat-send` disabled while initial sources/history are loading (`GC-E08`), while `activeSourceIds.length === 0` (shows `"Select at least one source"`), or while a turn is streaming |
+| `sources-pill` | `"<n> sources"` badge in prompt bar; updates in `<= 50 ms` on checkbox toggle |
+| `chat-input` / `send` / `select-sources-prompt` | Prompt textarea + Send button; `send` disabled while initial sources/history are loading (`GC-E08`), while `activeSourceIds.length === 0` (shows `"Select at least one source"` in `select-sources-prompt`), or while a turn is streaming |
 | `citation-badge` (`data-badge-number`, `data-chunk-id`) | Inline `[n]`; `> 3` badges on a sentence collapse after 3 with expandable `+N` button (`citation-expand`); hover/focus shows `citation-popover` (`<= 300 ms`, flipped inside viewport) with `source_title` + verbatim `snippet` (or `"Source deleted"` with click disabled); click opens Source Inspector (un-collapsing Left Panel or switching to Sources tab on `< 1024 px`) without losing chat draft or scroll |
-| `chat-search-input` / `chat-search-results` | Header search input; lists matches (`chat-search-hit`), click scrolls to message & highlights; empty match shows `"No messages found"` |
-| `clear-chat-button` | Opens `confirm-dialog`; confirming aborts active stream and clears thread while leaving sources untouched |
+| `chat-search` / `search-hit` / `no-search-results` | Header search input; lists matching hits (`search-hit`), click scrolls to message & highlights; empty match shows `"No messages found"` (`no-search-results`) |
+| `clear-chat` | Opens `confirm-dialog`; confirming aborts active stream and clears thread while leaving sources untouched |
