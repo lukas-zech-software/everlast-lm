@@ -1,0 +1,73 @@
+import { render, type RenderResult } from "@testing-library/react";
+import { vi } from "vitest";
+import type { ReactNode } from "react";
+import type { EndpointName } from "@everlast-lm/contracts";
+import type { ApiClient } from "../src/lib/api/client.ts";
+import type { AuthClient } from "../src/lib/auth/auth-client.ts";
+import { SessionContext, type Session } from "../src/lib/auth/session.tsx";
+import { ToastProvider } from "../src/components/toast.tsx";
+
+/** TEST-ONLY helpers for the web project: a signed-in session with a scripted API client. */
+
+export type Handler = (options: Record<string, unknown>) => unknown;
+
+export const router = {
+  push: vi.fn(),
+  replace: vi.fn(),
+  back: vi.fn(),
+  refresh: vi.fn(),
+  prefetch: vi.fn(),
+};
+
+export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {
+  const call = vi.fn((name: EndpointName, options: Record<string, unknown>) => {
+    const handler = handlers[name];
+    if (handler === undefined) return Promise.reject(new Error(`unexpected call ${name}`));
+    try {
+      return Promise.resolve(handler(options));
+    } catch (err) {
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+  return { api: { call } as unknown as ApiClient, call };
+}
+
+export const authClient: AuthClient = {
+  init: () => Promise.resolve(null),
+  signIn: () => Promise.resolve(),
+  signInWithProvider: () => Promise.resolve(),
+  signOut: vi.fn(() => Promise.resolve()),
+  getToken: () => Promise.resolve("t"),
+  subscribe: () => () => undefined,
+};
+
+export function renderSignedIn(ui: ReactNode, api: ApiClient): RenderResult {
+  const session: Session = {
+    status: "signed-in",
+    user: { email: "dev@example.test", displayName: null },
+    api,
+    authClient,
+    signOut: () => authClient.signOut(),
+  };
+  return render(
+    <ToastProvider>
+      <SessionContext value={session}>{ui}</SessionContext>
+    </ToastProvider>,
+  );
+}
+
+export const notebook = (id: string, title: string, updated = "2026-12-10T10:00:00.000Z") => ({
+  id,
+  title,
+  created_at: "2026-12-10T09:00:00.000Z",
+  updated_at: updated,
+});
+
+export const QUOTA = {
+  notebooks_used: 1,
+  notebook_limit: 100,
+  sources_used: 0,
+  source_limit: 50,
+  max_source_bytes: 200_000_000,
+  max_source_words: 500_000,
+};

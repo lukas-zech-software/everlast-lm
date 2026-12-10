@@ -24,6 +24,8 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 | `FR-UI-01` | [Package 1.4 — `FR-UI-01`](../v1/package_1_4_ui_skeleton_quality_gates.md#fr-ui-01--adaptive-3-column-workspace-layout) | Panels filled; the shell came with 4.5.1 |
 | `NFR-SEC-01` | [Package 1.4 — `NFR-SEC-01`](../v1/package_1_4_ui_skeleton_quality_gates.md#nfr-eval-0104--nfr-sec-01--automated-evaluation--security-gate-suite) |  |
 | `NFR-EVAL-01..04` | [Package 1.4 — `NFR-EVAL-01..04`](../v1/package_1_4_ui_skeleton_quality_gates.md#nfr-eval-0104--nfr-sec-01--automated-evaluation--security-gate-suite) | Gate v1.0 #2 |
+| `FR-WM-07` (upload path) | [Package 1.1 — `FR-WM-07`](../v1/package_1_1_workspace_foundation.md#fr-wm-07--resource-quotas-baseline-v10) | Moved from 4.5.1 (clarified 2026-12-10, `specs/016-platform-foundation`): atomic slot reservation and release, the 200 MB / 500,000-word rejection, dismissing a Failed row without changing occupancy (legacy `API-14`), the "n / N_max" counter with "Add source" disabled at the limit (legacy `WM-E05`). The limits and the quota read came with 4.5.1 |
+| `FR-WM-04` (chat scenarios) | [Package 1.1 — `FR-WM-04`](../v1/package_1_1_workspace_foundation.md#fr-wm-04--isolated-knowledge-context) | Moved from 4.5.1 (clarified 2026-12-10): the "OMEGA-991" cross-notebook question and the tampered source ID in a chat request. Notebook-level isolation came with 4.5.1 |
 
 ## Package duties
 
@@ -32,6 +34,7 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 - Follow the [rebuild parity rule](../README.md#rebuild-parity-v45): every intentional behaviour change needs its own `DEV-xx` entry first.
 - Restore the deterministic evals (`NFR-EVAL-02/04`) and the Playwright journeys on the new backend, driven through its `./testing` entry.
 - Keep `C-02` as the only source-read path with explicit non-empty Ready `active_source_ids` and submission-time snapshots, and `D13` citation validation before publication.
+- Re-test on this slice's real endpoints the `FR-PL-01` rules that 4.5.1 tested only through test-only routes (clarified 2026-12-10): a foreign notebook gets `403` before validation and before any upload bytes are stored; media responses carry `Cache-Control: private, no-store` and a `Cross-Origin-Resource-Policy` for the frontend origin and are authorised per request; an error after a chat stream has started ends with the chat card's error event.
 
 ## Gate
 

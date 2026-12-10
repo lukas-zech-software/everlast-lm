@@ -6,7 +6,7 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { createNotebook } from "@everlast-lm/db";
+import { createNotebook, createDatabase } from "@everlast-lm/db";
 import { captureScopeSnapshot } from "@everlast-lm/db";
 import { streamSnapshotChunks } from "@everlast-lm/db";
 
@@ -24,7 +24,7 @@ afterAll(async () => {
 describe("NFR-PERF-01 C-02/C-03 studio context streaming & backpressure", () => {
   it("streams chunks in bounded pages without accumulating full corpus into memory", async () => {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const s1 = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["Page 1 chunk A", "Page 2 chunk B", "Page 3 chunk C"],
       embed: (t) => embedder.embed(t),
@@ -49,7 +49,7 @@ describe("NFR-PERF-01 C-02/C-03 studio context streaming & backpressure", () => 
 
   it("preserves exact original scope across 300 sources quota without widening filters", async () => {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const s1 = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["Valid source content"],
       embed: (t) => embedder.embed(t),

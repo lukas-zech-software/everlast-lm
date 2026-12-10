@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/generated/db.ts b/packages/db/src/generated/db.ts
+index a1ec343..1c6b4ee 100644
+--- a/packages/db/src/generated/db.ts
++++ b/packages/db/src/generated/db.ts
+@@ -229,8 +229,8 @@ export interface NotebookOverviews {
+ export interface Notebooks {
+   created_at: Generated<Timestamp>;
+   id: string;
++  name: string;
+   owner_id: string;
+-  title: string;
+   updated_at: Generated<Timestamp>;
+ }
+ 

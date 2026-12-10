@@ -6,7 +6,7 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { createNotebook } from "@everlast-lm/db";
+import { createNotebook, createDatabase } from "@everlast-lm/db";
 import { captureScopeSnapshot } from "@everlast-lm/db";
 import { processAllOriginalEvidenceBatches } from "../src/studio/evidence.ts";
 
@@ -24,7 +24,7 @@ afterAll(async () => {
 describe("NFR-PERF-01 C-02/C-03 studio scale & mode integration", () => {
   it("processes all original evidence batches and retains coverage manifest with all original chunks", async () => {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const s1 = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["Section 1 text", "Section 2 text"],
       embed: (t) => embedder.embed(t),

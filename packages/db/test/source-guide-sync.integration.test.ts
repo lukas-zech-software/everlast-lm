@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { getSourceGuide, saveSourceGuide } from "../src/package-v2-2.ts";
 import { runWithV2Persistence } from "../src/v2-persistence.ts";
 import * as sync from "../src/source-sync.ts";
@@ -34,7 +35,7 @@ afterAll(async () => {
 });
 
 async function resynced() {
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const { sourceId } = await seedReadySource(db.pool, owner, nb, {
     pages: ["Release v1 in May."],
     embed: (t) => Promise.resolve(t.map(() => vec)),

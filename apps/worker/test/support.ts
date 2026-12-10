@@ -9,6 +9,7 @@ import {
   getSourceById,
   reserveSources,
   type SourceRecord,
+  createDatabase,
 } from "@everlast-lm/db";
 import { HashingTestEmbedder, LocalObjectStorage, type OcrEngine } from "@everlast-lm/cloud";
 import {
@@ -66,7 +67,8 @@ export async function createWorkerHarness(): Promise<WorkerHarness> {
   const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" });
   const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
   const ownerId = await createTestUser(db.pool);
-  const newNotebook = async () => (await createNotebook(db.pool, ownerId, {})).notebook.id;
+  const newNotebook = async () =>
+    (await createNotebook(createDatabase(db.pool), ownerId, {})).notebook.id;
   const notebookId = await newNotebook();
   return {
     db,

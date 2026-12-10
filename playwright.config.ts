@@ -1,13 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_PORT, API_URL, WEB_PORT, WEB_URL } from "./apps/web/test/e2e/ports.ts";
 
 /**
- * Playwright E2E (FR-UI-01, FR-WM-01, FR-SI-01/03/04, FR-GC-01/02/03/06, Gate v1.0 #1/#3) against the real
- * API + PostgreSQL via apps/web/test/e2e-server.ts. Requires TEST_DATABASE_URL (else UNAVAILABLE).
+ * Two-server Playwright E2E (FR-PL-01, FR-PL-02, SC-005; specs/016 T071): the built backend (`apps/api/dist`,
+ * AUTH_MODE=local, a fresh database from TEST_DATABASE_URL) and the built standalone frontend (API_BASE_URL) on
+ * different origins. Requires TEST_DATABASE_URL (else UNAVAILABLE). `E2E_SKIP_BUILD=1` reuses existing builds.
  */
-const port = Number(process.env.E2E_PORT ?? 4317);
+const build = (filter: string) =>
+  process.env.E2E_SKIP_BUILD === "1" ? "" : `pnpm --filter ${filter} build && `;
 
 export default defineConfig({
-  testDir: "./apps/web/test",
+  testDir: "./apps/web/test/e2e",
   testMatch: "**/*.spec.ts",
   fullyParallel: false,
   workers: 1,
@@ -16,16 +19,36 @@ export default defineConfig({
   reporter: [["list"]],
   timeout: 60_000,
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: WEB_URL,
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: "node scripts/build-web.mjs && node apps/web/test/e2e-server.ts",
-    url: `http://127.0.0.1:${port}/healthz`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: { E2E_PORT: String(port), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
-  },
+  webServer: [
+    {
+      command: `${build("@everlast-lm/api")}node scripts/serve-api.mjs`,
+      url: `${API_URL}/readyz`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+      env: {
+        E2E_API_PORT: String(API_PORT),
+        E2E_WEB_PORT: String(WEB_PORT),
+        TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "",
+      },
+    },
+    {
+      command: `${build("@everlast-lm/web")}node scripts/serve-web.mjs`,
+      url: `${WEB_URL}/healthz`,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+      env: {
+        E2E_API_PORT: String(API_PORT),
+        E2E_WEB_PORT: String(WEB_PORT),
+        API_BASE_URL: API_URL,
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+    },
+  ],
   projects: [
     {
       name: "chromium",

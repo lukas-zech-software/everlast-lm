@@ -2,12 +2,11 @@ import { describe, it, expect } from "vitest";
 import { generateKeyPairSync, createSign, type KeyObject } from "node:crypto";
 import {
   AuthenticationError,
-  LocalIdentityIssuer,
   StaticKeys,
   TokenVerifier,
   GoogleSecureTokenKeys,
-  assertLocalAuthAllowed,
 } from "../src/auth/identity.ts";
+import { LocalIdentityIssuer, assertLocalAuthAllowed } from "../src/auth/local-identity.ts";
 
 /** T007/T051 — Identity Platform token verification (FR-WM-04, NFR-SEC-01). */
 

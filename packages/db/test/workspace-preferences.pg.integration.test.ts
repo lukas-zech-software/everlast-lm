@@ -16,6 +16,7 @@ import {
   setNotebookIcon,
   setNotebookPinned,
   setTopicIconIfDefault,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -44,7 +45,7 @@ afterAll(async () => {
 const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 const notebookOf = async (owner: string, title = "NB") =>
-  (await createNotebook(db.pool, owner, { title })).notebook.id;
+  (await createNotebook(createDatabase(db.pool), owner, { title })).notebook.id;
 
 describe("FR-WM-02/03, FR-UI-02: workspace stores in PostgreSQL", () => {
   it("returns defaults without rows and round-trips owner and notebook preferences", async () => {

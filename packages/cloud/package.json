@@ -50,11 +50,6 @@
       "types": "./src/topic-emoji.ts",
       "import": "./src/topic-emoji.ts",
       "default": "./src/topic-emoji.ts"
-    },
-    "./private-benchmark": {
-      "types": "./src/private-benchmark.ts",
-      "import": "./src/private-benchmark.ts",
-      "default": "./src/private-benchmark.ts"
     }
   },
   "scripts": {

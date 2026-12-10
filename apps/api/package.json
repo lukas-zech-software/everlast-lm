@@ -3,85 +3,37 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./src/server.ts",
+  "description": "Everlast LM backend service (NestJS, FR-PL-01, D26). Only ./testing is a public entry, for harnesses.",
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
+    }
   },
   "dependencies": {
     "@everlast-lm/cloud": "workspace:*",
     "@everlast-lm/contracts": "workspace:*",
     "@everlast-lm/db": "workspace:*",
-    "@everlast-lm/notes": "workspace:*",
-    "@everlast-lm/worker": "workspace:*",
-    "@google/adk": "2.5.0",
-    "@google/genai": "^3.6.1",
-    "exceljs": "4.4.0",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "body-parser": "^2.4.0",
     "google-auth-library": "^11.3.4",
-    "zod": "^4.6.7"
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@everlast-lm/testkit": "workspace:*",
+    "@nestjs/testing": "^12.6.3",
+    "@types/body-parser": "^2.2.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
-    "pdfjs-dist": "^6.5.438",
     "typescript": "^7.0.2"
-  },
-  "types": "./src/server.ts",
-  "exports": {
-    ".": {
-      "types": "./src/server.ts",
-      "import": "./src/server.ts",
-      "default": "./src/server.ts"
-    },
-    "./app": {
-      "types": "./src/app.ts",
-      "import": "./src/app.ts",
-      "default": "./src/app.ts"
-    },
-    "./auth/identity": {
-      "types": "./src/auth/identity.ts",
-      "import": "./src/auth/identity.ts",
-      "default": "./src/auth/identity.ts"
-    },
-    "./chat/draft": {
-      "types": "./src/chat/draft.ts",
-      "import": "./src/chat/draft.ts",
-      "default": "./src/chat/draft.ts"
-    },
-    "./chat/execution/runtime": {
-      "types": "./src/chat/execution/runtime.ts",
-      "import": "./src/chat/execution/runtime.ts",
-      "default": "./src/chat/execution/runtime.ts"
-    },
-    "./chat/model": {
-      "types": "./src/chat/model.ts",
-      "import": "./src/chat/model.ts",
-      "default": "./src/chat/model.ts"
-    },
-    "./chat/service": {
-      "types": "./src/chat/service.ts",
-      "import": "./src/chat/service.ts",
-      "default": "./src/chat/service.ts"
-    },
-    "./chat/verifier": {
-      "types": "./src/chat/verifier.ts",
-      "import": "./src/chat/verifier.ts",
-      "default": "./src/chat/verifier.ts"
-    },
-    "./routes/connections": {
-      "types": "./src/routes/connections.ts",
-      "import": "./src/routes/connections.ts",
-      "default": "./src/routes/connections.ts"
-    },
-    "./source-guides/package-v2-2": {
-      "types": "./src/source-guides/package-v2-2.ts",
-      "import": "./src/source-guides/package-v2-2.ts",
-      "default": "./src/source-guides/package-v2-2.ts"
-    },
-    "./v2/runtime": {
-      "types": "./src/v2/runtime.ts",
-      "import": "./src/v2/runtime.ts",
-      "default": "./src/v2/runtime.ts"
-    }
   }
 }

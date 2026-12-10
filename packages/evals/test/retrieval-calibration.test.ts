@@ -6,7 +6,7 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { createNotebook } from "@everlast-lm/db";
+import { createNotebook, createDatabase } from "@everlast-lm/db";
 import { captureScopeSnapshot } from "@everlast-lm/db";
 import { calibrateScopedRetrieval } from "../src/retrieval-calibration.ts";
 
@@ -24,7 +24,7 @@ afterAll(async () => {
 describe("NFR-PERF-01 C-02 retrieval calibration evaluation", () => {
   it("returns calibration result with query plan and scope verification", async () => {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const needle = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["Reactor coolant pressure must be 142.8 bar."],
       embed: (t) => embedder.embed(t),

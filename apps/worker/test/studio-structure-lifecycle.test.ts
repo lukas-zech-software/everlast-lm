@@ -13,6 +13,7 @@ import {
   createNotebook,
   PostgresStudioArtifactRepository,
   verifyScopeSnapshot,
+  createDatabase,
 } from "@everlast-lm/db";
 import {
   createTestDatabase,
@@ -42,7 +43,9 @@ afterAll(async () => {
 describe("[011-studio-mindmaps-data-tables] T006: StudioJobRunner per-kind validation, captured-owner C-02 reads, and outbox redelivery", () => {
   it("passes captured owner_id to C-02 reads, recovers lost notification via outbox drain, and does not rerun model after terminal citation refusal", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, { title: "Worker Lifecycle NB" })).notebook.id;
+    const nb = (
+      await createNotebook(createDatabase(db.pool), owner, { title: "Worker Lifecycle NB" })
+    ).notebook.id;
     const seeded = await seedReadySource(db.pool, owner, nb, {
       title: "Source1.txt",
       mediaType: "text/plain",

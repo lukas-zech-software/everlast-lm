@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import {
   clearThread,
@@ -42,7 +43,7 @@ afterAll(async () => {
 });
 
 async function setup(user = owner) {
-  const notebookId = (await createNotebook(db.pool, user, {})).notebook.id;
+  const notebookId = (await createNotebook(createDatabase(db.pool), user, {})).notebook.id;
   const source = await seedReadySource(db.pool, user, notebookId, {
     title: "Latency.pdf",
     pages: ["Jan 2025: 1 ms"],

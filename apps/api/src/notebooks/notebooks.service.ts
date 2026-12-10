@@ -1,0 +1,116 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  AppError,
+  IdempotencyKeySchema,
+  type EndpointResponse,
+  type ParsedCreateNotebookBody,
+} from "@everlast-lm/contracts";
+import {
+  createNotebook,
+  deleteNotebook,
+  getNotebook,
+  getNotebookDeletion,
+  listNotebooks,
+  readNotebookQuota,
+  renameNotebook,
+  type Database,
+} from "@everlast-lm/db";
+import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
+
+/**
+ * Notebook workflows (FR-WM-01, FR-WM-04, FR-WM-07): applies the configured limits, checks the idempotency key and
+ * composes `{ notebook, quota }`. The repository (adapter) owns SQL and transactions (CC-09).
+ */
+
+type DropDb<F> = F extends (db: Database, ...args: infer A) => infer R ? (...args: A) => R : never;
+
+/** Repository port bound to the database (overridable in tests). */
+export interface NotebookRepository {
+  createNotebook: DropDb<typeof createNotebook>;
+  listNotebooks: DropDb<typeof listNotebooks>;
+  getNotebook: DropDb<typeof getNotebook>;
+  renameNotebook: DropDb<typeof renameNotebook>;
+  deleteNotebook: DropDb<typeof deleteNotebook>;
+  readNotebookQuota: DropDb<typeof readNotebookQuota>;
+  getNotebookDeletion: DropDb<typeof getNotebookDeletion>;
+}
+
+export const NOTEBOOK_REPOSITORY = Symbol("NOTEBOOK_REPOSITORY");
+export const NOTEBOOK_LIMITS = Symbol("NOTEBOOK_LIMITS");
+
+export interface NotebookLimits {
+  notebookLimit: number;
+  sourceLimit: number;
+}
+
+export function bindNotebookRepository(database: Database): NotebookRepository {
+  return {
+    createNotebook: (...args) => createNotebook(database, ...args),
+    listNotebooks: (...args) => listNotebooks(database, ...args),
+    getNotebook: (...args) => getNotebook(database, ...args),
+    renameNotebook: (...args) => renameNotebook(database, ...args),
+    deleteNotebook: (...args) => deleteNotebook(database, ...args),
+    readNotebookQuota: (...args) => readNotebookQuota(database, ...args),
+    getNotebookDeletion: (...args) => getNotebookDeletion(database, ...args),
+  };
+}
+
+@Injectable()
+export class NotebooksService {
+  constructor(
+    @Inject(NOTEBOOK_REPOSITORY) private readonly repository: NotebookRepository,
+    @Inject(NOTEBOOK_LIMITS) private readonly limits: NotebookLimits,
+  ) {}
+
+  list(user: AuthenticatedUser): Promise<EndpointResponse<"listNotebooks">> {
+    return this.repository.listNotebooks(user.userId, { notebookLimit: this.limits.notebookLimit });
+  }
+
+  async create(
+    user: AuthenticatedUser,
+    body: ParsedCreateNotebookBody,
+    idempotencyKey: string | undefined,
+  ): Promise<EndpointResponse<"createNotebook">> {
+    if (idempotencyKey !== undefined && !IdempotencyKeySchema.safeParse(idempotencyKey).success) {
+      throw new AppError("ValidationFailed", 422, "Idempotency-Key must be a UUID");
+    }
+    const { notebook } = await this.repository.createNotebook(
+      user.userId,
+      { title: body.title },
+      { idempotencyKey, notebookLimit: this.limits.notebookLimit },
+    );
+    return { notebook };
+  }
+
+  async get(user: AuthenticatedUser, notebookId: string): Promise<EndpointResponse<"getNotebook">> {
+    const notebook = await this.repository.getNotebook(user.userId, notebookId);
+    const quota = await this.repository.readNotebookQuota(user.userId, notebookId, this.limits);
+    return { notebook, quota };
+  }
+
+  async rename(
+    user: AuthenticatedUser,
+    notebookId: string,
+    title: string,
+  ): Promise<EndpointResponse<"renameNotebook">> {
+    return { notebook: await this.repository.renameNotebook(user.userId, notebookId, title) };
+  }
+
+  delete(user: AuthenticatedUser, notebookId: string): Promise<EndpointResponse<"deleteNotebook">> {
+    return this.repository.deleteNotebook(user.userId, notebookId);
+  }
+
+  quota(
+    user: AuthenticatedUser,
+    notebookId: string,
+  ): Promise<EndpointResponse<"getNotebookQuota">> {
+    return this.repository.readNotebookQuota(user.userId, notebookId, this.limits);
+  }
+
+  deletion(
+    user: AuthenticatedUser,
+    deletionId: string,
+  ): Promise<EndpointResponse<"getNotebookDeletion">> {
+    return this.repository.getNotebookDeletion(user.userId, deletionId);
+  }
+}

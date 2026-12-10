@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * `pnpm dev` — local runnable v1 (Constitution V): PostgreSQL 16 + pgvector (Docker), migrations, API on :8080
- * serving the built SPA, ingestion/cleanup worker on :8081, local signed-capability storage in .local/storage,
- * local identity issuer (refused in production).
+ * `pnpm dev` — local runnable stack (Constitution V, FR-PL-01, FR-PL-02, D26): PostgreSQL 16 + pgvector (Docker),
+ * migrations, the NestJS backend on :8080 (watch build of apps/api), the Next.js frontend on :3000 (`next dev`,
+ * API_BASE_URL → :8080), the ingestion/cleanup worker on :8081, local signed-capability storage in .local/storage and
+ * the local identity issuer (refused in production).
  *
  * AI endpoints: set VERTEX_PROJECT (or GOOGLE_CLOUD_PROJECT) with ADC (`gcloud auth application-default login`)
  * to use Vertex AI in europe-west4. Without it, `--offline` uses the TEST-ONLY lexical embedder for ingestion
@@ -10,6 +11,7 @@
  */
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { frontendEnv } from "./serve-web.mjs";
 
 const offline = process.argv.includes("--offline");
 const port = process.env.EVERLAST_PG_PORT ?? "54329";
@@ -31,7 +33,10 @@ execFileSync("node", ["packages/db/src/cli/migrate.ts"], {
   stdio: "inherit",
   env: { ...process.env, DATABASE_URL: devUrl },
 });
-execFileSync("node", ["scripts/build-web.mjs"], { stdio: "inherit" });
+// The backend runs from its compiled output (as in its image); `tsc --watch` keeps apps/api/dist current. The root
+// node_modules/.bin/tsc is the TypeScript 6 copy pinned for typescript-eslint, so use the backend's own compiler.
+const tsc = "apps/api/node_modules/.bin/tsc"; // TypeScript 7, the application compiler
+execFileSync(tsc, ["-p", "apps/api/tsconfig.build.json"], { stdio: "inherit" });
 
 const shared = {
   ...process.env,
@@ -55,19 +60,29 @@ const children = [
     stdio: "inherit",
     env: { ...shared, PORT: "8081" },
   }),
-  spawn("node", ["apps/api/src/server.ts"], {
+  spawn(tsc, ["-p", "apps/api/tsconfig.build.json", "--watch", "--preserveWatchOutput"], {
+    stdio: "inherit",
+  }),
+  spawn("node", ["--watch-path=apps/api/dist", "apps/api/dist/main.js"], {
     stdio: "inherit",
     env: {
       ...shared,
       PORT: "8080",
       AUTH_MODE: "local",
-      WEB_DIST_DIR: "apps/web/dist",
-      WORKER_URL: "http://localhost:8081",
+      CORS_ORIGIN: "http://localhost:3000",
     },
+  }),
+  spawn("pnpm", ["--filter", "@everlast-lm/web", "dev", "--port", "3000"], {
+    stdio: "inherit",
+    // The frontend gets no database, storage or model settings (FR-021).
+    env: frontendEnv(process.env, {
+      NODE_ENV: "development",
+      API_BASE_URL: "http://localhost:8080",
+    }),
   }),
 ];
 console.log(
-  `Everlast LM dev: http://localhost:8080 ${offline ? "(OFFLINE: test embedder, chat not configured)" : `(Vertex AI project ${project})`}`,
+  `Everlast LM dev: http://localhost:3000 (backend http://localhost:8080) ${offline ? "(OFFLINE: test embedder, chat not configured)" : `(Vertex AI project ${project})`}`,
 );
 const stop = () => {
   for (const child of children) child.kill("SIGTERM");

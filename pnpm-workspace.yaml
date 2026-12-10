@@ -3,6 +3,9 @@ packages:
   - "apps/*"
 # Dependency install scripts stay disabled (supply-chain policy); the app, tests and image work without them.
 allowBuilds:
+  # @firebase/util postinstall only bakes FIREBASE_WEBAPP_CONFIG into auto-init defaults; the web app passes its
+  # Firebase config explicitly from GET /auth/config (specs/016 research R1 #4).
+  "@firebase/util": false
   "@google/genai": false
   cpu-features: false
   esbuild: false

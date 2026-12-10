@@ -9,6 +9,7 @@ import {
   createNotebook,
   getSourceById,
   reserveSources,
+  createDatabase,
 } from "@everlast-lm/db";
 import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
 import { HashingTestEmbedder, LocalObjectStorage, type Embedder } from "@everlast-lm/cloud";
@@ -26,7 +27,7 @@ async function createHarness(): Promise<Harness> {
   const db = await createTestDatabase();
   const dir = await mkdtemp(join(tmpdir(), "everlast-notes-ingest-"));
   const ownerId = await createTestUser(db.pool);
-  const notebookId = (await createNotebook(db.pool, ownerId, {})).notebook.id;
+  const notebookId = (await createNotebook(createDatabase(db.pool), ownerId, {})).notebook.id;
   return {
     db,
     storage: new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" }),

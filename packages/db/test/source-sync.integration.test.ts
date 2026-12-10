@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { countOccupiedSources, getSourceById } from "../src/quota.ts";
 import * as sync from "../src/source-sync.ts";
 
@@ -40,7 +41,7 @@ afterAll(async () => {
 });
 
 async function linked(text = "Release v1 in May.") {
-  const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const { sourceId, chunkIds } = await seedReadySource(db.pool, owner, nb, {
     title: "Roadmap",
     pages: [text],

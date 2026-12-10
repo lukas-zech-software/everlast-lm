@@ -10,7 +10,7 @@ import {
   type StudioGenerationOutcome,
   type StudioGeneratorPlugin,
 } from "@everlast-lm/contracts";
-import { createNotebook, PostgresStudioArtifactRepository } from "@everlast-lm/db";
+import { createNotebook, PostgresStudioArtifactRepository, createDatabase } from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
@@ -29,7 +29,7 @@ afterAll(() => db.drop());
 
 async function seed() {
   const owner = await createTestUser(db.pool);
-  const nb = (await createNotebook(db.pool, owner, { title: "PR161" })).notebook.id;
+  const nb = (await createNotebook(createDatabase(db.pool), owner, { title: "PR161" })).notebook.id;
   const src = await seedReadySource(db.pool, owner, nb, {
     title: "Consensus.txt",
     mediaType: "text/plain",

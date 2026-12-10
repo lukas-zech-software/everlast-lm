@@ -7,6 +7,7 @@ import {
   getCleanupStatus,
   notebookObjectPrefix,
   reserveSources,
+  createDatabase,
 } from "@everlast-lm/db";
 import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
 import {
@@ -68,7 +69,7 @@ describe.skipIf(process.env.WORKSPACE_STORAGE_IT !== "1")("dev versioned GCS cle
     const { db, bucket, storage } = liveFixture();
     const owner = await createTestUser(db.pool);
     const other = await createTestUser(db.pool);
-    const { notebook: otherNotebook } = await createNotebook(db.pool, other, {
+    const { notebook: otherNotebook } = await createNotebook(createDatabase(db.pool), other, {
       title: "OTHER_FIXTURE_TITLE",
     });
     const otherPrefix = notebookObjectPrefix(otherNotebook.id);
@@ -79,7 +80,9 @@ describe.skipIf(process.env.WORKSPACE_STORAGE_IT !== "1")("dev versioned GCS cle
       "text/plain",
     );
 
-    const { notebook } = await createNotebook(db.pool, owner, { title: "PRIVATE_FIXTURE_TITLE" });
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {
+      title: "PRIVATE_FIXTURE_TITLE",
+    });
     const prefix = notebookObjectPrefix(notebook.id);
     prefixes.push(prefix);
     const name = `${prefix}sources/fixture/raw`;
@@ -111,7 +114,7 @@ describe.skipIf(process.env.WORKSPACE_STORAGE_IT !== "1")("dev versioned GCS cle
       expiresAt: new Date(Date.now() + 4_000),
     });
 
-    const { deletion_id } = await deleteNotebook(db.pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(db.pool), owner, notebook.id);
     expect(await processNotebookCleanup({ pool: db.pool, storage }, deletion_id)).toMatchObject({
       status: "retry",
       errorCode: "RetainedObject",

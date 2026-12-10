@@ -87,11 +87,7 @@ for (const file of files) {
   const lines = text.split("\n");
 
   // 6. Benchmark ceremony creep (> 400 lines in benchmark/eval/clock files)
-  if (
-    !rel.endsWith(".md") &&
-    /(?:benchmark|collector|eval-v\d|private-benchmark)/i.test(rel) &&
-    lines.length > 400
-  ) {
+  if (!rel.endsWith(".md") && /(?:benchmark|collector|eval-v\d)/i.test(rel) && lines.length > 400) {
     record(
       "WARN",
       file,

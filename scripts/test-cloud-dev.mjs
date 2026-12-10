@@ -61,32 +61,24 @@ function runStep(name, cmd, args, extraEnv = {}) {
 }
 
 try {
-  runStep("1. Vertex Chat/Embeddings/Reports/SourceGuide (eval:judged --smoke)", "pnpm", [
-    "eval:judged",
-    "--",
-    "--smoke",
-  ]);
-  runStep("2. Vertex Context Cache (eval:v3-scale --smoke)", "node", [
-    "scripts/eval-v3-scale.mjs",
-    "--smoke",
-  ]);
+  // specs/016 T094 (DEV-08, D27): the judged suite, the v3 scale eval and the code-execution eval were removed with
+  // the old apps and the retired NFR-PERF-01 benchmark tooling; they return with the ported cloud runner in 4.5.5.
+  for (const name of [
+    "1. Vertex Chat/Embeddings/Reports/SourceGuide (eval:judged --smoke)",
+    "2. Vertex Context Cache (eval:v3-scale --smoke)",
+  ]) {
+    results.push({ name: `${name}: returns in 4.5.5`, status: "UNAVAILABLE", code: 2 });
+  }
   runStep("3. Studio Mindmap & Data Table Live (eval:v3-studio --smoke)", "node", [
     "scripts/eval-v3-studio.mjs",
     "--smoke",
   ]);
 
-  if (env.CODE_EXECUTION_REASONING_ENGINE) {
-    runStep("4. Agent Engine Code Execution Live (v3.2)", "node", [
-      "scripts/eval-v3-code-execution.mjs",
-      "--smoke",
-    ]);
-  } else {
-    results.push({
-      name: "4. Agent Engine Code Execution Live (v3.2)",
-      status: "UNAVAILABLE",
-      code: 2,
-    });
-  }
+  results.push({
+    name: "4. Agent Engine Code Execution Live (v3.2): returns in 4.5.5",
+    status: "UNAVAILABLE",
+    code: 2,
+  });
 
   if (audioFixture && existsSync(audioFixture)) {
     runStep("5. Speech V2 Audio Transcription Live (v3.1)", "node", [
@@ -120,6 +112,7 @@ try {
 
   if (env.WORKSPACE_IDENTITY_IT === "1" && env.WORKSPACE_IT_API_KEY && env.WORKSPACE_IT_EMAIL) {
     runStep(
+      // The live identity test was ported with the backend rebuild (specs/016 T044/T094).
       "7. Identity Platform Sign-In & Revocation (identity.integration)",
       "pnpm",
       ["vitest", "run", "apps/api/test/identity.integration.test.ts"],

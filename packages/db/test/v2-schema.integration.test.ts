@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createNotebook } from "../src/index.ts";
+import { createNotebook, createDatabase } from "../src/index.ts";
 import {
   createTestDatabase,
   createTestUser,
@@ -133,7 +133,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-WM-01 / FR-008: deleting a notebook removes every v2 row of it", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     await seedAll(owner, nb);
     for (const table of V2_TABLES.filter((name) => name !== "user_preferences"))
       expect(await count(table, nb)).toBe(1);
@@ -144,7 +144,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("CC-04: deleting a source removes its guides", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const { sourceId } = await seedAll(owner, nb);
     await db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
     expect(await count("source_guides", nb)).toBe(0);
@@ -152,7 +152,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-NM-01/02: note defaults; unknown origin types and duplicate saved responses are rejected", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const id = randomUUID();
     await db.pool.query(
       "INSERT INTO notes (id, notebook_id, owner_id, title, display_order) VALUES ($1, $2, $3, 'T', 1)",
@@ -178,7 +178,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-ST-10 / C-03: Studio status, subtype, payload-iff-Completed and non-empty snapshot are enforced", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const ins = (status: string, subtype: string, payload: string | null, snap: string) =>
       db.pool.query(
         `INSERT INTO studio_artifacts (id, notebook_id, owner_id, plugin_type, subtype, status, title, payload_json, source_revisions_snapshot)
