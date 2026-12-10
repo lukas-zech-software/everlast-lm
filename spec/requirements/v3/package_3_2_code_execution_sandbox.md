@@ -141,10 +141,14 @@ The project owner decided that, for now, the managed sandbox defines the FR-GC-0
 
 ### Measurement evidence consistency (2026-11-05; FR-GC-08, NFR-PERF-01, Gate v3.0 #2)
 
+> **Superseded by D27 (2026-12-10):** the private benchmark and collector evidence described here are retired and not rebuilt in v4.5 ([D27](../../../docs/solution-architecture.md#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10)); `FR-GC-08` limits follow `DEV-07`.
+
 The code-execution latency aggregator is not a live application collector. Runtime configuration without measurements must report UNAVAILABLE (exit 2), never success. Imported observations require an explicit UTC-predeclared plan with the accepted D18–D20 provider profile, all four cold/warm one/two-user cohorts and at least 20 samples per cohort. Sample identities must be unique/in-range; undeclared cohorts, post-hoc declarations, invalid event chronology, incomplete successful samples and malformed one/two-attempt retry metadata are rejected. Retain original observations, fixture/plan/input hashes, candidate revision and collector/environment provenance. Aggregation consistency alone does not establish real-service acceptance.
 
 
 ## Collector and private qualification refinement (2026-11-10; FR-GC-08, NFR-PERF-01, CC-09)
+
+> **Superseded by D27 (2026-12-10):** the private benchmark and collector evidence described here are retired and not rebuilt in v4.5 ([D27](../../../docs/solution-architecture.md#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10)); `FR-GC-08` limits follow `DEV-07`.
 
 Ordinary authenticated chat/SSE collection preserves every attempted request and
 uses separate proven Owner notebooks for paired concurrency. The fresh public
@@ -166,6 +170,8 @@ producer must observe actual execution and dependency qualification. The consume
 implementation and default-off typed parent IaC do not constitute live acceptance.
 
 ### Collector evidence retention (FR-GC-08, NFR-PERF-01, NFR-SEC-02)
+
+> **Superseded by D27 (2026-12-10):** the private benchmark and collector evidence described here are retired and not rebuilt in v4.5 ([D27](../../../docs/solution-architecture.md#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10)); `FR-GC-08` limits follow `DEV-07`.
 
 A malformed receipt or an expired calibrated observation stops further timed
 dispatch and retains the attempted request and any valid private observation.

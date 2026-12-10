@@ -3,7 +3,7 @@
 - **Release:** v4.5
 - **Goal:** Stand up the NestJS backend and Next.js single-page frontend as separate services with one end-to-end type chain and its CI gate, and re-deliver Package 1.1 (sign-in, notebooks, base quotas) plus the empty `FR-UI-01` three-pane shell on them.
 - **FRs:** `FR-PL-01`, `FR-PL-02`, `FR-PL-03` (new). Re-delivered on the new stack: [`FR-WM-01`](../v1/package_1_1_workspace_foundation.md#fr-wm-01--notebook-crud), [`FR-WM-04`](../v1/package_1_1_workspace_foundation.md#fr-wm-04--isolated-knowledge-context), base quotas of [`FR-WM-07`](../v1/package_1_1_workspace_foundation.md#fr-wm-07--resource-quotas-baseline-v10), [`FR-UI-01`](../v1/package_1_4_ui_skeleton_quality_gates.md#fr-ui-01--adaptive-3-column-workspace-layout) (shell with empty panels only).
-- **Gate criteria (SRS §5.4):** The Package 1.1 tests pass on the new stack; the `FR-PL-01..03` checks on the cards below pass. Gate v4.5 items (2)–(4) are prepared here (architecture checks, proof job, separate services) but are only passed in package 4.5.5.
+- **Gate criteria (SRS §5.4):** The Package 1.1 tests pass on the new stack; the `FR-PL-01..03` checks on the cards below pass. Gate v4.5 items (3) and (4) are prepared here (architecture checks, proof job) but are only passed in package 4.5.5. Statements on these cards about Cloud Run deployment, infrastructure and service-account permissions are verified in package 4.5.5 (Gate v4.5 #3); 4.5.1 checks them locally with separately built container images and separately started processes.
 - **Out of scope:** Everything in packages 4.5.2–4.5.6; moving `apps/worker` or `apps/render` to a framework; new user features.
 
 **Cross-package rules:** [Binding scope, roles, lifecycle, quotas and validation](../README.md#binding-cross-package-rules), including [rebuild parity](../README.md#rebuild-parity-v45) and the [integration branch](../README.md#integration-branch-v45).
@@ -14,6 +14,7 @@
 - Remove the old `apps/api` and `apps/web`. This retires the nine `D21` cross-app exceptions in `scripts/architecture-policy.json` and closes `specs/004` task `T035` as resolved by `D26`.
 - Remove the deterministic evals and Playwright journeys that import the old API; they return with packages 4.5.2–4.5.5 (`DEV-08`).
 - Make CI run on pull requests into `release/v4.5`.
+- Remove the private `NFR-PERF-01` benchmark tooling retired by `D27` that lives outside the old apps: the `private-benchmark` modules and export of `packages/cloud`, the private measurement schemas in `packages/contracts`, the code-execution collector in `packages/evals`, `scripts/private-benchmark.mjs` with the `benchmark:private` script, and the private-benchmark parts of the v3 eval scripts. Its infrastructure variables are removed in package 4.5.5.
 
 ---
 
@@ -32,6 +33,8 @@
 - *Ubiquitous:* The backend shall organise domain code in NestJS modules and provide services and adapters through NestJS dependency injection, with ports (model, storage, embedder, sandbox, delegation broker and similar) bound to injection tokens so that tests can override them.
 - *Ubiquitous:* A global authentication guard shall protect every route except routes explicitly marked public; a notebook-ownership guard shall protect every notebook-scoped route.
 - *Ubiquitous:* The backend shall validate request bodies, query strings and route parameters against the shared `@everlast-lm/contracts` schemas through NestJS's Standard Schema support.
+- *Ubiquitous:* The backend shall accept cross-origin requests only from the configured frontend origin (strict CORS allowlist).
+- *Ubiquitous:* Media and chart endpoints shall be embeddable by the frontend origin: their responses carry `Cache-Control: private, no-store` and a `Cross-Origin-Resource-Policy` that lets the frontend origin load them (not the `same-origin` default), and every request is authorised on its own.
 - *Ubiquitous:* One global exception filter shall emit every error in the envelope `{ error: { code, message, details? }, request_id }`.
 - *Unwanted:* If a body, query or parameter fails validation, then the backend shall respond with one fixed validation status and code and list the field issues in `details`.
 - *Unwanted:* If a protected route is called without a valid ID token, then the backend shall respond `401`.
@@ -84,6 +87,7 @@ Scenario: Backend image serves no web assets
 
 **Edge & error cases**
 - Unknown path → `404` in the shared envelope (no stack trace, no framework default page).
+- Request from an origin other than the frontend origin → no CORS headers granted; media and chart responses without valid authorisation → `401`/`403`, never cached.
 - Error raised after an SSE stream has started → the stream ends with the error event defined by the chat card; no JSON envelope mid-stream.
 - Domain errors that encode card behaviour (e.g. empty scope, invalid snapshot, revision conflict) keep their own codes from one enum in `@everlast-lm/contracts`.
 
@@ -148,6 +152,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
   When it is started twice with two different API_BASE_URL values
   Then each instance sends API requests to its own configured backend
 
+# Verified in package 4.5.5 (Gate v4.5 #3), when the web service infrastructure exists.
 Scenario: Frontend service account cannot read the database or bucket
   Given the infrastructure definition for the frontend service
   When its service account permissions are inspected

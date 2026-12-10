@@ -10,7 +10,7 @@
 
 ## Rebuild scope
 
-Behaviour, numeric limits, error cases and gate checks come from the source cards; they are not repeated here.
+Behaviour, numeric limits, error cases and gate checks come from the source cards, as recalibrated by SRS §5.4/§5.5 (`DEV-05`, `DEV-07`, `DEV-09`); they are not repeated here.
 
 | FR | Source card (normative behaviour) | Notes |
 | :- | :- | :- |

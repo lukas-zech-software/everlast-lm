@@ -10,7 +10,7 @@
 
 ## Rebuild scope
 
-Behaviour, numeric limits, error cases and gate checks come from the source cards; they are not repeated here.
+Behaviour, numeric limits, error cases and gate checks come from the source cards, as recalibrated by SRS §5.4/§5.5 (`DEV-05`, `DEV-07`, `DEV-09`); they are not repeated here.
 
 | FR | Source card (normative behaviour) | Notes |
 | :- | :- | :- |
@@ -30,14 +30,15 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 - Deploy in this order: build and push images → drop and recreate the `dev` database from the baseline → apply the `dev` stack → Gate v4.5 live evaluation → merge `release/v4.5` into `main`. Keep the v4.0 image tags for rollback.
 - Infrastructure (design §7.7): new Cloud Run service `everlast-<env>-web` (minimum 0 instances) with a service account that may only write logs; deterministic service URLs; the web origin added to CORS (API and upload bucket) and to Identity Platform authorised domains; `web_image` added to the `dev` variables file kept outside the repository, which every `dev` plan uses.
 - Manual step outside IaC, recorded in the deploy notes: add the web origin to the Google OAuth client's authorised JavaScript origins and to any Picker API-key referrer restriction.
-- Port the live-evaluation runner (`scripts/test-cloud-dev.mjs` and the latency runners) to the new API.
+- Remove the retired private-benchmark infrastructure variables (`private_benchmark_bridge_enabled`, `private_benchmark_env_vars`) from the modules, stacks and environment files and from the `dev` variables file kept outside the repository (`D27`).
+- Port the live-evaluation runner (`scripts/test-cloud-dev.mjs`) to the new API. Implement the Gate v4.5 latency spot checks as plain client-side timing through the public API (`N >= 5`, P95 per `D24`), with no private evidence, signed authorisation, clock calibration or benchmark window (`D27`).
 
 ## Gate
 
 Gate v4.0 items 1–3 on the local suites, then **Gate v4.5**:
 
 1. The local automated suites of Gates v1.0–v4.0 pass on the new stack with unchanged thresholds.
-2. One live `dev` evaluation repeats the stages of the Gate v4.0 live evaluation ([`docs/gate-v4-live-evaluation.md`](../../../docs/gate-v4-live-evaluation.md)), including the judged evals (`NFR-EVAL-01/03`) and latency spot checks with `N >= 5` per item (`D24`): chat TTFT, Source Guide, reports, ASR, sandbox, Mindmap generation.
+2. One live `dev` evaluation runs the stages of the Gate v4.0 live evaluation ([`docs/gate-v4-live-evaluation.md`](../../../docs/gate-v4-live-evaluation.md)) and adds three checks: (a) the judged evals with `NFR-EVAL-01` < 10 % and `NFR-EVAL-03` >= 90 %; (b) latency spot checks with `N >= 5` per item against the `DEV-07` limits (P95, warm state per `DEV-05`, timed on the client through the public API, `D24`/`D27`): chat TTFT <= 10.0 s, Source Guide <= 30.0 s, reports <= 60.0 s, ASR <= 120 s on the 5-minute reference file, sandbox status <= 10.0 s and boot plus execution <= 15.0 s, Mindmap generation <= 60.0 s; (c) a browser smoke test on the deployed web origin: sign in, open a notebook, one grounded chat turn with a citation, open the Google Drive picker.
 3. The `FR-PL-01`/`FR-PL-02` architecture checks pass and `dev` runs backend and frontend as separate Cloud Run services.
 4. The `FR-PL-03` type-propagation proofs pass in CI.
 

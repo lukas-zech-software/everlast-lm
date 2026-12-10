@@ -139,6 +139,8 @@ Binding for packages 4.5.2–4.5.5 (`FR-PL-01..03`, `D26`, `DEV-08`). Release v4
 delivered on a separate NestJS backend and a separate Next.js single-page frontend.
 
 - Every v1–v4 FR card stays normative for behaviour, numeric limits, error cases and release-gate checks.
+- Where SRS §5.4/§5.5 (`DEV-05`, `DEV-07`, `DEV-09`) or the validation-cadence rule above recalibrated a
+  card's numbers, the recalibrated values apply; the original card values are not re-tightened.
 - URL paths, HTTP status choices, HTTP/SSE field names, error codes and table layouts may change, provided
   they are consistent across the new backend, frontend, worker and evals. There is no compatibility with
   v4.0 and no data migration; the `dev` database is reset.
