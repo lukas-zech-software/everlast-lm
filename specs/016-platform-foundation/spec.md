@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-platform-foundation`
 **Created**: 2026-12-10
-**Status**: Draft (pending `/speckit-clarify`; 3 open clarification markers)
+**Status**: Clarified (session 2026-12-10)
 **Package Source**: `spec/requirements/v4.5/package_4_5_1_platform_foundation.md`
 **SRS IDs in Scope**: `FR-PL-01`, `FR-PL-02`, `FR-PL-03`; re-delivered: `FR-WM-01`, `FR-WM-04`, `FR-WM-07` (base quotas), `FR-UI-01` (empty shell); cross-cutting: `NFR-SEC-01`, `NFR-SEC-02`, `C-01`, `C-02`, `C-03` (frozen, unchanged), `NFR-PERF-01` (`D27` tooling removal only)
 **Release & Gate**: `v4.5` (`Gate v4.5`): package gate = the Package 1.1 tests pass on the new stack and the `FR-PL-01..03` checks pass; prepares `Gate v4.5` #3 (architecture checks) and #4 (type-propagation proof job), which are only passed in package 4.5.5
@@ -27,7 +27,17 @@ Authority, highest first: [constitution](../../.specify/memory/constitution.md) 
 - **Within-Release Prerequisites (`spec/requirements/README.md`, [package prerequisites](../../spec/requirements/README.md#package-prerequisites))**: First package of the strictly sequential v4.5 chain `4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5`. `Gate v4.0` passed on 2026-12-09 (`docs/gate-v4-live-evaluation.md`), so v4.5 implementation may start (`CC-06`). The `v4.0-legacy` tag and `release/v4.5` exist (kickoff 2026-12-10); this branch starts from `release/v4.5` and merges back into it. `C-01`, `C-02` and `C-03` already exist in `packages/contracts` and stay frozen (field names, locator union, interfaces, meaning).
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Owner-only. Accounts are admin-created (`D22`/`DEV-06`). No Editor or Viewer behaviour is specified.
 - **Data Residency (`D3`)**: `europe-west4` default. No new cloud resource, API or region exception; nothing is deployed in this package (deployment of the split services is package 4.5.5, `dev` only).
-- **Upstream Flow-Back Status (`CC-01`)**: No clarification resolved yet. Answers from `/speckit-clarify` must flow back into the 4.5.1 card (and, where they move scope between packages, the 4.5.2 card).
+- **Upstream Flow-Back Status (`CC-01`)**: Session 2026-12-10 answers flowed back to the [4.5.1 card](../../spec/requirements/v4.5/package_4_5_1_platform_foundation.md) (clarification note), the [4.5.2 card](../../spec/requirements/v4.5/package_4_5_2_core_grounded_workspace.md) (`FR-WM-07` upload-path quotas, `FR-PL-01` endpoint re-verification, `FR-WM-04` chat scenarios) and the [4.5.4 card](../../spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md) (`FR-PL-01` chart and multimodal media re-verification). No SRS change: the release scope of v4.5 is unchanged.
+
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: Which source-quota behaviours does 4.5.1 deliver, given that uploads are rebuilt only in 4.5.2? (FR-046) → A: The 100-notebook limit, startup validation of the source limit (50–300), and the server-reported quota read (notebooks used/limit, sources used/limit counting Uploading/Processing/Ready, 200,000,000 bytes, 500,000 words). Moved to 4.5.2: atomic slot reservation and release, the 200 MB / 500,000-word rejection, Failed-row dismissal (`API-14`), and the UI "n / N_max" counter with "Add source" disabled at the limit (`WM-E05`).
+- Q: When a notebook is created in 4.5.1, should the "Add sources" dialog open even though adding sources only works from 4.5.2? (FR-033) → A: Yes. On create, a dialog frame opens (title "Add sources", close button, placeholder text, no working upload); upload controls come in 4.5.2.
+- Q: How much of the workspace layout behaviour belongs in the 4.5.1 empty shell? (FR-048) → A: The full layout behaviour: independent collapse of each side panel to a rail, the choice remembered in the browser, width-based defaults (>= 1280 px both open, 1024–1279 px Studio collapsed, < 1024 px tabs), transitions <= 200 ms. Content checks (source counter, chat draft, citations) stay in 4.5.2.
+- Q: How should 4.5.1 verify the backend rules for endpoint types it does not have yet? (FR-006, FR-010, FR-015) → A: Test the generic guards and filters now through routes that exist only in the test setup (registered through the backend's `./testing` entry, never shipped), and test again on the real endpoints in 4.5.2 (uploads, media, chat streams) and 4.5.4 (charts, multimodal media).
+- Q: Where are the two chat-based isolation scenarios of FR-WM-04 verified? (FR-042) → A: With chat in 4.5.2. 4.5.1 covers notebook-level isolation (ownership checks, per-owner lists, 403/404) and keeps the existing `C-02` tests and the workspace-isolation eval passing.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -71,7 +81,7 @@ The owner creates a notebook from the home screen, lands in its workspace, renam
 
 **Independent Test**: Run the ported API contract tests against the backend with a real PostgreSQL database and the ported browser journeys against separately started frontend and backend.
 
-**Ported legacy tests**: `apps/api/test/workspace.test.ts` `API-03`..`API-09`, `API-16`; `apps/web/test/workspace.spec.ts` `WM-E01`..`WM-E04`, `WM-E06` (the "Add sources" assertions depend on the answer to the open clarification in FR-033).
+**Ported legacy tests**: `apps/api/test/workspace.test.ts` `API-03`..`API-09`, `API-16`; `apps/web/test/workspace.spec.ts` `WM-E01`..`WM-E04`, `WM-E06` (with the "Add sources" dialog frame per FR-033; the assertion on the upload text "Upload files: PDF, .txt, Markdown" ports with 4.5.2).
 
 **Acceptance Scenarios**:
 
@@ -82,7 +92,7 @@ Scenario: Create new notebook opens upload modal
   Then a new notebook with title "Untitled notebook" is persisted
   And the browser navigates to the workspace view for that notebook
   And the "Add sources" modal is open
-  # 4.5.1 scope of the last step is open: see FR-033
+  # In 4.5.1 the modal is the dialog frame of FR-033; its upload controls come in 4.5.2
 
 Scenario: Rename notebook persists valid title and rejects whitespace
   Given an existing notebook titled "Q3 Audit"
@@ -146,7 +156,7 @@ Scenario: Foreign notebook is 403 before validation or upload
   And the body is not validated and no upload bytes are stored
 ```
 
-Card scenarios (`FR-WM-04`), transcribed verbatim. They need chat, which is rebuilt in 4.5.2; see the provisional assumption on `FR-WM-04` in Assumptions:
+Card scenarios (`FR-WM-04`), transcribed verbatim. They need chat and are verified with chat in 4.5.2 (clarified 2026-12-10); this package covers notebook-level isolation (FR-041, FR-042):
 
 ```gherkin
 Scenario: Cross-notebook query isolation
@@ -180,11 +190,11 @@ Opening a notebook shows the workspace frame that later packages fill: a top hea
 
 **Independent Test**: Browser journeys against separately started frontend and backend at the `FR-UI-01` viewport widths, plus component tests in a simulated browser.
 
-**Ported legacy tests**: the shell parts of `apps/web/test/layout.spec.ts` `UI-E01`..`UI-E03` (scope set by FR-048); assertions on "n sources", the chat draft and citations stay with 4.5.2.
+**Ported legacy tests**: the shell parts of `apps/web/test/layout.spec.ts` `UI-E01`..`UI-E03` (panels visible, collapse, persistence, the four breakpoint widths); assertions on "n sources", the chat draft, the source list and citations (`UI-E04`, `UI-E05`) port with 4.5.2.
 
 **Acceptance Scenarios**:
 
-Card scenarios (`FR-UI-01`), transcribed verbatim. The "3 sources" counter and the chat draft need 4.5.2 content; the panel parts depend on FR-048:
+Card scenarios (`FR-UI-01`), transcribed verbatim. The panel visibility and collapse parts are verified here (FR-048); the "3 sources" counter and the chat draft need 4.5.2 content and are verified there:
 
 ```gherkin
 Scenario: Workspace renders all three panels and active source counter
@@ -203,7 +213,8 @@ Scenario: Collapsing side panels preserves chat draft and scroll position
 1. **Given** an owned notebook on a 1440×900 viewport, **When** it opens, **Then** the header (home link, editable title, user profile) and the Sources, Chat and Studio panels are visible together, and the Studio panel shows the empty state "Notes and Studio tools will appear here". (`FR-UI-01`)
 2. **Given** the backend is unreachable, **When** the home or workspace loads, **Then** a visible error state with a retry action is shown, never a blank page. (`FR-PL-02`)
 3. **Given** the backend returns an error in the shared envelope, **When** the UI reports it, **Then** it shows the envelope's `message`, never raw JSON. (`FR-PL-02`)
-4. Panel collapse, breakpoints and persistence: per FR-048.
+4. **Given** a 1440×900 viewport, **When** the owner collapses the Sources and the Studio panel, **Then** each collapses to a rail independently, the Chat panel widens, and after a reload both stay collapsed; expanding restores them. (`FR-UI-01`)
+5. **Given** a viewport of 1023, 1024, 1279 or 1280 px, **When** a notebook opens with no stored preference, **Then** the default layout is tabbed (Sources | Chat | Studio) below 1024 px, three columns with Studio collapsed at 1024–1279 px, and three columns with both side panels open at 1280 px and above. (`FR-UI-01`)
 
 ---
 
@@ -218,11 +229,11 @@ The owner can rely on configured hard limits: at most 100 notebooks per user, a 
 
 **Independent Test**: API tests with a configured backend and seeded rows; startup tests for invalid configuration.
 
-**Ported legacy tests**: `apps/api/test/workspace.test.ts` `API-05`, `API-10`, `API-13`, `API-16`; `API-14` and `apps/web/test/workspace.spec.ts` `WM-E05` depending on the answer in FR-046.
+**Ported legacy tests**: `apps/api/test/workspace.test.ts` `API-05`, `API-10`, `API-13`, `API-16`. `API-14` and `apps/web/test/workspace.spec.ts` `WM-E05` port with 4.5.2.
 
 **Acceptance Scenarios**:
 
-Card scenarios (`FR-WM-07`), transcribed verbatim; how much of them is verified in 4.5.1 rather than with uploads in 4.5.2 is open (FR-046):
+Card scenarios (`FR-WM-07`), transcribed verbatim. All four need the upload path and are verified with uploads in 4.5.2 (clarified 2026-12-10); this package delivers the limits they rely on (FR-043..FR-046):
 
 ```gherkin
 Scenario: Reject file exceeding 200 MB pre-upload
@@ -373,7 +384,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-003 (`FR-PL-01`, `NFR-SEC-02`)**: *(Ubiquitous)* A global authentication guard MUST protect every route except routes explicitly marked public (in this package: health, readiness, sign-in configuration, and local sign-in in development and tests); a notebook-ownership guard MUST protect every notebook-scoped route.
 - **FR-004 (`FR-PL-01`)**: *(Ubiquitous)* The backend MUST validate request bodies, query strings and route parameters against the shared `@everlast-lm/contracts` schemas through the framework's Standard Schema support; request schemas are strict (unknown fields fail).
 - **FR-005 (`FR-PL-01`)**: *(Ubiquitous)* The backend MUST accept cross-origin requests only from the configured frontend origin.
-- **FR-006 (`FR-PL-01`)**: *(Ubiquitous)* Media and chart endpoints MUST be embeddable by the frontend origin: `Cache-Control: private, no-store`, a `Cross-Origin-Resource-Policy` that lets the frontend origin load them, and authorisation on every request. This package adds no media or chart endpoint; how this and the upload/SSE statements of FR-010 and FR-015 are verified before such endpoints exist is a provisional assumption (see Assumptions).
+- **FR-006 (`FR-PL-01`)**: *(Ubiquitous)* Media and chart endpoints MUST be embeddable by the frontend origin: `Cache-Control: private, no-store`, a `Cross-Origin-Resource-Policy` that lets the frontend origin load them, and authorisation on every request. This package adds no media or chart endpoint. This rule and the upload and SSE statements of FR-010 and FR-015 are verified here through test-only routes registered via the backend's `./testing` entry (never shipped), and again on the real endpoints in 4.5.2 (uploads, media, chat streams) and 4.5.4 (charts, multimodal media).
 - **FR-007 (`FR-PL-01`)**: *(Ubiquitous)* One global exception filter MUST emit every error in the envelope `{ error: { code, message, details? }, request_id }`.
 - **FR-008 (`FR-PL-01`)**: *(Unwanted)* If a body, query or parameter fails validation, then the backend MUST respond with one fixed validation status and code and list the field issues in `details`.
 - **FR-009 (`FR-PL-01`, `FR-WM-04`)**: *(Unwanted)* If a protected route is called without a valid ID token, then the backend MUST respond `401`. A valid token is a verified Identity Platform ID token (or, in development and tests only, a local-issuer token verified through the same signature path); identity derives only from the verified subject, never the email; unknown key IDs cannot force more than one shared key refresh per interval.
@@ -409,7 +420,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 
 **Notebook CRUD (`FR-WM-01`)**
 
-- **FR-033 (`FR-WM-01`)**: *(Event)* When an authenticated owner clicks "+ New notebook" on the home overview, the system MUST create an empty notebook owned by that user with a system-generated, immutable UUID v4 ID and the default title "Untitled notebook", and navigate to `/notebook/<notebook_id>`. [NEEDS CLARIFICATION: The card also says "open the 'Add sources' modal immediately", but adding sources is rebuilt in 4.5.2. Does 4.5.1 open an "Add sources" dialog shell on create (frame, close control, no working upload yet), or does opening it on create (and the `WM-E01`/`WM-E06` dialog assertions) move to 4.5.2?]
+- **FR-033 (`FR-WM-01`)**: *(Event)* When an authenticated owner clicks "+ New notebook" on the home overview, the system MUST create an empty notebook owned by that user with a system-generated, immutable UUID v4 ID and the default title "Untitled notebook", navigate to `/notebook/<notebook_id>` and open the "Add sources" dialog immediately. In this package the dialog is a frame with the title "Add sources", a close button and placeholder text, without a working upload; its upload controls come in 4.5.2. Opening a notebook from its card or a link does not open the dialog.
 - **FR-034 (`FR-WM-01`)**: *(Event)* When the owner submits a valid title from the workspace header (Enter or blur) or from "Rename" in a notebook card's menu, the system MUST persist the trimmed title and advance `updated_at`.
 - **FR-035 (`FR-WM-01`)**: *(Unwanted)* If a submitted title is empty or whitespace-only after trimming, or longer than 100 Unicode code points after trimming, then the system MUST reject it without truncation and keep the previous title.
 - **FR-036 (`FR-WM-01`)**: *(Event)* When the owner selects "Delete" and confirms, the system MUST permanently delete the notebook and cascade-delete all associated sources, chunks, chat histories, notes and Studio artifacts, including stored raw files and generated media, cancel pending jobs and prevent late writes from recreating deleted data. From acceptance on, reads, quota reads and repeated deletes answer `404`; the deletion's progress is readable by the original owner only and contains no notebook content. Cancelling the dialog sends no request.
@@ -428,12 +439,12 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-043 (`FR-WM-07`)**: *(Ubiquitous)* The system MUST enforce configurable limits from environment configuration: notebooks per user `100`; sources per notebook default `50`, configurable `50`–`300` (any other or non-integer value stops startup); `200,000,000` bytes per source; `500,000` extracted words per source.
 - **FR-044 (`FR-WM-07`)**: *(Unwanted)* If an owner with 100 notebooks requests another, then creation MUST be rejected with a notebook-quota error; concurrent creates MUST NOT exceed the limit.
 - **FR-045 (`FR-WM-07`)**: *(Ubiquitous)* The server MUST report the authoritative quota for a notebook: notebooks used/limit, sources used/limit (Uploading, Processing and Ready occupy a slot; Failed does not), and the per-source byte and word maxima.
-- **FR-046 (`FR-WM-07`)**: *(State/Unwanted)* [NEEDS CLARIFICATION: Which further base-quota behaviours belong to 4.5.1 versus 4.5.2, where uploads are rebuilt: atomic slot reservation and release, the 200 MB / 500,000-word rejection, dismissing a Failed row without changing occupancy (`API-14`), and the UI capacity counter "n / N_max" with "Add source" disabled at the limit (`WM-E05`)?]
+- **FR-046 (`FR-WM-07`)**: *(Scope)* The upload-path quota behaviours of `FR-WM-07` are delivered with uploads in 4.5.2, not here: atomic slot reservation and release, the 200 MB / 500,000-word rejection, dismissing a Failed row without changing occupancy (`API-14`), and the UI counter "n / N_max" with "Add source" disabled at the limit (`WM-E05`).
 
 **Workspace shell (`FR-UI-01`)**
 
 - **FR-047 (`FR-UI-01`)**: *(Ubiquitous)* The workspace MUST render a top header (home link, editable notebook title, user profile area) and three panels: Sources (left), Chat (center), Studio (right), each with an empty-state placeholder; the Studio panel shows "Notes and Studio tools will appear here".
-- **FR-048 (`FR-UI-01`)**: *(Event/State)* [NEEDS CLARIFICATION: Does the 4.5.1 shell already include the `FR-UI-01` layout behaviour (independent collapse/expand of the side panels to a rail with the preference kept in browser storage; default layouts at ≥ 1280 px both side panels open, 1024–1279 px Studio collapsed, < 1024 px tabbed Sources | Chat | Studio; transition ≤ 200 ms), or only the static three-panel frame, with all layout behaviour in 4.5.2?]
+- **FR-048 (`FR-UI-01`)**: *(Event/State)* When the user clicks the collapse/expand toggle in the Sources or Studio panel header, the workspace MUST collapse that panel to a narrow rail (or expand it) independently of the other and widen the Chat panel, with the transition complete in `<= 200 ms`; the collapsed/expanded preference MUST persist in browser storage. With no stored preference, the default layout MUST be: >= 1280 px three columns with both side panels open; 1024–1279 px three columns with Studio collapsed; < 1024 px tabbed navigation Sources | Chat | Studio.
 
 **Package duties (`FR-PL-01..03`, `D26`, `D27`, `DEV-08`, `DEV-09`)**
 
@@ -451,7 +462,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **Quota snapshot** (`FR-WM-07`): Server-authoritative notebooks used/limit, sources used/limit and per-source byte and word maxima.
 - **Error envelope** (`FR-PL-01`): `{ error: { code, message, details? }, request_id }`, with `code` from the one error-code enum in the shared contracts.
 - **Generated table types and mutation proofs** (`FR-PL-03`): The committed types generated from the migrated schema, and the committed patches P1–P5 with their expected failing files.
-- **Workspace layout preference** (`FR-UI-01`): Per-browser collapsed/expanded state of the side panels (scope per FR-048); nothing is stored on the frontend server.
+- **Workspace layout preference** (`FR-UI-01`): Per-browser collapsed/expanded state of each side panel (FR-048); nothing is stored on the frontend server.
 
 ## Success Criteria *(mandatory)*
 
@@ -475,13 +486,13 @@ Scenario: Changing API_BASE_URL needs no rebuild
   - The legacy deletion status resource is kept because its test (`API-09`) is ported; only its path and status codes may change.
   - `apps/worker` and `apps/render` stay plain Node services and change only where this package's schema or contracts require it.
   - Package 1.1 tests that live outside the removed apps (`packages/contracts`, `packages/db`, `packages/evals/test/workspace-isolation.test.ts`, `apps/worker` cleanup tests) keep passing, adapted only where this package moves a contract or table.
-  - *Provisional assumption (clarify candidate)*: `FR-PL-01` statements whose subject first appears in a later package (upload ordering in FR-010, media/chart headers in FR-006, SSE error termination in FR-015) are verified in this package through the generic guard/filter mechanism using harness-only test routes, and re-verified on the real endpoints by the package that adds them (4.5.2 uploads, media and chat; 4.5.4 charts).
-  - *Provisional assumption (clarify candidate)*: `FR-WM-04` chat-level scenarios (the "OMEGA-991" cross-notebook question and the tampered source ID in a chat request) are verified with chat in 4.5.2; this package verifies notebook-level isolation and keeps the unchanged `C-02` tests green.
+  - `FR-PL-01` statements whose subject first appears in a later package (upload ordering in FR-010, media/chart headers in FR-006, SSE error termination in FR-015) are verified here through test-only routes and again on the real endpoints in 4.5.2 and 4.5.4 (clarified 2026-12-10).
+  - `FR-WM-04` chat-level scenarios (the "OMEGA-991" question and the tampered source ID in a chat request) are verified with chat in 4.5.2; this package verifies notebook-level isolation and keeps the unchanged `C-02` tests and the workspace-isolation eval green (clarified 2026-12-10).
   - Hobby tier (`D24`/`DEV-07`): all checks run locally and free; the timing criteria are local warm-state measurements; no new KPI is introduced.
 - **Out of Scope / Deferred**:
   - Everything in packages 4.5.2–4.5.6: ingestion and uploads, source selection and inspector, chat and citations, filled panels, notes, Studio, multimodal, Drive OAuth start-ticket redirect (`D11`), installable PWA (`FR-PL-04`).
   - `FR-UI-01` behaviour tied to panel content (the "n sources" counter, chat draft and scroll retention, Source Inspector widening, citation click un-collapsing the Sources panel): 4.5.2.
-  - Upload-path quota enforcement and its `<= 200 ms` declared-size rejection (`FR-WM-07` measurable criterion), subject to the answer in FR-046.
+  - Upload-path quota enforcement (FR-046) and its `<= 200 ms` declared-size rejection (`FR-WM-07` measurable criterion): 4.5.2.
   - Moving `apps/worker` or `apps/render` to a framework; OpenAPI generation (left to the builder).
   - Cloud Run deployment, web service infrastructure, service-account permissions, Identity Platform authorised domains, migration squash and the `dev` database reset (all 4.5.5).
   - Server-side rendering of user data; runtime validation of responses in production.
@@ -491,4 +502,4 @@ Scenario: Changing API_BASE_URL needs no rebuild
 
 - **Affected invariants / SRS IDs**: `C-01`, `C-02`, `C-03` frozen and unchanged; `C-02` stays the only source-read path. Preserved business invariants: server-side ownership authorization on every notebook-scoped route (`FR-WM-04`, `NFR-SEC-02`); atomic notebook-limit enforcement under concurrency (`FR-WM-07`); notebook deletion atomically cascades relational rows and records a payload-free cleanup operation, with the existing publication fence against late writes (`FR-WM-01`); idempotent create; no content in logs or error responses (`NFR-SEC-01`); `D16` single API instance and restart sweeps before listening.
 - **Review relevance**: **R1** applies: removing the old `apps/api` removes the `apps/api` → `apps/worker` edge and its nine records; the new backend must not import `apps/worker` (the Studio engine moves to `packages/studio` in 4.5.3). **R2** applies: in the new backend, controllers own transport, services own multi-step use cases (create with quota and idempotency, delete with cascade and cleanup record), repositories own SQL and transactions; simple reads may use an authorized repository directly with a stated rationale. **R3** applies: new rules for `@everlast-lm/api` (no production importers; harnesses only via `./testing`), `apps/web` (contracts-only, browser-safe, `fetch` only in the API client), and the type chain (generated types, mappers, `assertNever`).
-- **Unresolved ownership questions**: Where the notebook create/delete transactions and the notebook-limit check live after the rewrite (backend service plus a `packages/db` repository with explicit transaction parameters is the design default, §7.1); how `apps/worker` consumers of rewritten notebook/user repository functions adapt; which contract union and numeric field carry proofs P3/P4 (depends on FR-046 and FR-048). These are plan decisions and must be recorded in the plan's boundary inventory.
+- **Unresolved ownership questions**: Where the notebook create/delete transactions and the notebook-limit check live after the rewrite (backend service plus a `packages/db` repository with explicit transaction parameters is the design default, §7.1); how `apps/worker` consumers of rewritten notebook/user repository functions adapt; which contract union and numeric field carry proofs P3/P4. These are plan decisions and must be recorded in the plan's boundary inventory.

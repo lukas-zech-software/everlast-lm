@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -38,3 +38,4 @@
 - **Verbatim card Gherkin** is transcribed for every FR in scope (`FR-PL-01..03`, `FR-WM-01`, `FR-WM-04`, `FR-WM-07`, `FR-UI-01`). Steps that need endpoints or content from later packages carry a note naming the package that verifies them, or point to an open marker.
 - **Provisional assumptions** (also clarify candidates, not markers because of the three-marker limit): verification of later-endpoint `FR-PL-01` statements through harness-only routes; `FR-WM-04` chat-level scenarios verified in 4.5.2.
 - **No `DEV-xx`/`Dn` needed so far**: one legacy status-code expectation changes (`API-01` unknown unauthenticated path `401` → `404` per the `FR-PL-01` card); `DEV-08` allows status-code changes in ported tests.
+- Validation run 2 (clarify session 2026-12-10): all three markers resolved by the owner (option A each); 16/16 items pass.
