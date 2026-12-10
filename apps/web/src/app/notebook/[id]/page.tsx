@@ -9,5 +9,9 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }): Promise<ReactNode> {
   const { id } = await params;
-  return <AppGate>{() => <WorkspacePage key={id} notebookId={id} />}</AppGate>;
+  return (
+    <AppGate>
+      <WorkspacePage key={id} notebookId={id} />
+    </AppGate>
+  );
 }

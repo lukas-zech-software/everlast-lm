@@ -127,7 +127,7 @@ export function HomePage(): ReactNode {
     <main className={styles.home}>
       <header className={styles.header}>
         <h1>Notebooks</h1>
-        <NotebookCounter used={notebooks_used} limit={notebook_limit} />
+        <NotebookCounter list={state.data} />
         <button
           type="button"
           className={styles.create}
@@ -139,24 +139,26 @@ export function HomePage(): ReactNode {
           + New notebook
         </button>
       </header>
-      <ul className={styles.grid} data-testid="notebook-grid">
-        {notebooks.map((notebook) => (
-          <NotebookCard
-            key={notebook.id}
-            notebook={notebook}
-            onOpen={() => {
-              router.push(`/notebook/${notebook.id}`);
-            }}
-            onRename={(title) => void rename(notebook, title)}
-            onDelete={() => {
-              setPendingDelete(notebook);
-            }}
-          />
-        ))}
-      </ul>
-      {notebooks.length === 0 && (
-        <p className={styles.empty}>No notebooks yet. Create one to get started.</p>
-      )}
+      <section aria-label="Notebooks" data-testid="notebook-grid">
+        <ul className={styles.grid}>
+          {notebooks.map((notebook) => (
+            <NotebookCard
+              key={notebook.id}
+              notebook={notebook}
+              onOpen={() => {
+                router.push(`/notebook/${notebook.id}`);
+              }}
+              onRename={(title) => void rename(notebook, title)}
+              onDelete={() => {
+                setPendingDelete(notebook);
+              }}
+            />
+          ))}
+        </ul>
+        {notebooks.length === 0 && (
+          <p className={styles.empty}>No notebooks yet. Create one to get started.</p>
+        )}
+      </section>
       {pendingDelete !== null && (
         <ConfirmDialog
           title="Delete notebook?"

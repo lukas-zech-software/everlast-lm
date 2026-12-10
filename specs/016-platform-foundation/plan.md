@@ -148,6 +148,10 @@ Recorded under the same authorisation and limits as the analyze decisions above.
   "1–128 visible ASCII", but `notebook_create_requests.idempotency_key` is a `UUID` column and v4.0 accepted UUIDs
   only. Keeping the v4.0 rule avoids a migration; a malformed key is `422 ValidationFailed`.
   [contracts/http-api.md](contracts/http-api.md) and `IdempotencyKeySchema` were aligned.
+- **I2 — the local sign-in token lives in `localStorage`** (`FR-013`, `FR-024`, `FR-039`, `DEV-08`): T059 said
+  `sessionStorage`, but the ported `WM-E04` opens the notebook in a second tab of the same browser, which must be
+  signed in; v4.0 kept the local token in `localStorage` and the Firebase adapter persists across tabs as well. The
+  local adapter is development/test only; the token still expires (`expires_in`) and sign-out clears it.
 
 ## Phase 1 Design Artifacts
 

@@ -3,7 +3,7 @@ import { createListeners, type AuthClient, type SessionUser } from "./auth-clien
 
 /**
  * Local adapter (FR-013; development and tests only): `POST /auth/local/login` issues a token that is kept in
- * `sessionStorage` until it expires or the user signs out.
+ * `localStorage` until it expires or the user signs out.
  */
 
 const STORAGE_KEY = "everlast.session";
@@ -16,7 +16,7 @@ interface StoredSession {
 
 function readStored(): StoredSession | null {
   try {
-    const parsed = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as unknown;
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as unknown;
     if (typeof parsed !== "object" || parsed === null) return null;
     const { token, email, expires_at } = parsed as Partial<StoredSession>;
     if (typeof token !== "string" || typeof email !== "string" || typeof expires_at !== "number") {
@@ -33,7 +33,7 @@ export function createLocalAuthClient(publicApi: ApiClient): AuthClient {
   const current = (): StoredSession | null => {
     const stored = readStored();
     if (stored !== null && stored.expires_at > Date.now()) return stored;
-    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     return null;
   };
   const userOf = (stored: StoredSession | null): SessionUser | null =>
@@ -47,12 +47,12 @@ export function createLocalAuthClient(publicApi: ApiClient): AuthClient {
         email: email.trim().toLowerCase(),
         expires_at: Date.now() + expires_in * 1000,
       };
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
       listeners.emit(userOf(stored));
     },
     signInWithProvider: () => Promise.reject(new Error("Local sign-in has no identity provider")),
     signOut() {
-      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
       listeners.emit(null);
       return Promise.resolve();
     },

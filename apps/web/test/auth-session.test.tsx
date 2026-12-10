@@ -28,7 +28,7 @@ beforeEach(() => {
     return Promise.resolve(json(200, { notebooks: [], notebooks_used: 0, notebook_limit: 100 }));
   });
   vi.stubGlobal("fetch", fetchMock);
-  sessionStorage.clear();
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -120,14 +120,14 @@ describe("FR-024: expiry and sign-out", () => {
 
   it("local adapter: an expired stored token is not used and the user is signed out", async () => {
     const api = createApiClient({ baseUrl: BASE, getToken: () => Promise.resolve(null) });
-    sessionStorage.setItem(
+    localStorage.setItem(
       "everlast.session",
       JSON.stringify({ token: "old", email: "a@b.test", expires_at: Date.now() - 1000 }),
     );
     const client = createLocalAuthClient(api);
     expect(await client.init()).toBeNull();
     expect(await client.getToken()).toBeNull();
-    expect(sessionStorage.getItem("everlast.session")).toBeNull();
+    expect(localStorage.getItem("everlast.session")).toBeNull();
   });
 
   it("local adapter: sign-in stores the session, sign-out clears it", async () => {
@@ -135,10 +135,10 @@ describe("FR-024: expiry and sign-out", () => {
     const client = createLocalAuthClient(api);
     await client.signIn({ email: "dev@example.test" });
     expect(await client.getToken()).toBe("local-token");
-    expect(sessionStorage.getItem("everlast.session")).not.toBeNull();
+    expect(localStorage.getItem("everlast.session")).not.toBeNull();
     await client.signOut();
     expect(await client.getToken()).toBeNull();
-    expect(sessionStorage.getItem("everlast.session")).toBeNull();
+    expect(localStorage.getItem("everlast.session")).toBeNull();
   });
 
   it("sign-out from the session returns to the sign-in screen", async () => {

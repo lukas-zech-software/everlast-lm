@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { NotebookDto } from "@everlast-lm/contracts";
 import { formatDateTime } from "../../lib/format/format.ts";
 import styles from "./home-page.module.css";
@@ -24,7 +24,12 @@ export function NotebookCard({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(notebook.title);
 
+  /** Enter and the blur that follows when the input unmounts must save only once. */
+  const editingRef = useRef(false);
+
   const finish = (save: boolean) => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
     setEditing(false);
     if (save) onRename(draft);
   };
@@ -88,6 +93,7 @@ export function NotebookCard({
                 onClick={() => {
                   setMenuOpen(false);
                   setDraft(notebook.title);
+                  editingRef.current = true;
                   setEditing(true);
                 }}
               >
