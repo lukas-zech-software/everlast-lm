@@ -37,7 +37,7 @@ export function AddSourcesDialog({
 
   const handleFiles = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || disabled) return;
-    void onUploadFiles(Array.from(fileList));
+    void onUploadFiles([...fileList]);
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {

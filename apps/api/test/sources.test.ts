@@ -239,7 +239,7 @@ describe("FR-SI-01 source routes", () => {
 
   it("SRC-05 (API-12) & FR-PL-01: foreign notebook gets 403 before validation or storing bytes; tampered capability rejected", async () => {
     const nb = await notebook("src05");
-    const before = await api.db.pool.query(
+    const before = await api.db.pool.query<{ c: number }>(
       "SELECT count(*)::int AS c FROM sources WHERE notebook_id = $1",
       [nb],
     );
@@ -260,7 +260,7 @@ describe("FR-SI-01 source routes", () => {
       body: "{not-json",
     });
     expect(foreignText.status).toBe(403);
-    const after = await api.db.pool.query(
+    const after = await api.db.pool.query<{ c: number }>(
       "SELECT count(*)::int AS c FROM sources WHERE notebook_id = $1",
       [nb],
     );

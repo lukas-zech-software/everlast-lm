@@ -103,40 +103,48 @@ export class SourcesService {
     return { source };
   }
 
+  private async buildUploadResult(
+    notebookId: string,
+    result: Awaited<ReturnType<typeof reserveSources>>[number],
+  ): Promise<InitSourceUploadResult> {
+    const item: InitSourceUploadResult = {
+      attempt_id: result.attempt_id,
+      admitted: result.admitted,
+      ...(result.source ? { source: toSourceDto(result.source) } : {}),
+      ...(result.error ? { error: result.error } : {}),
+    };
+    if (result.admitted && result.source?.status === "Uploading") {
+      item.upload = await this.storage.createUploadUrl(
+        rawObjectName(notebookId, result.source.id),
+        {
+          contentType: result.source.media_type,
+          maxBytes: MAX_SOURCE_BYTES,
+          expiresAt: new Date(Date.now() + UPLOAD_TTL_MS),
+        },
+      );
+    }
+    return item;
+  }
+
   async initUploads(
     user: AuthenticatedUser,
     notebookId: string,
     files: readonly InitSourceUploadItem[],
   ): Promise<EndpointResponse<"initSourceUploads">> {
     const { items, admissible } = partitionUploadFiles(files);
-    if (admissible.length > 0) {
-      const results = await reserveSources(
-        this.pool,
-        user.userId,
-        notebookId,
-        admissible.map((a) => a.entry),
-        { sourceLimit: this.config.sourceLimit },
-      );
-      for (const [i, result] of results.entries()) {
-        const targetIndex = admissible[i]?.index;
-        if (targetIndex === undefined) continue;
-        const item: InitSourceUploadResult = {
-          attempt_id: result.attempt_id,
-          admitted: result.admitted,
-          ...(result.source ? { source: toSourceDto(result.source) } : {}),
-          ...(result.error ? { error: result.error } : {}),
-        };
-        if (result.admitted && result.source && result.source.status === "Uploading") {
-          item.upload = await this.storage.createUploadUrl(
-            rawObjectName(notebookId, result.source.id),
-            {
-              contentType: result.source.media_type,
-              maxBytes: MAX_SOURCE_BYTES,
-              expiresAt: new Date(Date.now() + UPLOAD_TTL_MS),
-            },
-          );
-        }
-        items[targetIndex] = item;
+    if (admissible.length === 0) return { items };
+
+    const results = await reserveSources(
+      this.pool,
+      user.userId,
+      notebookId,
+      admissible.map((a) => a.entry),
+      { sourceLimit: this.config.sourceLimit },
+    );
+    for (const [i, result] of results.entries()) {
+      const targetIndex = admissible[i]?.index;
+      if (targetIndex !== undefined) {
+        items[targetIndex] = await this.buildUploadResult(notebookId, result);
       }
     }
     return { items };

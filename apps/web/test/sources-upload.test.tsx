@@ -92,7 +92,7 @@ describe("FR-SI-01 / FR-WM-07: AddSourcesDialog", () => {
         onSubmitCopiedText={onSubmitText}
       />,
     );
-    expect((screen.getByTestId("file-input") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLInputElement>("file-input").disabled).toBe(true);
   });
 });
 
@@ -117,7 +117,7 @@ describe("FR-WM-07: SourcesPanel quota counter and Failed row dismissal", () => 
       />,
     );
     expect(screen.getByTestId("source-quota").textContent).toBe("2 / 50 sources");
-    expect((screen.getByTestId("add-source") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId<HTMLButtonElement>("add-source").disabled).toBe(false);
     expect(screen.getByTestId("source-error").textContent).toBe("File is empty");
     fireEvent.click(screen.getByTestId("dismiss-source-error"));
     expect(onDismissError).toHaveBeenCalledWith(failed.id);
@@ -135,6 +135,6 @@ describe("FR-WM-07: SourcesPanel quota counter and Failed row dismissal", () => 
       />,
     );
     expect(screen.getByTestId("source-quota").textContent).toBe("50 / 50 sources");
-    expect((screen.getByTestId("add-source") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("add-source").disabled).toBe(true);
   });
 });

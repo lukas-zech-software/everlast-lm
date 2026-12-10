@@ -18,9 +18,9 @@ export interface DraftSentence {
 }
 
 export interface GroundedDraft {
-  status: "answered" | "insufficient_evidence";
+  status: "answered" | "not_in_sources";
+  missing_topic?: string | undefined;
   sentences: DraftSentence[];
-  refusal_reason?: string | undefined;
 }
 
 export interface HistoryTurn {
@@ -29,6 +29,7 @@ export interface HistoryTurn {
 }
 
 export interface GroundedModelInput {
+  operationalProbe?: boolean | undefined;
   question: string;
   chunks: UnifiedDocumentChunk[];
   history: HistoryTurn[];
@@ -52,17 +53,28 @@ export class UnverifiableDraftError extends Error {
 export type JobNotifier = () => void;
 
 export interface TurnObservation {
-  notebook_id: string;
-  request_id: string;
-  active_source_ids: string[];
-  retrieved_chunk_ids: string[];
-  retrieved_source_ids: string[];
-  prompt_history: HistoryTurn[];
-  prompt_chunk_ids: string[];
-  published_kind: "answer" | "refusal";
-  published_text: string;
-  citation_chunk_ids: string[];
-  rejected_draft_reason?: string;
+  requestId: string;
+  notebookId: string;
+  snapshot: Array<{ source_id: string; revision: number }>;
+  retrieved: Array<{ chunk_id: string; source_id: string; revision: number; text: string }>;
+  modelInput: GroundedModelInput | null;
+  draft: GroundedDraft | null;
+  result:
+    | {
+        kind: "answer";
+        content: string;
+        citations: Array<{
+          badge_number: number;
+          source_id: string;
+          chunk_id: string;
+          revision: number;
+        }>;
+      }
+    | {
+        kind: "refusal";
+        content: string;
+        reason: "not_in_sources" | "invalid_citation" | "uncited_claim" | "unverifiable";
+      };
 }
 
 export type TurnObserver = (observation: TurnObservation) => void;

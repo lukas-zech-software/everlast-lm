@@ -14,6 +14,7 @@ import { TestOnlyModule } from "./test-only.module.ts";
 export { testOnlyProbe } from "./test-only.module.ts";
 export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
+export { stripBadges } from "../chat/verifier.ts";
 export {
   UnverifiableDraftError,
   type DraftSentence,

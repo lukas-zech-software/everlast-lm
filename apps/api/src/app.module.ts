@@ -9,6 +9,7 @@ import { HealthModule } from "./health/health.module.ts";
 import { LifecycleModule } from "./lifecycle/lifecycle.module.ts";
 import { NotebooksModule } from "./notebooks/notebooks.module.ts";
 import { SourcesModule } from "./sources/sources.module.ts";
+import { ChatModule } from "./chat/chat.module.ts";
 import type { RestartSweep } from "./lifecycle/lifecycle.service.ts";
 
 /**
@@ -43,6 +44,7 @@ export class AppModule {
         AuthModule.register(config, options.overrides?.tokenVerifier),
         NotebooksModule,
         SourcesModule,
+        ChatModule,
         ...(options.extraModules ?? []),
       ],
     };

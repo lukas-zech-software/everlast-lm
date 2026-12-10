@@ -64,9 +64,9 @@ describe("FR-SI-03: SourcesPanel selection & master checkbox", () => {
       />,
     );
 
-    const master = screen.getByTestId("select-all") as HTMLInputElement;
+    const master = screen.getByTestId<HTMLInputElement>("select-all");
     expect(master.indeterminate).toBe(true);
-    const boxes = screen.getAllByTestId("source-checkbox") as HTMLInputElement[];
+    const boxes = screen.getAllByTestId<HTMLInputElement>("source-checkbox");
     expect(boxes[0]!.checked).toBe(true);
     expect(boxes[1]!.checked).toBe(false);
     expect(boxes[2]!.disabled).toBe(true);

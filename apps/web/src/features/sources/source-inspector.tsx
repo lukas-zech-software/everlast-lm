@@ -21,13 +21,24 @@ function isPageSpan(locator: UnifiedDocumentChunk["locator"]): locator is PageSp
   return "page_number" in locator && "start_offset" in locator && "end_offset" in locator;
 }
 
+function toCodePoints(text: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < text.length;) {
+    const cp = text.codePointAt(i) ?? 0;
+    const ch = String.fromCodePoint(cp);
+    out.push(ch);
+    i += ch.length;
+  }
+  return out;
+}
+
 function renderPageSegments(
   page: InspectorPageDto,
   pageChunks: UnifiedDocumentChunk[],
   highlightId: string | null,
 ): ReactNode {
   if (pageChunks.length === 0) return page.text;
-  const codePoints = [...page.text];
+  const codePoints = toCodePoints(page.text);
   const ordered = [...pageChunks]
     .filter((c) => isPageSpan(c.locator))
     .sort((a, b) => {
@@ -122,8 +133,8 @@ export function SourceInspector({
       const target = container.querySelector<HTMLElement>(
         `[data-chunk-id="${CSS.escape(highlightId)}"]`,
       );
-      if (target) {
-        target.scrollIntoView?.({ block: "center" });
+      if (target && typeof Reflect.get(target, "scrollIntoView") === "function") {
+        target.scrollIntoView({ block: "center" });
       }
       return;
     }

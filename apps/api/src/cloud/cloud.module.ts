@@ -8,6 +8,7 @@ import {
   type ObjectStorage,
 } from "@everlast-lm/cloud";
 import { AppError } from "@everlast-lm/contracts";
+import { createGroundedModelFromEnv } from "../chat/model.ts";
 import { DevStorageController } from "./dev-storage.controller.ts";
 import {
   EMBEDDER,
@@ -47,11 +48,15 @@ function defaultEmbedder(): Embedder {
 }
 
 function defaultGroundedModel(): GroundedModel {
-  return {
-    id: "unconfigured",
-    generate: () =>
-      Promise.reject(new AppError("RetryableFailure", 503, "Chat model is not configured")),
-  };
+  try {
+    return createGroundedModelFromEnv();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Chat model is not configured";
+    return {
+      id: "unconfigured",
+      generate: () => Promise.reject(new AppError("RetryableFailure", 503, message)),
+    };
+  }
 }
 
 @Module({})
