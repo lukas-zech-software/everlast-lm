@@ -13,6 +13,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "apps/web");
 const STANDALONE = join(WEB, ".next/standalone");
 
+// Backend, worker, storage, identity and model settings (FR-021): the frontend holds none of them.
+const SERVICE_VARIABLE =
+  /^(DATABASE_URL|TEST_DATABASE_URL|PUBLIC_BASE_URL|AUTH_MODE|CORS_ORIGIN|WORKER_URL)$|^(LOCAL_STORAGE|VERTEX|GOOGLE|GEMINI|GCS|IDENTITY_PLATFORM|EVERLAST_DEV)_|(KEY|SECRET|TOKEN|PASSWORD|CREDENTIALS)$/;
+
+/** The frontend process environment: `base` without service variables, plus the frontend's own `overrides`. */
+export function frontendEnv(base, overrides) {
+  const env = Object.fromEntries(
+    Object.entries(base).filter(([name]) => !SERVICE_VARIABLE.test(name)),
+  );
+  return { ...env, ...overrides };
+}
+
 /** Copies the static assets next to the standalone server; returns the server entry. */
 export function prepareStandalone() {
   const server = join(STANDALONE, "apps/web/server.js");
@@ -32,14 +44,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const server = prepareStandalone();
   const child = spawn(process.execPath, [server], {
     stdio: "inherit",
-    env: {
-      ...process.env,
+    env: frontendEnv(process.env, {
       NODE_ENV: "production",
       HOSTNAME: process.env.HOSTNAME_OVERRIDE ?? "127.0.0.1",
       PORT: process.env.E2E_WEB_PORT ?? process.env.PORT ?? "4317",
       API_BASE_URL:
         process.env.API_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_API_PORT ?? "4318"}`,
-    },
+    }),
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => child.kill(signal));
   child.once("exit", (code) => process.exit(typeof code === "number" ? code : 1));

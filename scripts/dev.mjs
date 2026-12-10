@@ -11,6 +11,7 @@
  */
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { frontendEnv } from "./serve-web.mjs";
 
 const offline = process.argv.includes("--offline");
 const port = process.env.EVERLAST_PG_PORT ?? "54329";
@@ -73,7 +74,11 @@ const children = [
   }),
   spawn("pnpm", ["--filter", "@everlast-lm/web", "dev", "--port", "3000"], {
     stdio: "inherit",
-    env: { ...shared, API_BASE_URL: "http://localhost:8080" },
+    // The frontend gets no database, storage or model settings (FR-021).
+    env: frontendEnv(process.env, {
+      NODE_ENV: "development",
+      API_BASE_URL: "http://localhost:8080",
+    }),
   }),
 ];
 console.log(

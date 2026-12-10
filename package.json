@@ -40,7 +40,7 @@
     "sync:project": "node scripts/sync-github-project.mjs",
     "test:unit": "vitest run --project unit",
     "test:web": "vitest run --project web",
-    "test:scripts": "node --test scripts/test/db-types.test.mjs scripts/test/web-lint.test.mjs scripts/test/type-proofs.test.mjs scripts/test/platform-cleanup.test.mjs scripts/test/web-standalone.test.mjs",
+    "test:scripts": "node --test scripts/test/db-types.test.mjs scripts/test/web-lint.test.mjs scripts/test/type-proofs.test.mjs scripts/test/platform-cleanup.test.mjs scripts/test/web-standalone.test.mjs scripts/test/frontend-env.test.mjs",
     "test:contract": "vitest run packages/contracts",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test --project=chromium",
