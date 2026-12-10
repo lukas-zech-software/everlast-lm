@@ -21,7 +21,8 @@ Prettier, and compares with the committed file. Missing or different → exit 1 
 
 ## Proofs (`FR-032`)
 
-`node scripts/type-proofs.mjs` (CI job `type-proofs`). One throwaway worktree, real `pnpm typecheck`, one committed patch
+`node scripts/type-proofs.mjs` (CI job `type-proofs`). One throwaway worktree, real `pnpm typecheck --force` (build
+mode's time-stamp up-to-date check does not see edits in another package's sources, so every proof re-checks all projects), one committed patch
 per proof in `scripts/type-proofs/`. A proof passes only when type-checking fails **and** every expected file has at least
 one diagnostic; diagnostics in other files are listed but allowed. P0 runs first and must pass unmutated. Total wall
 clock `<= 300 s` or the job fails.
