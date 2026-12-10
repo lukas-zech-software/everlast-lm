@@ -85,7 +85,8 @@ for (const line of srs.split("\n")) {
 }
 
 // Validate generated Spec Kit artifacts under specs/<feature>/ (CC-01, CC-02, CC-01..CC-08 gates).
-const SRS_ID_RE = /\b(?:(?:FR|NFR)-[A-Z]+-\d+|C-0[123]|Gate\s+v[1-6]\.0)\b/;
+// Accepted citations: FR-/NFR- IDs, C-01..C-03, and Gate v1.0..v6.0 plus the platform release Gate v4.5 (D26).
+const SRS_ID_RE = /\b(?:(?:FR|NFR)-[A-Z]+-\d+|C-0[123]|Gate\s+v(?:[1-6]\.0|4\.5))\b/;
 const CC_GATES = ["CC-01", "CC-02", "CC-03", "CC-04", "CC-05", "CC-06", "CC-07", "CC-08"];
 const specFiles = files.filter((f) => /^specs\/[^/]+\/(spec|plan|tasks)\.md$/.test(f));
 

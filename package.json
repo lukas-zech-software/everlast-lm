@@ -66,7 +66,7 @@
     "eval:v3-scale": "node scripts/eval-v3-scale.mjs",
     "eval:v3-context": "node scripts/eval-v3-context.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "test:architecture": "node --test scripts/test/architecture*.test.mjs",
+    "test:architecture": "node --test scripts/test/architecture*.test.mjs scripts/test/spec-integrity.test.mjs",
     "check:architecture-artifacts": "node scripts/check-architecture-artifacts.mjs",
     "benchmark:private": "node scripts/private-benchmark.mjs"
   },
