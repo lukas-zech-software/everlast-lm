@@ -1,4 +1,6 @@
 import { Module, type DynamicModule, type Type } from "@nestjs/common";
+import { AuthModule } from "./auth/auth.module.ts";
+import type { IdentityVerifier } from "./auth/identity.ts";
 import type { ApiConfig } from "./config/api-config.ts";
 import { ConfigModule } from "./config/config.module.ts";
 import { DatabaseModule } from "./database/database.module.ts";
@@ -13,6 +15,8 @@ import type { RestartSweep } from "./lifecycle/lifecycle.service.ts";
 
 export interface AppOverrides {
   restartSweeps?: readonly RestartSweep[] | undefined;
+  /** Replaces the token verifier (e.g. identity-platform mode in tests without Google keys). */
+  tokenVerifier?: IdentityVerifier | undefined;
 }
 
 export interface AppModuleOptions {
@@ -32,6 +36,7 @@ export class AppModule {
         DatabaseModule.register({ databaseUrl: options.databaseUrl }),
         LifecycleModule.register(options.overrides?.restartSweeps),
         HealthModule,
+        AuthModule.register(config, options.overrides?.tokenVerifier),
         ...(options.extraModules ?? []),
       ],
     };

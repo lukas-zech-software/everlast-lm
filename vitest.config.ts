@@ -12,6 +12,7 @@ const UNIT = [
   "packages/contracts/test/api-contracts.test.ts",
   "apps/api/test/config.test.ts",
   "apps/api/test/error-envelope.test.ts",
+  "apps/api/test/module-coverage.test.ts",
   "packages/cloud/test/private-benchmark.test.ts",
   "packages/evals/test/v3-scale-runner.test.ts",
   "apps/worker/test/studio-context-session.test.ts",

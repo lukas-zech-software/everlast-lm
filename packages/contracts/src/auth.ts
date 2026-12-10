@@ -56,6 +56,9 @@ export const LocalLoginBodySchema = z
 
 export type LocalLoginBody = z.input<typeof LocalLoginBodySchema>;
 
-export const LocalLoginResponseSchema = z.object({ id_token: z.string().min(1) }).strict();
+/** Local token response, as in v4.0: `{ id_token, expires_in }` (seconds). */
+export const LocalLoginResponseSchema = z
+  .object({ id_token: z.string().min(1), expires_in: z.number().int().positive() })
+  .strict();
 
 export type LocalLoginResponse = z.infer<typeof LocalLoginResponseSchema>;
