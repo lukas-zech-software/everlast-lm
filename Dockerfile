@@ -1,16 +1,18 @@
-# Everlast LM v1 runtime image (Cloud Run api + worker; SERVICE_ROLE selects the service).
+# Everlast LM worker image (Cloud Run worker, D26): ingestion and Studio jobs only. The backend (apps/api/Dockerfile)
+# and the frontend (apps/web/Dockerfile) ship in their own images. TypeScript sources run directly on Node 26.
 FROM node:26-slim AS build
 WORKDIR /app
 ENV CI=true
 RUN npm install --global pnpm@12.0.0
-COPY . .
-RUN pnpm install --frozen-lockfile && node scripts/build-web.mjs \
-  && find . -name node_modules -type d -prune -exec rm -rf {} + \
-  && pnpm install --frozen-lockfile --prod
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/worker ./apps/worker
+COPY scripts/start.mjs ./scripts/start.mjs
+RUN pnpm install --frozen-lockfile --prod --filter "@everlast-lm/worker..."
 
 FROM node:26-slim
 WORKDIR /app
-ENV NODE_ENV=production WEB_DIST_DIR=/app/apps/web/dist PORT=8080
+ENV NODE_ENV=production PORT=8080 SERVICE_ROLE=worker
 COPY --from=build /app /app
 USER node
 EXPOSE 8080

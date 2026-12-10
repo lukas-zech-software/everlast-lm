@@ -34,15 +34,26 @@ No cloud access is needed; everything runs against the local PostgreSQL containe
 ## Separate services and journeys
 
 1. `pnpm --filter @everlast-lm/api build` then start the backend:
-   `AUTH_MODE=local DATABASE_URL=$TEST_DATABASE_URL CORS_ORIGIN=http://127.0.0.1:4318 PORT=4317 node apps/api/dist/main.js`
-   → `GET http://127.0.0.1:4317/readyz` answers `200`; `GET /` answers `404` JSON (no HTML).
-2. `pnpm --filter @everlast-lm/web build` then start the frontend from its standalone output with
-   `API_BASE_URL=http://127.0.0.1:4317 PORT=4318` → every page response has a nonce CSP header.
-3. `pnpm test:e2e` (starts both itself) → WM-E01..E04, WM-E06 (create → workspace `<= 1.0 s` P95 over 10 samples) and
-   UI-E01..E03 shell journeys pass.
-4. Restart only the frontend with a different `API_BASE_URL`: the page uses the new backend without a rebuild.
+   `AUTH_MODE=local DATABASE_URL=$TEST_DATABASE_URL CORS_ORIGIN=http://127.0.0.1:4317 PORT=4318 node apps/api/dist/main.js`
+   → `GET http://127.0.0.1:4318/readyz` answers `200`; `GET /` answers `404` JSON (no HTML).
+2. `pnpm --filter @everlast-lm/web build` then `API_BASE_URL=http://127.0.0.1:4318 node scripts/serve-web.mjs` (copies
+   `.next/static` into the standalone tree and serves on :4317) → every page response has a nonce CSP header.
+3. `pnpm test:e2e` (builds and starts both itself; `E2E_SKIP_BUILD=1` reuses existing builds; the backend gets a fresh
+   database that is dropped on shutdown) → WM-E01..E04, WM-E06 (create → workspace `<= 1.0 s` P95 over 10 samples),
+   WM-NAV and UI-E01..E03 shell journeys pass.
+4. `node --test scripts/test/web-standalone.test.mjs`: two frontend processes from one build with different
+   `API_BASE_URL` values each use their own backend URL (no rebuild).
+5. `pnpm dev -- --offline` starts the backend (:8080, watch build), the frontend (:3000, `next dev`) and the worker (:8081).
 
 ## Images (optional, local Docker only)
 
-`docker build -f apps/api/Dockerfile .` and `docker build -f apps/web/Dockerfile .` succeed; the API image contains
-no `.next` or frontend build output. Nothing is pushed or deployed (deploy is 4.5.5).
+`docker build -f apps/api/Dockerfile .`, `docker build -f apps/web/Dockerfile .` and `docker build .` (worker) succeed;
+the API image contains no `.next` or frontend build output. Nothing is pushed or deployed (deploy is 4.5.5).
+
+**Recorded 2026-12-10 (T095, Docker Desktop 29.10.1, local only, nothing pushed):**
+
+| Image | Result |
+| :- | :- |
+| `everlast-api:4.5.1-local` (`apps/api/Dockerfile`) | build PASS; `/app/apps` holds only `api`; no `.next` anywhere in the image; with a fresh local database `GET /` → `404 {"error":{"code":"NotFound",…},"request_id":…}`, `GET /readyz` → `200 {"status":"ready"}` |
+| `everlast-web:4.5.1-local` (`apps/web/Dockerfile`) | build PASS; `/app/apps` holds only `web`, no `packages/`; `GET /healthz` → `200`; `GET /` → `200` with a nonce CSP whose `connect-src` is the runtime `API_BASE_URL`, which the page carries |
+| `everlast-worker:4.5.1-local` (root `Dockerfile`) | build PASS; `/app/apps` holds only `worker`; the worker module loads; `SERVICE_ROLE=api` exits `64` pointing to the separate images |
