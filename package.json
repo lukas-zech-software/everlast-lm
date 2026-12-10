@@ -66,8 +66,7 @@
     "eval:v3-audio": "node scripts/eval-v3-audio.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
     "test:architecture": "node --test scripts/test/architecture*.test.mjs scripts/test/spec-integrity.test.mjs",
-    "check:architecture-artifacts": "node scripts/check-architecture-artifacts.mjs",
-    "benchmark:private": "node scripts/private-benchmark.mjs"
+    "check:architecture-artifacts": "node scripts/check-architecture-artifacts.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
