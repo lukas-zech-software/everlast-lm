@@ -34,6 +34,8 @@
 | D22 | Admin-created accounts only (FR-WM-04, NFR-SEC-02) | Owner decision recorded 2026-11-05, flowed back 2026-11-07: disable client signup using Identity Platform client permissions; administrators provision accounts. Preserve existing sign-in and configured identity methods. No new service or provider upgrade; live enforcement remains pending deployment/verification. See SRS DEV-06. |
 | **D24** | **Single-developer hobby project scope & KPI calibration (2026-11-12)** | Project-owner decision (`SRS DEV-07`): calibrate all context-window, P95 latency, frame-rate, cohort-size, and LLM-eval thresholds from enterprise-SLA numbers to realistic single-developer hobby-project values ($\ge 100,000$ active tokens, Chat TTFT $\le 10.0\text{ s}$ P95, Mindmap viewer $\ge 30\text{ fps}$ / $\le 33.3\text{ ms}$ P95 and generation $\le 60.0\text{ s}$ P95, Audio ASR $\le 120.0\text{ s}$ P95 on 5-min fixture, Code Sandbox status $\le 10.0\text{ s}$ and boot+exec $\le 15.0\text{ s}$ P95, Source Guide $\le 30.0\text{ s}$ P95 / $\le 350$ words / $\le 60$ chars, Studio Reports $\le 60.0\text{ s}$ P95, Response length ratios $\le 75\%$ / $\ge 125\%$, cohort size $N \ge 5$, hallucination $< 10\%$, negative rejection $\ge 90\%$) and allow local deterministic, PostgreSQL integration, and Playwright verification to clear release gates without requiring paid multi-hour cloud benchmark campaigns. |
 | **D25** | **Harness role for architecture enforcement (2026-11-27)** | Package-level test directories and test files, `devDependencies` manifest edges and the harness package `@everlast-lm/evals` may use deployment applications through declared public exports only; `no-cross-app`/`no-shared-to-app` skip these edges, and `no-production-harness-import` keeps production code from loading harness files. Retires 75 of 88 D21 records; see the D25 section below. Constitution IV/CC-09 (2.4.0), D21. |
+| **D26** | **Platform rebuild on NestJS and Next.js (2026-12-10)** | Project-owner decision (`SRS DEV-08`): release v4.5 rebuilds v1–v4 as a standalone NestJS backend and a separate Next.js single-page frontend with an end-to-end type gate (`FR-PL-01..04`), without compatibility or data migration. See the [D26 section](#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). |
+| **D27** | **Retire private NFR-PERF-01 benchmark tooling (2026-12-10)** | Project-owner decision (`SRS DEV-09`): the private signed-bridge benchmark is retired; `NFR-PERF-01` is verified by the local 100,000-token scale eval and the Gate v4.5 live latency checks. See the [D27 section](#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10). |
 
 
 ---
@@ -331,6 +333,7 @@ graph TD
 | **v2.0** | `2.1` (`FR-WM-02, 03`, `FR-UI-02`), `2.2` (`FR-SI-02`, `FR-GC-04, 05, 07, 09`), `2.3` (`FR-NM-01..04`), `2.4` (`C-03`, `FR-ST-10, 11`) | No new products. Source Guide, notebook overview, notes and reports use existing services. |
 | **v3.0** | `3.1` (`FR-SI-01B, 05`, `D11`), `3.2` (`FR-GC-08`), `3.3` (`FR-ST-08, 09, 18`), `3.4` (`NFR-PERF-01`, `D12`) | `speech` (Chirp), delegated Google Drive import/export adapter API (D11; import only), Agent Platform code sandbox, `modelarmor` (mandatory from v3 for web/synced content per Constitution VI), `everlast-render` Cloud Run Job (LibreOffice for DOCX/PPTX, `ffmpeg`); pgvector scale benchmark (`NFR-PERF-01`) |
 | **v4.0** | `4.1` (`FR-ST-12..15`), `4.2` (`FR-ST-16, 17`, `D8`, `D9`) | No new products. Infographics render as deterministic SVG (D9); slides use `pptxgenjs` and the existing `everlast-render` LibreOffice job |
+| **v4.5** | `4.5.1` (`FR-PL-01..03`), `4.5.2`–`4.5.5` (re-delivery of v1–v4), `4.5.6` (`FR-PL-04`, optional) | No new Google Cloud products; one new Cloud Run service (`everlast-<env>-web`, minimum 0 instances) under `D26` |
 | **v5.0** | `5.1` (`FR-ST-01..04`, `D7`), `5.2` (`FR-ST-05..07`) | Gemini multi-speaker TTS, Live API (`everlast-live`, single-host Join-In per D7), Veo / Omni Flash |
 | **v6.0** | `6.1` (`FR-WM-05..07`, `NFR-SEC-02`, `FR-ST-04` share link per `D10`), `6.2` (`FR-SI-06, 07`); `6.3` (`FR-INT-01`) deferred per `D5` | `discoveryengine` (Vertex AI Search, ACL-aware), Grounding with Google Search, external Application LB plus Cloud Armor; A2A exposure remains deferred by D5 |
 
@@ -540,3 +543,42 @@ eval harnesses into each application (duplicates the app boot code they exercise
 
 **Approval.** Project-owner approval in review of the implementing PR; the constitution text lands first in its
 own PR (2.4.0).
+
+## D26 — Platform rebuild on NestJS and Next.js (2026-12-10)
+
+**Traceability.** `FR-PL-01..04` (SRS §3.6, packages [4.5.1](../spec/requirements/v4.5/package_4_5_1_platform_foundation.md)–[4.5.6](../spec/requirements/v4.5/package_4_5_6_installable_pwa.md)), `DEV-08`, release v4.5 and Gate v4.5 (SRS §5.3–§5.4), Constitution Platform Constraints, Principle V, `CC-06`, `CC-08`. Design: [`v4.5-platform-rebuild-design.md`](v4.5-platform-rebuild-design.md).
+
+**Decision.** Project-owner decision, 2026-12-10. Everlast LM is a portfolio project, and NestJS and Next.js are the owner's core technologies. The API becomes a standalone NestJS backend (`FR-PL-01`) and the UI a separate Next.js single-page frontend (`FR-PL-02`), joined by one end-to-end type chain with a CI gate (`FR-PL-03`); an installable PWA is optional (`FR-PL-04`). Release v4.5 rebuilds what v1–v4 delivered on this platform before any v5 work starts. It is a rewrite, not a migration: there is no compatibility with v4.0 and no data to keep.
+
+**Alternatives considered.**
+- *Feature slices with a clean break* — chosen: package 4.5.1 builds the foundation and a walking skeleton and removes the old `apps/api` and `apps/web`; packages 4.5.2–4.5.5 rebuild v1–v4 slice by slice, each re-running its release gate.
+- *Backend first, then frontend, next to the old code* — rejected: each package would be the size of the whole app, and shared packages would have to serve old and new code at once.
+- *One package for everything* — rejected: its Spec Kit artefacts would be unreviewably large.
+- *Keep `node:http` and only extract services* — rejected: does not meet `FR-PL-01`.
+- *Next.js static export* — rejected: dynamic `/notebook/[id]` routes are unknown at build time, and the backend URL would be baked in per environment.
+
+**Calls made** (details in the design, §7):
+- `apps/api` is the new NestJS backend (Express platform, one module per domain, ports bound to injection tokens, Standard Schema validation with the shared Zod contracts, one error envelope `{ error: { code, message, details? }, request_id }`, global auth guard and ownership guard). It is the only workspace with a compile step; no production code imports it, and harnesses use only its `./testing` entry.
+- `apps/web` is the new Next.js App Router frontend, deployed as `output: "standalone"` on its own Cloud Run service `everlast-<env>-web` (minimum 0 instances), reading the backend URL at runtime and setting a nonce-based CSP in `proxy.ts`. It depends only on `@everlast-lm/contracts`.
+- Table types are generated from the migrated schema (default Kysely with `kysely-codegen`); typed mappers, contract-typed controllers and API client, typed formatters and `assertNever` close the chain; CI proofs mutate a throwaway Git worktree and run the real type-check.
+- `apps/worker` and `apps/render` stay plain Node services. `packages/studio` is extracted from `apps/worker` in 4.5.3.
+- `C-01`, `C-02` and `C-03` stay frozen. `D12`, `D13`, `D16` (one API instance, restart sweeps before listening), `D22` and EU residency are unchanged.
+- Google Drive delegated OAuth (`D11`) uses a first-party start-ticket redirect on the API origin, because the nonce cookie no longer works across two origins.
+- Work happens on the integration branch `release/v4.5`, created from the `v4.0-legacy` tag; `main` stays on v4.0 until package 4.5.5 passes Gate v4.5 and merges. Migrations are squashed into one baseline in 4.5.5 and the `dev` database is reset.
+
+**Consequences.**
+- Removing the old `apps/api` and `apps/web` in 4.5.1 retires the nine remaining `D21` cross-app records and closes `specs/004-ui-skeleton-quality-gates` `T035` on `release/v4.5`. On `main` those records keep their 2027-02-05 expiry: if 4.5.5 has not merged by then, they are renewed on `main` through the `D21` process.
+- `D2` (TypeScript end to end) is unchanged; the framework choice sits on top of it.
+- Gate v4.5 replaces per-package live runs with one live `dev` evaluation in 4.5.5 (`D24` cohort sizes).
+
+## D27 — Retire private NFR-PERF-01 benchmark tooling (2026-12-10)
+
+**Traceability.** `NFR-PERF-01`, `DEV-09`, `D24`/`DEV-07`, [Package 3.4](../spec/requirements/v3/package_3_4_long_context_latency_scaling.md), Gate v3.0 #3, Gate v4.5.
+
+**Decision.** Project-owner decision, 2026-12-10. The private `NFR-PERF-01` qualification tooling is retired and not rebuilt in v4.5: signed authorisation, calibrated clock acquisition, bridge envelopes, the benchmark infrastructure window and private producer capture. It was built for enterprise-grade evidence that `D24` already removed from the release gates, and porting it to the new backend would be the benchmark ceremony `D24` forbids.
+
+**Replacement verification.**
+- Locally, in package 4.5.4: the 100,000-token scale eval (105,000-token needle fixture across 40 active sources; Studio boundary at 99,999 / 100,000 / 100,001 tokens) with deterministic model doubles.
+- Live, in Gate v4.5: chat TTFT spot checks with `N >= 5` against the unchanged `D24` limit.
+
+**Consequences.** The private-benchmark sections of the Package 3.2 and Package 3.4 cards, `spec/requirements/README.md` and the SRS tail are marked as superseded; their `C-02` snapshot rules stay valid. Package 4.5.1 removes the remaining code, scripts and contract schemas; package 4.5.5 removes the infrastructure variables. `specs/010-code-execution-sandbox` `T052` and `T064`, `specs/011-studio-mindmaps-data-tables` `T061` and `specs/012-long-context-latency-scaling` `T060` are closed as obsolete.
