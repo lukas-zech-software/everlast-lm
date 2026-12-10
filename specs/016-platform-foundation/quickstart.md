@@ -58,7 +58,7 @@ the API image contains no `.next` or frontend build output. Nothing is pushed or
 | `everlast-web:4.5.1-local` (`apps/web/Dockerfile`) | build PASS; `/app/apps` holds only `web`, no `packages/`; `GET /healthz` → `200`; `GET /` → `200` with a nonce CSP whose `connect-src` is the runtime `API_BASE_URL`, which the page carries |
 | `everlast-worker:4.5.1-local` (root `Dockerfile`) | build PASS; `/app/apps` holds only `worker`; the worker module loads; `SERVICE_ROLE=api` exits `64` pointing to the separate images |
 
-## Verification record (T097, 2026-12-10, local)
+## Verification record (T097, re-run after convergence T102–T106, 2026-12-10, local)
 
 Run on branch `016-platform-foundation` against the local PostgreSQL container; no cloud calls (`SC-009`, `Gate v4.5`).
 
@@ -67,17 +67,17 @@ Run on branch `016-platform-foundation` against the local PostgreSQL container; 
 | `pnpm lint` | PASS (spec integrity, architecture fixtures and checks, Prettier, ESLint, `tsc -b --noEmit`) |
 | `pnpm typecheck --force` | PASS |
 | `pnpm test:unit` | PASS, 34 files / 151 tests |
-| `pnpm test:web` | PASS, 13 files / 56 tests |
-| `pnpm test:scripts` | PASS, 24 tests (incl. the standalone runtime-config test with a built frontend) |
+| `pnpm test:web` | PASS, 13 files / 57 tests |
+| `pnpm test:scripts` | PASS, 26 tests (incl. the standalone runtime-config test with a built frontend) |
 | `pnpm test:integration` | PASS, 97 files / 760 tests (2 files skipped: live cloud suites without credentials) |
 | `pnpm eval:deterministic` | PASS, 16 files / 75 tests; chat suites (`NFR-EVAL-02`, chat leakage of `NFR-EVAL-04`) UNAVAILABLE until 4.5.2 |
 | `pnpm db:types:check` | PASS |
-| `pnpm type-proofs` | PASS, P0–P5 in 86.7 s (`<= 300 s`) |
-| `pnpm test:e2e` | PASS, 15/15 on two servers; WM-E06 P95 119 ms over 10 samples (`<= 1.0 s`) |
+| `pnpm type-proofs` | PASS, P0–P5 in 86.9 s (`<= 300 s`) |
+| `pnpm test:e2e` | PASS, 15/15 on two servers; WM-E06 P95 161 ms over 10 samples (`<= 1.0 s`) |
 | `pnpm test:architecture` | PASS, 72 tests |
 | `pnpm check:architecture` | PASS, 0 findings, 0 legacy exceptions (also with `--base-ref release/v4.5`) |
 | `pnpm check:architecture-artifacts` | PASS, 0 findings (also with `--base-ref release/v4.5`) |
-| `pnpm check:kpi-sanity` | PASS, 0 failures, 0 warnings |
+| `pnpm check:kpi-sanity` | PASS, 0 failures, 0 warnings (805 files) |
 | `node scripts/check-spec-integrity.mjs` | PASS |
 | Unchanged `C-02` suites (T101) | PASS, 4 files / 22 tests |
 | Live cloud runner (`scripts/test-cloud-dev.mjs`) | UNAVAILABLE by scope: no cloud calls in 4.5.1; steps 1, 2 and 4 report UNAVAILABLE until 4.5.5 |

@@ -140,6 +140,11 @@ Checked on the final diff `release/v4.5...016-platform-foundation` (478 files, +
 - *Removed `D21` records*: the nine `no-cross-app` records are gone from `scripts/architecture-policy.json` (0 `D21`
   entries remain); `specs/004` `T035` is resolved by `D26`.
 - *Exceptions*: none requested or added. Result: no new violation; CC-09 evidence complete.
+- *Recheck after convergence (T102–T106)*: the final diff `release/v4.5...016-platform-foundation` has 481 files
+  (+13,860 / −73,035). Convergence changed only views and tests in `apps/web`, the README and scripts; the one new
+  edge is script-to-script (`scripts/dev.mjs` imports `frontendEnv` from `scripts/serve-web.mjs`). No application or
+  package manifest, export or import edge changed. All checkers above re-ran green on the final commit (72 / 0 / 0
+  findings, also against `release/v4.5`).
 
 ## Legacy Test Port Plan (CC-02, DEV-08)
 
