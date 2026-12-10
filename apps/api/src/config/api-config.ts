@@ -1,0 +1,145 @@
+import {
+  MAX_NOTEBOOKS_PER_USER,
+  parseSourceLimitsConfig,
+  type SignInMethod,
+} from "@everlast-lm/contracts";
+
+/**
+ * Backend runtime configuration (FR-PL-01, FR-WM-07, FR-013, FR-005, NFR-SEC-01, D6, D22). Environment names and
+ * defaults are the v4.0 ones (specs/016 research R5); invalid configuration stops startup. No secret is read here:
+ * the Identity Platform web API key is public by design.
+ */
+
+export type AuthMode = "identity-platform" | "local";
+
+export interface IdentityPlatformConfig {
+  apiKey: string;
+  authDomain: string;
+  providerId: string;
+  tenantId?: string | undefined;
+}
+
+export interface ApiConfig {
+  port: number;
+  authMode: AuthMode;
+  /** Identity Platform project; audience and issuer of verified tokens. Empty in local mode. */
+  projectId: string;
+  identityPlatform?: IdentityPlatformConfig | undefined;
+  checkRevocation: boolean;
+  signInMethod: SignInMethod;
+  sourceLimit: number;
+  notebookLimit: number;
+  corsOrigin?: string | undefined;
+}
+
+export const API_CONFIG = Symbol("API_CONFIG");
+
+function isProductionLike(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === "production" || Boolean(env.K_SERVICE);
+}
+
+function parsePort(raw: string | undefined): number {
+  const port = Number(raw ?? 8080);
+  if (!Number.isInteger(port) || port < 0 || port > 65_535) {
+    throw new Error(`PORT must be an integer between 0 and 65535, got ${String(raw)}`);
+  }
+  return port;
+}
+
+function parseSourceLimit(env: NodeJS.ProcessEnv): number {
+  const raw = env.MAX_SOURCES_PER_NOTEBOOK ?? env.QUOTA_MAX_SOURCES_PER_NOTEBOOK;
+  const parsed = raw === undefined ? {} : { maxSourcesPerNotebook: Number(raw) };
+  return parseSourceLimitsConfig(parsed).maxSourcesPerNotebook;
+}
+
+/** An absolute http(s) origin without path, query or fragment (FR-005). */
+function parseCorsOrigin(env: NodeJS.ProcessEnv): string | undefined {
+  const raw = env.CORS_ORIGIN;
+  if (raw === undefined || raw === "") {
+    if (isProductionLike(env)) throw new Error("CORS_ORIGIN is required in production (FR-005)");
+    return undefined;
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(
+      `CORS_ORIGIN must be an absolute origin such as https://app.example, got ${raw}`,
+    );
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.origin !== raw.replace(/\/$/, "")) {
+    throw new Error(`CORS_ORIGIN must be an absolute origin without a path, got ${raw}`);
+  }
+  return url.origin;
+}
+
+/** Provider ID → sign-in kind, as in v4.0: `password`, a `saml.` prefix, otherwise OIDC (D6). */
+export function signInMethodFor(identity: IdentityPlatformConfig): SignInMethod {
+  const firebase = {
+    api_key: identity.apiKey,
+    auth_domain: identity.authDomain,
+    ...(identity.tenantId ? { tenant_id: identity.tenantId } : {}),
+  };
+  if (identity.providerId === "password") return { kind: "password", firebase };
+  if (identity.providerId.startsWith("saml.")) {
+    return { kind: "saml", provider_id: identity.providerId, firebase };
+  }
+  return { kind: "oidc", provider_id: identity.providerId, firebase };
+}
+
+function loadIdentityPlatform(
+  env: NodeJS.ProcessEnv,
+): IdentityPlatformConfig & { projectId: string } {
+  const projectId =
+    env.IDENTITY_PLATFORM_PROJECT_ID ?? env.GOOGLE_CLOUD_PROJECT ?? env.GCP_PROJECT_ID ?? "";
+  if (!projectId) {
+    throw new Error("GOOGLE_CLOUD_PROJECT is required when AUTH_MODE=identity-platform");
+  }
+  const apiKey = env.IDENTITY_PLATFORM_API_KEY;
+  if (!apiKey) {
+    throw new Error("IDENTITY_PLATFORM_API_KEY is required when AUTH_MODE=identity-platform");
+  }
+  return {
+    projectId,
+    apiKey,
+    authDomain: env.IDENTITY_PLATFORM_AUTH_DOMAIN ?? `${projectId}.firebaseapp.com`,
+    providerId: env.IDENTITY_PLATFORM_PROVIDER_ID ?? "oidc.corporate",
+    tenantId: env.IDENTITY_PLATFORM_TENANT_ID === "" ? undefined : env.IDENTITY_PLATFORM_TENANT_ID,
+  };
+}
+
+export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
+  const rawAuthMode = env.AUTH_MODE ?? "identity-platform";
+  if (rawAuthMode !== "identity-platform" && rawAuthMode !== "local") {
+    throw new Error(`AUTH_MODE must be identity-platform or local, got ${rawAuthMode}`);
+  }
+  if (rawAuthMode === "local" && isProductionLike(env)) {
+    throw new Error(
+      "AUTH_MODE=local is forbidden in production and on Cloud Run (FR-013, NFR-SEC-01)",
+    );
+  }
+  const base = {
+    port: parsePort(env.PORT),
+    sourceLimit: parseSourceLimit(env),
+    notebookLimit: MAX_NOTEBOOKS_PER_USER,
+    checkRevocation: env.IDENTITY_CHECK_REVOCATION !== "false",
+  };
+  if (rawAuthMode === "local") {
+    return {
+      ...base,
+      authMode: "local",
+      projectId: "",
+      signInMethod: { kind: "local" },
+      corsOrigin: parseCorsOrigin(env),
+    };
+  }
+  const { projectId, ...identityPlatform } = loadIdentityPlatform(env);
+  return {
+    ...base,
+    authMode: "identity-platform",
+    projectId,
+    identityPlatform,
+    signInMethod: signInMethodFor(identityPlatform),
+    corsOrigin: parseCorsOrigin(env),
+  };
+}

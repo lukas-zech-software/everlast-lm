@@ -1,0 +1,76 @@
+import "reflect-metadata";
+import {
+  ConsoleLogger,
+  StandardSchemaValidationPipe,
+  type INestApplication,
+  type LoggerService,
+} from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { AppModule, type AppModuleOptions } from "./app.module.ts";
+import { RequestValidationError, toValidationIssues } from "./common/error-envelope.ts";
+import { ErrorEnvelopeFilter } from "./common/error-envelope.filter.ts";
+import { jsonBodyMiddleware } from "./common/json-body.ts";
+import { REQUEST_ID_HEADER, requestIdMiddleware } from "./common/request-context.ts";
+import type { ApiConfig } from "./config/api-config.ts";
+import { LifecycleService } from "./lifecycle/lifecycle.service.ts";
+
+/**
+ * Application factory (FR-001, FR-002, FR-005, FR-014): Express platform, request IDs, 100 KB JSON bodies, CORS for
+ * the configured frontend origin, one validation pipe and one error filter. `main.ts` and the test harness share it.
+ */
+
+export interface HttpOptions {
+  corsOrigin?: string | undefined;
+}
+
+/** Transport concerns shared by the real app and focused tests; call before `init`/`listen`. */
+export function configureHttpApp(app: INestApplication, options: HttpOptions): void {
+  app.use(requestIdMiddleware);
+  if (options.corsOrigin !== undefined) {
+    app.enableCors({
+      // A list (not a string) so only the configured origin ever gets Access-Control-Allow-Origin.
+      origin: [options.corsOrigin],
+      methods: ["GET", "POST", "PATCH", "DELETE"],
+      allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+      exposedHeaders: [REQUEST_ID_HEADER],
+      maxAge: 600,
+    });
+  }
+  app.use(jsonBodyMiddleware());
+  app.useGlobalPipes(
+    new StandardSchemaValidationPipe({
+      exceptionFactory: (issues) => new RequestValidationError(toValidationIssues(issues)),
+    }),
+  );
+  app.useGlobalFilters(new ErrorEnvelopeFilter());
+}
+
+export interface CreateAppOptions extends AppModuleOptions {
+  logger?: false | LoggerService | undefined;
+}
+
+/** Builds and initialises the app: migrations and restart sweeps have finished when this resolves. */
+export async function createApp(
+  config: ApiConfig,
+  options: CreateAppOptions = {},
+): Promise<INestApplication> {
+  const app = await NestFactory.create(AppModule.register(config, options), {
+    bodyParser: false,
+    abortOnError: false,
+    logger: options.logger ?? new ConsoleLogger({ json: true, colors: false }),
+  });
+  configureHttpApp(app, { corsOrigin: config.corsOrigin });
+  app.enableShutdownHooks();
+  await app.init();
+  return app;
+}
+
+/** Listens, then reports ready (FR-014): `/readyz` is never 200 before the server accepts connections. */
+export async function startListening(
+  app: INestApplication,
+  port: number,
+  host?: string,
+): Promise<void> {
+  await (host === undefined ? app.listen(port) : app.listen(port, host));
+  app.get(LifecycleService).markReady();
+}

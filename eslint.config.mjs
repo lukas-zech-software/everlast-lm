@@ -23,7 +23,7 @@ registerHooks({
 const { default: tseslint } = await import("typescript-eslint");
 
 const CLI_AND_SERVER_ENTRYPOINTS = [
-  "apps/api/src/server.ts",
+  "apps/api/src/main.ts",
   "apps/worker/src/server.ts",
   "apps/worker/src/index.ts",
   "apps/render/src/server.ts",
@@ -203,6 +203,14 @@ export default tseslint.config(
     },
   },
 
+  // NestJS backend (specs/016, D26): modules are decorated classes and Nest declares option bags as classes.
+  {
+    files: ["apps/api/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
+    },
+  },
   // Browser environment for web SPA source files
   {
     files: ["apps/web/src/**/*.{ts,tsx,js,mjs,cjs}"],
@@ -215,7 +223,10 @@ export default tseslint.config(
       // FR-020: only the typed API client in src/lib/api/ talks to the backend.
       "no-restricted-globals": [
         "error",
-        { name: "fetch", message: "Call the backend through the typed API client in src/lib/api (FR-020)." },
+        {
+          name: "fetch",
+          message: "Call the backend through the typed API client in src/lib/api (FR-020).",
+        },
       ],
     },
   },

@@ -10,6 +10,8 @@ import { defineConfig } from "vitest/config";
 const UNIT = [
   // Package 4.5.1 (specs/016): shared API contracts.
   "packages/contracts/test/api-contracts.test.ts",
+  "apps/api/test/config.test.ts",
+  "apps/api/test/error-envelope.test.ts",
   "packages/cloud/test/private-benchmark.test.ts",
   "packages/evals/test/v3-scale-runner.test.ts",
   "apps/worker/test/studio-context-session.test.ts",
