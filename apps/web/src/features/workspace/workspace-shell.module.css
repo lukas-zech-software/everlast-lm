@@ -1,0 +1,97 @@
+/* Three-panel workspace (FR-047, FR-048): side panels collapse to 3rem rails; the column change animates in 150 ms. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(24rem, 2fr) minmax(16rem, 1fr);
+  gap: 0.75rem;
+  height: calc(100vh - 3.5rem);
+  padding: 0.75rem;
+  transition: grid-template-columns 150ms ease;
+}
+
+.columns[data-left-collapsed] {
+  grid-template-columns: 3rem minmax(24rem, 2fr) minmax(16rem, 1fr);
+}
+
+.columns[data-right-collapsed] {
+  grid-template-columns: minmax(16rem, 1fr) minmax(24rem, 2fr) 3rem;
+}
+
+.columns[data-left-collapsed][data-right-collapsed] {
+  grid-template-columns: 3rem minmax(24rem, 1fr) 3rem;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.panelHeader h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.panelHeader button,
+.rail button {
+  padding: 0.1rem 0.5rem;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.empty {
+  padding: 1rem;
+  color: var(--muted);
+}
+
+.rail {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tabsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: calc(100vh - 3.5rem);
+  padding: 0.5rem;
+}
+
+.tabsLayout .panel {
+  flex: 1;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tabs button {
+  flex: 1;
+  padding: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tabs button[aria-selected="true"] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
