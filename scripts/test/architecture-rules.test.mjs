@@ -232,6 +232,14 @@ test("browser-safe skips generated Next.js build output but still checks fronten
   assert.match(JSON.stringify(findings[0]), /apps\/web\/src\/features\/view\.tsx/);
 });
 
+test("the generated next-env.d.ts is not scanned (FR-PL-02, specs/016 T012)", (t) => {
+  const root = createFixture(t, {
+    "apps/web/next-env.d.ts": 'import "./.next/dev/types/routes.d.ts";\n',
+    "apps/web/src/features/view.tsx": "export const view = 1;\n",
+  });
+  assert.deepEqual(inspectArchitecture(root), []);
+});
+
 test("no-production-testkit blocks testkit/evals in production code but allows tests", (t) => {
   const invalidRoot = createFixture(t, {
     "apps/api/src/a.ts": "import '@everlast-lm/testkit'; import '@everlast-lm/evals';",
