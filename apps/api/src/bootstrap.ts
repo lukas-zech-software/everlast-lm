@@ -30,7 +30,7 @@ export function configureHttpApp(app: INestApplication, options: HttpOptions): v
     app.enableCors({
       // A list (not a string) so only the configured origin ever gets Access-Control-Allow-Origin.
       origin: [options.corsOrigin],
-      methods: ["GET", "POST", "PATCH", "DELETE"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
       allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
       exposedHeaders: [REQUEST_ID_HEADER],
       maxAge: 600,

@@ -29,6 +29,7 @@
     "google-auth-library": "^11.3.4"
   },
   "devDependencies": {
+    "@everlast-lm/api": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

@@ -5,7 +5,16 @@
   gap: 0.75rem;
   height: calc(100vh - 3.5rem);
   padding: 0.75rem;
-  transition: grid-template-columns 150ms ease;
+  transition: grid-template-columns 100ms ease;
+}
+
+.columns[data-left-wide] {
+  grid-template-columns: minmax(24rem, 1.5fr) minmax(24rem, 2fr) minmax(16rem, 1fr);
+  transition: none;
+}
+
+.columns[data-left-wide][data-right-collapsed] {
+  grid-template-columns: minmax(24rem, 1.5fr) minmax(24rem, 2fr) 3rem;
 }
 
 .columns[data-left-collapsed] {
@@ -49,6 +58,25 @@
   background: none;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.panelHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panelHidden {
+  display: none;
 }
 
 .empty {

@@ -99,7 +99,9 @@ export class VertexEmbedder implements Embedder {
         config: {
           taskType: task,
           outputDimensionality: EMBEDDING_DIMENSIONS,
-          autoTruncate: false,
+          // Documents are chunked within the input limit and must never be truncated silently; a query up to the
+          // 10,000-code-point chat limit may exceed it, and lexical retrieval still sees the full question.
+          autoTruncate: task === "RETRIEVAL_QUERY",
           ...(options
             ? {
                 httpOptions: { retryOptions: { attempts: 1 } },

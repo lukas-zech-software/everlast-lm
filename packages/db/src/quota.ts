@@ -29,6 +29,31 @@ export type SourceStatus = "Uploading" | "Processing" | "Ready" | "Failed";
 
 export const OCCUPYING_STATUSES: readonly SourceStatus[] = ["Uploading", "Processing", "Ready"];
 
+/**
+ * Grace after an upload capability expires before its reservation counts as abandoned (FR-WM-07). An upload that
+ * started before expiry may still be landing; after the grace no object can arrive, so the slot is released.
+ */
+export const ABANDONED_UPLOAD_GRACE_SECONDS = 3600;
+export const UPLOAD_EXPIRED_CODE = "UploadExpired";
+export const UPLOAD_EXPIRED_MESSAGE = "The upload did not complete in time";
+
+/** Parameterless SQL predicate on `sources` for an Uploading reservation whose capability has been abandoned. */
+export const ABANDONED_UPLOAD_SQL = `(status = 'Uploading' AND upload_expires_at IS NOT NULL
+  AND upload_expires_at < now() - interval '${String(ABANDONED_UPLOAD_GRACE_SECONDS)} seconds')`;
+
+/**
+ * Fails abandoned Uploading reservations of one notebook (lazy expiry, FR-WM-07). Idempotent and time-based; callers
+ * run it only after authorizing the notebook. Failed rows never occupy a slot and can be dismissed.
+ */
+export async function expireAbandonedUploads(db: Queryable, notebookId: string): Promise<number> {
+  const result = await db.query(
+    `UPDATE sources SET status = 'Failed', failure_code = $2, failure_message = $3, progress = NULL, updated_at = now()
+     WHERE notebook_id = $1 AND ${ABANDONED_UPLOAD_SQL}`,
+    [notebookId, UPLOAD_EXPIRED_CODE, UPLOAD_EXPIRED_MESSAGE],
+  );
+  return result.rowCount ?? 0;
+}
+
 export class SourceNotFoundError extends AppError {
   constructor(message = "Source not found in this notebook") {
     super("SourceNotFound", 404, message);
@@ -118,7 +143,8 @@ function requireFirstRow<T>(rows: T[], context: string): T {
 
 async function countOccupied(db: Queryable, notebookId: string): Promise<number> {
   const result = await db.query<{ count: number }>(
-    "SELECT count(*)::int AS count FROM sources WHERE notebook_id = $1 AND status = ANY($2::text[])",
+    `SELECT count(*)::int AS count FROM sources
+     WHERE notebook_id = $1 AND status = ANY($2::text[]) AND NOT ${ABANDONED_UPLOAD_SQL}`,
     [notebookId, OCCUPYING_STATUSES],
   );
   return result.rows[0]?.count ?? 0;
@@ -167,6 +193,7 @@ export async function reserveSources(
 
   return withTransaction(pool, async (tx) => {
     await requireOwnedNotebook(tx, ownerId, notebookId, "update");
+    await expireAbandonedUploads(tx, notebookId);
     let occupied = await countOccupied(tx, notebookId);
     const results: AdmissionResult[] = [];
 

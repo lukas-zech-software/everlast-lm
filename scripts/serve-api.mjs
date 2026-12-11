@@ -1,54 +1,170 @@
 #!/usr/bin/env node
 /**
- * TEST-ONLY: serves the built backend (`apps/api/dist`) for the two-server Playwright run (FR-PL-01, SC-005).
- * Creates a fresh, migrated PostgreSQL database from TEST_DATABASE_URL, starts `node apps/api/dist/main.js` with
- * local sign-in and drops the database when stopped. Without TEST_DATABASE_URL it fails with UNAVAILABLE.
+ * TEST-ONLY: serves the built backend harness (`apps/api/dist/testing/index.js`) with an in-process
+ * `@everlast-lm/worker` drainer, `LocalObjectStorage`, `HashingTestEmbedder`, and deterministic `FixtureModel`
+ * for the two-server Playwright E2E suite (FR-PL-01, FR-SI-01..04, FR-GC-01..06, Gate v1.0 #1/#3).
+ * Creates a fresh migrated PostgreSQL database from `TEST_DATABASE_URL` and cleans it up on exit.
  */
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const entry = join(ROOT, "apps/api/dist/main.js");
-if (!existsSync(entry)) {
+const testingEntry = join(ROOT, "apps/api/dist/testing/index.js");
+if (!existsSync(testingEntry)) {
   console.error(
-    "apps/api/dist/main.js is missing: run `pnpm --filter @everlast-lm/api build` first.",
+    "apps/api/dist/testing/index.js is missing: run `pnpm --filter @everlast-lm/api build` first.",
   );
   process.exit(1);
 }
 
-const { createTestDatabase } = await import(
-  pathToFileURL(join(ROOT, "packages/db/src/testing.ts")).href
-);
-// The pool stays open until `drop()`, which ends it before dropping the database.
-const database = await createTestDatabase();
+const [
+  { createTestApp },
+  { createTestDatabase },
+  { HashingTestEmbedder, LocalObjectStorage },
+  { createWorkerHandler },
+] = await Promise.all([
+  import(pathToFileURL(testingEntry).href),
+  import(pathToFileURL(join(ROOT, "packages/db/src/testing.ts")).href),
+  import(pathToFileURL(join(ROOT, "packages/cloud/src/index.ts")).href),
+  import(pathToFileURL(join(ROOT, "apps/worker/src/index.ts")).href),
+]);
 
-const child = spawn(process.execPath, [entry], {
-  stdio: "inherit",
+const STOP = new Set([
+  "what",
+  "which",
+  "does",
+  "with",
+  "that",
+  "this",
+  "from",
+  "about",
+  "have",
+  "there",
+  "their",
+  "where",
+  "when",
+  "summarize",
+  "tell",
+  "please",
+  "repeat",
+]);
+
+function trimTrailingChars(value, chars) {
+  let end = value.length;
+  while (end > 0 && chars.includes(value.charAt(end - 1))) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+function matchWord(text, w) {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes(w) ||
+    (w.endsWith("s") && lower.includes(w.slice(0, -1))) ||
+    lower.includes(`${w}s`)
+  );
+}
+
+class FixtureModel {
+  id = "e2e-fixture-model";
+
+  generate({ question, chunks }) {
+    const words = (question.toLowerCase().match(/[\p{L}\p{N}$.]{4,}/gu) ?? [])
+      .map((w) => trimTrailingChars(w, ".?"))
+      .filter((w) => !STOP.has(w));
+    const hits = chunks.filter((c) => words.some((w) => matchWord(c.text, w)));
+    if (hits.length === 0) {
+      return Promise.resolve({
+        status: "not_in_sources",
+        missing_topic: trimTrailingChars(question, "?.!"),
+        sentences: [],
+      });
+    }
+    return Promise.resolve({
+      status: "answered",
+      sentences: hits.slice(0, 8).map((c) => {
+        const body =
+          c.text
+            .split("\n")
+            .filter((line) => !line.startsWith("#"))
+            .join("\n")
+            .trim() || c.text;
+        const candidateSentences = body.split(/(?<=[.!?])\s/);
+        const matchingSentence =
+          candidateSentences.find((s) => words.some((w) => matchWord(s, w))) ??
+          candidateSentences[0] ??
+          body;
+        return {
+          text: matchingSentence.slice(0, 300),
+          citations: [c.chunk_id],
+          kind: "claim",
+        };
+      }),
+    });
+  }
+}
+
+const port = Number(process.env.E2E_API_PORT ?? "4318");
+const webPort = process.env.E2E_WEB_PORT ?? "4317";
+const corsOrigin = process.env.CORS_ORIGIN ?? `http://127.0.0.1:${webPort}`;
+
+const database = await createTestDatabase();
+const storageDir = await mkdtemp(join(tmpdir(), "everlast-e2e-storage-"));
+const storage = new LocalObjectStorage({
+  root: storageDir,
+  publicBaseUrl: `http://127.0.0.1:${String(port)}`,
+});
+const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+const worker = createWorkerHandler(
+  {
+    pool: database.pool,
+    storage,
+    embedder,
+    ocr: { name: "none", recognize: () => Promise.resolve(new Map()) },
+  },
+  { NODE_ENV: "test" },
+);
+
+let draining = Promise.resolve();
+const notifyJobs = () => {
+  draining = draining.then(() => worker.drain().catch(() => undefined));
+};
+
+const testApp = await createTestApp({
+  databaseUrl: database.url,
+  port,
   env: {
     ...process.env,
     NODE_ENV: "test",
     AUTH_MODE: "local",
-    DATABASE_URL: database.url,
-    PORT: process.env.E2E_API_PORT ?? "4318",
-    CORS_ORIGIN:
-      process.env.CORS_ORIGIN ?? `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? "4317"}`,
+    CORS_ORIGIN: corsOrigin,
+  },
+  overrides: {
+    storage,
+    embedder,
+    groundedModel: new FixtureModel(),
+    notifyJobs,
   },
 });
+
+const timer = setInterval(notifyJobs, 500);
 
 let stopping = false;
 async function stop(code) {
   if (stopping) return;
   stopping = true;
-  child.kill("SIGTERM");
-  await new Promise((done) => {
-    if (child.exitCode === null) child.once("exit", done);
-    else done();
-  });
+  clearInterval(timer);
+  await draining.catch(() => undefined);
+  await testApp.close().catch(() => undefined);
+  await rm(storageDir, { recursive: true, force: true }).catch(() => undefined);
   await database.drop().catch(() => undefined);
   process.exit(code);
 }
 
-child.once("exit", (code) => void stop(typeof code === "number" ? code : 1));
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void stop(0));
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => void stop(0));
+}

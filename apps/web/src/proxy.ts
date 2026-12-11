@@ -5,7 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * and the Identity Platform hosts for connections, no inline code. The nonce reaches the app as `x-nonce`.
  */
 
-const IDENTITY_HOSTS = "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
+const IDENTITY_HOSTS =
+  "https://storage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
 
 function originOf(url: string | undefined): string {
   if (url === undefined) return "";

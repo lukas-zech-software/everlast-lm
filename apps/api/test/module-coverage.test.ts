@@ -39,5 +39,9 @@ describe("SC-004: module coverage", () => {
       return !(inTest || ((inAppGraph || inHarness) && appCompiled));
     });
     expect(uncovered).toEqual([]);
+    const names = new Set(modules.map((m) => m.name));
+    expect(names.has("CloudModule")).toBe(true);
+    expect(names.has("SourcesModule")).toBe(true);
+    expect(names.has("ChatModule")).toBe(true);
   });
 });

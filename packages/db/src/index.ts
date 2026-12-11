@@ -31,6 +31,20 @@ export {
   toNotebookDto,
   toNotebookQuota,
 } from "./workspace/notebook-mappers.ts";
+export { toSourceDto, type KyselySourceRow } from "./sources/source-mappers.ts";
+export { getNotebookSource, listNotebookSources } from "./sources/source-repository.ts";
+export {
+  formatChatTimestamp,
+  toHydratedCitationDto,
+  toVisibleChatMessageDto,
+  type KyselyChatMessageRow,
+} from "./chat/chat-mappers.ts";
+export {
+  clearNotebookChatThread,
+  loadVisibleChatMessages,
+  projectVisibleChatMessages,
+  searchNotebookChatMessages,
+} from "./chat/chat-repository.ts";
 export * from "./migrate.ts";
 export * from "./jobs.ts";
 export * from "./notebooks.ts";

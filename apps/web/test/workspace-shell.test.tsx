@@ -67,10 +67,11 @@ describe("FR-048: tabs below 1024 px", () => {
     render(<WorkspaceShell />);
     expect(screen.getByTestId("workspace").getAttribute("data-layout")).toBe("tabs");
     expect(screen.getByTestId("tab-chat").getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByTestId("panel-chat")).toBeTruthy();
-    expect(screen.queryByTestId("panel-sources")).toBeNull();
+    // Inactive tabs stay mounted but hidden, so chat scroll, search and draft survive a tab switch (FR-UI-01).
+    expect(screen.getByTestId("panel-chat").getAttribute("aria-hidden")).toBeNull();
+    expect(screen.getByTestId("panel-sources").getAttribute("aria-hidden")).toBe("true");
     fireEvent.click(screen.getByTestId("tab-sources"));
-    expect(screen.getByTestId("panel-sources")).toBeTruthy();
-    expect(screen.queryByTestId("panel-chat")).toBeNull();
+    expect(screen.getByTestId("panel-sources").getAttribute("aria-hidden")).toBeNull();
+    expect(screen.getByTestId("panel-chat").getAttribute("aria-hidden")).toBe("true");
   });
 });

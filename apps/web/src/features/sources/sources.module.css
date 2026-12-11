@@ -1,0 +1,256 @@
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  flex: 1;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.addBtn {
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  background: #0f172a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.addBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quotaCounter {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.selectAllRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  cursor: pointer;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow-y: auto;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+  padding: 0.45rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.titleBtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-weight: 500;
+  color: #0f172a;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleBtn:disabled {
+  cursor: default;
+  color: #64748b;
+}
+
+.statusGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+}
+
+.typeTag {
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.statusBadge {
+  color: #475569;
+}
+
+.statusBadge[data-status="Ready"] {
+  color: #166534;
+}
+
+.statusBadge[data-status="Failed"] {
+  color: #b91c1c;
+}
+
+.errorRow {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+
+.errorText {
+  flex: 1;
+}
+
+.dismissBtn {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  cursor: pointer;
+}
+
+.empty {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  background: #fff;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.dialogHeader h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.chipRow {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.chip,
+.chipActive {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  cursor: pointer;
+}
+
+.chipActive {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+.dropzone,
+.dropzoneActive {
+  border: 2px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dropzoneActive {
+  border-color: #0f172a;
+  background: #f8fafc;
+}
+
+.dropzonePrompt {
+  margin: 0;
+  font-weight: 500;
+}
+
+.dropzoneHint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.copiedForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.copiedForm textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.copiedActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.copiedActions button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 0;
+  background: #0f172a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.copiedActions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

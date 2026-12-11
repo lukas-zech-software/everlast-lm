@@ -173,7 +173,24 @@ export interface PublishTurnInput {
  * revisions with share locks, re-checks the thread epoch (a clear in between cancels), then stores question and
  * answer together. A replayed request returns the already-published turn.
  */
+/**
+ * Publishes one turn atomically. Idempotent per `(thread, request_id)`: a concurrent publication of the same request
+ * (another instance or a client retry) that commits first wins, and this call returns that turn instead of failing.
+ */
 export async function publishTurn(pool: Pool, input: PublishTurnInput): Promise<StoredMessage[]> {
+  try {
+    return await publishTurnOnce(pool, input);
+  } catch (err) {
+    const pgError = err as { code?: string; constraint?: string };
+    if (pgError.code === "23505" && pgError.constraint === "chat_messages_request_role_key") {
+      const winner = await findTurnByRequest(pool, input.thread.id, input.requestId);
+      if (winner.length > 0) return winner;
+    }
+    throw err;
+  }
+}
+
+async function publishTurnOnce(pool: Pool, input: PublishTurnInput): Promise<StoredMessage[]> {
   return withTransaction(pool, async (tx) => {
     await verifyScopeSnapshot(tx, input.snapshot, { lock: "share" });
     const thread = await tx.query<{ generation_epoch: number }>(

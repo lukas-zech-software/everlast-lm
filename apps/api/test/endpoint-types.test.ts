@@ -1,14 +1,15 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ENDPOINTS, type EndpointName, type EndpointResponse } from "@everlast-lm/contracts";
 import type { AuthController } from "../src/auth/auth.controller.ts";
+import type { ChatController } from "../src/chat/chat.controller.ts";
 import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
 import type { NotebooksController } from "../src/notebooks/notebooks.controller.ts";
+import type { SourcesController } from "../src/sources/sources.controller.ts";
 
 /**
- * specs/016 T073 — every controller method returns the `ENDPOINTS` manifest's response type for its route (FR-029,
- * FR-PL-03). The frontend half (the client's `call(N)` resolves to the same type) lives in
- * apps/web/test/endpoint-types.test.ts, so neither application imports the other (CC-09).
+ * specs/016 T073 / specs/017 T037 — every controller method returns the `ENDPOINTS` manifest's response type
+ * for its route (FR-029, FR-PL-03). The frontend half lives in apps/web/test/endpoint-types.test.ts (CC-09).
  */
 
 type Returned<C, M extends keyof C> = C[M] extends (...args: never[]) => infer R
@@ -28,6 +29,16 @@ interface ControllerRoutes {
   deleteNotebook: Returned<NotebooksController, "delete">;
   getNotebookQuota: Returned<NotebooksController, "quota">;
   getNotebookDeletion: Returned<DeletionsController, "get">;
+  listSources: Returned<SourcesController, "list">;
+  getSource: Returned<SourcesController, "get">;
+  initSourceUploads: Returned<SourcesController, "initUploads">;
+  completeSourceUpload: Returned<SourcesController, "completeUpload">;
+  createCopiedTextSource: Returned<SourcesController, "createText">;
+  dismissFailedSource: Returned<SourcesController, "dismissError">;
+  getSourceContent: Returned<SourcesController, "inspectContent">;
+  getChatHistory: Returned<ChatController, "getHistory">;
+  clearChatHistory: Returned<ChatController, "clearHistory">;
+  searchChatHistory: Returned<ChatController, "searchHistory">;
 }
 
 const ROUTES = [
@@ -42,6 +53,16 @@ const ROUTES = [
   "deleteNotebook",
   "getNotebookQuota",
   "getNotebookDeletion",
+  "listSources",
+  "getSource",
+  "initSourceUploads",
+  "completeSourceUpload",
+  "createCopiedTextSource",
+  "dismissFailedSource",
+  "getSourceContent",
+  "getChatHistory",
+  "clearChatHistory",
+  "searchChatHistory",
 ] as const satisfies ReadonlyArray<keyof ControllerRoutes>;
 
 describe("FR-029: controller return types come from ENDPOINTS", () => {

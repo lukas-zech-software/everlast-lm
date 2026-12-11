@@ -14,9 +14,23 @@ import { TestOnlyModule } from "./test-only.module.ts";
 export { testOnlyProbe } from "./test-only.module.ts";
 export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
+export { stripBadges } from "../chat/verifier.ts";
+export {
+  UnverifiableDraftError,
+  type DraftSentence,
+  type GroundedDraft,
+  type GroundedModel,
+  type GroundedModelInput,
+  type HistoryTurn,
+  type JobNotifier,
+  type TurnObservation,
+  type TurnObserver,
+} from "../cloud/tokens.ts";
 
 export interface TestAppOptions {
   databaseUrl: string;
+  /** Optional bind port; defaults to `0` (ephemeral). */
+  port?: number | undefined;
   /** Environment for `loadApiConfig`; defaults to `AUTH_MODE=local`. */
   env?: NodeJS.ProcessEnv | undefined;
   overrides?: AppOverrides | undefined;
@@ -32,14 +46,15 @@ export interface TestApp {
 }
 
 export async function createTestApp(options: TestAppOptions): Promise<TestApp> {
-  const config = loadApiConfig({ AUTH_MODE: "local", ...options.env, PORT: "0" });
+  const port = options.port ?? 0;
+  const config = loadApiConfig({ AUTH_MODE: "local", ...options.env, PORT: String(port) });
   const app = await createApp(config, {
     databaseUrl: options.databaseUrl,
     overrides: options.overrides,
     extraModules: options.testRoutes === true ? [TestOnlyModule] : [],
     logger: false,
   });
-  await startListening(app, 0, "127.0.0.1");
+  await startListening(app, port, "127.0.0.1");
   const baseUrl = (await app.getUrl()).replace("[::1]", "127.0.0.1");
   const issuer =
     config.authMode === "local" ? app.get<LocalIdentityIssuer>(LOCAL_IDENTITY_ISSUER) : undefined;

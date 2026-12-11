@@ -19,9 +19,17 @@ export const router = {
   prefetch: vi.fn(),
 };
 
+const DEFAULT_WORKSPACE_HANDLERS: Partial<Record<EndpointName, Handler>> = {
+  listSources: () => ({ sources: [] }),
+  getNotebookQuota: () => QUOTA,
+  getChatHistory: () => ({ messages: [] }),
+  searchChatHistory: () => ({ results: [] }),
+  clearChatHistory: () => ({ cleared: true, generation_epoch: 1 }),
+};
+
 export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {
   const call = vi.fn((name: EndpointName, options: Record<string, unknown>) => {
-    const handler = handlers[name];
+    const handler = handlers[name] ?? DEFAULT_WORKSPACE_HANDLERS[name];
     if (handler === undefined) return Promise.reject(new Error(`unexpected call ${name}`));
     try {
       return Promise.resolve(handler(options));

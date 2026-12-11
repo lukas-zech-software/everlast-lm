@@ -1,10 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { createNotebook, signIn, uniqueEmail } from "./helpers.ts";
+import {
+  addTextSource,
+  apiCall,
+  createNotebook,
+  signIn,
+  uniqueEmail,
+  waitReady,
+} from "./helpers.ts";
+import { API_URL } from "./ports.ts";
 
 /**
- * T015/T055 — FR-WM-01 notebook journeys against the real server. Ported from v4.0-legacy
- * apps/web/test/workspace.spec.ts by specs/016 T067 to the two-server harness (DEV-08). WM-E01 drops the upload
- * text (4.5.2); WM-E05 (source capacity UI) moves to 4.5.2; WM-NAV is new (FR-018, SC-005).
+ * T015/T055 / specs/017 T038 — FR-WM-01 notebook journeys and FR-WM-07 source capacity UI against the real server.
  */
 
 test("WM-E01: create opens /notebook/{id} with Add sources; default title; reopen keeps the same notebook", async ({
@@ -14,6 +20,7 @@ test("WM-E01: create opens /notebook/{id} with Add sources; default title; reope
   await page.getByTestId("create-notebook").click();
   await expect(page).toHaveURL(/\/notebook\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId("add-sources-modal")).toBeVisible();
+  await expect(page.getByText("Upload files: PDF, .txt, Markdown")).toBeVisible();
   await expect(page.getByTestId("notebook-title")).toHaveValue("Untitled notebook");
   const url = page.url();
   await page.getByTestId("close-add-sources").click();
@@ -107,6 +114,35 @@ test("WM-E04: a second tab sees 'Notebook no longer exists' after deletion and r
   await tabB.getByTestId("notebook-title").press("Enter");
   await expect(tabB.getByTestId("notebook-missing")).toContainText("Notebook no longer exists");
   await expect(tabB.getByTestId("notebook-grid")).toBeVisible({ timeout: 10_000 });
+});
+
+test("WM-E05: capacity counter shows server occupancy; at the limit Add source and the dropzone are disabled", async ({
+  page,
+}) => {
+  const email = uniqueEmail("wm05");
+  await signIn(page, email);
+  const id = await createNotebook(page.request, email);
+  for (let i = 0; i < 50; i++) await addTextSource(page.request, email, id, `Seed source ${i}.`);
+  await waitReady(page.request, email, id, 50);
+  await page.goto(`/notebook/${id}`);
+  await expect(page.getByTestId("source-quota")).toHaveText("50 / 50 sources");
+  await expect(page.getByTestId("add-source")).toBeDisabled();
+  const loginRes = await page.request.post(`${API_URL}/auth/local/login`, { data: { email } });
+  const { id_token } = (await loginRes.json()) as { id_token: string };
+  const res = await page.request.post(`${API_URL}/api/notebooks/${id}/sources/text`, {
+    headers: {
+      authorization: `Bearer ${id_token}`,
+    },
+    data: { attempt_id: crypto.randomUUID(), text: "one more" },
+  });
+  expect(res.status()).toBe(409);
+  const quota = await apiCall<{ sources_used: number }>(
+    page.request,
+    email,
+    "GET",
+    `/api/notebooks/${id}/quota`,
+  );
+  expect(quota.sources_used).toBe(50);
 });
 
 test("WM-E06 (T017/T047): create → workspace with Add sources completes within 1.0 s P95 over 10 warm samples", async ({

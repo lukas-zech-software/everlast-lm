@@ -31,6 +31,7 @@ describe("FR-022: Content-Security-Policy", () => {
     expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
     expect(csp).toContain(`style-src 'self' 'nonce-${nonce}'`);
     expect(csp).toMatch(/connect-src [^;]*https:\/\/api\.example\.test(?!\/base)/);
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/storage\.googleapis\.com/);
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("'unsafe-inline'");
