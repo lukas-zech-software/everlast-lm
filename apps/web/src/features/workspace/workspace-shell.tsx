@@ -29,6 +29,7 @@ export interface WorkspaceShellProps {
   sourcesContent?: ReactNode | undefined;
   chatActions?: ReactNode | undefined;
   chatContent?: ReactNode | undefined;
+  studioContent?: ReactNode | undefined;
   leftWide?: boolean | undefined;
 }
 
@@ -164,7 +165,9 @@ export function WorkspaceShell(props: WorkspaceShellProps = {}): ReactElement {
         <Panel tab="chat" actions={props.chatActions} hidden={layout.tab !== "chat"}>
           {props.chatContent}
         </Panel>
-        <Panel tab="studio" hidden={layout.tab !== "studio"} />
+        <Panel tab="studio" hidden={layout.tab !== "studio"}>
+          {props.studioContent}
+        </Panel>
       </div>
     );
   }
@@ -231,7 +234,9 @@ export function WorkspaceShell(props: WorkspaceShellProps = {}): ReactElement {
               »
             </button>
           }
-        />
+        >
+          {props.studioContent}
+        </Panel>
       )}
     </div>
   );

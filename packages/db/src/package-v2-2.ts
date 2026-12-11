@@ -7,7 +7,6 @@ import type {
   FollowUpSuggestions,
   NotebookOverview,
   PersistedMessageFollowUps,
-  SourceGuide,
 } from "@everlast-lm/contracts";
 import {
   ChatConfigurationSchema,
@@ -15,169 +14,28 @@ import {
   MessageFeedbackSchema,
   NotebookOverviewSchema,
   PersistedMessageFollowUpsSchema,
-  SourceGuideSchema,
 } from "@everlast-lm/contracts";
-import type { Pool } from "pg";
 import { getChatMessages, onNotebookForgotten, persistChatMessage } from "./poc-bridge.ts";
 import { v2Pool } from "./v2-persistence.ts";
 
-// Package 2.2 stores (FR-SI-02, FR-GC-04/05/07/09): PostgreSQL tables of migration 0006 (specs/013) when configured,
+// Package 2.2 stores (FR-GC-04/05/07/09; Source Guides moved to guides/guide-repository.ts, specs/018 T041): PostgreSQL tables of migration 0006 (specs/013) when configured,
 // else the TEST-ONLY in-memory maps below. Every record is parsed with its contract schema on write and read.
 
-const guideStore = new Map<string, SourceGuide>();
 const overviewStore = new Map<string, NotebookOverview>();
 const configStore = new Map<string, ChatConfiguration>();
 const feedbackStore = new Map<string, MessageFeedback>();
 const followUpStore = new Map<string, PersistedMessageFollowUps>();
 
-const guideKey = (notebookId: string, sourceId: string, revision: number, language: string) =>
-  `${notebookId}:${sourceId}:${revision}:${language}`;
 const authorizationKey = (userId: string) => createHash("sha256").update(userId).digest("hex");
 const settingKey = (notebookId: string, userId: string) => `${notebookId}:${userId}`;
 const feedbackKey = (notebookId: string, userId: string, messageId: string) =>
   `${notebookId}:${userId}:${messageId}`;
 
 export function resetPackageV22Store(): void {
-  guideStore.clear();
   overviewStore.clear();
   configStore.clear();
   feedbackStore.clear();
   followUpStore.clear();
-}
-
-/**
- * Guide identity is (notebook, source, revision, output language) (FR-SI-02, FR-UI-02). Without a language the
- * caller accepts any language of that revision (Studio suggestions), preferring a ready guide.
- */
-async function pgGuides(
-  pool: Pool,
-  notebookId: string,
-  sourceId: string,
-  revision: number,
-  outputLanguage?: string,
-): Promise<SourceGuide[]> {
-  const { rows } = await pool.query<{ record: unknown }>(
-    `SELECT record FROM source_guides WHERE notebook_id = $1 AND source_id = $2 AND revision = $3 AND ($4::text IS NULL OR output_language = $4)
-     ORDER BY (status = 'GuideReady') DESC, updated_at`,
-    [notebookId, sourceId, revision, outputLanguage ?? null],
-  );
-  return rows.map((r) => SourceGuideSchema.parse(r.record));
-}
-
-export async function getSourceGuide(
-  notebookId: string,
-  sourceId: string,
-  revision: number,
-  outputLanguage?: string,
-): Promise<SourceGuide | null> {
-  const pool = v2Pool();
-  if (pool)
-    return (await pgGuides(pool, notebookId, sourceId, revision, outputLanguage))[0] ?? null;
-  if (outputLanguage !== undefined)
-    return guideStore.get(guideKey(notebookId, sourceId, revision, outputLanguage)) ?? null;
-  const candidates = [...guideStore.values()].filter(
-    (g) => g.notebook_id === notebookId && g.source_id === sourceId && g.revision === revision,
-  );
-  return candidates.find((g) => g.status === "GuideReady") ?? candidates[0] ?? null;
-}
-
-/**
- * NFR-PERF-01, FR-SI-02: Scoped guide evidence reads bound to the captured snapshot.
- */
-export async function getScopedSourceGuides(
-  pool: Pool | null,
-  notebookId: string,
-  sources: ReadonlyArray<{ source_id: string; revision: number }>,
-  outputLanguage?: string,
-): Promise<SourceGuide[]> {
-  const p = pool ?? v2Pool();
-  if (p && sources.length > 0) {
-    const { rows } = await p.query<{ record: unknown }>(
-      `SELECT g.record
-       FROM source_guides g
-       JOIN unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
-         ON s.source_id = g.source_id AND s.revision = g.revision
-       WHERE g.notebook_id = $1 AND g.status = 'GuideReady'
-         AND ($4::text IS NULL OR g.output_language = $4)
-       ORDER BY g.source_id`,
-      [
-        notebookId,
-        sources.map((s) => s.source_id),
-        sources.map((s) => s.revision),
-        outputLanguage ?? null,
-      ],
-    );
-    return rows.map((r) => SourceGuideSchema.parse(r.record));
-  }
-  const scopeSet = new Map(sources.map((s) => [s.source_id, s.revision]));
-  const results: SourceGuide[] = [];
-  for (const g of guideStore.values()) {
-    if (
-      g.notebook_id === notebookId &&
-      g.status === "GuideReady" &&
-      scopeSet.get(g.source_id) === g.revision &&
-      (!outputLanguage || g.output_language === outputLanguage)
-    ) {
-      results.push(g);
-    }
-  }
-  return results;
-}
-
-export async function saveSourceGuide(guide: SourceGuide): Promise<SourceGuide> {
-  const validated = SourceGuideSchema.parse(guide);
-  const pool = v2Pool();
-  if (pool) {
-    // A guide of a source that was deleted meanwhile is dropped (no row is written for a missing source). Since
-    // specs/009 (FR-SI-05) the same statement fences stale publication: only the source's current Ready revision
-    // can receive a guide, so a generation for a replaced revision finishing late is dropped atomically.
-    await pool.query(
-      `INSERT INTO source_guides (source_id, revision, output_language, notebook_id, status, record)
-       SELECT id, $2, $3, $4, $5, $6 FROM sources WHERE id = $1 AND notebook_id = $4 AND status = 'Ready' AND active_revision = $2
-       ON CONFLICT (source_id, revision, output_language) DO UPDATE SET status = EXCLUDED.status, record = EXCLUDED.record, updated_at = now()`,
-      [
-        validated.source_id,
-        validated.revision,
-        validated.output_language,
-        validated.notebook_id,
-        validated.status,
-        JSON.stringify(validated),
-      ],
-    );
-    return validated;
-  }
-  guideStore.set(
-    guideKey(
-      validated.notebook_id,
-      validated.source_id,
-      validated.revision,
-      validated.output_language,
-    ),
-    validated,
-  );
-  return validated;
-}
-
-export async function deleteSourceGuides(notebookId: string, sourceId: string): Promise<void> {
-  const pool = v2Pool();
-  if (pool) {
-    await pool.query("DELETE FROM source_guides WHERE notebook_id = $1 AND source_id = $2", [
-      notebookId,
-      sourceId,
-    ]);
-    return;
-  }
-  for (const [key, guide] of guideStore) {
-    if (guide.notebook_id === notebookId && guide.source_id === sourceId) guideStore.delete(key);
-  }
-}
-
-/** R5 restart sweep (FR-011): guides left GuidePending by a stopped process are dropped, so the next open regenerates them. */
-export async function sweepOrphanedSourceGuides(pool: Pool): Promise<number> {
-  const { rowCount } = await pool.query(
-    "DELETE FROM source_guides WHERE status = 'GuidePending' AND updated_at < now()",
-  );
-  return rowCount ?? 0;
 }
 
 export async function getOverview(cacheKey: string): Promise<NotebookOverview | null> {
@@ -396,9 +254,7 @@ export async function persistPackageV22AssistantMessage(
 // Memory double only: drop a deleted notebook's records (PostgreSQL cascades from `notebooks`). Saved responses
 // live in the Package 2.3 notes store (`notes.ts`), the single store behind the shared save-note route (FR-NM-02).
 onNotebookForgotten((notebookId) => {
-  for (const store of [guideStore, configStore, feedbackStore, followUpStore] as Array<
-    Map<string, unknown>
-  >) {
+  for (const store of [configStore, feedbackStore, followUpStore] as Array<Map<string, unknown>>) {
     for (const key of store.keys()) if (key.startsWith(`${notebookId}:`)) store.delete(key);
   }
   for (const [key, overview] of overviewStore)

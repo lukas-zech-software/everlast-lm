@@ -20,9 +20,8 @@ import { processSyncJob } from "./ingestion/sync.ts";
 import { createV3IngestionFromEnv } from "./ingestion/v3-adapters.ts";
 import { drainJobs, type JobHandler } from "./jobs.ts";
 import { processNotebookCleanup } from "./notebook-cleanup.ts";
-import { createDurableStudioRunner } from "./studio/durable-runner.ts";
+import { createDurableStudioRunner, type StudioJobRunner } from "@everlast-lm/studio";
 import { createStudioOutboxHandler } from "./studio/handler.ts";
-import type { StudioJobRunner } from "./studio/runner.ts";
 import type { JobKind } from "@everlast-lm/db";
 
 /**

@@ -5,7 +5,7 @@ import {
   getNotebookOwner,
   getNotebookRecord,
   getReadySourceCount,
-  touchNotebookModified,
+  touchNotebookContentModified,
   createDatabase,
 } from "../src/index.ts";
 import {
@@ -72,11 +72,11 @@ describe("FR-007: notebook bridge over PostgreSQL", () => {
     expect(await getReadySourceCount(nb)).toBe(2);
   });
 
-  it("FR-WM-03: touchNotebookModified bumps notebooks.updated_at strictly monotonically", async () => {
+  it("FR-WM-03: touchNotebookContentModified (explicit pool, specs/018 T009) bumps notebooks.updated_at strictly monotonically", async () => {
     const owner = await createTestUser(db.pool);
     const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook;
-    const a = await touchNotebookModified(nb.id);
-    const b = await touchNotebookModified(nb.id);
+    const a = await touchNotebookContentModified(createDatabase(db.pool), nb.id);
+    const b = await touchNotebookContentModified(createDatabase(db.pool), nb.id);
     expect(a).not.toBeNull();
     expect(Date.parse(a!)).toBeGreaterThanOrEqual(Date.parse(nb.updated_at));
     expect(Date.parse(b!)).toBeGreaterThan(Date.parse(a!));
@@ -86,6 +86,11 @@ describe("FR-007: notebook bridge over PostgreSQL", () => {
       ])
     ).rows[0]!.updated_at;
     expect(stored.toISOString()).toBe(b);
-    expect(await touchNotebookModified("00000000-0000-4000-8000-000000000000")).toBeNull();
+    expect(
+      await touchNotebookContentModified(
+        createDatabase(db.pool),
+        "00000000-0000-4000-8000-000000000000",
+      ),
+    ).toBeNull();
   });
 });

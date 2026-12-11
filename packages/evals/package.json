@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@everlast-lm/api": "workspace:*",
+    "@everlast-lm/studio": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

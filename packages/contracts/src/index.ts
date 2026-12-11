@@ -15,10 +15,12 @@ export * from "./package-v1-2.ts";
 export * from "./package-v1-3.ts";
 export * from "./package-v1-4.ts";
 export * from "./uuid.ts";
-export * from "./package-v2-1.ts";
-export * from "./package-v2-2.ts";
-export * from "./package-v2-3.ts";
-export * from "./package-v2-4.ts";
+// Package 4.5.3 (specs/018): v2 domain contracts (formerly package-v2-1..4) and their HTTP envelopes.
+export * from "./preferences.ts";
+export * from "./guides.ts";
+export * from "./chat-control.ts";
+export * from "./notes.ts";
+export * from "./studio.ts";
 export * from "./package-v3-1.ts";
 export * from "./package-v3-2.ts";
 export * from "./package-v3-3.ts";

@@ -76,6 +76,8 @@ function renderPageSegments(
 
 export interface SourceInspectorProps {
   content: InspectorContentDto;
+  /** Rendered above the full text: the Source Guide card (FR-SI-02). */
+  guide?: ReactNode;
   loadingMore?: boolean;
   onLoadMore?: (cursor: string) => void;
   onClose: () => void;
@@ -83,6 +85,7 @@ export interface SourceInspectorProps {
 
 export function SourceInspector({
   content,
+  guide,
   loadingMore = false,
   onLoadMore,
   onClose,
@@ -162,6 +165,8 @@ export function SourceInspector({
           ✕
         </button>
       </header>
+
+      {guide}
 
       <div ref={scrollRef} className={styles.scrollBody} data-testid="inspector-scroll">
         {hasEarlier && (

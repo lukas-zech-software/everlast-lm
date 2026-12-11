@@ -1,0 +1,59 @@
+# Web UI Contract: Curation & Text Studio (Package 4.5.3)
+
+**SRS IDs**: `FR-PL-02`, `FR-WM-02`, `FR-WM-03`, `FR-UI-02`, `FR-SI-02`, `FR-GC-04`, `FR-GC-05`, `FR-GC-07`, `FR-GC-09`, `FR-NM-01..04`, `FR-ST-10`, `FR-ST-11` | **Plan**: [../plan.md](../plan.md)
+
+The frontend depends only on `@everlast-lm/contracts`; every API call goes through `apps/web/src/lib/api/client.ts`.
+Components take contract-typed props, display scalars through typed formatters and switch exhaustively over
+unions (`assertNever`). Stable `data-testid` selectors below are the contract for Playwright and component tests;
+the implementation may add more and must record changes here.
+
+## Home (`features/home`)
+
+| Element | Selector | Behaviour |
+| :- | :- | :- |
+| View toggle | `view-grid`, `view-list` | switches immediately; persisted in `localStorage` (`everlast.home.view`) |
+| Sort select | `home-sort` | `recent` \| `title_asc` \| `created_desc`; persisted (`everlast.home.sort`); hidden/disabled with 0 notebooks |
+| Card / row | `notebook-card` / `notebook-row` | icon, title, formatted date, `"<n> sources"`, pin badge |
+| Pin toggle | `notebook-pin` | pinned first regardless of sort; server-persisted per user |
+| Icon button | `notebook-icon` | opens `emoji-picker` (card and workspace header) |
+| Empty state | `home-empty` | `"Create your first notebook"` |
+
+## Settings & theme (`features/preferences`, `app/layout.tsx`)
+
+- `settings-menu` in the header: `theme-light`, `theme-dark`, `theme-system`, `output-language` (40 tags),
+  `input-language` (`auto` + tags), notebook-level language inside the workspace header settings.
+- Before first paint, a nonce-carrying inline script sets `<html data-theme>` from `localStorage`
+  (`everlast.theme`); `system` follows `prefers-color-scheme`; the server value replaces it once loaded.
+
+## Sources & Source Guide (`features/sources`)
+
+| Element | Selector | Behaviour |
+| :- | :- | :- |
+| Guide card | `source-guide` (collapsible, `source-guide-toggle`) | above the inspector text; states `source-guide-pending`, `source-guide-failed` (text still readable) |
+| Summary / topics | `source-guide-summary`, `topic-chip` | chip click sends a grounded turn (`Explain “<topic>” using only the selected sources …`, the chat draft is kept), or shows `select-sources-prompt` if the source is not selected; the prompt offers `select-inspected-source` because the source list is hidden behind the inspector |
+| Admission limit | `source-guide-limited` | shown on `429 GuideAdmissionLimited` |
+
+## Chat (`features/chat`)
+
+| Element | Selector | Behaviour |
+| :- | :- | :- |
+| Overview hero | `notebook-overview`, `starter-prompt` (3–5) | for the current selection only; hidden immediately on scope change; `"Add a source to get started"` (`overview-empty`) for empty scope |
+| Follow-ups | `follow-up-chip` (0–3) | above the input after completion; hidden while streaming and after scope change |
+| Configure | `configure-chat` → `chat-config-dialog`, `style-*`, `length-*`, `custom-instructions` (counter), `chat-config-save`, `chat-config-indicator` | 5,000 accepted / 5,001 rejected; empty Custom rejected |
+| Toolbar | `save-to-note`, `copy-answer` (`copy-with-citations` default, `copy-without-citations`), `rate-up`, `rate-down` | toast `"Copied to clipboard"`, `"Saved to notes"`; save disabled while pending |
+| Feedback | `feedback-popover`, `feedback-category-*`, `feedback-comment`, `feedback-submit` | active thumb stays highlighted; clicking it again clears |
+
+## Right Panel: Notes (`features/notes`) and Studio (`features/studio`)
+
+| Element | Selector | Behaviour |
+| :- | :- | :- |
+| Add note | `add-note` | creates `New note`, opens `note-editor`, focuses content |
+| Editor | `note-title`, `note-content`, `note-toolbar`, `note-save-status` (`saving` / `saved` / `error` / `offline-draft`) | debounced auto-save `≤ 1.0 s`; flush on close; local draft recovery |
+| List | `note-item`, `note-select` (checkbox), `note-delete` (confirm) | ordered by `display_order` |
+| Saved response | `saved-response-note` (read-only, working `citation-badge`), `convert-to-editable` | |
+| Convert | `convert-to-source`, `convert-selected-to-source`, `convert-all-to-source` | disabled with tooltip `"Source limit reached"` at `N_max`, disabled for empty content |
+| Assistant bar | `note-assistant-bar`, `assistant-summarize`, `assistant-outline`, `assistant-related`, `assistant-critique` | labels disclose the source snapshot; result appears as a chat message; Related/Critique prompt `select-sources-prompt` with 0 selected sources |
+| Report tiles | `report-briefing_doc`, `report-study_guide`, `report-faq`, `report-timeline`, `create-report` | disabled when 0 sources selected |
+| Create report modal | `report-modal`, `report-suggestion` (3–4), `suggestion-edit`, `custom-report-prompt`, `generate-report`, `suggestions-loading`, `suggestions-unavailable` | standard/custom stay usable while suggestions load or are unavailable |
+| Artifact list | `studio-artifact` + `artifact-status-badge` | `"Generating <title>..."` row while `Queued`/`Running`; polled |
+| Viewer | `report-viewer`, `report-copy`, `report-delete` (confirm), `report-convert-to-source`, `report-retry` (Failed) | Markdown with working citation badges |

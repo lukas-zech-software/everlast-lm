@@ -1,4 +1,14 @@
-import type { SourceGuide, UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import type { ReportSuggestionInput } from "@everlast-lm/cloud";
+import type { TopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
+import type {
+  FollowUpGenerationSchema,
+  OverviewGenerationSchema,
+  ReportSuggestionsOutputSchema,
+  SourceGuide,
+  SourceGuideGenerationSchema,
+  UnifiedDocumentChunk,
+} from "@everlast-lm/contracts";
+import type { ReportModelClient } from "@everlast-lm/studio";
 
 /**
  * Dependency injection tokens and port types for cloud/model adapters (FR-PL-01, NFR-SEC-01, D23).
@@ -10,6 +20,96 @@ export const EMBEDDER = Symbol("EMBEDDER");
 export const GROUNDED_MODEL = Symbol("GROUNDED_MODEL");
 export const JOB_NOTIFIER = Symbol("JOB_NOTIFIER");
 export const TURN_OBSERVER = Symbol("TURN_OBSERVER");
+/** Flash-Lite structured generation for guides, overviews, follow-ups and report suggestions (FR-SI-02, FR-GC-04/05, FR-ST-11). */
+export const STRUCTURED_MODEL = Symbol("STRUCTURED_MODEL");
+/** Optional topic emoji for a notebook's first `Ready` source; every failure resolves to `null` (FR-WM-02). */
+export const TOPIC_EMOJI_SELECTOR = Symbol("TOPIC_EMOJI_SELECTOR");
+/** Report extract/compose model of the Studio runner (FR-ST-10, D12, D13). */
+export const REPORT_MODEL = Symbol("REPORT_MODEL");
+/** Guide admission limits and the `Ready`-transition watcher interval (FR-SI-02, D16). */
+export const CURATION_LIMITS = Symbol("CURATION_LIMITS");
+
+/** One authorized `Ready` source revision as the structured model sees it (C-02 scope, chunk text only). */
+export interface StructuredSourceMaterial {
+  source_id: string;
+  revision: number;
+  title: string;
+  word_count: number;
+  chunks: Array<{ chunk_id: string; text: string; source_id: string; revision: number }>;
+}
+
+type Parsed<S extends { parse: (value: unknown) => unknown }> = ReturnType<S["parse"]>;
+
+/** Structured-generation port; `VertexStructuredGenerationClient` (D23, ADC) implements it in production. */
+export interface StructuredModel {
+  generateSourceGuide: (input: {
+    source: StructuredSourceMaterial;
+    output_language: string;
+  }) => Promise<Parsed<typeof SourceGuideGenerationSchema>>;
+  generateOverview: (input: {
+    sources: StructuredSourceMaterial[];
+    output_language: string;
+  }) => Promise<Parsed<typeof OverviewGenerationSchema>>;
+  generateFollowUps: (input: {
+    answer: string;
+    sources: StructuredSourceMaterial[];
+    output_language: string;
+  }) => Promise<Parsed<typeof FollowUpGenerationSchema>>;
+  generateReportSuggestions: (
+    input: ReportSuggestionInput,
+  ) => Promise<Parsed<typeof ReportSuggestionsOutputSchema>>;
+}
+
+export type { ReportModelClient, TopicEmojiSelector };
+
+/** Configurable positive integers (hobby-tier defaults, D24/DEV-07). */
+export interface CurationLimits {
+  /** On-demand guide generations running at once per notebook. */
+  guideAdmissionConcurrent: number;
+  /** On-demand guide starts per notebook in a rolling hour. */
+  guideAdmissionPerHour: number;
+  /** Poll interval of the `Ready`-transition watcher (D16: one API instance). */
+  readyWatcherIntervalMs: number;
+  /** Keyset page size of one watcher poll; later pages follow in the same tick. */
+  readyWatcherBatchSize: number;
+}
+
+export const DEFAULT_CURATION_LIMITS: Readonly<CurationLimits> = Object.freeze({
+  guideAdmissionConcurrent: 2,
+  guideAdmissionPerHour: 20,
+  readyWatcherIntervalMs: 2_000,
+  readyWatcherBatchSize: 500,
+});
+
+/**
+ * Limits from the environment: `GUIDE_MAX_CONCURRENT` and `GUIDE_MAX_STARTS_PER_HOUR` (v4.0 names kept) and
+ * `READY_WATCH_INTERVAL_MS` (v4.0: `V2_READY_WATCH_MS`). Unset variables keep the defaults; set ones are validated
+ * by {@link resolveCurationLimits}. Explicit composition-root overrides win over the environment.
+ */
+export function curationLimitsFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Partial<CurationLimits> {
+  const limits: Partial<CurationLimits> = {};
+  const read = (name: string) => (env[name] === undefined ? undefined : Number(env[name]));
+  const concurrent = read("GUIDE_MAX_CONCURRENT");
+  const perHour = read("GUIDE_MAX_STARTS_PER_HOUR");
+  const interval = read("READY_WATCH_INTERVAL_MS");
+  if (concurrent !== undefined) limits.guideAdmissionConcurrent = concurrent;
+  if (perHour !== undefined) limits.guideAdmissionPerHour = perHour;
+  if (interval !== undefined) limits.readyWatcherIntervalMs = interval;
+  return limits;
+}
+
+/** Merges overrides into the defaults; every limit must be a positive integer. */
+export function resolveCurationLimits(overrides: Partial<CurationLimits> = {}): CurationLimits {
+  const limits = { ...DEFAULT_CURATION_LIMITS, ...overrides };
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error(`Curation limit ${name} must be a positive integer`);
+    }
+  }
+  return limits;
+}
 
 export interface DraftSentence {
   text: string;

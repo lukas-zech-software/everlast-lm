@@ -32,8 +32,6 @@ describe("Package 2.2 in-memory repository (FR-GC-09, FR-NM-02, NFR-EVAL-04)", (
       expect((repo as Record<string, unknown>)[retired], retired).toBeUndefined();
     for (const name of [
       "resetPackageV22Store",
-      "getSourceGuide",
-      "saveSourceGuide",
       "getOverview",
       "saveOverview",
       "getChatConfiguration",
@@ -146,38 +144,6 @@ it("persists follow-ups against the assistant message's exact snapshot and isola
       followups: { ...followups, source_revisions: [{ source_id: sourceId, revision: 2 }] },
     }),
   ).rejects.toThrow(/snapshot/);
-});
-
-it("keys Source Guides by notebook, source, revision and output language; another language is a miss (FR-SI-02, FR-UI-02)", async () => {
-  const guide = {
-    notebook_id: notebookId,
-    source_id: sourceId,
-    revision: 2,
-    output_language: "de-DE",
-    status: "GuideReady" as const,
-    source_word_count: 30,
-    summary_md: "Eine Zusammenfassung.",
-    key_topics: ["Thema"],
-    supporting_chunk_ids: [chunkId],
-  };
-  await repo.saveSourceGuide(guide);
-  expect(await repo.getSourceGuide(notebookId, sourceId, 2, "de-DE")).toMatchObject({
-    output_language: "de-DE",
-    summary_md: "Eine Zusammenfassung.",
-  });
-  expect(await repo.getSourceGuide(notebookId, sourceId, 2, "en-US")).toBeNull();
-  expect(await repo.getSourceGuide(notebookId, sourceId, 3, "de-DE")).toBeNull();
-  await repo.saveSourceGuide({
-    ...guide,
-    output_language: "en-US",
-    summary_md: "An English summary.",
-  });
-  expect((await repo.getSourceGuide(notebookId, sourceId, 2, "de-DE"))?.summary_md).toBe(
-    "Eine Zusammenfassung.",
-  );
-  expect((await repo.getSourceGuide(notebookId, sourceId, 2, "en-US"))?.summary_md).toBe(
-    "An English summary.",
-  );
 });
 
 it("keeps one feedback record per user and message: re-rating replaces it, clearing removes it (FR-GC-09, FR-014)", async () => {

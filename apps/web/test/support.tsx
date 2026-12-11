@@ -21,10 +21,12 @@ export const router = {
 
 const DEFAULT_WORKSPACE_HANDLERS: Partial<Record<EndpointName, Handler>> = {
   listSources: () => ({ sources: [] }),
+  listNotes: () => ({ notes: [], source_slots: { used: 0, limit: 50 } }),
   getNotebookQuota: () => QUOTA,
   getChatHistory: () => ({ messages: [] }),
   searchChatHistory: () => ({ results: [] }),
   clearChatHistory: () => ({ cleared: true, generation_epoch: 1 }),
+  getSourceGuide: () => ({ guide: { status: "GuidePending", language: "en-US", revision: 1 } }),
 };
 
 export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {

@@ -17,7 +17,7 @@ export interface RestartSweep {
   readonly run: (database: Database) => Promise<void>;
 }
 
-/** All restart sweeps; 4.5.1 registers none (chat and Studio sweeps return with their packages). */
+/** All restart sweeps; built-in curation sweeps (4.5.3) run first, then any registered by the composition root. */
 export const RESTART_SWEEPS = Symbol("RESTART_SWEEPS");
 
 type LifecycleState = "starting" | "ready" | "draining";
@@ -25,6 +25,11 @@ type LifecycleState = "starting" | "ready" | "draining";
 @Injectable()
 export class LifecycleService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private state: LifecycleState = "starting";
+  private markSwept!: () => void;
+  /** Resolves once every restart sweep finished; background pollers (Ready watcher) wait for it (D16). */
+  readonly swept: Promise<void> = new Promise<void>((resolve) => {
+    this.markSwept = resolve;
+  });
 
   constructor(
     @Inject(RESTART_SWEEPS) private readonly sweeps: readonly RestartSweep[],
@@ -35,6 +40,7 @@ export class LifecycleService implements OnApplicationBootstrap, BeforeApplicati
     for (const sweep of this.sweeps) {
       await sweep.run(this.database);
     }
+    this.markSwept();
   }
 
   /** Called once the HTTP server listens. */

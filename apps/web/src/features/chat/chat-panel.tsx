@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, ReactElement } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import type { HydratedCitationDto, VisibleChatMessageDto } from "@everlast-lm/contracts";
 import { CitationBadges } from "./citation-badges.tsx";
 import styles from "./chat-panel.module.css";
@@ -21,6 +21,7 @@ const PHASE_LABEL: Record<Exclude<StreamingPhase, null>, string> = {
 
 export interface ChatPanelProps {
   messages: readonly VisibleChatMessageDto[];
+  renderResponseActions?: ((messageId: string) => ReactNode) | undefined;
   activeSourceCount: number;
   readyToSend: boolean;
   streamingPhase: StreamingPhase;
@@ -67,6 +68,7 @@ function renderMessageBody(
 
 export function ChatPanel({
   messages,
+  renderResponseActions,
   activeSourceCount,
   readyToSend,
   streamingPhase,
@@ -115,6 +117,9 @@ export function ChatPanel({
                   {msg.role === "user" ? "You" : "Assistant"}
                 </header>
                 {renderMessageBody(msg, onSelectCitation)}
+                {msg.role === "assistant" && msg.content !== null
+                  ? renderResponseActions?.(msg.id)
+                  : null}
               </article>
             );
           })

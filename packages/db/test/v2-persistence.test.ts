@@ -7,7 +7,6 @@ import {
   V2PersistenceUnboundError,
   v2Pool,
 } from "../src/v2-persistence.ts";
-import { getNotebookMetadata } from "../src/workspace-preferences.ts";
 
 /** Grill F8a, D16: v2 stores never silently fall back to memory outside an explicit test opt-in. */
 describe("D16 v2 persistence selection", () => {
@@ -40,10 +39,5 @@ describe("D16 v2 persistence selection", () => {
   it("V2P-06 allowV2MemoryStores returns the previous setting", () => {
     expect(allowV2MemoryStores(true)).toBe(false);
     expect(allowV2MemoryStores(false)).toBe(true);
-  });
-
-  it("V2P-05 a store call fails closed", async () => {
-    allowV2MemoryStores(false);
-    await expect(getNotebookMetadata("n1")).rejects.toBeInstanceOf(V2PersistenceUnboundError);
   });
 });

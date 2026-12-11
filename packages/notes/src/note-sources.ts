@@ -100,7 +100,7 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
         notebookId,
         [
           {
-            attempt_id: randomUUID(),
+            attempt_id: input.attempt_id ?? randomUUID(),
             title: input.title,
             media_type: NOTE_SOURCE_MEDIA_TYPE,
             declared_bytes: bytes,

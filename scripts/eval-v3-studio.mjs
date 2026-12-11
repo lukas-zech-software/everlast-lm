@@ -53,14 +53,14 @@ try {
     ) {
       await withDevTestEnvironment({ env: process.env }, async () => {
         const { createEnterpriseStructuredGenerator } = await import("@everlast-lm/cloud");
-        const { VertexMindmapModel } = await import("../apps/worker/src/studio/mindmaps/model.ts");
-        const { generateMindmap } = await import("../apps/worker/src/studio/mindmaps/pipeline.ts");
+        const { VertexMindmapModel } = await import("../packages/studio/src/mindmaps/model.ts");
+        const { generateMindmap } = await import("../packages/studio/src/mindmaps/pipeline.ts");
         const { validateMindmapPayload } =
-          await import("../apps/worker/src/studio/mindmaps/validation.ts");
-        const { VertexDataTableModel } = await import("../apps/worker/src/studio/tables/model.ts");
-        const { generateDataTable } = await import("../apps/worker/src/studio/tables/pipeline.ts");
+          await import("../packages/studio/src/mindmaps/validation.ts");
+        const { VertexDataTableModel } = await import("../packages/studio/src/tables/model.ts");
+        const { generateDataTable } = await import("../packages/studio/src/tables/pipeline.ts");
         const { validateDataTablePayload } =
-          await import("../apps/worker/src/studio/tables/validation.ts");
+          await import("../packages/studio/src/tables/validation.ts");
         const { buildThreeSourceStudioFixture, buildThreeVendorTableFixture } =
           await import("../packages/testkit/src/studio-structure-fixtures.ts");
 

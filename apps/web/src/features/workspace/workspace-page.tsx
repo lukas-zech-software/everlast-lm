@@ -22,9 +22,12 @@ import {
   hasPendingAddSources,
 } from "../../lib/navigation/pending-add-sources.ts";
 import { ChatPanel, type StreamingPhase } from "../chat/chat-panel.tsx";
+import { NotesPanel } from "../notes/notes-panel.tsx";
+import { ResponseToolbar } from "../chat/response-toolbar.tsx";
 import { ChatSearch } from "../chat/chat-search.tsx";
 import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
 import { AddSourcesDialog } from "../sources/add-sources-dialog.tsx";
+import { SourceGuideCard } from "../sources/source-guide-card.tsx";
 import { SourceInspector } from "../sources/source-inspector.tsx";
 import { SourcesPanel } from "../sources/sources-panel.tsx";
 import {
@@ -95,6 +98,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const inspectorCacheRef = useRef<Map<string, InspectorContentDto>>(new Map());
   const inspectSeqRef = useRef(0);
 
+  const [openedNote, setOpenedNote] = useState<{ id: string; sequence: number } | null>(null);
   const [messages, setMessages] = useState<VisibleChatMessageDto[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [draft, setDraft] = useState("");
@@ -388,13 +392,17 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     void openInspector(citation.source_id, citation.chunk_id);
   };
 
-  const handleSend = () => {
-    const trimmed = draft.trim();
+  /**
+   * Sends one grounded turn over the current selection. A typed question clears the draft and gets it back on
+   * failure; a generated question (topic chip, FR-SI-02) leaves the user's draft untouched.
+   */
+  const sendTurn = (message: string, fromDraft: boolean) => {
+    const trimmed = message.trim();
     if (!trimmed || !sourcesLoaded || !historyLoaded || activeSourceIds.length === 0) return;
     const controller = new AbortController();
     chatAbortRef.current?.abort();
     chatAbortRef.current = controller;
-    setDraft("");
+    if (fromDraft) setDraft("");
     setStreamError(null);
     setHighlightedMessageId(null);
     setStreamingPhase("retrieving");
@@ -432,9 +440,29 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
           void refreshSourcesAndQuota().catch(() => undefined);
         }
         // Give the unsent question back unless the user already started a new one.
-        setDraft((current) => (current === "" ? trimmed : current));
+        if (fromDraft) setDraft((current) => (current === "" ? trimmed : current));
         setStreamError(messageOf(err));
       });
+  };
+
+  const handleSend = () => {
+    sendTurn(draft, true);
+  };
+
+  const handleTopic = (topic: string) => {
+    sendTurn(
+      `Explain “${topic}” using only the selected sources and cite supporting passages.`,
+      false,
+    );
+  };
+
+  const handleSelectSource = (sourceId: string) => {
+    setActiveSourceIds((prev) => {
+      if (prev.includes(sourceId)) return prev;
+      const next = [...prev, sourceId];
+      saveSessionSelection(notebookId, next);
+      return next;
+    });
   };
 
   const handleClearChat = async () => {
@@ -523,6 +551,19 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       const leftContent = inspectorContent ? (
         <SourceInspector
           content={inspectorContent}
+          guide={
+            <SourceGuideCard
+              key={`${inspectorContent.source.id}:${String(inspectorContent.source.revision)}`}
+              notebookId={notebookId}
+              sourceId={inspectorContent.source.id}
+              revision={inspectorContent.source.revision}
+              selected={activeSourceIds.includes(inspectorContent.source.id)}
+              onTopic={handleTopic}
+              onSelectSource={() => {
+                handleSelectSource(inspectorContent.source.id);
+              }}
+            />
+          }
           loadingMore={inspectorLoadingMore}
           onLoadMore={(cursor) => void loadMoreInspectorPages(cursor)}
           onClose={() => {
@@ -552,6 +593,23 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
               setLayout((current) => ({ ...current, tab }));
             }}
             sourcesContent={leftContent}
+            studioContent={
+              <NotesPanel
+                key={notebookId}
+                notebookId={notebookId}
+                openedNote={openedNote}
+                slots={{ used: quota.sources_used, limit: quota.source_limit }}
+                onSelectCitation={handleSelectCitation}
+                onConverted={(source) => {
+                  const next = [...new Set([...activeIdsRef.current, source.id])];
+                  activeIdsRef.current = next;
+                  setActiveSourceIds(next);
+                  saveSessionSelection(notebookId, next);
+                  setSources((prev) => [...prev.filter((s) => s.id !== source.id), source]);
+                  void refreshSourcesAndQuota().catch(() => undefined);
+                }}
+              />
+            }
             chatActions={
               <>
                 <ChatSearch onSearch={handleSearchChat} onJumpToMessage={handleJumpToMessage} />
@@ -565,6 +623,23 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             chatContent={
               <ChatPanel
                 messages={messages}
+                renderResponseActions={(messageId) => (
+                  <ResponseToolbar
+                    notebookId={notebookId}
+                    messageId={messageId}
+                    onSaved={(id) => {
+                      setOpenedNote((previous) => ({
+                        id,
+                        sequence: (previous?.sequence ?? 0) + 1,
+                      }));
+                      setLayout((current) => ({
+                        ...current,
+                        rightCollapsed: false,
+                        tab: current.mode === "tabs" ? "studio" : current.tab,
+                      }));
+                    }}
+                  />
+                )}
                 activeSourceCount={activeSourceIds.length}
                 readyToSend={sourcesLoaded && historyLoaded}
                 streamingPhase={streamingPhase}

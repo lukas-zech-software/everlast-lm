@@ -22,7 +22,7 @@ import {
   type TestDatabase,
 } from "@everlast-lm/db/testing";
 import { drainJobs } from "../src/jobs.ts";
-import { StudioJobRunner } from "../src/studio/runner.ts";
+import { StudioJobRunner } from "@everlast-lm/studio";
 import { createStudioOutboxHandler, DurableStudioDispatcher } from "../src/studio/handler.ts";
 
 /**

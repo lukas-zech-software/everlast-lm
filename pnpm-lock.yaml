@@ -204,6 +204,12 @@ importers:
       '@everlast-lm/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@everlast-lm/notes':
+        specifier: workspace:*
+        version: link:../../packages/notes
+      '@everlast-lm/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
       '@google/adk':
         specifier: 2.5.0
         version: 2.5.0(@grpc/grpc-js@1.14.7)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)
@@ -327,6 +333,9 @@ importers:
       '@everlast-lm/notes':
         specifier: workspace:*
         version: link:../../packages/notes
+      '@everlast-lm/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
       '@google/genai':
         specifier: ^3.6.1
         version: 3.6.1(supports-color@7.2.0)
@@ -455,6 +464,9 @@ importers:
       '@everlast-lm/api':
         specifier: workspace:*
         version: link:../../apps/api
+      '@everlast-lm/studio':
+        specifier: workspace:*
+        version: link:../studio
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -471,6 +483,34 @@ importers:
         specifier: workspace:*
         version: link:../db
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/studio:
+    dependencies:
+      '@everlast-lm/cloud':
+        specifier: workspace:*
+        version: link:../cloud
+      '@everlast-lm/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@everlast-lm/db':
+        specifier: workspace:*
+        version: link:../db
+      '@google/genai':
+        specifier: ^3.6.1
+        version: 3.6.1(supports-color@7.2.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@everlast-lm/testkit':
+        specifier: workspace:*
+        version: link:../testkit
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

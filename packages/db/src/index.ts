@@ -21,6 +21,7 @@ export {
   listNotebooks,
   readNotebookQuota,
   renameNotebook,
+  touchNotebookContentModified,
   type CreateNotebookOptions,
   type CreateNotebookResult,
   type NotebookQuotaLimits,
@@ -64,7 +65,42 @@ export * from "./note-sources.ts";
 // Release v2 stores (D16): PostgreSQL since specs/013 (DEV-04 closed); in-memory paths remain as test doubles.
 export * from "./v2-persistence.ts";
 export * from "./poc-bridge.ts";
-export * from "./workspace-preferences.ts";
+export {
+  getNotebookPreferences,
+  getUserPreferences,
+  patchNotebookPreferences,
+  patchUserPreferences,
+  recordNotebookOpened,
+} from "./preferences/preferences-repository.ts";
+export {
+  DEFAULT_NOTEBOOK_PREFERENCES,
+  DEFAULT_USER_PREFERENCES,
+  type StoredNotebookPreferences,
+  type StoredUserPreferences,
+} from "./preferences/preferences-mappers.ts";
+export {
+  copyNoteAsEditable,
+  createNoteRecord,
+  deleteNoteRecord,
+  findSavedResponseNote,
+  getNoteRecord,
+  getNoteRecords,
+  hydrateNoteDto,
+  listNoteRecords,
+  saveResponseNote,
+  savedResponseTitle,
+  updateNoteRecord,
+} from "./notes/note-repository.ts";
+export { toNoteDto, toNoteSummaryDto, type NoteRecord } from "./notes/note-mappers.ts";
+export {
+  deleteSourceGuides,
+  getScopedSourceGuides,
+  getSourceGuide,
+  saveSourceGuide,
+  sweepOrphanedSourceGuides,
+  type SaveSourceGuideInput,
+} from "./guides/guide-repository.ts";
+export { toSourceGuideDto, type SourceGuideRecord } from "./guides/guide-mappers.ts";
 export * from "./package-v2-2.ts";
 export * from "./notes.ts";
 export * from "./studio-artifacts.ts";

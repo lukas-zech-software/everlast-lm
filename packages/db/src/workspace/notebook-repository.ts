@@ -106,6 +106,24 @@ export async function findNotebookOwner(db: Database, notebookId: string): Promi
   return row?.owner_id ?? null;
 }
 
+/**
+ * Marks a content change (Ready source, note or Studio artifact) as the notebook's modification time; strictly
+ * increasing per notebook. Opening a notebook never calls this ([018-curation-text-studio], FR-WM-02/03).
+ */
+export async function touchNotebookContentModified(
+  db: Database,
+  notebookId: string,
+): Promise<string | null> {
+  if (!isUuid(notebookId)) return null;
+  const row = await db
+    .updateTable("notebooks")
+    .set({ updated_at: sql<Date>`greatest(now(), updated_at + interval '1 millisecond')` })
+    .where("id", "=", notebookId)
+    .returning("updated_at")
+    .executeTakeFirst();
+  return row ? row.updated_at.toISOString() : null;
+}
+
 export async function createNotebook(
   db: Database,
   ownerId: string,

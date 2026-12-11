@@ -9,8 +9,7 @@ import {
 import { createNotebook } from "../src/workspace/notebook-repository.ts";
 import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
-import { saveSourceGuide, getScopedSourceGuides } from "../src/package-v2-2.ts";
-import { runWithV2Persistence } from "../src/v2-persistence.ts";
+import { getScopedSourceGuides, saveSourceGuide } from "../src/guides/guide-repository.ts";
 
 let db: TestDatabase;
 let dropDb: (() => Promise<void>) | undefined;
@@ -27,7 +26,8 @@ afterAll(async () => {
 
 describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
   it("reads all matching source guides within captured snapshot and excludes foreign/deselected guides", async () => {
-    await runWithV2Persistence(db.pool, async () => {
+    {
+      const kdb = createDatabase(db.pool);
       const owner = await createTestUser(db.pool);
       const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
       const s1 = await seedReadySource(db.pool, owner, notebook.id, {
@@ -43,7 +43,7 @@ describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
         embed: (t) => embedder.embed(t),
       });
 
-      await saveSourceGuide({
+      await saveSourceGuide(kdb, {
         notebook_id: notebook.id,
         source_id: s1.sourceId,
         revision: 1,
@@ -55,7 +55,7 @@ describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
         supporting_chunk_ids: [s1.chunkIds[0]!],
       });
 
-      await saveSourceGuide({
+      await saveSourceGuide(kdb, {
         notebook_id: notebook.id,
         source_id: s2.sourceId,
         revision: 1,
@@ -67,7 +67,7 @@ describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
         supporting_chunk_ids: [s2.chunkIds[0]!],
       });
 
-      await saveSourceGuide({
+      await saveSourceGuide(kdb, {
         notebook_id: notebook.id,
         source_id: foreignSource.sourceId,
         revision: 1,
@@ -83,13 +83,13 @@ describe("NFR-PERF-01 FR-SI-02 scoped guides integration", () => {
         s1.sourceId,
         s2.sourceId,
       ]);
-      const guides = await getScopedSourceGuides(db.pool, notebook.id, scope.sources, "en");
+      const guides = await getScopedSourceGuides(kdb, notebook.id, scope.sources, "en");
 
       expect(guides).toHaveLength(2);
       const ids = guides.map((g) => g.source_id);
       expect(ids).toContain(s1.sourceId);
       expect(ids).toContain(s2.sourceId);
       expect(ids).not.toContain(foreignSource.sourceId);
-    });
+    }
   });
 });

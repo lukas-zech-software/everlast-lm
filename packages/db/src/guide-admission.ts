@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
+import { sql } from "kysely";
 import { AppError } from "@everlast-lm/contracts";
+import type { Database } from "./kysely.ts";
 import { requireOwnedNotebook } from "./notebooks.ts";
 import { withTransaction } from "./transaction.ts";
 /** [008-studio-text-reports] T073 — FR-SI-02, FR-ST-11, NFR-SEC-02. */
@@ -77,11 +79,17 @@ export async function finishOnDemandGuide(pool: Pool, id: string): Promise<void>
     [id],
   );
 }
-/** D16 one API instance: called before admitting any work, paired with the orphan Guide sweep. */
-export async function recoverOnDemandGuides(pool: Pool): Promise<void> {
-  await pool.query(
-    "UPDATE guide_admissions SET finished_at=clock_timestamp() WHERE finished_at IS NULL",
-  );
+/**
+ * D16 one API instance: a restart sweep run before admitting any work, paired with the orphaned-guide sweep.
+ * Releases every open admission but keeps `started_at`, so the rolling hourly window still counts the starts.
+ */
+export async function recoverOnDemandGuides(db: Database): Promise<number> {
+  const result = await db
+    .updateTable("guide_admissions")
+    .set({ finished_at: sql<Date>`clock_timestamp()` })
+    .where("finished_at", "is", null)
+    .executeTakeFirst();
+  return Number(result.numUpdatedRows);
 }
 
 /** Freeze primary identity before any language run; recover legacy identity from an existing Guide. */
@@ -112,7 +120,7 @@ export async function claimPrimaryGuideLanguage(
     // Before this migration, ordinary Guides may already exist. Prefer a Ready-origin record when available.
     const legacy = await tx.query<{ output_language: string }>(
       `SELECT output_language FROM source_guides WHERE source_id=$1 AND revision=$2
-      ORDER BY (record ? 'ready_at') DESC, updated_at, output_language LIMIT 1`,
+      ORDER BY (ready_at IS NOT NULL) DESC, updated_at, output_language LIMIT 1`,
       [input.source_id, input.revision],
     );
     const language = legacy.rows[0]?.output_language ?? input.output_language;

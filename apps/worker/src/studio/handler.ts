@@ -1,6 +1,6 @@
 import { runWithV2Persistence, type JobRecord, type Pool } from "@everlast-lm/db";
 import type { JobHandler, JobResult } from "../jobs.ts";
-import type { StudioJobRunner } from "./runner.ts";
+import type { StudioJobRunner } from "@everlast-lm/studio";
 
 /**
  * [011-studio-mindmaps-data-tables] T010 — Durable identifier-only Studio outbox handler and dispatcher

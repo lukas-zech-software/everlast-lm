@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ENDPOINTS, type EndpointName, type EndpointResponse } from "@everlast-lm/contracts";
 import type { AuthController } from "../src/auth/auth.controller.ts";
+import type { ChatControlController } from "../src/chat-control/chat-control.controller.ts";
+import type { SourceGuidesController } from "../src/source-guides/source-guides.controller.ts";
+import type { NotesController } from "../src/notes/notes.controller.ts";
 import type { ChatController } from "../src/chat/chat.controller.ts";
 import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
@@ -16,8 +19,45 @@ type Returned<C, M extends keyof C> = C[M] extends (...args: never[]) => infer R
   ? Awaited<R>
   : never;
 
+/**
+ * Package 4.5.3 manifest entries whose controller has not landed yet (specs/018 T020). Each user story removes its
+ * keys when it adds the controller rows below; [018-curation-text-studio] T088 asserts the union is `never`.
+ */
+export type PendingCurationRoute =
+  | "setNotebookIcon"
+  | "recordNotebookOpened"
+  | "getNotebookPreferences"
+  | "patchNotebookPreferences"
+  | "getUserPreferences"
+  | "patchUserPreferences"
+  | "getNotebookOverview"
+  | "getChatConfiguration"
+  | "patchChatConfiguration"
+  | "getMessageFollowUps"
+  | "rateMessage"
+  | "clearMessageRating"
+  | "listStudioArtifacts"
+  | "createStudioArtifact"
+  | "getStudioArtifact"
+  | "deleteStudioArtifact"
+  | "retryStudioArtifact"
+  | "convertArtifactToSource"
+  | "getReportSuggestions";
+
+type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
+
 /** One entry per manifest endpoint: a missing route or a different return type fails type-checking. */
 interface ControllerRoutes {
+  saveMessageAsNote: Returned<ChatControlController, "saveMessageAsNote">;
+  getSourceGuide: Returned<SourceGuidesController, "get">;
+  listNotes: Returned<NotesController, "list">;
+  createNote: Returned<NotesController, "create">;
+  getNote: Returned<NotesController, "get">;
+  updateNote: Returned<NotesController, "update">;
+  deleteNote: Returned<NotesController, "remove">;
+  convertNoteToEditable: Returned<NotesController, "convertToEditable">;
+  convertNotesToSource: Returned<NotesController, "convertToSource">;
+
   health: Returned<HealthController, "health">;
   readiness: Returned<HealthController, "readiness">;
   authConfig: Returned<AuthController, "authConfig">;
@@ -42,6 +82,16 @@ interface ControllerRoutes {
 }
 
 const ROUTES = [
+  "saveMessageAsNote",
+  "getSourceGuide",
+  "listNotes",
+  "createNote",
+  "getNote",
+  "updateNote",
+  "deleteNote",
+  "convertNoteToEditable",
+  "convertNotesToSource",
+
   "health",
   "readiness",
   "authConfig",
@@ -65,12 +115,36 @@ const ROUTES = [
   "searchChatHistory",
 ] as const satisfies ReadonlyArray<keyof ControllerRoutes>;
 
+const PENDING_CURATION_ROUTES: readonly PendingCurationRoute[] = [
+  "setNotebookIcon",
+  "recordNotebookOpened",
+  "getNotebookPreferences",
+  "patchNotebookPreferences",
+  "getUserPreferences",
+  "patchUserPreferences",
+  "getNotebookOverview",
+  "getChatConfiguration",
+  "patchChatConfiguration",
+  "getMessageFollowUps",
+  "rateMessage",
+  "clearMessageRating",
+  "listStudioArtifacts",
+  "createStudioArtifact",
+  "getStudioArtifact",
+  "deleteStudioArtifact",
+  "retryStudioArtifact",
+  "convertArtifactToSource",
+  "getReportSuggestions",
+];
+
 describe("FR-029: controller return types come from ENDPOINTS", () => {
   it("every controller route returns EndpointResponse<N> for its manifest entry", () => {
-    expectTypeOf<ControllerRoutes>().toEqualTypeOf<{ [N in EndpointName]: EndpointResponse<N> }>();
+    expectTypeOf<ControllerRoutes>().toEqualTypeOf<{
+      [N in ImplementedRoute]: EndpointResponse<N>;
+    }>();
   });
 
   it("the route table covers the whole manifest", () => {
-    expect([...ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
+    expect([...ROUTES, ...PENDING_CURATION_ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
   });
 });

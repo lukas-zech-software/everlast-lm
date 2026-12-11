@@ -11,10 +11,14 @@ import {
   type UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
 import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
-import { StudioJobRunner, validateReportPayload } from "@everlast-lm/worker/studio/runner";
-import { ReportGeneratorPlugin } from "@everlast-lm/worker/studio/reports/plugin";
-import { DeterministicReportModel } from "@everlast-lm/worker/studio/reports/deterministic-model";
-import type { ReportModelClient } from "@everlast-lm/worker/studio/reports/model";
+import {
+  createVertexReportModelFromEnv,
+  ReportGeneratorPlugin,
+  StudioJobRunner,
+  validateReportPayload,
+  type ReportModelClient,
+} from "@everlast-lm/studio";
+import { DeterministicReportModel } from "@everlast-lm/studio/testing";
 
 /**
  * Gate v2.0 #3 (SRS §5.4, FR-ST-10, FR-017, SC-001, NFR-EVAL-02/04): all four standard report templates run
@@ -240,8 +244,6 @@ export type StudioReleaseGateResult =
 export async function runStudioReportsReleaseGate(
   env: NodeJS.ProcessEnv,
 ): Promise<StudioReleaseGateResult> {
-  const { createVertexReportModelFromEnv } =
-    await import("@everlast-lm/worker/studio/reports/vertex-model");
   const model = createVertexReportModelFromEnv(env);
   if (!model)
     return {

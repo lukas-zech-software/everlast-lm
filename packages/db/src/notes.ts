@@ -11,10 +11,18 @@ import {
   sanitizeNoteMarkdown,
   stripCitationMarkers,
   type Citation,
-  type CreateNoteInput,
+  type ParsedCreateNoteBody,
   type Note,
-  type PatchNoteInput,
 } from "@everlast-lm/contracts";
+
+// Legacy shapes kept until [018-curation-text-studio] US1 replaces this module (the HTTP bodies moved to
+// CreateNoteBodySchema/UpdateNoteBodySchema in packages/contracts/src/notes.ts).
+type CreateNoteInput = ParsedCreateNoteBody;
+interface PatchNoteInput {
+  title?: string | undefined;
+  content_md?: string | undefined;
+  base_revision?: number | undefined;
+}
 
 // Notes store (FR-NM-01, FR-NM-02, FR-GC-09): PostgreSQL table `notes` (0007, specs/013) when configured, else
 // the TEST-ONLY in-memory double. Every write stores sanitized Markdown (FR-NM-01 FR-002): raw HTML and unsafe link targets never reach the store,

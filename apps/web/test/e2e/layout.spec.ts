@@ -25,7 +25,7 @@ test("UI-E01: 1440x900 shows Sources, Chat and Studio together with '3 sources' 
   for (const panel of ["panel-sources", "panel-chat", "panel-studio"])
     await expect(page.getByTestId(panel)).toBeVisible();
   await expect(page.getByTestId("sources-pill")).toHaveText("3 sources");
-  await expect(page.getByTestId("studio-placeholder")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Notes" })).toBeVisible();
   await expect(page.getByTestId("workspace-tabs")).toBeHidden();
   await expect(page.getByTestId("notebook-title")).toBeVisible();
   await expect(page.getByTestId("user-profile")).toBeVisible();

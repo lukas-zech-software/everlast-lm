@@ -4,13 +4,11 @@ import {
   clearMessageFeedback,
   configureV2Persistence,
   createNotebook,
-  deleteSourceGuides,
   getChatConfiguration,
   getMessageFeedback,
   getMessageFollowUps,
   getOverview,
   getOverviewForUser,
-  getSourceGuide,
   persistChatMessage,
   resetChatStore,
   resetPackageV22Store,
@@ -18,7 +16,6 @@ import {
   saveMessageFeedback,
   saveMessageFollowUps,
   saveOverview,
-  saveSourceGuide,
   createDatabase,
 } from "../src/index.ts";
 import {
@@ -67,64 +64,7 @@ async function setup() {
   };
 }
 
-const guide = (
-  nb: string,
-  sourceId: string,
-  chunk: string,
-  language: string,
-  status: "GuidePending" | "GuideReady" = "GuideReady",
-) =>
-  status === "GuideReady"
-    ? {
-        notebook_id: nb,
-        source_id: sourceId,
-        revision: 1,
-        output_language: language,
-        status,
-        source_word_count: 4,
-        summary_md: `Summary ${language}`,
-        key_topics: ["Freezing"],
-        supporting_chunk_ids: [chunk],
-        generated_at: "2026-10-21T08:00:00.000Z",
-      }
-    : {
-        notebook_id: nb,
-        source_id: sourceId,
-        revision: 1,
-        output_language: language,
-        status,
-        source_word_count: 0,
-        summary_md: "Generation pending",
-        key_topics: [],
-        supporting_chunk_ids: [],
-      };
-
-describe("FR-SI-02: Source Guides in PostgreSQL", () => {
-  it("keys guides by (source, revision, language), prefers a Ready guide for any-language reads and is removed with its source", async () => {
-    const { nb, sourceId, chunk } = await setup();
-    await saveSourceGuide(guide(nb, sourceId, chunk, "de-DE", "GuidePending"));
-    await saveSourceGuide(guide(nb, sourceId, chunk, "en-US"));
-    resetPackageV22Store();
-    expect(await getSourceGuide(nb, sourceId, 1, "en-US")).toMatchObject({
-      status: "GuideReady",
-      summary_md: "Summary en-US",
-    });
-    expect(await getSourceGuide(nb, sourceId, 1, "fr-FR")).toBeNull();
-    expect(await getSourceGuide(nb, sourceId, 2, "en-US")).toBeNull();
-    expect(await getSourceGuide(nb, sourceId, 1)).toMatchObject({
-      output_language: "en-US",
-      status: "GuideReady",
-    });
-    expect(await getSourceGuide(randomUUID(), sourceId, 1, "en-US")).toBeNull();
-    await saveSourceGuide({ ...guide(nb, sourceId, chunk, "en-US"), summary_md: "Updated" });
-    expect((await getSourceGuide(nb, sourceId, 1, "en-US"))!.summary_md).toBe("Updated");
-    await deleteSourceGuides(nb, sourceId);
-    expect(await getSourceGuide(nb, sourceId, 1)).toBeNull();
-    await saveSourceGuide(guide(nb, sourceId, chunk, "en-US"));
-    await db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
-    expect(await getSourceGuide(nb, sourceId, 1, "en-US")).toBeNull();
-  });
-});
+// FR-SI-02 guide case moved to guide-repository.integration.test.ts ([018-curation-text-studio] T041).
 
 describe("FR-GC-04/07: overviews and chat configuration in PostgreSQL", () => {
   it("serves an overview only to the user whose authorization key it carries", async () => {

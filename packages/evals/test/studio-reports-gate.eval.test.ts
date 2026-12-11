@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateReportPayload } from "@everlast-lm/worker/studio/runner";
+import { validateReportPayload } from "@everlast-lm/studio";
 
 /**
  * [008-studio-text-reports] T042 — Gate v2.0 #3 (deterministic): all four standard templates run through the
