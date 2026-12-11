@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NotebookQuota, SourceDto } from "@everlast-lm/contracts";
 import { AddSourcesDialog } from "../src/features/sources/add-sources-dialog.tsx";
@@ -57,10 +57,39 @@ describe("FR-PL-03: SourceStatusBadge renders status exhaustively", () => {
   });
 });
 
+describe("PR #230 review: AddSourcesDialog keeps pasted text when insertion fails", () => {
+  it("restores the pasted text after a failed insert and clears it after a successful one", async () => {
+    let succeed = false;
+    const onSubmitText = vi.fn(() => Promise.resolve(succeed));
+    render(
+      <AddSourcesDialog
+        open
+        quota={QUOTA_OPEN}
+        busy={false}
+        onClose={vi.fn()}
+        onUploadFiles={vi.fn(() => Promise.resolve())}
+        onSubmitCopiedText={onSubmitText}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("copied-text"));
+    fireEvent.change(screen.getByTestId("paste-text"), { target: { value: "Keep me" } });
+    fireEvent.click(screen.getByTestId("insert-text"));
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLTextAreaElement>("paste-text").value).toBe("Keep me");
+    });
+    succeed = true;
+    fireEvent.click(screen.getByTestId("insert-text"));
+    await waitFor(() => {
+      expect(onSubmitText).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByTestId<HTMLTextAreaElement>("paste-text").value).toBe("");
+  });
+});
+
 describe("FR-SI-01 / FR-WM-07: AddSourcesDialog", () => {
   it("supports file upload dropzone, Copied text insert, and disables dropzone at limit", () => {
     const onUploadFiles = vi.fn(() => Promise.resolve());
-    const onSubmitText = vi.fn(() => Promise.resolve());
+    const onSubmitText = vi.fn(() => Promise.resolve(true));
     const onClose = vi.fn();
 
     const { rerender } = render(

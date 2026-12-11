@@ -6,6 +6,7 @@ import styles from "./chat-panel.module.css";
 
 /**
  * Confirmation trigger & dialog for clearing chat messages while keeping all sources Ready (FR-GC-06).
+ * Stays enabled while a turn streams (`busy`): confirming then aborts the stream (spec US scenario 2).
  */
 
 export interface ClearChatDialogProps {
@@ -27,7 +28,7 @@ export function ClearChatDialog({
         type="button"
         className={styles.clearChatBtn}
         data-testid="clear-chat"
-        disabled={!hasMessages || busy}
+        disabled={!hasMessages && !busy}
         onClick={() => {
           setOpen(true);
         }}

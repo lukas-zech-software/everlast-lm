@@ -15,7 +15,8 @@ export interface AddSourcesDialogProps {
   busy: boolean;
   onClose: () => void;
   onUploadFiles: (files: File[]) => Promise<void>;
-  onSubmitCopiedText: (text: string) => Promise<void>;
+  /** Resolves `true` once the source was created; on `false` the dialog restores the pasted text. */
+  onSubmitCopiedText: (text: string) => Promise<boolean>;
 }
 
 export function AddSourcesDialog({
@@ -55,7 +56,9 @@ export function AddSourcesDialog({
     if (disabled || text.trim().length === 0) return;
     const value = text;
     setText("");
-    void onSubmitCopiedText(value);
+    void onSubmitCopiedText(value).then((created) => {
+      if (!created) setText((current) => (current === "" ? value : current));
+    });
   };
 
   return (

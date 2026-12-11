@@ -157,13 +157,14 @@ export function WorkspaceShell(props: WorkspaceShellProps = {}): ReactElement {
             </button>
           ))}
         </div>
-        {layout.tab === "sources" ? <Panel tab="sources">{props.sourcesContent}</Panel> : null}
-        {layout.tab === "chat" ? (
-          <Panel tab="chat" actions={props.chatActions}>
-            {props.chatContent}
-          </Panel>
-        ) : null}
-        {layout.tab === "studio" ? <Panel tab="studio" /> : null}
+        {/* Inactive tabs stay mounted (hidden) so chat scroll, search and draft survive (FR-UI-01, web-ui.md). */}
+        <Panel tab="sources" hidden={layout.tab !== "sources"}>
+          {props.sourcesContent}
+        </Panel>
+        <Panel tab="chat" actions={props.chatActions} hidden={layout.tab !== "chat"}>
+          {props.chatContent}
+        </Panel>
+        <Panel tab="studio" hidden={layout.tab !== "studio"} />
       </div>
     );
   }

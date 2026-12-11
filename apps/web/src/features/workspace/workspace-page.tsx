@@ -83,6 +83,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [quota, setQuota] = useState<NotebookQuota>(EMPTY_QUOTA);
   const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  const [sourcesError, setSourcesError] = useState<string | null>(null);
   const [activeSourceIds, setActiveSourceIds] = useState<string[]>([]);
   const selectionInitRef = useRef(false);
   const knownStatusesRef = useRef<Map<string, SourceStatus>>(new Map());
@@ -90,6 +91,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   activeIdsRef.current = activeSourceIds;
 
   const [inspectorContent, setInspectorContent] = useState<InspectorContentDto | null>(null);
+  const [inspectorLoadingMore, setInspectorLoadingMore] = useState(false);
   const inspectorCacheRef = useRef<Map<string, InspectorContentDto>>(new Map());
   const inspectSeqRef = useRef(0);
 
@@ -145,7 +147,16 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     setQuota(quotaRes);
     setActiveSourceIds(nextActive);
     setSourcesLoaded(true);
+    setSourcesError(null);
   }, [api, notebookId]);
+
+  /** First load (and its retry): a failure shows a retry instead of leaving Send disabled forever. */
+  const loadSources = useCallback(() => {
+    setSourcesError(null);
+    refreshSourcesAndQuota().catch((err: unknown) => {
+      setSourcesError(messageOf(err));
+    });
+  }, [refreshSourcesAndQuota]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,7 +174,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
         );
       },
     );
-    void refreshSourcesAndQuota().catch(() => undefined);
+    loadSources();
     api.call("getChatHistory", { params: { notebookId } }).then(
       (res) => {
         if (!cancelled) {
@@ -178,7 +189,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     return () => {
       cancelled = true;
     };
-  }, [api, notebookId, attempt, refreshSourcesAndQuota]);
+  }, [api, notebookId, attempt, loadSources]);
 
   const hasPendingSource = sources.some(
     (s) => s.status === "Uploading" || s.status === "Processing",
@@ -277,20 +288,22 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     }
   };
 
-  const handleSubmitCopiedText = async (text: string) => {
+  const handleSubmitCopiedText = async (text: string): Promise<boolean> => {
     setUploadBusy(true);
     try {
       await api.call("createCopiedTextSource", {
         params: { notebookId },
         body: { attempt_id: globalThis.crypto.randomUUID(), text },
       });
-      setAddSources(false);
-      await refreshSourcesAndQuota();
     } catch (err) {
       toast(messageOf(err));
+      return false;
     } finally {
       setUploadBusy(false);
     }
+    setAddSources(false);
+    await refreshSourcesAndQuota().catch(() => undefined);
+    return true;
   };
 
   const handleDismissError = async (sourceId: string) => {
@@ -328,6 +341,45 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       setInspectorContent(content);
     } catch (err) {
       toast(messageOf(err));
+    }
+  };
+
+  /** Appends the next page batch of the open source (FR-SI-04); a stale revision reopens the current one. */
+  const loadMoreInspectorPages = async (cursor: string) => {
+    const current = inspectorContent;
+    if (!current || inspectorLoadingMore) return;
+    const seq = inspectSeqRef.current;
+    setInspectorLoadingMore(true);
+    try {
+      const more = await api.call("getSourceContent", {
+        params: { notebookId, sourceId: current.source.id },
+        query: { cursor },
+      });
+      if (inspectSeqRef.current !== seq) return;
+      if (more.source.revision !== current.source.revision) {
+        setInspectorContent(more);
+        return;
+      }
+      const merged: InspectorContentDto = {
+        ...current,
+        pages: [...current.pages, ...more.pages],
+        chunks: [...current.chunks, ...more.chunks],
+        next_cursor: more.next_cursor,
+      };
+      inspectorCacheRef.current.set(
+        `${merged.source.id}:${String(merged.source.revision)}`,
+        merged,
+      );
+      setInspectorContent(merged);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "SourceSnapshotInvalid") {
+        inspectorCacheRef.current.clear();
+        void openInspector(current.source.id);
+        return;
+      }
+      toast(messageOf(err));
+    } finally {
+      setInspectorLoadingMore(false);
     }
   };
 
@@ -377,8 +429,10 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
         if (controller.signal.aborted) return;
         setStreamingPhase(null);
         if (err instanceof ApiError && err.code === "SourceSnapshotInvalid") {
-          void refreshSourcesAndQuota();
+          void refreshSourcesAndQuota().catch(() => undefined);
         }
+        // Give the unsent question back unless the user already started a new one.
+        setDraft((current) => (current === "" ? trimmed : current));
         setStreamError(messageOf(err));
       });
   };
@@ -447,28 +501,36 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
         />
       );
     case "ready": {
+      const sourcesView =
+        !sourcesLoaded && sourcesError ? (
+          <ErrorState message={sourcesError} onRetry={loadSources} />
+        ) : (
+          <SourcesPanel
+            sources={sources}
+            quota={quota}
+            activeSourceIds={activeSourceIds}
+            onToggleSource={handleToggleSource}
+            onToggleAll={handleToggleAllSources}
+            onOpenAddSources={() => {
+              setAddSources(true);
+            }}
+            onInspectSource={(id) => {
+              void openInspector(id);
+            }}
+            onDismissError={handleDismissError}
+          />
+        );
       const leftContent = inspectorContent ? (
         <SourceInspector
           content={inspectorContent}
+          loadingMore={inspectorLoadingMore}
+          onLoadMore={(cursor) => void loadMoreInspectorPages(cursor)}
           onClose={() => {
             setInspectorContent(null);
           }}
         />
       ) : (
-        <SourcesPanel
-          sources={sources}
-          quota={quota}
-          activeSourceIds={activeSourceIds}
-          onToggleSource={handleToggleSource}
-          onToggleAll={handleToggleAllSources}
-          onOpenAddSources={() => {
-            setAddSources(true);
-          }}
-          onInspectSource={(id) => {
-            void openInspector(id);
-          }}
-          onDismissError={handleDismissError}
-        />
+        sourcesView
       );
 
       return (

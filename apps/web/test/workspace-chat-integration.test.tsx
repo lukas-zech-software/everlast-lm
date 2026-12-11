@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspectorContentDto, SourceDto, VisibleChatMessageDto } from "@everlast-lm/contracts";
 import { ChatSearch } from "../src/features/chat/chat-search.tsx";
 import { ClearChatDialog } from "../src/features/chat/clear-chat-dialog.tsx";
 import { WorkspacePage } from "../src/features/workspace/workspace-page.tsx";
+import { ApiError } from "../src/lib/api/errors.ts";
 import { QUOTA, fakeApi, notebook, renderSignedIn } from "./support.tsx";
 
 /**
@@ -189,5 +190,148 @@ describe("FR-UI-01 / FR-GC-03: WorkspacePage full three-pane integration", () =>
     await waitFor(() => expect(screen.getByTestId("source-inspector")).toBeTruthy());
     fireEvent.click(screen.getByTestId("tab-chat"));
     expect(screen.getByTestId<HTMLTextAreaElement>("chat-input").value).toBe("mobile draft");
+  });
+});
+
+describe("PR #230 review: workspace robustness (FR-GC-06, FR-UI-01, FR-SI-04)", () => {
+  interface StreamOptions {
+    signal: AbortSignal;
+  }
+
+  function workspaceApi(
+    overrides: Parameters<typeof fakeApi>[0] = {},
+    stream?: (
+      body: unknown,
+      options: StreamOptions,
+    ) => Promise<{ messages: VisibleChatMessageDto[] }>,
+  ) {
+    const fake = fakeApi({
+      getNotebook: () => ({ notebook: notebook(NB_ID, "Workspace"), quota: QUOTA }),
+      listSources: () => ({ sources: [READY_SOURCE] }),
+      getNotebookQuota: () => ({ ...QUOTA, sources_used: 1 }),
+      getChatHistory: () => ({ messages: [ASSISTANT_MESSAGE] }),
+      getSourceContent: () => INSPECTOR_CONTENT,
+      clearChatHistory: () => ({ cleared: true, generation_epoch: 1 }),
+      ...overrides,
+    });
+    const streamChatTurn = vi.fn(
+      (_nb: string, body: unknown, options: StreamOptions) =>
+        stream?.(body, options) ?? new Promise<never>(() => undefined),
+    );
+    Object.assign(fake.api, { streamChatTurn });
+    return { ...fake, streamChatTurn };
+  }
+
+  async function sendMessage(text: string): Promise<void> {
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLButtonElement>("send").disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId("send"));
+  }
+
+  it("Clear chat stays available while a turn streams and confirming aborts the stream (spec US scenario 2)", async () => {
+    const { api, call, streamChatTurn } = workspaceApi({
+      getChatHistory: () => ({ messages: [] }),
+    });
+    renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
+    await screen.findByTestId("source-row");
+    await sendMessage("Summarize");
+    await waitFor(() => {
+      expect(streamChatTurn).toHaveBeenCalledTimes(1);
+    });
+    const signal = streamChatTurn.mock.calls[0]![2].signal;
+    const clear = screen.getByTestId<HTMLButtonElement>("clear-chat");
+    expect(clear.disabled).toBe(false);
+    fireEvent.click(clear);
+    fireEvent.click(
+      within(screen.getByTestId("confirm-dialog")).getByRole("button", { name: "Clear chat" }),
+    );
+    await waitFor(() => {
+      expect(call).toHaveBeenCalledWith("clearChatHistory", expect.anything());
+    });
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("keeps the chat panel mounted in tabs mode so search query and scroll survive a citation jump", async () => {
+    window.innerWidth = 800;
+    const { api } = workspaceApi();
+    renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
+    await waitFor(() => expect(screen.getByTestId("citation-badge")).toBeTruthy());
+    const scroller = screen.getByTestId("chat-messages");
+    scroller.scrollTop = 120;
+    fireEvent.change(screen.getByTestId("chat-search"), { target: { value: "mTLS" } });
+    fireEvent.click(screen.getByTestId("citation-badge"));
+    await waitFor(() => expect(screen.getByTestId("source-inspector")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("tab-chat"));
+    expect(screen.getByTestId("chat-messages")).toBe(scroller);
+    expect(scroller.scrollTop).toBe(120);
+    expect(screen.getByTestId<HTMLInputElement>("chat-search").value).toBe("mTLS");
+  });
+
+  it("loads further inspector pages through next_cursor", async () => {
+    const more: InspectorContentDto = {
+      ...INSPECTOR_CONTENT,
+      pages: [{ page_number: 2, text: "Second page text." }],
+      chunks: [],
+      highlight: null,
+      next_cursor: null,
+    };
+    const { api, call } = workspaceApi({
+      getSourceContent: (options: { query?: { cursor?: string } }) =>
+        options.query?.cursor === "r1p2" ? more : { ...INSPECTOR_CONTENT, next_cursor: "r1p2" },
+    });
+    renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
+    await waitFor(() => expect(screen.getByTestId("citation-badge")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("citation-badge"));
+    fireEvent.click(await screen.findByText("Load more pages"));
+    await screen.findByText("Second page text.");
+    expect(call).toHaveBeenCalledWith(
+      "getSourceContent",
+      expect.objectContaining({ query: { cursor: "r1p2" } }),
+    );
+    // The first batch stays rendered: the new pages are appended, not swapped in.
+    expect(document.querySelector('[data-page="1"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="2"]')).not.toBeNull();
+  });
+
+  it("shows a retry when the first sources load fails instead of leaving Send disabled", async () => {
+    let fail = true;
+    const { api } = workspaceApi({
+      listSources: () => {
+        if (fail) throw new ApiError(503, "RetryableFailure", "Service unavailable", "req-1");
+        return { sources: [READY_SOURCE] };
+      },
+    });
+    renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
+    const retry = await screen.findByTestId("error-retry");
+    fail = false;
+    fireEvent.click(retry);
+    await screen.findByTestId("source-row");
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "Now?" } });
+    expect(screen.getByTestId<HTMLButtonElement>("send").disabled).toBe(false);
+  });
+
+  it("restores the chat draft when a turn fails and survives a failing refresh after SourceSnapshotInvalid", async () => {
+    let listCalls = 0;
+    const { api } = workspaceApi(
+      {
+        listSources: () => {
+          listCalls += 1;
+          if (listCalls > 1) throw new ApiError(503, "RetryableFailure", "down", "req-2");
+          return { sources: [READY_SOURCE] };
+        },
+      },
+      () => Promise.reject(new ApiError(409, "SourceSnapshotInvalid", "Sources changed", "req-3")),
+    );
+    renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
+    await screen.findByTestId("source-row");
+    await sendMessage("Keep my question");
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLTextAreaElement>("chat-input").value).toBe("Keep my question");
+    });
+    await waitFor(() => {
+      expect(listCalls).toBeGreaterThan(1);
+    });
   });
 });

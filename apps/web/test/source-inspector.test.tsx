@@ -173,4 +173,53 @@ describe("FR-SI-04: SourceInspector document rendering and virtualization", () =
     expect(highlighted).not.toBeNull();
     expect(highlighted?.classList.contains("chunk-highlight")).toBe(true);
   });
+
+  it("PR #230 review: moving the page window does not jump back to the cited chunk", () => {
+    const pages = Array.from({ length: 100 }, (_, i) => ({
+      page_number: i + 1,
+      text: `Page ${i + 1} content.`,
+    }));
+    const target = makeChunkId(50);
+    const content: InspectorContentDto = {
+      source: {
+        id: SOURCE_ID,
+        title: "Long.txt",
+        media_type: "text/plain",
+        revision: 1,
+        page_count: 100,
+        viewer_kind: "pages",
+        link_kind: null,
+        external_url: null,
+        canonical_url: null,
+        last_synced_at: null,
+        media_duration_ms: null,
+      },
+      pages,
+      chunks: pages.map((p) => ({
+        chunk_id: makeChunkId(p.page_number),
+        source_id: SOURCE_ID,
+        revision: 1,
+        locator: { page_number: p.page_number, start_offset: 0, end_offset: p.text.length },
+        token_count: 3,
+        text: p.text,
+      })),
+      highlight: { chunk_id: target, page_number: 50, start_offset: 0, end_offset: 16 },
+      next_cursor: null,
+      player: null,
+    };
+    const scrolled: string[] = [];
+    const original = Reflect.get(Element.prototype, "scrollIntoView") as unknown;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute("data-chunk-id") ?? "");
+    };
+    try {
+      render(<SourceInspector content={content} onClose={vi.fn()} />);
+      expect(scrolled).toEqual([target]);
+      fireEvent.click(screen.getByText("Load later pages"));
+      expect(document.querySelector('[data-page="80"]')).not.toBeNull();
+      expect(scrolled).toEqual([target]);
+    } finally {
+      Reflect.set(Element.prototype, "scrollIntoView", original);
+    }
+  });
 });
