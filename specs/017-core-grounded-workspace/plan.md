@@ -121,3 +121,10 @@ No Constitution Check violations or legacy architecture exceptions.
 - **Workflow & boundary owners**: `SourcesController`/`ChatController` own HTTP/SSE transport, Zod/envelope serialization, and auth/ownership guards; `SourcesService`/`ChatService` own ingestion orchestration, quota/context planning, ADK grounding, and deterministic verification; `packages/db` repositories own Kysely SQL, transactions, and row locks.
 - **Architecture gate results vs `release/v4.5`**: `pnpm check:architecture --base-ref release/v4.5` (`0 finding(s); 0 exact legacy exception(s)`), `pnpm check:architecture-artifacts --base-ref release/v4.5` (`0 finding(s)`), and `pnpm test:architecture` (72 passed, 0 failed).
 
+
+## CC-09 Review-Remediation Evidence (PR #230, 2026-12-11)
+
+- **Scope**: Phase 8 tasks `T047`..`T052` (`tasks.md`). No new workspace dependency edges, exports or `scripts/architecture-policy.json` entries.
+- **Workflow & boundary owners**: `SourcesService` owns the copied-text failure workflow (reserve → store → hand off, releasing the slot through the `failSource` adapter on failure) and maps admission errors to transport codes; `ChatService` maps query-embedding failures to `RetryableFailure`. `packages/db` owns all new SQL: lazy abandoned-upload expiry (`expireAbandonedUploads`, `ABANDONED_UPLOAD_SQL` in `quota.ts`, applied in `reserveSources`, `listNotebookSources` and the quota read) and the `publishTurn` unique-violation replay (`chat-history.ts`). Routes are unchanged.
+- **Preserved invariants**: atomic slot reservation under the notebook lock (`FR-WM-07`), `attempt_id` idempotency, C-02 snapshot verification and `generation_epoch` fencing before publication (`publishTurn` still verifies both; the replay path only returns rows committed by the winning transaction).
+- **Architecture gate results vs `origin/release/v4.5`**: `pnpm lint` with `ARCHITECTURE_BASE_REF=origin/release/v4.5` (`Architecture: 0 finding(s); 0 exact legacy exception(s)`, `Architecture artifacts: 0 finding(s)`).

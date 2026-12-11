@@ -19,7 +19,7 @@ All schemas live in `packages/contracts` (`sources.ts`, `chat.ts`, `errors.ts`, 
 | `SourceSnapshotInvalid` | 409 | Captured source/revision deleted, replaced, or stale cursor during execution |
 | `GenerationCancelled` | 409 | Client aborted or `generation_epoch` bumped by `Clear chat` |
 | `PayloadTooLarge` | 413 | Request body exceeds route limit (100 KB default; 16 MiB for `/sources/text`) |
-| `RetryableFailure` | 503 | Model timeout/rate-limit or unconfigured model/storage dependency |
+| `RetryableFailure` | 503 | Model or query-embedding timeout/rate-limit/outage, unconfigured model/storage dependency, or a copied-text storage failure (reserved slot released) |
 
 ## Endpoints
 
@@ -31,7 +31,7 @@ All schemas live in `packages/contracts` (`sources.ts`, `chat.ts`, `errors.ts`, 
 | `getSource` | `GET /api/notebooks/:notebookId/sources/:sourceId` | — | `200 { source: SourceDto }` | 401, 403, 404 |
 | `initSourceUploads` | `POST /api/notebooks/:notebookId/sources/uploads` | `{ files: [{ attempt_id, file_name, declared_bytes }] }` (1..300) | `200 { items: [{ attempt_id, admitted, source?, upload?, error? }] }` | 401, 403, 404, 422 |
 | `completeSourceUpload` | `POST /api/notebooks/:notebookId/sources/:sourceId/complete` | `{ attempt_id }` | `200 { source: SourceDto }` | 401, 403, 404, 409, 422 |
-| `createCopiedTextSource` | `POST /api/notebooks/:notebookId/sources/text` | `{ attempt_id, text }` (up to 16 MiB) | `201 { source: SourceDto }` | 401, 403, 404, 409, 413, 422 |
+| `createCopiedTextSource` | `POST /api/notebooks/:notebookId/sources/text` | `{ attempt_id, text }` (up to 16 MiB) | `201 { source: SourceDto }` (an `attempt_id` replay returns its existing source, also when `Failed`) | 401, 403 (`Forbidden`; `InvalidScope` for another notebook's `attempt_id`), 404, 409, 413, 422, 503 |
 | `dismissFailedSource` | `DELETE /api/notebooks/:notebookId/sources/:sourceId/error` | — | `204` (empty) | 401, 403, 404, 409 |
 | `getSourceContent` | `GET /api/notebooks/:notebookId/sources/:sourceId/content` | query `{ chunk_id?, cursor? }` | `200 InspectorContentDto` | 401, 403, 404, 409 |
 

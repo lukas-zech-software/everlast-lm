@@ -21,7 +21,7 @@ No schema migration is added (design §7.5): all tables below already exist in `
 | `failure_code` / `failure_message` | `string \| null` | `error` | `{ code, message } \| null` |
 | `created_at` / `updated_at` | `Generated<Timestamp>` | `created_at` / `updated_at` | formatted via `formatTimestamp` |
 
-- **Quota occupancy (`FR-WM-07`)**: Only rows with `status IN ('Uploading', 'Processing', 'Ready')` consume a slot. `Failed` releases its slot once; dismissing a `Failed` row (`DELETE .../error`) deletes only `status = 'Failed'` and never alters `sources_used`.
+- **Quota occupancy (`FR-WM-07`)**: Only rows with `status IN ('Uploading', 'Processing', 'Ready')` consume a slot, except an abandoned `Uploading` reservation (`upload_expires_at` more than `ABANDONED_UPLOAD_GRACE_SECONDS = 3600` in the past), which neither counts nor blocks admission (PR #230 review). `Failed` releases its slot once; dismissing a `Failed` row (`DELETE .../error`) deletes only `status = 'Failed'` and never alters `sources_used`.
 
 ### Source Revisions, Pages & Chunks (`source_revisions`, `source_pages`, `chunks`, `C-01`, `FR-SI-04`)
 
@@ -46,6 +46,8 @@ No schema migration is added (design §7.5): all tables below already exist in `
 ```text
 Source:      (none) --reserveSources--> Uploading --acceptReceivedSource--> Processing --publishRevision--> Ready
              Uploading --empty/oversize/error--> Failed (slot released)
+             Uploading --capability expired + 1 h grace (lazy: list/reserve)--> Failed UploadExpired (slot released)
+             Uploading --copied-text storage/hand-off failure--> Failed StorageUnavailable (slot released)
              Processing --corrupt/encrypted/0-text/>500k words--> Failed (slot released)
              Failed --dismissSourceError--> (deleted; occupancy unchanged)
 Chat turn:   Idle --captureScopeSnapshot--> Retrieving --model + D13 verify--> Streaming --publishTurn--> Completed
@@ -54,7 +56,7 @@ Chat turn:   Idle --captureScopeSnapshot--> Retrieving --model + D13 verify--> S
 
 ## Transactions (adapter-owned, `CC-09`)
 
-- `reserveSources`: `notebooks FOR UPDATE` → count `Uploading/Processing/Ready` → idempotent `attempt_id` check → insert `Uploading` rows up to `source_limit`.
+- `reserveSources`: `notebooks FOR UPDATE` → `expireAbandonedUploads` → count `Uploading/Processing/Ready` (excluding abandoned reservations) → idempotent `attempt_id` check → insert `Uploading` rows up to `source_limit`.
 - `acceptReceivedSource`: lock notebook `FOR SHARE` + source `FOR UPDATE` → verify `attempt_id` + `Uploading` → reject `0` or `> 200,000,000` bytes to `Failed` → else `Processing` + enqueue `ingest` job.
 - `dismissSourceError`: `notebooks FOR UPDATE` → `DELETE FROM sources WHERE id AND status = 'Failed'` (else `404` or `409`).
 - `publishTurn`: `verifyScopeSnapshot(..., { lock: "share" })` → `chat_threads FOR SHARE` check `generation_epoch` → idempotent `request_id` check → insert user question + assistant answer together.
