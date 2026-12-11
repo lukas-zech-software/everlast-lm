@@ -60,6 +60,8 @@ const UNIT = [
   "apps/api/test/chat-session-cleanup.test.ts",
   "apps/api/test/cloud-module.test.ts",
   "packages/evals/test/release-v1.test.ts",
+  // PR #230 review: embedding truncation policy (FR-GC-01).
+  "packages/cloud/test/embeddings.test.ts",
 ];
 
 export default defineConfig({

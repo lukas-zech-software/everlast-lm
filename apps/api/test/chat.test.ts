@@ -452,6 +452,94 @@ describe("FR-GC-02 / D13 verification and transport", () => {
   });
 });
 
+describe("PR #230 review: retrieval failures and concurrent replays (FR-GC-01, FR-PL-01, C-02)", () => {
+  it("CHAT-17: an embedder rate limit or outage yields 503 RetryableFailure and persists nothing", async () => {
+    const nb = await notebook("chat17");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, { pages: ["Embed me."], embed });
+    model.script = citeMatching;
+    const spy = vi
+      .spyOn(embedder, "embed")
+      .mockRejectedValueOnce(Object.assign(new Error("Resource exhausted"), { status: 429 }));
+    try {
+      const { error } = await turn("chat17", nb.id, "Embed me?", [s.sourceId]);
+      expect(error!.error).toMatchObject({
+        code: "RetryableFailure",
+        message: "An error occurred while generating the response. Please try again.",
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
+        .rowCount,
+    ).toBe(0);
+  });
+
+  it("CHAT-18: a concurrent turn that publishes the same request_id first is replayed instead of failing with 500", async () => {
+    const nb = await notebook("chat18");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, { pages: ["Race safe."], embed });
+    const rid = randomUUID();
+    const rival = await api.db.pool.connect();
+    let rivalDone: Promise<void> = Promise.resolve();
+    model.script = async (input) => {
+      // A second instance wins the race: its uncommitted turn rows hold the (thread, request, role) key while this
+      // request publishes, and it commits only once this request is blocked on that key.
+      const thread = (
+        await api.db.pool.query<{ id: string; generation_epoch: number }>(
+          "SELECT id, generation_epoch FROM chat_threads WHERE notebook_id = $1",
+          [nb.id],
+        )
+      ).rows[0]!;
+      await rival.query("BEGIN");
+      const turnId = randomUUID();
+      for (const [role, kind] of [
+        ["user", "question"],
+        ["assistant", "refusal"],
+      ] as const) {
+        await rival.query(
+          `INSERT INTO chat_messages (id, thread_id, notebook_id, user_id, turn_id, request_id, role, kind, content, generation_epoch)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            randomUUID(),
+            thread.id,
+            nb.id,
+            nb.owner,
+            turnId,
+            rid,
+            role,
+            kind,
+            "rival",
+            thread.generation_epoch,
+          ],
+        );
+      }
+      rivalDone = (async () => {
+        for (let i = 0; i < 200; i++) {
+          const waiting = await api.db.pool.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO chat_messages%'",
+          );
+          if ((waiting.rowCount ?? 0) > 0) break;
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        await rival.query("COMMIT");
+      })();
+      return citeMatching(input);
+    };
+    try {
+      const result = await turn("chat18", nb.id, "Race safe?", [s.sourceId], rid);
+      await rivalDone;
+      expect(result.error).toBeUndefined();
+      expect(result.final!.messages.map((m) => m.content)).toEqual(["rival", "rival"]);
+    } finally {
+      rival.release();
+    }
+    expect(
+      (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
+        .rowCount,
+    ).toBe(2);
+  });
+});
+
 describe("FR-GC-03 / FR-GC-06 history, citations, clear and search", () => {
   it("CHAT-10: conversation and hydrated citations persist across reloads in order", async () => {
     const nb = await notebook("chat10");

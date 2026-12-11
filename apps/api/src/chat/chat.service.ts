@@ -194,6 +194,19 @@ export class ChatService {
     }
   }
 
+  /** Query embedding (C-02 retrieval); a rate limit or outage of the embedder is a retryable dependency failure. */
+  private async embedQuery(message: string, signal: AbortSignal): Promise<number[] | undefined> {
+    try {
+      const [embedding] = await this.embedder.embed([message], "RETRIEVAL_QUERY", { signal });
+      return embedding;
+    } catch (err) {
+      if (signal.aborted) {
+        throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
+      }
+      throw new AppError("RetryableFailure", 503, GENERATION_ERROR_MESSAGE, { cause: err });
+    }
+  }
+
   private async *generateVerifiedTurn(params: {
     request: TurnRequest;
     snapshotSources: SourceRevisionPair[];
@@ -273,9 +286,7 @@ export class ChatService {
     const { controller, cleanup } = this.registerActiveTurn(thread.id, signal);
     try {
       yield { type: "status", phase: "retrieving" };
-      const [queryEmbedding] = await this.embedder.embed([request.message], "RETRIEVAL_QUERY", {
-        signal: controller.signal,
-      });
+      const queryEmbedding = await this.embedQuery(request.message, controller.signal);
       const chunks = await retrieveScopedChunks(this.pool, snapshot, {
         queryText: request.message,
         queryEmbedding: queryEmbedding ?? [],
