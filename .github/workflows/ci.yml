@@ -128,7 +128,7 @@ jobs:
         run: pnpm db:types:check
 
   type-proofs:
-    name: Type-chain proofs P0-P5 (FR-032)
+    name: Type-chain proofs P0-P7 (FR-032)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -147,7 +147,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Proofs P0-P5 in a throwaway worktree (<= 300 s)
+      - name: Proofs P0-P7 in a throwaway worktree (<= 300 s)
         run: pnpm type-proofs
 
   deterministic-evals:

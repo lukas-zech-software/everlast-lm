@@ -14,7 +14,14 @@ const pkgJsonPath = require.resolve("typescript/package.json");
 const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
 const tscBin = join(dirname(pkgJsonPath), typeof pkg.bin === "string" ? pkg.bin : pkg.bin.tsc);
 
-spawnSync(process.execPath, [tscBin, "-p", "apps/api/tsconfig.build.json"], { stdio: "ignore" });
+const emit = spawnSync(process.execPath, [tscBin, "-p", "apps/api/tsconfig.build.json"], {
+  stdio: "inherit",
+});
+if (emit.status !== 0) {
+  console.error(
+    "apps/api declaration emit failed; packages/evals cannot resolve @everlast-lm/api/testing.",
+  );
+}
 const res = spawnSync(process.execPath, [tscBin, "-b", "--pretty", ...process.argv.slice(2)], {
   stdio: "inherit",
 });

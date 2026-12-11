@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Type-chain proofs P0–P5 (FR-PL-03 FR-032, SC-006; specs/016 contracts/type-proofs.md). In one throwaway worktree
+ * Type-chain proofs P0–P7 (FR-PL-03 FR-032, SC-006; specs/016 and specs/017 contracts/type-proofs.md). In one throwaway worktree
  * of HEAD with a real `pnpm install --frozen-lockfile --offline` and the real `pnpm typecheck --force` (no overlay
  * tsconfig), P0 must pass unmutated; each committed patch in scripts/type-proofs/ must then make type-checking
  * fail in its expected file(s). Diagnostics in other files are listed but allowed. Total wall clock <= 300 s.

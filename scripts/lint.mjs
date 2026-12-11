@@ -49,18 +49,20 @@ execFileSync(process.execPath, ["scripts/check-architecture-artifacts.mjs", ...a
 console.log("Checking Prettier formatting...");
 execFileSync(process.execPath, [resolveBin("prettier"), "--check", "."], { stdio: "inherit" });
 
+// Emit apps/api ./testing declarations first (FR-PL-03, D25): typed ESLint rules and `tsc -b` in packages/evals
+// resolve `@everlast-lm/api/testing` through its `types` condition (./dist/testing/index.d.ts). Without this a
+// fresh checkout (CI) sees an unresolved module and reports every use as an unsafe `any`.
+console.log("Emitting @everlast-lm/api testing declarations...");
+execFileSync(
+  process.execPath,
+  [resolveBin("typescript", "tsc"), "-p", "apps/api/tsconfig.build.json"],
+  { stdio: "inherit" },
+);
+
 console.log("Checking ESLint clean-code conventions...");
 execFileSync(process.execPath, [resolveBin("eslint"), "."], { stdio: "inherit" });
 
 console.log("Checking TypeScript compilation...");
-// Ensure apps/api ./testing declarations exist before workspace-wide tsc -b --noEmit, then typecheck.
-execFileSync(
-  process.execPath,
-  [resolveBin("typescript", "tsc"), "-p", "apps/api/tsconfig.build.json"],
-  {
-    stdio: "inherit",
-  },
-);
 execFileSync(process.execPath, [resolveBin("typescript", "tsc"), "-b", "--noEmit"], {
   stdio: "inherit",
 });
