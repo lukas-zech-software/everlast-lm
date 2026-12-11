@@ -359,6 +359,112 @@ describe("FR-SI-01 source routes", () => {
   });
 });
 
+describe("PR #230 review: copied-text failures, replays and abandoned uploads (FR-SI-01, FR-WM-07)", () => {
+  async function quota(as: string, nb: string): Promise<{ sources_used: number }> {
+    return readJson<{ sources_used: number }>(
+      await api.fetch(`/api/notebooks/${nb}/quota`, { as }),
+    );
+  }
+
+  it("SRC-09: a storage failure after reservation releases the slot and leaves a dismissible Failed row", async () => {
+    const nb = await notebook("src09");
+    const original = storage.write.bind(storage);
+    storage.write = () => Promise.reject(new Error("storage unavailable"));
+    let res: Response;
+    try {
+      res = await api.fetch(`/api/notebooks/${nb}/sources/text`, {
+        method: "POST",
+        as: "src09",
+        json: { attempt_id: randomUUID(), text: "Lost words." },
+      });
+    } finally {
+      storage.write = original;
+    }
+    expect(res.status).toBe(503);
+    expect((await readJson<{ error: { code: string } }>(res)).error.code).toBe("RetryableFailure");
+    expect((await quota("src09", nb)).sources_used).toBe(0);
+    const { sources } = await readJson<{ sources: SourceView[] }>(
+      await api.fetch(`/api/notebooks/${nb}/sources`, { as: "src09" }),
+    );
+    expect(sources).toHaveLength(1);
+    expect(sources[0]!.status).toBe("Failed");
+  });
+
+  it("SRC-10: replaying a failed copied-text attempt returns that source; a foreign attempt_id is 403 InvalidScope", async () => {
+    const nb = await notebook("src10");
+    const attempt = randomUUID();
+    const original = storage.write.bind(storage);
+    storage.write = () => Promise.reject(new Error("storage unavailable"));
+    try {
+      await api.fetch(`/api/notebooks/${nb}/sources/text`, {
+        method: "POST",
+        as: "src10",
+        json: { attempt_id: attempt, text: "Once." },
+      });
+    } finally {
+      storage.write = original;
+    }
+    const replay = await api.fetch(`/api/notebooks/${nb}/sources/text`, {
+      method: "POST",
+      as: "src10",
+      json: { attempt_id: attempt, text: "Once." },
+    });
+    expect(replay.status).toBe(201);
+    expect((await readJson<{ source: SourceView }>(replay)).source.status).toBe("Failed");
+
+    const other = await notebook("src10");
+    const foreign = await api.fetch(`/api/notebooks/${other}/sources/text`, {
+      method: "POST",
+      as: "src10",
+      json: { attempt_id: attempt, text: "Once." },
+    });
+    expect(foreign.status).toBe(403);
+    expect((await readJson<{ error: { code: string } }>(foreign)).error.code).toBe("InvalidScope");
+  });
+
+  it("SRC-11: an upload abandoned past its capability expiry stops occupying a slot", async () => {
+    const nb = await notebook("src11");
+    await api.db.pool.query(
+      `INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes, actual_bytes, word_count, active_revision)
+       SELECT gen_random_uuid(), $1, gen_random_uuid(), 'seed', 'text/plain', 'Ready', 1, 1, 1, 1 FROM generate_series(1, 49)`,
+      [nb],
+    );
+    const abandoned = randomUUID();
+    await api.db.pool.query(
+      `INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes, upload_expires_at)
+       VALUES ($1, $2, gen_random_uuid(), 'abandoned.pdf', 'application/pdf', 'Uploading', 10, now() - interval '2 hours')`,
+      [abandoned, nb],
+    );
+    // The quota counter (which gates "+ Add source" in the UI) already excludes the abandoned reservation.
+    expect((await quota("src11", nb)).sources_used).toBe(49);
+    const res = await api.fetch(`/api/notebooks/${nb}/sources/text`, {
+      method: "POST",
+      as: "src11",
+      json: { attempt_id: randomUUID(), text: "Fits again." },
+    });
+    expect(res.status).toBe(201);
+    const { source } = await readJson<{ source: SourceView }>(
+      await api.fetch(`/api/notebooks/${nb}/sources/${abandoned}`, { as: "src11" }),
+    );
+    expect(source.status).toBe("Failed");
+    expect(source.error?.code).toBe("UploadExpired");
+  });
+
+  it("SRC-12: copied text above 500,000 words is rejected with 422 SourceOversizedWords before reserving a slot", async () => {
+    const nb = await notebook("src12");
+    const res = await api.fetch(`/api/notebooks/${nb}/sources/text`, {
+      method: "POST",
+      as: "src12",
+      json: { attempt_id: randomUUID(), text: "w ".repeat(500_001) },
+    });
+    expect(res.status).toBe(422);
+    expect((await readJson<{ error: { code: string } }>(res)).error.code).toBe(
+      "SourceOversizedWords",
+    );
+    expect((await quota("src12", nb)).sources_used).toBe(0);
+  });
+});
+
 describe("FR-SI-04 inspector content route", () => {
   it("SRC-08 (specs/017 T023): content endpoint returns canonical pages/chunks with an optional highlight; other owners get 403", async () => {
     const nb = await notebook("src08");

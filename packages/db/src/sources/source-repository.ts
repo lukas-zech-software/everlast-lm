@@ -1,7 +1,13 @@
 import { SourceOperationStateSchema, type SourceDto } from "@everlast-lm/contracts";
+import { sql } from "kysely";
 import type { Database } from "../kysely.ts";
 import { isUuid } from "../notebooks.ts";
-import { SourceNotFoundError } from "../quota.ts";
+import {
+  ABANDONED_UPLOAD_SQL,
+  SourceNotFoundError,
+  UPLOAD_EXPIRED_CODE,
+  UPLOAD_EXPIRED_MESSAGE,
+} from "../quota.ts";
 import { getNotebook } from "../workspace/notebook-repository.ts";
 import { toSourceDto, type KyselySourceRow } from "./source-mappers.ts";
 
@@ -68,6 +74,10 @@ export async function listNotebookSources(
   notebookId: string,
 ): Promise<SourceDto[]> {
   await getNotebook(db, ownerId, notebookId);
+  // Lazy expiry (FR-WM-07): an abandoned upload must not poll as Uploading forever; it becomes a dismissible Failed row.
+  await sql`UPDATE sources SET status = 'Failed', failure_code = ${UPLOAD_EXPIRED_CODE},
+              failure_message = ${UPLOAD_EXPIRED_MESSAGE}, progress = NULL, updated_at = now()
+            WHERE notebook_id = ${notebookId} AND ${sql.raw(ABANDONED_UPLOAD_SQL)}`.execute(db);
   const [rows, activeOps] = await Promise.all([
     db
       .selectFrom("sources")

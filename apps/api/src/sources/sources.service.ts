@@ -15,6 +15,7 @@ import {
 import {
   acceptReceivedSource,
   dismissSourceError,
+  failSource,
   getNotebookSource,
   getSource,
   listNotebookSources,
@@ -23,6 +24,7 @@ import {
   toSourceDto,
   type AdmissionEntry,
   type Database,
+  type SourceRecord,
   type Pool,
 } from "@everlast-lm/db";
 import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
@@ -36,6 +38,15 @@ import { DATABASE, PG_POOL } from "../database/database.module.ts";
  */
 
 const UPLOAD_TTL_MS = 3600 * 1000;
+
+const COPIED_TEXT_STORE_FAILED_MESSAGE = "The pasted text could not be stored. Please try again.";
+
+/** Maps a per-item admission error to its contract status (`contracts/http-api.md`). */
+function admissionErrorStatus(code: string): number {
+  if (code === "SourceQuotaExceeded") return 409;
+  if (code === "InvalidScope") return 403;
+  return 422;
+}
 
 export function rawObjectName(notebookId: string, sourceId: string): string {
   return `notebooks/${notebookId}/sources/${sourceId}/raw`;
@@ -228,20 +239,32 @@ export class SourcesService {
       ],
       { sourceLimit: this.config.sourceLimit, uploadTtlSeconds: null },
     );
-    if (!result?.admitted || !result.source) {
+    // An attempt replay returns its existing row, including a Failed one (idempotent `attempt_id`).
+    if (!result?.source) {
       const error = result?.error ?? {
         code: "SourceQuotaExceeded",
         message: "Source limit reached",
       };
       throw new AppError(
         error.code as AppError["code"],
-        error.code === "SourceQuotaExceeded" ? 409 : 422,
+        admissionErrorStatus(error.code),
         error.message,
       );
     }
     let source = result.source;
     if (source.status === "Uploading") {
-      const objectName = rawObjectName(source.notebook_id, source.id);
+      source = await this.storeCopiedText(source, bytes);
+    }
+    return { source: toSourceDto(source) };
+  }
+
+  /**
+   * Writes the reserved copied text and hands it to ingestion. Any failure releases the reserved slot (the row
+   * becomes a dismissible Failed row) so a storage or database outage cannot leak quota (FR-WM-07).
+   */
+  private async storeCopiedText(source: SourceRecord, bytes: Buffer): Promise<SourceRecord> {
+    const objectName = rawObjectName(source.notebook_id, source.id);
+    try {
       const written = await this.storage.write(objectName, bytes, "text/plain; charset=utf-8");
       const outcome = await acceptReceivedSource(this.pool, {
         sourceId: source.id,
@@ -250,14 +273,22 @@ export class SourcesService {
         objectName,
         objectGeneration: written.generation,
       });
-      if (outcome.outcome === "processing" || outcome.outcome === "failed") {
-        source = outcome.source;
-      }
       if (outcome.outcome === "processing") {
         this.notifyJobs();
+        return outcome.source;
       }
+      return outcome.outcome === "failed" ? outcome.source : source;
+    } catch (err) {
+      const released = await failSource(this.pool, {
+        sourceId: source.id,
+        attemptId: source.attempt_id,
+        code: "StorageUnavailable",
+        message: COPIED_TEXT_STORE_FAILED_MESSAGE,
+      }).catch(() => false);
+      throw new AppError("RetryableFailure", 503, COPIED_TEXT_STORE_FAILED_MESSAGE, {
+        cause: released ? err : new Error("slot release failed", { cause: err }),
+      });
     }
-    return { source: toSourceDto(source) };
   }
 
   async dismissError(

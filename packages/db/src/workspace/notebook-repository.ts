@@ -11,6 +11,7 @@ import {
   type NotebookQuota,
 } from "@everlast-lm/contracts";
 import { DeletionNotFoundError } from "../cleanup.ts";
+import { ABANDONED_UPLOAD_SQL } from "../quota.ts";
 import { inTransaction, type Database, type DatabaseTransaction } from "../kysely.ts";
 import {
   InvalidTitleError,
@@ -280,6 +281,7 @@ export async function readNotebookQuota(
         .select(sql<number>`count(*)::int`.as("n"))
         .where("notebook_id", "=", notebookId)
         .where("status", "in", OCCUPYING_SOURCE_STATES)
+        .where(sql<boolean>`NOT ${sql.raw(ABANDONED_UPLOAD_SQL)}`)
         .as("sources_used"),
     ])
     .executeTakeFirstOrThrow();
