@@ -87,6 +87,14 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
 - **Legacy exceptions**: None requested or added (`scripts/architecture-policy.json` stays at `0`).
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts`
   and `pnpm lint` exist; results are recorded at implementation and on the final diff (not claimed here).
+- **Implementation evidence (per story, recorded as implemented)**:
+  - *US1/US2 (notes, Source Guides)*: `pnpm check:architecture` 0 findings, 0 legacy exceptions.
+  - *US3 (Studio reports)*: `StudioController` owns transport only (scope parsing → `EmptyScopeError`/`422`);
+    `StudioService` owns submit/retry/convert workflows; SQL stays in `PostgresStudioArtifactRepository`
+    (`request_id` replay key, `0016`) and `sweepInterruptedStudioArtifacts`; the runtime ports are wired in
+    `studio-runtime.ts` and handed over as one `STUDIO_RUNTIME` token; conversion reuses `NoteSourceService`
+    (FR-NM-03 slot reservation); web Studio components call only the typed client. `pnpm check:architecture`
+    0 findings; `check:architecture-artifacts` 0 findings against `release/v4.5`.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

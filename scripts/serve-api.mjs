@@ -2,8 +2,8 @@
 /**
  * TEST-ONLY: serves the built backend harness (`apps/api/dist/testing/index.js`) with an in-process
  * `@everlast-lm/worker` drainer, `LocalObjectStorage`, `HashingTestEmbedder`, deterministic `FixtureModel` and
- * `DeterministicStructuredModel` for the two-server Playwright E2E suite (FR-PL-01, FR-SI-01..04, FR-GC-01..06,
- * Gate v1.0 #1/#3, Gate v2.0 #1).
+ * `DeterministicStructuredModel`, `DeterministicReportModel` for the two-server Playwright E2E suite (FR-PL-01,
+ * FR-SI-01..04, FR-GC-01..06, FR-ST-10, Gate v1.0 #1/#3, Gate v2.0 #1/#3).
  * Creates a fresh migrated PostgreSQL database from `TEST_DATABASE_URL` and cleans it up on exit.
  */
 import { existsSync } from "node:fs";
@@ -22,7 +22,7 @@ if (!existsSync(testingEntry)) {
 }
 
 const [
-  { createTestApp, DeterministicStructuredModel },
+  { createTestApp, DeterministicReportModel, DeterministicStructuredModel },
   { createTestDatabase },
   { HashingTestEmbedder, LocalObjectStorage },
   { createWorkerHandler },
@@ -150,6 +150,8 @@ const testApp = await createTestApp({
     groundedModel: new FixtureModel(),
     // Source Guides (FR-SI-02): deterministic structured double; the Ready watcher polls quickly for E2E.
     structuredModel: new DeterministicStructuredModel(),
+    // Studio reports (FR-ST-10): deterministic report double for the inline runner (D16).
+    reportModel: new DeterministicReportModel(),
     curationLimits: { readyWatcherIntervalMs: 250 },
     notifyJobs,
   },

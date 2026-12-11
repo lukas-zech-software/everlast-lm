@@ -23,6 +23,7 @@ import {
 } from "../../lib/navigation/pending-add-sources.ts";
 import { ChatPanel, type StreamingPhase } from "../chat/chat-panel.tsx";
 import { NotesPanel } from "../notes/notes-panel.tsx";
+import { StudioPanel } from "../studio/studio-panel.tsx";
 import { ResponseToolbar } from "../chat/response-toolbar.tsx";
 import { ChatSearch } from "../chat/chat-search.tsx";
 import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
@@ -387,6 +388,18 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     }
   };
 
+  /** A converted note or report joins this browser's selection (FR-NM-03, FR-ST-10). */
+  const handleConvertedSource = (source: SourceDto) => {
+    const next = [...new Set([...activeIdsRef.current, source.id])];
+    activeIdsRef.current = next;
+    setActiveSourceIds(next);
+    saveSessionSelection(notebookId, next);
+    setSources((prev) => [...prev.filter((s) => s.id !== source.id), source]);
+    void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
+  const sourceTitles = Object.fromEntries(sources.map((s) => [s.id, s.title]));
+
   const handleSelectCitation = (citation: HydratedCitationDto) => {
     if (citation.status === "deleted") return;
     void openInspector(citation.source_id, citation.chunk_id);
@@ -594,21 +607,24 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             }}
             sourcesContent={leftContent}
             studioContent={
-              <NotesPanel
-                key={notebookId}
-                notebookId={notebookId}
-                openedNote={openedNote}
-                slots={{ used: quota.sources_used, limit: quota.source_limit }}
-                onSelectCitation={handleSelectCitation}
-                onConverted={(source) => {
-                  const next = [...new Set([...activeIdsRef.current, source.id])];
-                  activeIdsRef.current = next;
-                  setActiveSourceIds(next);
-                  saveSessionSelection(notebookId, next);
-                  setSources((prev) => [...prev.filter((s) => s.id !== source.id), source]);
-                  void refreshSourcesAndQuota().catch(() => undefined);
-                }}
-              />
+              <>
+                <StudioPanel
+                  key={`studio-${notebookId}`}
+                  notebookId={notebookId}
+                  activeSourceIds={activeSourceIds}
+                  sourceTitles={sourceTitles}
+                  onSelectCitation={handleSelectCitation}
+                  onConverted={handleConvertedSource}
+                />
+                <NotesPanel
+                  key={notebookId}
+                  notebookId={notebookId}
+                  openedNote={openedNote}
+                  slots={{ used: quota.sources_used, limit: quota.source_limit }}
+                  onSelectCitation={handleSelectCitation}
+                  onConverted={handleConvertedSource}
+                />
+              </>
             }
             chatActions={
               <>

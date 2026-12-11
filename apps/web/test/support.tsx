@@ -22,6 +22,7 @@ export const router = {
 const DEFAULT_WORKSPACE_HANDLERS: Partial<Record<EndpointName, Handler>> = {
   listSources: () => ({ sources: [] }),
   listNotes: () => ({ notes: [], source_slots: { used: 0, limit: 50 } }),
+  listStudioArtifacts: () => ({ artifacts: [] }),
   getNotebookQuota: () => QUOTA,
   getChatHistory: () => ({ messages: [] }),
   searchChatHistory: () => ({ results: [] }),

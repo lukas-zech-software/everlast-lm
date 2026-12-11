@@ -1,0 +1,66 @@
+.panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--border, #d0d4da);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.tiles button {
+  padding: 0.5rem;
+  text-align: left;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.failure {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.badge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid currentcolor;
+}
+.viewer {
+  display: grid;
+  gap: 0.75rem;
+}
+.viewerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.markdown {
+  overflow-wrap: anywhere;
+}
+.markdown blockquote {
+  margin: 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border, #d0d4da);
+}
