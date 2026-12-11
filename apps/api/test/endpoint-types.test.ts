@@ -9,6 +9,7 @@ import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
 import type { NotebooksController } from "../src/notebooks/notebooks.controller.ts";
 import type { SourcesController } from "../src/sources/sources.controller.ts";
+import type { StudioController } from "../src/studio/studio.controller.ts";
 
 /**
  * specs/016 T073 / specs/017 T037 — every controller method returns the `ENDPOINTS` manifest's response type
@@ -36,12 +37,6 @@ export type PendingCurationRoute =
   | "getMessageFollowUps"
   | "rateMessage"
   | "clearMessageRating"
-  | "listStudioArtifacts"
-  | "createStudioArtifact"
-  | "getStudioArtifact"
-  | "deleteStudioArtifact"
-  | "retryStudioArtifact"
-  | "convertArtifactToSource"
   | "getReportSuggestions";
 
 type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
@@ -57,6 +52,12 @@ interface ControllerRoutes {
   deleteNote: Returned<NotesController, "remove">;
   convertNoteToEditable: Returned<NotesController, "convertToEditable">;
   convertNotesToSource: Returned<NotesController, "convertToSource">;
+  listStudioArtifacts: Returned<StudioController, "list">;
+  createStudioArtifact: Returned<StudioController, "create">;
+  getStudioArtifact: Returned<StudioController, "get">;
+  deleteStudioArtifact: Returned<StudioController, "remove">;
+  retryStudioArtifact: Returned<StudioController, "retry">;
+  convertArtifactToSource: Returned<StudioController, "convertToSource">;
 
   health: Returned<HealthController, "health">;
   readiness: Returned<HealthController, "readiness">;
@@ -83,6 +84,12 @@ interface ControllerRoutes {
 
 const ROUTES = [
   "saveMessageAsNote",
+  "listStudioArtifacts",
+  "createStudioArtifact",
+  "getStudioArtifact",
+  "deleteStudioArtifact",
+  "retryStudioArtifact",
+  "convertArtifactToSource",
   "getSourceGuide",
   "listNotes",
   "createNote",
@@ -128,12 +135,6 @@ const PENDING_CURATION_ROUTES: readonly PendingCurationRoute[] = [
   "getMessageFollowUps",
   "rateMessage",
   "clearMessageRating",
-  "listStudioArtifacts",
-  "createStudioArtifact",
-  "getStudioArtifact",
-  "deleteStudioArtifact",
-  "retryStudioArtifact",
-  "convertArtifactToSource",
   "getReportSuggestions",
 ];
 

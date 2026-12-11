@@ -34,6 +34,7 @@ no source text, note content, prompts or model output (`NFR-SEC-01`).
 | `RetryNotAllowed` | 409 | retry of a non-`Failed` artifact | **new** |
 | `EmptyNoteContent` | 422 | conversion of empty/whitespace-only notes | **new** |
 | `NotSavedResponse` | 409 | `convert-to-editable` on a note that is not a saved response (implementation decision, T032) | **new** |
+| `ArtifactNotCompleted` | 409 | `convert-to-source` of a Studio artifact that is not a `Completed` report (implementation decision, T053) | **new** |
 | `RetryableFailure` | 503 | model/embedding outage or unconfigured model (overview, follow-ups, suggestions, assistant) | exists |
 
 Job failure codes (inside `failure_json`, not HTTP) are the existing `StudioFailureCodeSchema` values, unchanged:
@@ -110,8 +111,11 @@ removed). `related_ideas`/`critique` with empty `active_source_ids` → `400 Emp
 | `getStudioArtifact` | `GET /api/notebooks/:notebookId/studio/artifacts/:artifactId` | — | `200 { artifact: StudioArtifactDto }` (payload when `Completed`) |
 | `deleteStudioArtifact` | `DELETE /api/notebooks/:notebookId/studio/artifacts/:artifactId` | — | `204` |
 | `retryStudioArtifact` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/retry` | `{ active_source_ids, request_id }` | `202 { artifact }` (new attempt); `409 RetryNotAllowed` |
-| `convertArtifactToSource` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/convert-to-source` | `{ request_id }` | `201 { note, source }` (save as note, then `FR-NM-03`) |
+| `convertArtifactToSource` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/convert-to-source` | `{ request_id }` | `201 { note, source }` (save as a read-only `saved_response` note keyed by the artifact ID, then `FR-NM-03`; `request_id` replay returns the same source); `409 ArtifactNotCompleted`, `409 SourceSnapshotInvalid` (a cited source changed), `409 SourceQuotaExceeded` |
 | `getReportSuggestions` | `POST /api/notebooks/:notebookId/studio/report-suggestions` | `{ active_source_ids }` | `200 { state: "loading" \| "ready" \| "unavailable", reason?, suggestions: { title, description, prompt_template }[] }` (`3–4` when ready) |
 
 Only `plugin_type: report` is accepted in 4.5.3 (`422` otherwise); other registered plugins get endpoints in
-4.5.4/4.5.5. `custom_prompt` is required for `custom`/`dynamic` (`1–5,000` code points) and rejected otherwise.
+4.5.4/4.5.5. `request_id` replays of submit and retry return the artifact the first request created (unique key
+`(owner_id, notebook_id, request_id)`, migration `0016`); retry is allowed only from `Failed`. There is no cancel
+route. A missing required section composed by the model is refused as `InsufficientEvidence` (never padded); a
+published payload that fails validation is `CitationValidationFailed`. `custom_prompt` is required for `custom`/`dynamic` (`1–5,000` code points) and rejected otherwise.

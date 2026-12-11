@@ -2,7 +2,12 @@
  * Non-blocking in-process dispatcher (D16: reports run inline in the API process). The durable outbox adapter
  * (`DurableStudioDispatcher`, `createStudioOutboxHandler`) stays in `apps/worker/src/studio/handler.ts` ([018] T010).
  */
-export class InlineStudioDispatcher {
+/** Hands a `Queued` artifact to its runner without awaiting generation (C-03; contracts/studio-package.md). */
+export interface StudioDispatcher {
+  enqueue: (artifactId: string, ownerId: string) => Promise<void>;
+}
+
+export class InlineStudioDispatcher implements StudioDispatcher {
   private readonly pending = new Set<Promise<void>>();
 
   private readonly runner: { run: (id: string) => Promise<unknown> };

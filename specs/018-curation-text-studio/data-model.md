@@ -165,7 +165,7 @@ States: `Note → IngestingAsSource → SourceReady` (the source follows the v1 
 
 ## Studio (`FR-ST-10`, `FR-ST-11`, `C-03`)
 
-### `studio_artifacts` — kept
+### `studio_artifacts` — kept (one additive column)
 
 | Column | Type | Rule |
 | :- | :- | :- |
@@ -183,6 +183,7 @@ States: `Note → IngestingAsSource → SourceReady` (the source follows the v1 
 | `progress_json` | jsonb null | Running substate |
 | `attempt`, `retry_of` | integer, uuid null | Retry creates a new attempt with fresh authorization and scope |
 | `lease_token`, `lease_expires_at`, `version`, `seq` | | runner fencing (unchanged) |
+| `request_id` | uuid null | **added by `0016_studio_request_id.sql`** (T052): client replay key of submit/retry, unique per `(owner_id, notebook_id, request_id)` when set |
 | `created_at`, `updated_at` | timestamptz | |
 
 Required report sections (by `subtype`): `briefing_doc` → `executive_summary`, `core_themes`, `key_takeaways`,

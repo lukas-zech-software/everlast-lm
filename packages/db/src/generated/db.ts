@@ -432,6 +432,7 @@ export interface StudioArtifacts {
   payload_json: Json | null;
   plugin_type: string;
   progress_json: Json | null;
+  request_id: string | null;
   retry_of: string | null;
   seq: Generated<Int8>;
   source_revisions_snapshot: Json;

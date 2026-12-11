@@ -13,7 +13,7 @@ export {
   type StudioPayloadValidator,
   type StudioScopedContext,
 } from "./runner.ts";
-export { InlineStudioDispatcher } from "./dispatcher.ts";
+export { InlineStudioDispatcher, type StudioDispatcher } from "./dispatcher.ts";
 export { createDurableStudioRunner } from "./durable-runner.ts";
 export {
   DEFAULT_EVIDENCE_CONCURRENCY,

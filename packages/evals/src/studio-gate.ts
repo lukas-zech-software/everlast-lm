@@ -1,20 +1,26 @@
+import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
-  InvalidScopeError,
   REQUIRED_REPORT_SECTIONS,
-  SourceSnapshotInvalidError,
-  StudioPluginRegistry,
   type ReportTemplateType,
   type SourceRevisionPair,
+  type StudioArtifactDto,
   type StudioJobStatus,
   type StudioReportPayload,
   type UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
+import {
+  captureScopeSnapshot,
+  createDatabase,
+  createNotebook,
+  listAllSnapshotChunks,
+  type Pool,
+} from "@everlast-lm/db";
+import { createTestDatabase, seedReadySource } from "@everlast-lm/db/testing";
+import { createTestApp } from "@everlast-lm/api/testing";
 import {
   createVertexReportModelFromEnv,
-  ReportGeneratorPlugin,
-  StudioJobRunner,
   validateReportPayload,
   type ReportModelClient,
 } from "@everlast-lm/studio";
@@ -22,8 +28,8 @@ import { DeterministicReportModel } from "@everlast-lm/studio/testing";
 
 /**
  * Gate v2.0 #3 (SRS §5.4, FR-ST-10, FR-017, SC-001, NFR-EVAL-02/04): all four standard report templates run
- * through the runtime path (StudioJobRunner → ReportGeneratorPlugin → validateReportPayload) on the declared
- * two-source fixture (dated historical events + technical definitions). A third, unselected source must never
+ * through the production API (`POST …/studio/artifacts` → inline StudioJobRunner → ReportGeneratorPlugin →
+ * validateReportPayload, PostgreSQL + C-02 reads; [018-curation-text-studio] T049) on the declared two-source fixture (dated historical events + technical definitions). A third, unselected source must never
  * leak. `eval:deterministic` runs it on every PR with the deterministic report model; the release run uses the
  * Vertex AI Flash adapter (`europe-west4`, keyless ADC) and is UNAVAILABLE without Vertex configuration.
  */
@@ -36,8 +42,6 @@ export const STUDIO_GATE_TEMPLATES: ReportTemplateType[] = [
 ];
 export const STUDIO_GATE_P95_MS = 60_000;
 
-const NB = "11111111-1111-4111-8111-111111111111";
-const OWNER = "studio-gate-owner";
 const HISTORY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TECH = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const UNSELECTED = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -145,81 +149,139 @@ const p95 = (values: number[]) => {
   return sorted[Math.max(0, Math.ceil(0.95 * sorted.length) - 1)] ?? 0;
 };
 
+/** Seeds the declared fixture as three Ready sources (one chunk per paragraph) in a fresh notebook. */
+async function seedGateNotebook(
+  pool: Pool,
+  ownerId: string,
+): Promise<{
+  notebookId: string;
+  sources: Record<"history" | "tech" | "unselected", string>;
+}> {
+  const notebookId = (await createNotebook(createDatabase(pool), ownerId, {})).notebook.id;
+  const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+  const embed = (texts: string[]) => embedder.embed(texts);
+  const declared = studioGateFixture().all;
+  const textsOf = (id: string) => declared.filter((c) => c.source_id === id).map((c) => c.text);
+  const seed = async (title: string, id: string) =>
+    (
+      await seedReadySource(pool, ownerId, notebookId, {
+        title,
+        mediaType: "text/plain",
+        pages: [textsOf(id).join("\n\n")],
+        embed,
+      })
+    ).sourceId;
+  return {
+    notebookId,
+    sources: {
+      history: await seed("History.txt", HISTORY),
+      tech: await seed("Cryptography.txt", TECH),
+      unselected: await seed("Unselected.txt", UNSELECTED),
+    },
+  };
+}
+
+/**
+ * [018-curation-text-studio] T049: the four templates are submitted through the production NestJS API
+ * (`@everlast-lm/api/testing`: `POST …/studio/artifacts`, inline D16 runner, PostgreSQL, C-02 reads) and polled to a
+ * terminal state; the report model is the injected `REPORT_MODEL` port.
+ */
 export async function runStudioReportsGate(
   options: { model?: ReportModelClient; modelId?: string } = {},
 ): Promise<StudioGateResult> {
-  const fixture = studioGateFixture();
-  const repo = new InMemoryStudioArtifactRepository();
-  const registry = new StudioPluginRegistry();
-  registry.register(new ReportGeneratorPlugin(options.model ?? new DeterministicReportModel()));
-  const revisions = new Map([
-    [HISTORY, 1],
-    [TECH, 1],
-    [UNSELECTED, 1],
-  ]);
-  const runner = new StudioJobRunner({
-    repo,
-    registry,
-    // C-02: only chunks of the requested sources leave the provider.
-    scopedContext: {
-      getScopedContext: (_nb, ids) =>
-        Promise.resolve(fixture.all.filter((c) => ids.includes(c.source_id))),
-    },
-    access: {
-      verifySnapshot(owner, nb, snapshot) {
-        if (owner !== OWNER || nb !== NB) {
-          return Promise.reject(new InvalidScopeError("not authorized"));
-        }
-        for (const p of snapshot) {
-          if (revisions.get(p.source_id) !== p.revision) {
-            return Promise.reject(new SourceSnapshotInvalidError("source changed"));
-          }
-        }
-        return Promise.resolve();
-      },
-    },
+  const db = await createTestDatabase();
+  const app = await createTestApp({
+    databaseUrl: db.url,
+    overrides: { reportModel: options.model ?? new DeterministicReportModel() },
   });
-  const inScope = new Set(fixture.chunks.map((c) => c.chunk_id));
-  const cases: StudioGateCase[] = [];
-  for (const subtype of STUDIO_GATE_TEMPLATES) {
-    const queued = await repo.createQueued({
-      notebook_id: NB,
-      owner_id: OWNER,
-      subtype,
-      title: subtype,
-      params_json: {},
-      snapshot: fixture.snapshot,
-      output_language: "en-US",
-    });
-    const started = performance.now();
-    const done = await runner.run(queued.id);
-    const duration_ms = performance.now() - started;
-    const payload = done.payload_json;
-    const keys = new Set(payload?.sections.map((x) => x.key) ?? []);
-    const citations = payload?.citations ?? [];
-    cases.push({
-      subtype,
-      status: done.status,
-      duration_ms,
-      missing_sections: REQUIRED_REPORT_SECTIONS[subtype].filter((key) => !keys.has(key)),
-      problem: payload
-        ? validateReportPayload(payload, fixture.chunks, fixture.snapshot, subtype)
-        : (done.failure?.message ?? "not completed"),
-      citations: citations.length,
-      precise_citations: citations.filter((c) => inScope.has(c.chunk_id)).length,
-      leaked:
-        citations.filter((c) => c.source_id === UNSELECTED).length +
-        (payload?.content_md.includes(LEAK_TERM) ? 1 : 0),
-      payload,
-    });
+  try {
+    const subject = `studio-gate-${randomUUID()}`;
+    const auth = { authorization: `Bearer ${app.token(subject)}` };
+    await fetch(`${app.baseUrl}/api/notebooks`, { headers: auth });
+    const owner = (
+      await db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [subject])
+    ).rows[0]?.id;
+    if (owner === undefined) throw new Error("gate user was not provisioned");
+    const { notebookId, sources } = await seedGateNotebook(db.pool, owner);
+    const selectedIds = [sources.history, sources.tech];
+    const all = await listAllSnapshotChunks(
+      db.pool,
+      await captureScopeSnapshot(db.pool, owner, notebookId, Object.values(sources)),
+    );
+    const snapshot = selectedIds
+      .map((source_id) => ({ source_id, revision: 1 }))
+      .sort((a, b) => a.source_id.localeCompare(b.source_id));
+    const fixture: StudioGateFixture = {
+      chunks: all.filter((c) => selectedIds.includes(c.source_id)),
+      all,
+      snapshot,
+    };
+    const unselected = sources.unselected;
+    const base = `${app.baseUrl}/api/notebooks/${notebookId}/studio/artifacts`;
+    const inScope = new Set(fixture.chunks.map((c) => c.chunk_id));
+    const cases: StudioGateCase[] = [];
+    for (const subtype of STUDIO_GATE_TEMPLATES) {
+      const started = performance.now();
+      const created = await fetch(base, {
+        method: "POST",
+        headers: { ...auth, "content-type": "application/json" },
+        body: JSON.stringify({
+          plugin_type: "report",
+          subtype,
+          active_source_ids: selectedIds,
+          output_language: "en-US",
+          request_id: randomUUID(),
+        }),
+      });
+      if (created.status !== 202) throw new Error(`submit ${subtype}: HTTP ${created.status}`);
+      const { artifact } = (await created.json()) as { artifact: StudioArtifactDto };
+      let done = artifact;
+      while (done.status === "Queued" || done.status === "Running") {
+        await new Promise((r) => setTimeout(r, 20));
+        const res = await fetch(`${base}/${artifact.id}`, { headers: auth });
+        done = ((await res.json()) as { artifact: StudioArtifactDto }).artifact;
+        if (performance.now() - started > STUDIO_GATE_P95_MS * 2) break;
+      }
+      const duration_ms = performance.now() - started;
+      const payload =
+        done.status === "Completed" ? (done.payload_json as StudioReportPayload) : null;
+      const keys = new Set(payload?.sections.map((x) => x.key) ?? []);
+      const citations = payload?.citations ?? [];
+      cases.push({
+        subtype,
+        status: done.status,
+        duration_ms,
+        missing_sections: REQUIRED_REPORT_SECTIONS[subtype].filter((key) => !keys.has(key)),
+        problem: payload
+          ? validateReportPayload(payload, fixture.chunks, fixture.snapshot, subtype)
+          : (done.failure?.message ?? `not completed (${done.status})`),
+        citations: citations.length,
+        precise_citations: citations.filter((c) => inScope.has(c.chunk_id)).length,
+        leaked:
+          citations.filter((c) => c.source_id === unselected).length +
+          (payload?.content_md.includes(LEAK_TERM) ? 1 : 0),
+        payload,
+      });
+    }
+    return summarize(cases, fixture, options.modelId);
+  } finally {
+    await app.close();
+    await db.drop();
   }
+}
+
+function summarize(
+  cases: StudioGateCase[],
+  fixture: StudioGateFixture,
+  modelId = "deterministic-report-model (test double)",
+): StudioGateResult {
   const valid = cases.filter(
     (c) => c.status === "Completed" && c.problem === null && c.missing_sections.length === 0,
   ).length;
   const total = cases.reduce((n, c) => n + c.citations, 0);
   const precise = cases.reduce((n, c) => n + c.precise_citations, 0);
   const result = {
-    model: options.modelId ?? "deterministic-report-model (test double)",
+    model: modelId,
     cases,
     validity_rate: valid / cases.length,
     citation_precision: total === 0 ? 0 : precise / total,
