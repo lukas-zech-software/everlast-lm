@@ -20,7 +20,7 @@ beforeAll(async () => {
 afterAll(() => db.drop());
 
 describe("[018-curation-text-studio] T009 durable Studio runner on an explicit pool", () => {
-  it("completes a queued mindmap and touches notebooks.updated_at without runWithV2Persistence", async () => {
+  it("completes a queued mindmap and touches notebooks.updated_at through its explicit pool", async () => {
     const owner = await createTestUser(db.pool);
     const nb = (await createNotebook(createDatabase(db.pool), owner, { title: "Durable" })).notebook
       .id;

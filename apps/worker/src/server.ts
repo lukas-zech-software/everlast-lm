@@ -127,10 +127,7 @@ export function createWorkerHandler(
     sync: syncHandler(deps),
     // Durable Studio jobs (specs/011 FR-017): without an injected runner the worker uses its own, so an
     // interrupted mindmap/data_table attempt is always recovered from the outbox (PR #161 review).
-    studio: createStudioOutboxHandler(
-      deps.studioRunner ?? createDurableStudioRunner(deps.pool),
-      deps.pool,
-    ),
+    studio: createStudioOutboxHandler(deps.studioRunner ?? createDurableStudioRunner(deps.pool)),
     ...deps.handlers,
   };
   let draining: Promise<unknown> | null = null;

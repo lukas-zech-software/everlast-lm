@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { StudioPluginRegistry } from "@everlast-lm/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db/testing";
 import type { GenAiFactory, GenAiFactoryOptions, GenerateContentRequest } from "@everlast-lm/cloud";
 import { ReportGenerationError } from "../src/reports/model.ts";
 import { ReportGeneratorPlugin } from "../src/reports/plugin.ts";

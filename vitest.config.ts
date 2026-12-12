@@ -28,7 +28,6 @@ const UNIT = [
   // Grill remediation (failure visibility): pure logging, error-cause and config tests.
   "packages/cloud/test/log.test.ts",
   "packages/cloud/test/structured-generation.test.ts",
-  "packages/db/test/v2-persistence.test.ts",
   "apps/render/test/render-failure-log.test.ts",
   "apps/worker/test/poll-interval.test.ts",
   "packages/evals/test/release-v1.boundaries.test.ts",
@@ -72,7 +71,6 @@ const UNIT = [
 export default defineConfig({
   test: {
     globals: true,
-    setupFiles: ["./vitest.setup.ts"],
     environment: "node",
     passWithNoTests: false,
     projects: [

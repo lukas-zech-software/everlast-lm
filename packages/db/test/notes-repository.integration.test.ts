@@ -73,6 +73,17 @@ describe("[018] T030 manual notes (FR-NM-01)", () => {
     ).toBe("409 RevisionConflict");
   });
 
+  it("of two concurrent edits on the same base revision exactly one wins (FR-NM-01; ported from notes.pg, T084)", async () => {
+    const { owner, notebook } = await owned();
+    const note = await createNoteRecord(db, owner, notebook, { title: "A", content_md: "x" });
+    const results = await Promise.all([
+      codeOf(updateNoteRecord(db, owner, notebook, note.id, { content_md: "left", revision: 1 })),
+      codeOf(updateNoteRecord(db, owner, notebook, note.id, { content_md: "right", revision: 1 })),
+    ]);
+    expect(results.sort()).toEqual(["409 RevisionConflict", "resolved"]);
+    expect((await getNoteRecord(db, owner, notebook, note.id)).revision).toBe(2);
+  });
+
   it("hides notes of other owners and answers 404 NoteNotFound", async () => {
     const { owner, notebook } = await owned();
     const note = await createNoteRecord(db, owner, notebook, { title: "T", content_md: "" });
@@ -103,7 +114,14 @@ describe("[018] T030 saved responses (FR-NM-02, FR-GC-09)", () => {
       citations: [citation(randomUUID())],
       title: "Which port?",
     };
-    const first = await saveResponseNote(db, owner, notebook, input);
+    // Two concurrent saves create one note (ported from notes.pg, T084).
+    const [x, y] = await Promise.all([
+      saveResponseNote(db, owner, notebook, input),
+      saveResponseNote(db, owner, notebook, input),
+    ]);
+    expect([x.created, y.created].filter(Boolean)).toHaveLength(1);
+    expect(x.note.id).toBe(y.note.id);
+    const first = x.created ? x : y;
     const again = await saveResponseNote(db, owner, notebook, input);
     expect(first.created).toBe(true);
     expect(again).toMatchObject({ created: false, note: { id: first.note.id } });

@@ -4,7 +4,7 @@ import {
   StudioPluginRegistry,
   type ReportSubtype,
 } from "@everlast-lm/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
+import { InMemoryStudioArtifactRepository } from "@everlast-lm/db/testing";
 import { StudioJobRunner } from "../src/runner.ts";
 import { ReportGeneratorPlugin } from "../src/reports/plugin.ts";
 import { DeterministicReportModel } from "../src/reports/deterministic-model.ts";

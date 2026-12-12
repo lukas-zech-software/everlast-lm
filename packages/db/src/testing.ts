@@ -172,3 +172,7 @@ export async function seedReadySource(
   if (!result.published) throw new Error(`seedReadySource failed: ${result.reason}`);
   return { sourceId, revision: 1, chunkIds: built.map((b) => b.chunk.chunk_id) };
 }
+
+/** TEST-ONLY in-memory repository doubles ([018-curation-text-studio] T084: not exported by the production index). */
+export { InMemoryStudioArtifactRepository } from "./studio-artifacts.ts";
+export { InMemoryLearningProgressRepository } from "./learning-progress.ts";

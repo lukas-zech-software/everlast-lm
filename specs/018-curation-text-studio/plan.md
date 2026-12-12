@@ -127,6 +127,15 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     metadata in `notebook-repository.ts`); the Ready touch of `notebooks.updated_at` stays inside the existing
     publication transaction (atomicity preserved). Web home/preferences components call only the typed client;
     theme state lives in `features/preferences/theme.ts`. `pnpm check:architecture` 0 findings.
+  - *Phase 10 (legacy removal, T084–T086)*: the app-scoped v2 store selection is gone — `v2-persistence.ts`
+    (`runWithV2Persistence`/`v2Pool`/`allowV2MemoryStores`), `poc-bridge.ts`, `package-v2-2.ts`, the legacy
+    `notes.ts` store and `vitest.setup.ts` were deleted; the worker Studio handler/dispatcher call the runner, which
+    holds its own explicit pool. The in-memory Studio and learning-progress doubles left the production barrel
+    (`packages/db/src/index.ts` now lists those modules' exports explicitly) and are TEST-ONLY exports of
+    `@everlast-lm/db/testing`. The Ready touch of `notebooks.updated_at` moved from inside the publication
+    transaction to right after its commit: inside, the notebook row lock inverted the quota reservation lock order
+    (`notebooks FOR SHARE` → `sources`) and deadlocked 20 concurrent uploads (`US1-I03`); publication atomicity and
+    fencing are unchanged (the touch is metadata only). `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 
