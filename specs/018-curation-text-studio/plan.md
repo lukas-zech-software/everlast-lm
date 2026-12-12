@@ -112,6 +112,12 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     `instruction` function over session state), style/custom text stay in the user payload. Feedback enums moved
     into `contracts/chat.ts` so chat history carries `feedback` without an import cycle. Web components call only
     the typed client. `pnpm check:architecture` 0 findings.
+  - *US6 (report suggestions)*: `StudioController` adds the `report-suggestions` transport route;
+    `ReportSuggestionsService` (separate from `StudioService`, which keeps its five dependencies) composes
+    `ReportSuggestionService` + `structuredSuggestionModel` from `@everlast-lm/studio` over `STRUCTURED_MODEL`, with
+    a `SourceGuideProvider` adapter over `getSourceGuide` (SQL stays in `packages/db/src/guides`). Dynamic/custom
+    submissions reuse the existing create workflow (contract validation of `custom_prompt`). Web modal calls only
+    the typed client. `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

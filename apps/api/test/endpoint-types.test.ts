@@ -30,8 +30,7 @@ export type PendingCurationRoute =
   | "getNotebookPreferences"
   | "patchNotebookPreferences"
   | "getUserPreferences"
-  | "patchUserPreferences"
-  | "getReportSuggestions";
+  | "patchUserPreferences";
 
 type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
 
@@ -53,6 +52,7 @@ interface ControllerRoutes {
   convertNoteToEditable: Returned<NotesController, "convertToEditable">;
   convertNotesToSource: Returned<NotesController, "convertToSource">;
   listStudioArtifacts: Returned<StudioController, "list">;
+  getReportSuggestions: Returned<StudioController, "suggest">;
   createStudioArtifact: Returned<StudioController, "create">;
   getStudioArtifact: Returned<StudioController, "get">;
   deleteStudioArtifact: Returned<StudioController, "remove">;
@@ -91,6 +91,7 @@ const ROUTES = [
   "rateMessage",
   "clearMessageRating",
   "listStudioArtifacts",
+  "getReportSuggestions",
   "createStudioArtifact",
   "getStudioArtifact",
   "deleteStudioArtifact",
@@ -135,7 +136,6 @@ const PENDING_CURATION_ROUTES: readonly PendingCurationRoute[] = [
   "patchNotebookPreferences",
   "getUserPreferences",
   "patchUserPreferences",
-  "getReportSuggestions",
 ];
 
 describe("FR-029: controller return types come from ENDPOINTS", () => {

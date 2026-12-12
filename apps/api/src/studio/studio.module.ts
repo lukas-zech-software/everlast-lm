@@ -6,6 +6,7 @@ import type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 import { NotebooksModule } from "../notebooks/notebooks.module.ts";
 import { NotesModule } from "../notes/notes.module.ts";
 import { PreferencesModule } from "../preferences/preferences.module.ts";
+import { ReportSuggestionsService } from "./report-suggestions.service.ts";
 import { StudioController } from "./studio.controller.ts";
 import { createInlineStudioRuntime, type InlineStudioRuntime } from "./studio-runtime.ts";
 import { STUDIO_RUNTIME, StudioService } from "./studio.service.ts";
@@ -31,6 +32,7 @@ export const STUDIO_RESTART_SWEEPS: readonly RestartSweep[] = [
   controllers: [StudioController],
   providers: [
     StudioService,
+    ReportSuggestionsService,
     {
       provide: STUDIO_RUNTIME,
       inject: [PG_POOL, REPORT_MODEL],

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type {
   HydratedCitationDto,
-  ReportTemplateType,
   SourceDto,
   StudioArtifactDto,
   StudioArtifactSummaryDto,
@@ -13,6 +12,7 @@ import { useToast } from "../../components/toast.tsx";
 import { messageOf } from "../../lib/errors/messages.ts";
 import { ArtifactList, isPending } from "./artifact-list.tsx";
 import { ReportViewer } from "./report-viewer.tsx";
+import { CreateReportModal, REPORT_TEMPLATES, type ReportRequest } from "./create-report-modal.tsx";
 import styles from "./studio.module.css";
 
 /**
@@ -20,13 +20,6 @@ import styles from "./studio.module.css";
  * four templates over the explicit current selection, a polled artifact list (Queued/Running rows refresh until
  * they settle) and the report viewer. Every request goes through the typed API client.
  */
-
-const TEMPLATES: ReadonlyArray<{ subtype: ReportTemplateType; label: string }> = [
-  { subtype: "briefing_doc", label: "Briefing doc" },
-  { subtype: "study_guide", label: "Study guide" },
-  { subtype: "faq", label: "FAQ" },
-  { subtype: "timeline", label: "Timeline" },
-];
 
 export interface StudioPanelProps {
   notebookId: string;
@@ -53,6 +46,7 @@ export function StudioPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loads, setLoads] = useState(0);
+  const [modal, setModal] = useState(false);
   const generation = useRef(0);
   const hasScope = activeSourceIds.length > 0;
 
@@ -89,21 +83,23 @@ export function StudioPanel({
   const upsert = (artifact: StudioArtifactDto) =>
     setArtifacts((rows) => [artifact, ...rows.filter((r) => r.id !== artifact.id)]);
 
-  async function create(subtype: ReportTemplateType) {
-    if (!hasScope) return;
+  async function create(request: ReportRequest): Promise<boolean> {
+    if (!hasScope) return false;
     try {
       const { artifact } = await api.call("createStudioArtifact", {
         params: { notebookId },
         body: {
           plugin_type: "report",
-          subtype,
+          ...request,
           active_source_ids: [...activeSourceIds],
           request_id: globalThis.crypto.randomUUID(),
         },
       });
       upsert(artifact);
+      return true;
     } catch (err) {
       toast(messageOf(err));
+      return false;
     }
   }
 
@@ -186,18 +182,27 @@ export function StudioPanel({
       ) : (
         <>
           <div className={styles.tiles} role="group" aria-label="Reports">
-            {TEMPLATES.map((t) => (
+            {REPORT_TEMPLATES.map((t) => (
               <button
                 key={t.subtype}
                 type="button"
                 data-testid={`report-${t.subtype}`}
                 disabled={!hasScope}
                 title={hasScope ? undefined : "Select at least one source"}
-                onClick={() => void create(t.subtype)}
+                onClick={() => void create({ subtype: t.subtype })}
               >
                 {t.label}
               </button>
             ))}
+            <button
+              type="button"
+              data-testid="create-report"
+              disabled={!hasScope}
+              title={hasScope ? undefined : "Select at least one source"}
+              onClick={() => setModal(true)}
+            >
+              Create report…
+            </button>
           </div>
           {error ? (
             <div role="alert">
@@ -213,6 +218,15 @@ export function StudioPanel({
             onOpen={(row) => void open(row)}
             onRetry={(row) => void retry(row)}
           />
+          {modal && hasScope ? (
+            <CreateReportModal
+              notebookId={notebookId}
+              activeSourceIds={activeSourceIds}
+              pollMs={pollMs}
+              onSubmit={create}
+              onClose={() => setModal(false)}
+            />
+          ) : null}
         </>
       )}
     </section>

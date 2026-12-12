@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import type { z } from "zod";
 import {
+  ActiveSourceScopeBodySchema,
   ConvertArtifactToSourceBodySchema,
   CreateReportArtifactBodySchema,
   RetryStudioArtifactBodySchema,
@@ -19,6 +20,7 @@ import {
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { parseScopedBody } from "../common/scoped-body.ts";
 import { NotebookOwnershipGuard } from "../notebooks/notebook-ownership.guard.ts";
+import { ReportSuggestionsService } from "./report-suggestions.service.ts";
 import { StudioService, type StudioCaller } from "./studio.service.ts";
 
 /**
@@ -31,7 +33,25 @@ import { StudioService, type StudioCaller } from "./studio.service.ts";
 @Controller("api/notebooks/:notebookId/studio")
 @UseGuards(NotebookOwnershipGuard)
 export class StudioController {
-  constructor(private readonly studio: StudioService) {}
+  constructor(
+    private readonly studio: StudioService,
+    private readonly suggestions: ReportSuggestionsService,
+  ) {}
+
+  @Post("report-suggestions")
+  @HttpCode(200)
+  suggest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Body() raw: unknown,
+    @Headers("accept-language") acceptLanguage: string | undefined,
+  ): Promise<EndpointResponse<"getReportSuggestions">> {
+    const body = parseScopedBody(raw, ActiveSourceScopeBodySchema);
+    return this.suggestions.get(
+      this.caller(user, notebookId, acceptLanguage),
+      body.active_source_ids,
+    );
+  }
 
   private caller(
     user: AuthenticatedUser,

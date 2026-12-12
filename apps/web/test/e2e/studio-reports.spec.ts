@@ -47,3 +47,35 @@ test("generate the four templates, cite, convert to source and delete", async ({
   await expect(page.getByTestId("report-viewer")).toHaveCount(0);
   await expect(studio.getByTestId("studio-artifact")).toHaveCount(3);
 });
+
+/**
+ * [018-curation-text-studio] T075 (FR-ST-11, FR-SI-02): once the Source Guide is Ready the Create-report modal
+ * shows 3–4 suggestions; the pencil copies a template into the prompt, the edited prompt generates a dynamic
+ * report that completes.
+ */
+test("edit a suggested format and generate it", async ({ page }) => {
+  const email = uniqueEmail("studio-suggest");
+  await signIn(page, email);
+  const id = await createNotebook(page.request, email);
+  await addTextSource(page.request, email, id, HISTORY);
+  await waitReady(page.request, email, id, 1);
+  await page.goto(`/notebook/${id}`);
+
+  const studio = page.getByTestId("studio-panel");
+  await studio.getByTestId("create-report").click();
+  const modal = page.getByTestId("report-modal");
+  const suggestions = modal.getByTestId("report-suggestion");
+  await expect(suggestions.first()).toBeVisible({ timeout: 15_000 });
+  expect(await suggestions.count()).toBeGreaterThanOrEqual(3);
+  await suggestions.first().getByTestId("suggestion-edit").click();
+  const prompt = modal.getByTestId("custom-report-prompt");
+  await expect(prompt).not.toHaveValue("");
+  await prompt.press("End");
+  await prompt.pressSequentially(" Keep it short.");
+  await modal.getByTestId("generate-report").click();
+  await expect(modal).toHaveCount(0);
+  await expect(studio.getByTestId("studio-artifact")).toHaveCount(1);
+  await expect(
+    studio.getByTestId("artifact-status-badge").filter({ hasText: "Ready" }),
+  ).toHaveCount(1);
+});

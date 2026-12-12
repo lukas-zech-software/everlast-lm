@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import type { StudioArtifactDto, StudioArtifactSummaryDto } from "@everlast-lm/contracts";
 import { DeterministicReportModel } from "@everlast-lm/studio/testing";
-import type { ReportModelClient } from "../src/testing/index.ts";
+import type { AppOverrides, ReportModelClient } from "../src/testing/index.ts";
 import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-support.ts";
 
 /**
@@ -107,9 +107,9 @@ export const UNDATED_TEXT =
   "Ada Lovelace described an analytical engine program. A compiler is a program that translates source code. " +
   "Grace Hopper built an early compiler for business data. Charles Babbage designed the difference engine.";
 
-export async function startStudioApi(): Promise<StudioApi> {
+export async function startStudioApi(overrides: AppOverrides = {}): Promise<StudioApi> {
   const report = new ControlledReportModel();
-  const notes = await startNotesApi({ reportModel: report });
+  const notes = await startNotesApi({ reportModel: report, ...overrides });
   const base = (nb: string) => `/api/notebooks/${nb}/studio/artifacts`;
   const api: StudioApi = {
     ...notes,
