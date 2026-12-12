@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotebookDto } from "@everlast-lm/contracts";
 import { HomePage } from "../src/features/home/home-page.tsx";
 import { resolveTheme, THEME_STORAGE_KEY } from "../src/features/preferences/theme.ts";
+import { OUTPUT_LANGUAGE_EVENT } from "../src/features/preferences/language-events.ts";
 import { fakeApi, notebook, renderSignedIn, type Handler } from "./support.tsx";
 
 vi.mock("next/navigation", async () => {
@@ -73,6 +74,24 @@ describe("FR-WM-03: view and sort", () => {
     expect(localStorage.getItem("everlast.home.sort")).toBe("title_asc");
     fireEvent.change(screen.getByTestId("home-sort"), { target: { value: "created_desc" } });
     expect(titles()).toEqual(["Alpha", "alpha", "Beta"]);
+  });
+
+  it("recent ignores updated_at: last_opened_at first, then created_at; labels match the spec", async () => {
+    renderHome([
+      nb(4, "Edited", {
+        created_at: "2026-12-01T00:00:00.000Z",
+        updated_at: "2026-12-12T00:00:00.000Z",
+      }),
+      nb(5, "Newer", { created_at: "2026-12-02T00:00:00.000Z" }),
+    ]);
+    await screen.findByTestId("notebook-grid");
+    expect(titles()).toEqual(["Newer", "Edited"]);
+    const options = [...screen.getByTestId("home-sort").querySelectorAll("option")];
+    expect(options.map((o) => o.textContent)).toEqual([
+      "Most recently opened",
+      "Title",
+      "Created date",
+    ]);
   });
 
   it("lists pinned notebooks first regardless of sort; the pin toggle persists per user", async () => {
@@ -183,6 +202,8 @@ describe("FR-UI-02: settings menu and theme", () => {
     await waitFor(() => {
       expect(call).toHaveBeenCalledWith("patchUserPreferences", { body: { theme: "dark" } });
     });
+    const changed = vi.fn();
+    window.addEventListener(OUTPUT_LANGUAGE_EVENT, changed);
     fireEvent.change(await screen.findByTestId("output-language"), {
       target: { value: "de-DE" },
     });
@@ -191,5 +212,10 @@ describe("FR-UI-02: settings menu and theme", () => {
         body: { output_language: "de-DE" },
       });
     });
+    // T092: generated views (overview, follow-ups) refetch in the new language.
+    await waitFor(() => {
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+    window.removeEventListener(OUTPUT_LANGUAGE_EVENT, changed);
   });
 });

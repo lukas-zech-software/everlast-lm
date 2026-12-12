@@ -1,6 +1,7 @@
 "use client";
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
+import { useOutputLanguageVersion } from "../preferences/language-events.ts";
 import type { FollowUpChip } from "@everlast-lm/contracts";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import styles from "./chat-control.module.css";
@@ -24,7 +25,8 @@ export function FollowUpChips({
   onPick: (text: string) => void;
 }): ReactElement | null {
   const { api } = useSignedInSession();
-  const key = `${messageId}|${[...activeSourceIds].sort().join(",")}`;
+  const language = useOutputLanguageVersion();
+  const key = `${messageId}|${[...activeSourceIds].sort().join(",")}|${String(language)}`;
   const [result, setResult] = useState<{ key: string; chips: FollowUpChip[] } | null>(null);
 
   useEffect(() => {

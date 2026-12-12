@@ -10,6 +10,7 @@ import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { useToast } from "../../components/toast.tsx";
 import { messageOf } from "../../lib/errors/messages.ts";
 import { applyTheme } from "./theme.ts";
+import { notifyOutputLanguageChanged } from "./language-events.ts";
 import styles from "./preferences.module.css";
 
 /**
@@ -56,6 +57,7 @@ export function SettingsMenu(): ReactElement {
     try {
       const { preferences } = await api.call("patchUserPreferences", { body });
       setPrefs(preferences);
+      if ("output_language" in body) notifyOutputLanguageChanged();
     } catch (error) {
       toast(messageOf(error));
     }

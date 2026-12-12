@@ -145,6 +145,10 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     code); no wildcard `exports` entry in any package manifest; `scripts/architecture-policy.json` unchanged
     against the base (0 exceptions); `PendingCurationRoute` is `never`; D16 single-instance, C-02 snapshot reads,
     publication atomicity and fencing preserved (the post-commit Ready touch is metadata only).
+  - *Convergence (T090–T092)*: web-only changes inside `features/home`, `features/chat`, `features/preferences`
+    and CSS modules; the output-language signal is a feature-local DOM event + hook in `features/preferences`
+    (no new cross-feature store, no API change); theme colours are CSS custom properties in `app/globals.css`.
+    `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

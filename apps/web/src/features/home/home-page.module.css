@@ -25,7 +25,7 @@
 .create {
   margin-left: auto;
   padding: 0.5rem 1rem;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border: none;
   border-radius: var(--radius);

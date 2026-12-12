@@ -1,16 +1,16 @@
 import type { NotebookDto, NotebookSortOrder, NotebookViewMode } from "@everlast-lm/contracts";
 
 /**
- * Home ordering (FR-WM-03; [018-curation-text-studio] T082): pinned first, then `recent` (latest of opened and
- * modified), `title_asc` (case-insensitive, ties by newest created) or `created_desc`. View and sort stay in the
- * browser's localStorage.
+ * Home ordering (FR-WM-03; [018-curation-text-studio] T082, T091): pinned first, then `recent` (per-user
+ * `last_opened_at`, falling back to `created_at`; modifications do not count), `title_asc` (case-insensitive, ties
+ * by newest created) or `created_desc`. View and sort stay in the browser's localStorage.
  */
 
 export const VIEW_KEY = "everlast.home.view";
 export const SORT_KEY = "everlast.home.sort";
 
 const time = (iso: string | null) => (iso === null ? 0 : Date.parse(iso));
-const recent = (n: NotebookDto) => Math.max(time(n.last_opened_at), time(n.updated_at));
+const recent = (n: NotebookDto) => time(n.last_opened_at ?? n.created_at);
 const created = (a: NotebookDto, b: NotebookDto) => time(b.created_at) - time(a.created_at);
 
 const COMPARE: Record<NotebookSortOrder, (a: NotebookDto, b: NotebookDto) => number> = {

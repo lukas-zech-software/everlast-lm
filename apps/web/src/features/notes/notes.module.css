@@ -55,7 +55,7 @@
   display: grid;
   gap: 0.5rem;
   padding: 0.5rem;
-  border: 1px solid var(--border, #d0d4da);
+  border: 1px solid var(--border);
   border-radius: 0.5rem;
 }
 .assistantHint {

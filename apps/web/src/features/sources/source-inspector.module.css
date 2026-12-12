@@ -11,7 +11,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
 }
 
 .title {
@@ -23,8 +23,8 @@
 }
 
 .closeBtn {
-  border: 1px solid #cbd5e1;
-  background: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
   border-radius: 0.35rem;
   padding: 0.2rem 0.5rem;
   cursor: pointer;
@@ -41,13 +41,13 @@
 }
 
 .page {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--surface-muted);
   padding-bottom: 0.5rem;
 }
 
 .pageLabel {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--muted);
   margin-bottom: 0.25rem;
 }
 
@@ -70,8 +70,8 @@
 .windowBtn {
   align-self: center;
   padding: 0.35rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
   border-radius: 0.5rem;
   cursor: pointer;
 }

@@ -2,7 +2,7 @@
   display: grid;
   gap: 1rem;
   padding: 1rem;
-  border-bottom: 1px solid var(--border, #d0d4da);
+  border-bottom: 1px solid var(--border);
 }
 .tiles {
   display: grid;
@@ -62,7 +62,7 @@
 .markdown blockquote {
   margin: 0;
   padding-left: 0.75rem;
-  border-left: 3px solid var(--border, #d0d4da);
+  border-left: 3px solid var(--border);
 }
 
 /* Create-report modal (FR-ST-11; [018-curation-text-studio] T074). */
@@ -83,7 +83,7 @@
   overflow: auto;
   padding: 1.25rem;
   border-radius: 0.75rem;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .dialog h3 {
   margin: 0.25rem 0 0;
@@ -92,7 +92,7 @@
 .hint {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--muted, #5f6368);
+  color: var(--muted);
 }
 .suggestions {
   display: flex;

@@ -27,9 +27,9 @@ import styles from "./home-page.module.css";
  */
 
 const SORTS: ReadonlyArray<{ value: NotebookSortOrder; label: string }> = [
-  { value: "recent", label: "Most recent" },
+  { value: "recent", label: "Most recently opened" },
   { value: "title_asc", label: "Title" },
-  { value: "created_desc", label: "Newest" },
+  { value: "created_desc", label: "Created date" },
 ];
 
 type ListState =

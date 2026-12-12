@@ -1,6 +1,7 @@
 "use client";
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
+import { useOutputLanguageVersion } from "../preferences/language-events.ts";
 import type { NotebookOverviewDto } from "@everlast-lm/contracts";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { messageOf } from "../../lib/errors/messages.ts";
@@ -22,6 +23,8 @@ export function NotebookOverview({
 }): ReactElement {
   const { api } = useSignedInSession();
   const scopeKey = [...activeSourceIds].sort().join(",");
+  const language = useOutputLanguageVersion();
+  const requestKey = `${scopeKey}|${String(language)}`;
   const [result, setResult] = useState<{ key: string; overview: NotebookOverviewDto } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
 
@@ -34,15 +37,15 @@ export function NotebookOverview({
         body: { active_source_ids: scopeKey.split(",") },
       })
       .then(({ overview }) => {
-        if (live) setResult({ key: scopeKey, overview });
+        if (live) setResult({ key: requestKey, overview });
       })
       .catch((error: unknown) => {
-        if (live) setFailure({ key: scopeKey, message: messageOf(error) });
+        if (live) setFailure({ key: requestKey, message: messageOf(error) });
       });
     return () => {
       live = false;
     };
-  }, [api, notebookId, scopeKey]);
+  }, [api, notebookId, scopeKey, requestKey]);
 
   if (scopeKey === "") {
     return (
@@ -51,9 +54,9 @@ export function NotebookOverview({
       </p>
     );
   }
-  const overview = result?.key === scopeKey ? result.overview : null;
+  const overview = result?.key === requestKey ? result.overview : null;
   if (!overview) {
-    const message = failure?.key === scopeKey ? failure.message : null;
+    const message = failure?.key === requestKey ? failure.message : null;
     return (
       <p className={styles.overviewPending} data-testid="overview-pending" role="status">
         {message ?? "Preparing an overview of the selected sources…"}

@@ -5,6 +5,7 @@ import { OutputLanguageSchema, SUPPORTED_OUTPUT_LANGUAGES } from "@everlast-lm/c
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { useToast } from "../../components/toast.tsx";
 import { messageOf } from "../../lib/errors/messages.ts";
+import { notifyOutputLanguageChanged } from "./language-events.ts";
 
 /**
  * Notebook output language (FR-UI-02; [018-curation-text-studio] T082): the Owner's notebook-level language; empty
@@ -40,6 +41,7 @@ export function NotebookLanguage({ notebookId }: { notebookId: string }): ReactE
       });
       setValue(preferences.output_language);
       setEffective(preferences.effective_output_language);
+      notifyOutputLanguageChanged();
     } catch (error) {
       toast(messageOf(error));
     }

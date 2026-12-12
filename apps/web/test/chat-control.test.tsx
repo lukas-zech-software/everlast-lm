@@ -5,6 +5,7 @@ import { NotebookOverview } from "../src/features/chat/notebook-overview.tsx";
 import { FollowUpChips } from "../src/features/chat/follow-up-chips.tsx";
 import { ChatConfigControl } from "../src/features/chat/chat-config-dialog.tsx";
 import { ResponseToolbar } from "../src/features/chat/response-toolbar.tsx";
+import { notifyOutputLanguageChanged } from "../src/features/preferences/language-events.ts";
 import { fakeApi, renderSignedIn } from "./support.tsx";
 
 /**
@@ -95,6 +96,32 @@ describe("FR-GC-04: notebook overview", () => {
     expect(screen.getAllByTestId("starter-prompt")).toHaveLength(4);
   });
 
+  it("re-requests the overview in the new language after an output-language change (T092)", async () => {
+    const second = deferred<ReturnType<typeof overviewFor>>();
+    let calls = 0;
+    const { api } = fakeApi({
+      getNotebookOverview: () => {
+        calls += 1;
+        return calls === 1 ? overviewFor([S1]) : second.promise;
+      },
+    });
+    renderSignedIn(
+      <NotebookOverview notebookId={NB} activeSourceIds={[S1]} onPrompt={vi.fn()} />,
+      api,
+    );
+    await screen.findAllByTestId("starter-prompt");
+    act(() => {
+      notifyOutputLanguageChanged();
+    });
+    expect(screen.queryAllByTestId("starter-prompt")).toHaveLength(0);
+    expect(calls).toBe(2);
+    await act(async () => {
+      second.resolve(overviewFor([S1]));
+      await second.promise;
+    });
+    expect(screen.getAllByTestId("starter-prompt").length).toBeGreaterThan(0);
+  });
+
   it('shows "Add a source to get started" for an empty selection without a request', () => {
     const { api, call } = fakeApi({});
     renderSignedIn(
@@ -137,6 +164,27 @@ describe("FR-GC-05: follow-up chips", () => {
     });
     fireEvent.click(shown[0]!);
     expect(onPick).toHaveBeenCalledWith("What about ice?");
+  });
+
+  it("re-requests the chips after an output-language change (T092)", async () => {
+    const { api, call } = fakeApi({ getMessageFollowUps: () => chips });
+    renderSignedIn(
+      <FollowUpChips
+        notebookId={NB}
+        messageId={MSG}
+        activeSourceIds={[S1]}
+        streaming={false}
+        onPick={vi.fn()}
+      />,
+      api,
+    );
+    await screen.findAllByTestId("follow-up-chip");
+    act(() => {
+      notifyOutputLanguageChanged();
+    });
+    expect(screen.queryAllByTestId("follow-up-chip")).toHaveLength(0);
+    await screen.findAllByTestId("follow-up-chip");
+    expect(call.mock.calls.filter(([name]) => name === "getMessageFollowUps")).toHaveLength(2);
   });
 
   it("is hidden while streaming and immediately after a scope change", async () => {

@@ -21,7 +21,7 @@
 }
 
 .danger {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--danger);
   border: none;
   border-radius: var(--radius);
