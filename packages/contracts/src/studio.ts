@@ -899,6 +899,49 @@ export const CreateReportArtifactBodySchema = z
 export type CreateReportArtifactBody = z.input<typeof CreateReportArtifactBodySchema>;
 export type ParsedCreateReportArtifactBody = z.output<typeof CreateReportArtifactBodySchema>;
 
+export const CreateMindmapArtifactBodySchema = z
+  .object({
+    plugin_type: z.literal(STUDIO_MINDMAP_PLUGIN_TYPE),
+    subtype: z.literal("default"),
+    active_source_ids: ActiveSourceIdsSchema,
+    output_language: OutputLanguageSchema.optional(),
+    request_id: z.uuid(),
+  })
+  .strict();
+export type ParsedCreateMindmapArtifactBody = z.output<typeof CreateMindmapArtifactBodySchema>;
+
+export const CreateDataTableArtifactBodySchema = z
+  .object({
+    plugin_type: z.literal(STUDIO_DATA_TABLE_PLUGIN_TYPE),
+    subtype: z.literal("default"),
+    active_source_ids: ActiveSourceIdsSchema,
+    focus_prompt: DataTableFocusPromptSchema.optional(),
+    schema_id: DataTableSchemaIdSchema.optional(),
+    output_language: OutputLanguageSchema.optional(),
+    request_id: z.uuid(),
+  })
+  .strict();
+export type ParsedCreateDataTableArtifactBody = z.output<typeof CreateDataTableArtifactBodySchema>;
+
+export const CreateStudioArtifactBodySchema = z.discriminatedUnion("plugin_type", [
+  CreateReportArtifactBodySchema,
+  CreateMindmapArtifactBodySchema,
+  CreateDataTableArtifactBodySchema,
+]);
+export type CreateStudioArtifactBody = z.input<typeof CreateStudioArtifactBodySchema>;
+export type ParsedCreateStudioArtifactBody = z.output<typeof CreateStudioArtifactBodySchema>;
+
+export const StudioDrilldownResponseDtoSchema = z
+  .object({
+    prompt: z.string().min(1),
+    node_id: z.string().min(1),
+    node_label: z.string().min(1),
+    parent_label: z.string().nullable(),
+    messages: z.array(z.unknown()),
+  })
+  .strict();
+export type StudioDrilldownResponseDto = z.infer<typeof StudioDrilldownResponseDtoSchema>;
+
 /** `POST .../artifacts/:artifactId/retry`: a fresh attempt with fresh authorization and scope (C-03). */
 export const RetryStudioArtifactBodySchema = z
   .object({

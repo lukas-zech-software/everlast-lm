@@ -290,6 +290,15 @@ export interface NoteSourceProvenance {
   source_id: string;
 }
 
+export interface OauthStartTickets {
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  return_to: string;
+  ticket_hash: string;
+  user_id: string;
+}
+
 export interface OauthStates {
   code_verifier: string;
   created_at: Generated<Timestamp>;
@@ -483,6 +492,7 @@ export interface DB {
   notebook_v2_metadata: NotebookV2Metadata;
   notebooks: Notebooks;
   notes: Notes;
+  oauth_start_tickets: OauthStartTickets;
   oauth_states: OauthStates;
   source_guides: SourceGuides;
   source_operations: SourceOperations;

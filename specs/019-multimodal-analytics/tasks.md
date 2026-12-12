@@ -12,8 +12,8 @@
 
 ## Phase 1: Setup (Shared Prerequisites & Package Scaffolding)
 
-- [ ] T001 Verify prerequisites (`4.5.1`–`4.5.3` on `release/v4.5`, frozen `C-01..C-03`, `@everlast-lm/studio` exports) and install workspace dependencies (`FR-PL-01`, `C-03`) in `package.json`
-- [ ] T002 Add `"exceljs": "4.4.0"` to backend dependencies and refresh lockfile (`FR-ST-18`, `CC-08`) in `apps/api/package.json`
+- [x] T001 Verify prerequisites (`4.5.1`–`4.5.3` on `release/v4.5`, frozen `C-01..C-03`, `@everlast-lm/studio` exports) and install workspace dependencies (`FR-PL-01`, `C-03`) in `package.json`
+- [x] T002 Add `"exceljs": "4.4.0"` to backend dependencies and refresh lockfile (`FR-ST-18`, `CC-08`) in `apps/api/package.json`
 
 ---
 
@@ -21,12 +21,12 @@
 
 **⚠️ CRITICAL**: Must complete before User Stories 1–7 start.
 
-- [ ] T003 Write failing contract tests for new 4.5.4 error codes (`OperationNotFound`, `ConnectionNotFound`, `DestinationBlocked`, `InvalidOAuthTicket`, `ChartArtifactGone`, `ChartArtifactNotFound`, `StudioDrilldownUnsupported`), Drive connection DTOs, source sync/rename/import contracts, and extended Studio manifest endpoints (`FR-PL-01/03`, `FR-SI-01/05`, `FR-ST-08/09/18`) in `packages/contracts/test/package-v4-5-4.test.ts`
-- [ ] T004 [P] Add `0017_v45_oauth_start_tickets.sql` (`oauth_start_tickets`) and regenerate Kysely types (`pnpm db:types`) (`FR-SI-01`, `D11`, `FR-PL-03`) in `packages/db/migrations/0017_v45_oauth_start_tickets.sql`
-- [ ] T005 [P] Add `connections.ts`, extend `errors.ts`, `sources.ts`, `studio.ts`, `chat.ts`, `endpoints.ts`, and `index.ts` in shared contracts without altering `C-01..C-03` (`FR-PL-01/03`, `FR-SI-01/05`, `FR-ST-08/09/18`) in `packages/contracts/src/endpoints.ts`
-- [ ] T006 Write failing integration tests for Kysely `oauth_start_tickets` single-use consumption, `delegated_connections`, and source rename/delete locking (`FR-SI-01/05`, `D11`, `FR-WM-07`, `FR-PL-03`) in `packages/db/test/oauth-tickets.integration.test.ts`
-- [ ] T007 Implement typed Kysely repositories and mappers (`oauth-ticket-repository.ts`, `connections-repository.ts`, extended `source-repository.ts` / `source-mappers.ts`) preserving `owner → notebook → source` locks (`FR-SI-01/05`, `D11`, `FR-PL-03`, `CC-09`) in `packages/db/src/connections/oauth-ticket-repository.ts`
-- [ ] T008 Add NestJS cloud/model DI tokens (`CODE_EXECUTION_SANDBOX`, `CODE_EXECUTION_MODEL`, `DRIVE_OAUTH_CLIENT`, `MINDMAP_MODEL`, `DATA_TABLE_MODEL`) and `PendingMultimodalRoute` tracking in `endpoint-types.test.ts` (`FR-PL-01`, `FR-PL-03`, `CC-09`) in `apps/api/src/cloud/tokens.ts`
+- [x] T003 Write failing contract tests for new 4.5.4 error codes (`OperationNotFound`, `ConnectionNotFound`, `DestinationBlocked`, `InvalidOAuthTicket`, `ChartArtifactGone`, `ChartArtifactNotFound`, `StudioDrilldownUnsupported`), Drive connection DTOs, source sync/rename/import contracts, and extended Studio manifest endpoints (`FR-PL-01/03`, `FR-SI-01/05`, `FR-ST-08/09/18`) in `packages/contracts/test/package-v4-5-4.test.ts`
+- [x] T004 [P] Add `0017_v45_oauth_start_tickets.sql` (`oauth_start_tickets`) and regenerate Kysely types (`pnpm db:types`) (`FR-SI-01`, `D11`, `FR-PL-03`) in `packages/db/migrations/0017_v45_oauth_start_tickets.sql`
+- [x] T005 [P] Add `connections.ts`, extend `errors.ts`, `sources.ts`, `studio.ts`, `chat.ts`, `endpoints.ts`, and `index.ts` in shared contracts without altering `C-01..C-03` (`FR-PL-01/03`, `FR-SI-01/05`, `FR-ST-08/09/18`) in `packages/contracts/src/endpoints.ts`
+- [x] T006 Write failing integration tests for Kysely `oauth_start_tickets` single-use consumption, `delegated_connections`, and source rename/delete locking (`FR-SI-01/05`, `D11`, `FR-WM-07`, `FR-PL-03`) in `packages/db/test/oauth-tickets.integration.test.ts`
+- [x] T007 Implement typed Kysely repositories and mappers (`oauth-ticket-repository.ts`, `connections-repository.ts`, extended `source-repository.ts` / `source-mappers.ts`) preserving `owner → notebook → source` locks (`FR-SI-01/05`, `D11`, `FR-PL-03`, `CC-09`) in `packages/db/src/connections/oauth-ticket-repository.ts`
+- [x] T008 Add NestJS cloud/model DI tokens (`CODE_EXECUTION_SANDBOX`, `CODE_EXECUTION_MODEL`, `DRIVE_OAUTH_CLIENT`, `MINDMAP_MODEL`, `DATA_TABLE_MODEL`) and `PendingMultimodalRoute` tracking in `endpoint-types.test.ts` (`FR-PL-01`, `FR-PL-03`, `CC-09`) in `apps/api/src/cloud/tokens.ts`
 
 **Checkpoint**: `pnpm db:types:check`, `pnpm test:contract`, and `packages/db` integration tests pass; `apps/api` compiles cleanly.
 

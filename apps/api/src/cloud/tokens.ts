@@ -8,7 +8,7 @@ import type {
   SourceGuideGenerationSchema,
   UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
-import type { ReportModelClient } from "@everlast-lm/studio";
+import type { ReportModelClient, MindmapModelClient, DataTableModelClient } from "@everlast-lm/studio";
 
 /**
  * Dependency injection tokens and port types for cloud/model adapters (FR-PL-01, NFR-SEC-01, D23).
@@ -26,8 +26,16 @@ export const STRUCTURED_MODEL = Symbol("STRUCTURED_MODEL");
 export const TOPIC_EMOJI_SELECTOR = Symbol("TOPIC_EMOJI_SELECTOR");
 /** Report extract/compose model of the Studio runner (FR-ST-10, D12, D13). */
 export const REPORT_MODEL = Symbol("REPORT_MODEL");
+/** Mindmap extract/compose model of the Studio runner (FR-ST-08, D12, D13). */
+export const MINDMAP_MODEL = Symbol("MINDMAP_MODEL");
+/** Data table extract/compose model of the Studio runner (FR-ST-18, D12, D13). */
+export const DATA_TABLE_MODEL = Symbol("DATA_TABLE_MODEL");
 /** Guide admission limits and the `Ready`-transition watcher interval (FR-SI-02, D16). */
 export const CURATION_LIMITS = Symbol("CURATION_LIMITS");
+/** Delegated Google Drive OAuth & Picker broker (FR-SI-01, D11). */
+export const DRIVE_OAUTH_CLIENT = Symbol("DRIVE_OAUTH_CLIENT");
+/** Isolated Python code execution sandbox runtime port (FR-GC-08, D18–D20). */
+export const CODE_EXECUTION_SANDBOX = Symbol("CODE_EXECUTION_SANDBOX");
 
 /** One authorized `Ready` source revision as the structured model sees it (C-02 scope, chunk text only). */
 export interface StructuredSourceMaterial {
@@ -60,7 +68,70 @@ export interface StructuredModel {
   ) => Promise<Parsed<typeof ReportSuggestionsOutputSchema>>;
 }
 
-export type { ReportModelClient, TopicEmojiSelector };
+export type {
+  DataTableModelClient,
+  MindmapModelClient,
+  ReportModelClient,
+  TopicEmojiSelector,
+};
+
+export interface DrivePickerConfig {
+  developerKey: string;
+  appId: string;
+  clientId: string;
+}
+
+export interface DriveOAuthClient {
+  authorizationUrl: (state: string, codeChallenge: string) => string;
+  exchangeAndStore: (
+    userId: string,
+    code: string,
+    codeVerifier: string,
+  ) => Promise<{ secretRef: string; scopes: string[]; accountLabel: string | null }>;
+  mintPickerAccessToken?: (userId: string, secretRef: string) => Promise<string>;
+  pickerConfig?: DrivePickerConfig | null | undefined;
+}
+
+export interface SandboxHandle {
+  name: string;
+  profileObservation?: {
+    runtime_config_sha256: string;
+    observed_at: string;
+    machine_config: "default";
+  };
+}
+
+export interface SandboxFile {
+  name: string;
+  content: Buffer;
+  mimeType: string;
+}
+
+export interface RawSandboxExecution {
+  stdout: string;
+  stderr: string;
+  files: SandboxFile[];
+}
+
+export interface SandboxRuntimePort {
+  readonly id: string;
+  create: (attemptId: string, signal?: AbortSignal) => Promise<SandboxHandle>;
+  execute: (
+    handle: SandboxHandle,
+    input: { code: string; files: SandboxFile[] },
+    signal: AbortSignal,
+  ) => Promise<RawSandboxExecution>;
+  destroy: (handle: SandboxHandle) => Promise<void>;
+}
+
+export interface CodeCorrectionInput {
+  question: string;
+  intent: string;
+  values: Array<{ label: string; value: string; unit: string | null; chunk_id: string }>;
+  failedCode: string;
+  stderr: string;
+  signal?: AbortSignal | undefined;
+}
 
 /** Configurable positive integers (hobby-tier defaults, D24/DEV-07). */
 export interface CurationLimits {
@@ -153,6 +224,7 @@ export interface ResponsePreferences {
 export interface GroundedModel {
   readonly id: string;
   generate: (input: GroundedModelInput) => Promise<GroundedDraft>;
+  correctCode?: (input: CodeCorrectionInput) => Promise<string>;
 }
 
 /** The model returned output that failed structured draft parsing (treated as unverifiable). */

@@ -57,6 +57,17 @@ export * from "./ingestion.ts";
 export * from "./scoped-context.ts";
 // Release v3 package 3.1 (specs/009): linked imports, durable re-sync operations, rename/removal.
 export * from "./source-sync.ts";
+export {
+  consumeOAuthStartTicket,
+  createOAuthStartTicket,
+  type ConsumedOAuthStartTicket,
+  type CreateOAuthStartTicketInput,
+} from "./connections/oauth-ticket-repository.ts";
+export {
+  listDelegatedConnectionsForUser,
+  toDelegatedConnectionDto,
+  type KyselyDelegatedConnectionRow,
+} from "./connections/connections-repository.ts";
 export * from "./chat-history.ts";
 // Release v3 package 3.2 (specs/010): durable code-execution admission, sandbox ledger and private charts.
 export * from "./code-execution.ts";

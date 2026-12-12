@@ -16,17 +16,30 @@ export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 export { stripBadges } from "../chat/verifier.ts";
 export { DeterministicStructuredModel } from "./deterministic-structured-model.ts";
-export { DeterministicReportModel } from "@everlast-lm/studio/testing";
+export {
+  DeterministicDataTableModel,
+  DeterministicMindmapModel,
+  DeterministicReportModel,
+} from "@everlast-lm/studio/testing";
 export {
   UnverifiableDraftError,
+  type CodeCorrectionInput,
+  type DataTableModelClient,
   type DraftSentence,
+  type DriveOAuthClient,
+  type DrivePickerConfig,
   type GroundedDraft,
   type GroundedModel,
   type GroundedModelInput,
   type HistoryTurn,
   type CurationLimits,
   type JobNotifier,
+  type MindmapModelClient,
+  type RawSandboxExecution,
   type ReportModelClient,
+  type SandboxFile,
+  type SandboxHandle,
+  type SandboxRuntimePort,
   type StructuredModel,
   type StructuredSourceMaterial,
   type TopicEmojiSelector,

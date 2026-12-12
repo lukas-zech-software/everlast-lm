@@ -55,6 +55,14 @@ export const AppErrorCodeSchema = z.enum([
   "EmptyNoteContent",
   "NotSavedResponse",
   "ArtifactNotCompleted",
+  // Release v4.5 package 4.5.4 (FR-SI-01/05, FR-GC-08, FR-ST-08/09/18, D11; specs/019 contracts/http-api.md)
+  "OperationNotFound",
+  "ConnectionNotFound",
+  "DestinationBlocked",
+  "InvalidOAuthTicket",
+  "ChartArtifactGone",
+  "ChartArtifactNotFound",
+  "StudioDrilldownUnsupported",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;

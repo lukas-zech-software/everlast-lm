@@ -27,6 +27,25 @@ type Returned<C, M extends keyof C> = C[M] extends (...args: never[]) => infer R
  */
 export type PendingCurationRoute = never;
 
+/**
+ * Package 4.5.4 manifest entries whose NestJS controller route has not landed yet (specs/019 T008). Each story
+ * removes its keys until US7 verifies `PendingMultimodalRoute = never`.
+ */
+export type PendingMultimodalRoute =
+  | "importSource"
+  | "renameSource"
+  | "deleteSource"
+  | "syncSource"
+  | "getSourceOperation"
+  | "listDriveConnections"
+  | "authorizeGoogleDrive"
+  | "revokeGoogleDrive"
+  | "getDrivePickerToken"
+  | "mindmapDrilldown"
+  | "exportMindmap";
+
+type ImplementedEndpointName = Exclude<EndpointName, PendingMultimodalRoute>;
+
 /** One entry per manifest endpoint: a missing route or a different return type fails type-checking. */
 interface ControllerRoutes {
   saveMessageAsNote: Returned<ChatControlController, "saveMessageAsNote">;
@@ -137,12 +156,29 @@ const ROUTES = [
 describe("FR-029: controller return types come from ENDPOINTS", () => {
   it("every controller route returns EndpointResponse<N> for its manifest entry", () => {
     expectTypeOf<ControllerRoutes>().toEqualTypeOf<{
-      [N in EndpointName]: EndpointResponse<N>;
+      [N in ImplementedEndpointName]: EndpointResponse<N>;
     }>();
   });
 
   it("the route table covers the whole manifest", () => {
-    expect([...ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
+    const pending = new Set<string>([
+      "importSource",
+      "renameSource",
+      "deleteSource",
+      "syncSource",
+      "getSourceOperation",
+      "listDriveConnections",
+      "authorizeGoogleDrive",
+      "revokeGoogleDrive",
+      "getDrivePickerToken",
+      "mindmapDrilldown",
+      "exportMindmap",
+    ]);
+    expect([...ROUTES].sort()).toEqual(
+      Object.keys(ENDPOINTS)
+        .filter((k) => !pending.has(k))
+        .sort(),
+    );
   });
 
   it("T088: no package 4.5.3 route is pending", () => {
