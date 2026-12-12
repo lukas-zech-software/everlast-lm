@@ -25,3 +25,7 @@ A proof passes only if type-checking fails in every expected file; P0 must pass 
 `≤ 5 min` in CI (`FR-PL-03`).
 
 Note: the `C-03` lifecycle enum is frozen; P9 mutates it only inside the throwaway proof worktree.
+
+Note ([018-curation-text-studio] T087): US7 split the notebook DTO into `NotebookCoreDtoSchema` (workspace.ts) and
+the extended `NotebookDtoSchema` (notebooks.ts, + workspace metadata). The P2/P5 mutations now target the core
+schema the extended DTO derives from; P2's hunk header was rebased accordingly, its expected file is unchanged.

@@ -1,9 +1,8 @@
 diff --git a/packages/contracts/src/workspace.ts b/packages/contracts/src/workspace.ts
-index 1d50533..9b14932 100644
 --- a/packages/contracts/src/workspace.ts
 +++ b/packages/contracts/src/workspace.ts
-@@ -42,7 +42,7 @@ export type Notebook = z.infer<typeof NotebookSchema>;
- export const NotebookDtoSchema = z
+@@ -43,7 +43,7 @@ export type Notebook = z.infer<typeof NotebookSchema>;
+ export const NotebookCoreDtoSchema = z
    .object({
      id: z.string().regex(UUID_V4_REGEX, "id must be a valid UUID v4"),
 -    title: NotebookTitleSchema,
