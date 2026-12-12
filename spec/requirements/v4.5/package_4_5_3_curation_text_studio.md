@@ -37,6 +37,10 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 - Extract the Studio registry, runner, dispatcher and generator plugins from `apps/worker` into a new `packages/studio`, used by `apps/api` and `apps/worker`; `C-03` (plugin registry and `Queued → Running → Completed | Failed | Cancelled`) stays unchanged. All existing generator plugins move in this package, including the v3/v4 ones, with their worker tests; only the report generators get API endpoints and UI here (clarified 2026-12-11, specs/018).
 - Keep `D12` bounded map-reduce over original chunks for Studio generation.
 
+## Implementation notes
+
+*(2026-12-12, `specs/018-curation-text-studio`)* Implemented with the error codes, endpoint shapes, migrations `0015`/`0016`, Ready-watcher interval and type proofs P8–P9 recorded in the [spec's implementation refinements](../../../specs/018-curation-text-studio/spec.md#implementation-refinements-2026-12-12-speckit-implement-no-scope-change). The `D16` app-scoped store selection is removed (explicit executors; in-memory doubles are test-only); one API instance and in-process background work stay in force.
+
 ## Gate
 
 Gate v2.0 items 1–3 on the local suites. Packages 4.5.2–4.5.4 pass on the *local* automated suites of the re-run gate with unchanged thresholds: deterministic evals (`NFR-EVAL-02/04` strict), PostgreSQL integration, unit tests and Playwright journeys with deterministic model doubles. Judged quality (`NFR-EVAL-01/03`) and live latency limits are measured only in the live run of Gate v4.5 (package 4.5.5).

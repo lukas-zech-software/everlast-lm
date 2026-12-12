@@ -136,6 +136,15 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     transaction to right after its commit: inside, the notebook row lock inverted the quota reservation lock order
     (`notebooks FOR SHARE` → `sources`) and deadlocked 20 concurrent uploads (`US1-I03`); publication atomicity and
     fencing are unchanged (the touch is metadata only). `pnpm check:architecture` 0 findings.
+  - *T088 final-diff verification (2026-12-12)* — checker output: `pnpm test:architecture` 72/72,
+    `pnpm check:architecture` 0 findings / 0 legacy exceptions, `check:architecture-artifacts --base-ref
+    origin/release/v4.5` 0 findings, `pnpm lint` exit 0. Manual evidence (separate from the checkers): no
+    `apps/*/src` import of another deployment app (`rg` over `@everlast-lm/(api|worker|web|render)` and relative
+    `apps/` escapes: none); production packages import no app; the only package → app edges are the
+    `@everlast-lm/evals` harness using the declared `@everlast-lm/api/testing` export (D25, allowed for harness
+    code); no wildcard `exports` entry in any package manifest; `scripts/architecture-policy.json` unchanged
+    against the base (0 exceptions); `PendingCurationRoute` is `never`; D16 single-instance, C-02 snapshot reads,
+    publication atomicity and fencing preserved (the post-commit Ready touch is metadata only).
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

@@ -30,3 +30,20 @@
 2. Ask a question, `Save to note`, `Clear chat`, convert the note, select only it, ask again: answer cites the note-source.
 3. Generate a Briefing Doc; open it; `Convert to source`.
 4. Switch theme and output language; reload: both persist; no theme flash.
+
+## Results (2026-12-12, [018-curation-text-studio] T087, local, branch `018-curation-text-studio`)
+
+| Suite | Command | Result |
+| :- | :- | :- |
+| Type proofs | `pnpm type-proofs` | P0–P9 PASS in `64 s` (`≤ 300 s`); P2 rebased onto `NotebookCoreDtoSchema` |
+| Unit | `pnpm test:unit` | 45 files / 225 passed |
+| DB integration | `pnpm test:integration` | 120 files / 920 passed, 2 skipped (`TEST_DATABASE_URL` set) |
+| Web components | `pnpm test:web` | 28 files / 142 passed |
+| Gate v2.0 evals | `pnpm eval:deterministic` | 20 files / 94 passed; `source-guide-gate` (#1), `notes-roundtrip` (#2, leakage 0, precision 1.0), `studio-reports-gate` (#3) green |
+| E2E | `pnpm test:e2e` | 41 passed on two servers (incl. `workspace-comfort`, `source-guide`, `chat-control`, `notes-roundtrip`, `studio-reports`) |
+| Scripts | `pnpm test:scripts` | 28 passed |
+| Architecture | `pnpm test:architecture`, `pnpm check:architecture`, `check:architecture-artifacts --base-ref origin/release/v4.5` | 72 passed; 0 findings, 0 exceptions; 0 findings |
+| Spec & KPI | `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` | pass; 0 failures, 0 warnings |
+
+Load-sensitive cases seen once during development and green in these full runs: `notes-assistant` "a comparison
+source deleted mid-run publishes nothing" and `notes-quota` "two concurrent conversions at 49/50".
