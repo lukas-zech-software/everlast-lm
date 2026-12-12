@@ -15,6 +15,8 @@ import { NotesModule } from "./notes/notes.module.ts";
 import { SourceGuidesModule } from "./source-guides/source-guides.module.ts";
 import { SOURCE_GUIDE_RESTART_SWEEPS } from "./source-guides/guide-sweeps.ts";
 import { PreferencesModule } from "./preferences/preferences.module.ts";
+import { ConnectionsModule } from "./connections/connections.module.ts";
+import { MediaModule } from "./media/media.module.ts";
 import { StudioModule, STUDIO_RESTART_SWEEPS } from "./studio/studio.module.ts";
 import type { RestartSweep } from "./lifecycle/lifecycle.service.ts";
 
@@ -54,6 +56,8 @@ export class AppModule {
         AuthModule.register(config, options.overrides?.tokenVerifier),
         NotebooksModule,
         SourcesModule,
+        MediaModule,
+        ConnectionsModule,
         ChatModule,
         ChatControlModule,
         PreferencesModule,

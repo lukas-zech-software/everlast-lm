@@ -83,6 +83,7 @@ import {
   InspectorContentDtoSchema,
   SourceContentQuerySchema,
   SourceListResponseSchema,
+  SourceMediaUrlResponseSchema,
   SourceResponseSchema,
 } from "./sources.ts";
 
@@ -517,6 +518,13 @@ export const ENDPOINTS = {
     public: false,
     successStatus: 200,
     response: SourceOperationDtoSchema,
+  },
+  getSourceMediaUrl: {
+    method: "GET",
+    path: "/api/notebooks/:notebookId/sources/:sourceId/media",
+    public: false,
+    successStatus: 200,
+    response: SourceMediaUrlResponseSchema,
   },
   listDriveConnections: {
     method: "GET",

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import {
   MAX_NOTEBOOKS_PER_USER,
   parseSourceLimitsConfig,
@@ -30,6 +31,10 @@ export interface ApiConfig {
   sourceLimit: number;
   notebookLimit: number;
   corsOrigin?: string | undefined;
+  /** HMAC signing key for short-lived, revision-bound `/media/:capability` URLs (FR-SI-01/04/05, FR-PL-01). */
+  mediaTokenKey: Buffer;
+  /** HMAC signing key for first-party Drive OAuth state tokens (D11, FR-SI-01). */
+  driveOAuthStateSecret: Buffer;
 }
 
 export const API_CONFIG = Symbol("API_CONFIG");
@@ -108,6 +113,13 @@ function loadIdentityPlatform(
   };
 }
 
+function deriveHmacKey(raw: string | undefined): Buffer {
+  if (raw && raw.trim().length > 0) {
+    return createHash("sha256").update(raw, "utf8").digest();
+  }
+  return randomBytes(32);
+}
+
 export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const rawAuthMode = env.AUTH_MODE ?? "identity-platform";
   if (rawAuthMode !== "identity-platform" && rawAuthMode !== "local") {
@@ -123,6 +135,8 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     sourceLimit: parseSourceLimit(env),
     notebookLimit: MAX_NOTEBOOKS_PER_USER,
     checkRevocation: env.IDENTITY_CHECK_REVOCATION !== "false",
+    mediaTokenKey: deriveHmacKey(env.MEDIA_TOKEN_SECRET),
+    driveOAuthStateSecret: deriveHmacKey(env.DRIVE_OAUTH_STATE_SECRET),
   };
   if (rawAuthMode === "local") {
     return {

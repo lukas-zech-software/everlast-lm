@@ -9,6 +9,7 @@ import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
 import type { NotebooksController } from "../src/notebooks/notebooks.controller.ts";
 import type { PreferencesController } from "../src/preferences/preferences.controller.ts";
+import type { ConnectionsController } from "../src/connections/connections.controller.ts";
 import type { SourcesController } from "../src/sources/sources.controller.ts";
 import type { StudioController } from "../src/studio/studio.controller.ts";
 
@@ -32,15 +33,6 @@ export type PendingCurationRoute = never;
  * removes its keys until US7 verifies `PendingMultimodalRoute = never`.
  */
 export type PendingMultimodalRoute =
-  | "importSource"
-  | "renameSource"
-  | "deleteSource"
-  | "syncSource"
-  | "getSourceOperation"
-  | "listDriveConnections"
-  | "authorizeGoogleDrive"
-  | "revokeGoogleDrive"
-  | "getDrivePickerToken"
   | "mindmapDrilldown"
   | "exportMindmap";
 
@@ -95,6 +87,16 @@ interface ControllerRoutes {
   createCopiedTextSource: Returned<SourcesController, "createText">;
   dismissFailedSource: Returned<SourcesController, "dismissError">;
   getSourceContent: Returned<SourcesController, "inspectContent">;
+  importSource: Returned<SourcesController, "importSource">;
+  renameSource: Returned<SourcesController, "rename">;
+  deleteSource: Returned<SourcesController, "remove">;
+  syncSource: Returned<SourcesController, "sync">;
+  getSourceOperation: Returned<SourcesController, "getOperation">;
+  getSourceMediaUrl: Returned<SourcesController, "mediaUrl">;
+  listDriveConnections: Returned<ConnectionsController, "list">;
+  authorizeGoogleDrive: Returned<ConnectionsController, "authorize">;
+  revokeGoogleDrive: Returned<ConnectionsController, "revoke">;
+  getDrivePickerToken: Returned<ConnectionsController, "pickerToken">;
   getChatHistory: Returned<ChatController, "getHistory">;
   clearChatHistory: Returned<ChatController, "clearHistory">;
   searchChatHistory: Returned<ChatController, "searchHistory">;
@@ -148,6 +150,16 @@ const ROUTES = [
   "createCopiedTextSource",
   "dismissFailedSource",
   "getSourceContent",
+  "importSource",
+  "renameSource",
+  "deleteSource",
+  "syncSource",
+  "getSourceOperation",
+  "getSourceMediaUrl",
+  "listDriveConnections",
+  "authorizeGoogleDrive",
+  "revokeGoogleDrive",
+  "getDrivePickerToken",
   "getChatHistory",
   "clearChatHistory",
   "searchChatHistory",
@@ -162,15 +174,6 @@ describe("FR-029: controller return types come from ENDPOINTS", () => {
 
   it("the route table covers the whole manifest", () => {
     const pending = new Set<string>([
-      "importSource",
-      "renameSource",
-      "deleteSource",
-      "syncSource",
-      "getSourceOperation",
-      "listDriveConnections",
-      "authorizeGoogleDrive",
-      "revokeGoogleDrive",
-      "getDrivePickerToken",
       "mindmapDrilldown",
       "exportMindmap",
     ]);

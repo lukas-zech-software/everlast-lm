@@ -109,3 +109,52 @@ export async function getNotebookSource(
   const activeOps = await loadActiveSyncOps(db, notebookId);
   return toSourceDto(row, activeOps.get(row.id) ?? null);
 }
+
+export type ResolvedSourceMedia =
+  | { kind: "ok"; name: string; generation: string; mediaType: string }
+  | { kind: "gone" }
+  | { kind: "not_found" };
+
+export async function resolveSourceMediaRevision(
+  db: Database,
+  ownerId: string,
+  notebookId: string,
+  sourceId: string,
+  revision: number,
+): Promise<ResolvedSourceMedia> {
+  await getNotebook(db, ownerId, notebookId);
+  if (!isUuid(sourceId)) return { kind: "not_found" };
+  const row = await db
+    .selectFrom("sources as s")
+    .leftJoin("source_revisions as r", (join) =>
+      join
+        .onRef("r.notebook_id", "=", "s.notebook_id")
+        .onRef("r.source_id", "=", "s.id")
+        .on("r.revision", "=", revision),
+    )
+    .select([
+      "s.status",
+      "s.active_revision",
+      "s.media_type",
+      "r.media_object_name",
+      "r.media_object_generation",
+    ])
+    .where("s.notebook_id", "=", notebookId)
+    .where("s.id", "=", sourceId)
+    .executeTakeFirst();
+  if (!row) return { kind: "not_found" };
+  if (
+    row.status !== "Ready" ||
+    row.active_revision !== revision ||
+    !row.media_object_name ||
+    !row.media_object_generation
+  ) {
+    return { kind: "gone" };
+  }
+  return {
+    kind: "ok",
+    name: row.media_object_name,
+    generation: row.media_object_generation,
+    mediaType: row.media_type,
+  };
+}

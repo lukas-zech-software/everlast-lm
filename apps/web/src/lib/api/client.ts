@@ -54,6 +54,7 @@ export interface StreamCallbacks<S> {
 export type StreamTurnCallbacks = StreamCallbacks<ChatTurnStatusEvent>;
 
 export interface ApiClient {
+  readonly baseUrl?: string;
   call: <N extends EndpointName>(name: N, options: CallOptions<N>) => Promise<EndpointResponse<N>>;
   uploadFile: (url: string, headers: Record<string, string>, body: Blob) => Promise<void>;
   streamChatTurn: (
@@ -215,6 +216,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   return {
+    baseUrl: base,
     async call(name, callOptions) {
       const endpoint = ENDPOINTS[name];
       const headers = new Headers(callOptions.headers);

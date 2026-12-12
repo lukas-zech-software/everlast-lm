@@ -33,7 +33,12 @@ export {
   toNotebookQuota,
 } from "./workspace/notebook-mappers.ts";
 export { toSourceDto, type KyselySourceRow } from "./sources/source-mappers.ts";
-export { getNotebookSource, listNotebookSources } from "./sources/source-repository.ts";
+export {
+  getNotebookSource,
+  listNotebookSources,
+  resolveSourceMediaRevision,
+  type ResolvedSourceMedia,
+} from "./sources/source-repository.ts";
 export {
   formatChatTimestamp,
   toHydratedCitationDto,
