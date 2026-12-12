@@ -8,13 +8,15 @@ import { logFailure } from "@everlast-lm/cloud/log";
 import {
   claimPendingPublicationEvents,
   completePublicationEvent,
+  createDatabase,
   type Database,
   type Pool,
 } from "@everlast-lm/db";
 import { CURATION_LIMITS, type CurationLimits } from "../cloud/tokens.ts";
-import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { PG_POOL } from "../database/database.module.ts";
 import { LifecycleService } from "../lifecycle/lifecycle.service.ts";
 import { SourceGuidesService, type ReadySourceEvent } from "./source-guides.service.ts";
+import { TopicIconService } from "./topic-icon.service.ts";
 
 /**
  * `Ready`-transition watcher (FR-SI-02, Gate v2.0 #1, D16; [018-curation-text-studio] T043, research R3), ported
@@ -38,13 +40,17 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   private highWater: Date | null = null;
   private stopped = false;
 
+  private readonly database: Database;
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(DATABASE) private readonly database: Database,
     @Inject(CURATION_LIMITS) private readonly limits: CurationLimits,
     private readonly lifecycle: LifecycleService,
     private readonly guides: SourceGuidesService,
-  ) {}
+    private readonly topicIcons: TopicIconService,
+  ) {
+    this.database = createDatabase(pool);
+  }
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => {
@@ -101,6 +107,16 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
       })
       .finally(() => this.hooks.delete(hook));
     this.hooks.add(hook);
+    // FR-WM-02, D23: optional enrichment; a failure is logged and never retried or surfaced.
+    const topic: Promise<void> = this.topicIcons
+      .onSourceReady(event)
+      .catch((err: unknown) => {
+        logFailure("ready_hook.topic_emoji", { notebook_id: event.notebookId }, err, "WARNING", {
+          messages: "none",
+        });
+      })
+      .finally(() => this.hooks.delete(topic));
+    this.hooks.add(topic);
     return true;
   }
 

@@ -277,6 +277,11 @@ export async function publishReadySource(pool: Pool, input: PublishInput): Promi
         [input.operation.id, input.revision],
       );
     }
+    // FR-WM-03: a source becoming Ready is a content change of its notebook (strictly increasing).
+    await tx.query(
+      "UPDATE notebooks SET updated_at = greatest(now(), updated_at + interval '1 millisecond') WHERE id = $1",
+      [notebookId],
+    );
     await recordPublicationEvent(tx, notebookId, input.sourceId, input.revision);
     return { published: true, revision: input.revision };
   });

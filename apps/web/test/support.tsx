@@ -1,7 +1,7 @@
 import { render, type RenderResult } from "@testing-library/react";
 import { vi } from "vitest";
 import type { ReactNode } from "react";
-import type { EndpointName } from "@everlast-lm/contracts";
+import type { EndpointName, NotebookDto } from "@everlast-lm/contracts";
 import type { ApiClient } from "../src/lib/api/client.ts";
 import type { AuthClient } from "../src/lib/auth/auth-client.ts";
 import { SessionContext, type Session } from "../src/lib/auth/session.tsx";
@@ -33,6 +33,26 @@ const DEFAULT_WORKSPACE_HANDLERS: Partial<Record<EndpointName, Handler>> = {
     configuration: { style: "default", custom_instructions: null, response_length: "default" },
   }),
   getMessageFollowUps: () => ({ follow_ups: [] }),
+  recordNotebookOpened: () => undefined,
+  getUserPreferences: () => ({
+    preferences: {
+      theme: "system",
+      input_language: "auto",
+      output_language: null,
+      supported_output_languages: [
+        { tag: "en-US", name: "English (US)" },
+        { tag: "de-DE", name: "German" },
+      ],
+    },
+  }),
+  getNotebookPreferences: () => ({
+    preferences: {
+      is_pinned: false,
+      input_language: null,
+      output_language: null,
+      effective_output_language: "en-US",
+    },
+  }),
 };
 
 export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {
@@ -86,11 +106,22 @@ export function renderSignedIn(
   };
 }
 
-export const notebook = (id: string, title: string, updated = "2026-12-10T10:00:00.000Z") => ({
+export const notebook = (
+  id: string,
+  title: string,
+  updated = "2026-12-10T10:00:00.000Z",
+  meta: Partial<NotebookDto> = {},
+): NotebookDto => ({
   id,
   title,
   created_at: "2026-12-10T09:00:00.000Z",
   updated_at: updated,
+  icon_emoji: "📓",
+  icon_source: "default",
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
+  ...meta,
 });
 
 export const QUOTA = {

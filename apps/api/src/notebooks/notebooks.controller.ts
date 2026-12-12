@@ -72,6 +72,26 @@ export class NotebooksController {
     return this.notebooks.delete(user, notebookId);
   }
 
+  @Patch(":notebookId/icon")
+  @UseGuards(NotebookOwnershipGuard)
+  setIcon(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Body() raw: unknown,
+  ): Promise<EndpointResponse<"setNotebookIcon">> {
+    return this.notebooks.setIcon(user, notebookId, raw);
+  }
+
+  @Post(":notebookId/opened")
+  @HttpCode(204)
+  @UseGuards(NotebookOwnershipGuard)
+  async recordOpened(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+  ): Promise<EndpointResponse<"recordNotebookOpened">> {
+    await this.notebooks.opened(user, notebookId);
+  }
+
   @Get(":notebookId/quota")
   @UseGuards(NotebookOwnershipGuard)
   quota(

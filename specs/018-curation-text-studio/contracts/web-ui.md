@@ -13,7 +13,7 @@ the implementation may add more and must record changes here.
 | :- | :- | :- |
 | View toggle | `view-grid`, `view-list` | switches immediately; persisted in `localStorage` (`everlast.home.view`) |
 | Sort select | `home-sort` | `recent` \| `title_asc` \| `created_desc`; persisted (`everlast.home.sort`); hidden/disabled with 0 notebooks |
-| Card / row | `notebook-card` / `notebook-row` | icon, title, formatted date, `"<n> sources"`, pin badge |
+| Card / row | `notebook-card` / `notebook-row` | icon, title, formatted date, `card-sources` `"<n> sources"` (`"1 source"`), pin badge; one component with a `layout` prop |
 | Pin toggle | `notebook-pin` | pinned first regardless of sort; server-persisted per user |
 | Icon button | `notebook-icon` | opens `emoji-picker` (card and workspace header) |
 | Empty state | `home-empty` | `"Create your first notebook"` |
@@ -21,7 +21,8 @@ the implementation may add more and must record changes here.
 ## Settings & theme (`features/preferences`, `app/layout.tsx`)
 
 - `settings-menu` in the header: `theme-light`, `theme-dark`, `theme-system`, `output-language` (40 tags),
-  `input-language` (`auto` + tags), notebook-level language inside the workspace header settings.
+  `input-language` (`auto` + tags); the workspace header adds `notebook-output-language` (empty = user default /
+  browser locale, `effective_output_language` as its title) next to `settings-menu`.
 - Before first paint, a nonce-carrying inline script sets `<html data-theme>` from `localStorage`
   (`everlast.theme`); `system` follows `prefers-color-scheme`; the server value replaces it once loaded.
 

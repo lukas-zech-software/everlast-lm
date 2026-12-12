@@ -118,6 +118,15 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     a `SourceGuideProvider` adapter over `getSourceGuide` (SQL stays in `packages/db/src/guides`). Dynamic/custom
     submissions reuse the existing create workflow (contract validation of `custom_prompt`). Web modal calls only
     the typed client. `pnpm check:architecture` 0 findings.
+  - *US7 (workspace comfort)*: `PreferencesController`/`NotebooksController` own transport; `PreferencesService` and
+    the icon/opened routes are authorized simple CRUD (single-row upserts behind `NotebookOwnershipGuard`, body
+    validation in contract schemas → `422 InvalidEmoji`/`InvalidPreference`; rationale in the service header). The
+    topic-emoji workflow is `TopicIconService` (claim → title/media type only → validated emoji → apply), invoked by
+    `ReadyWatcherService` (D16, one instance) behind the `TOPIC_EMOJI_SELECTOR` port wired in `CloudModule`. SQL lives
+    in `packages/db/src/preferences/notebook-metadata-repository.ts` (explicit executor; the notebook mappers attach
+    metadata in `notebook-repository.ts`); the Ready touch of `notebooks.updated_at` stays inside the existing
+    publication transaction (atomicity preserved). Web home/preferences components call only the typed client;
+    theme state lives in `features/preferences/theme.ts`. `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

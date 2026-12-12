@@ -15,6 +15,19 @@
     sans-serif;
   color: var(--text);
   background: var(--bg);
+  color-scheme: light;
+}
+
+/* FR-UI-02 ([018-curation-text-studio] T082): set by the pre-paint script and the settings menu. */
+:root[data-theme="dark"] {
+  --bg: #12151b;
+  --surface: #1c2029;
+  --text: #e6e9ef;
+  --muted: #a3abba;
+  --border: #323846;
+  --accent: #7ea2ff;
+  --danger: #ff7b6b;
+  color-scheme: dark;
 }
 
 * {

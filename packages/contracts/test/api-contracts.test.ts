@@ -41,6 +41,12 @@ const NOTEBOOK = {
   title: "Research",
   created_at: "2026-12-10T10:00:00.000Z",
   updated_at: "2026-12-10T10:00:00.000Z",
+  // [018-curation-text-studio] T079: every notebook response carries the workspace metadata (FR-WM-02/03).
+  icon_emoji: "📓",
+  icon_source: "default",
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
 };
 const FIREBASE = { api_key: "public-key", auth_domain: "project.firebaseapp.com" };
 

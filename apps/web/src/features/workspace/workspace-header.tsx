@@ -5,7 +5,10 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { NotebookDto } from "@everlast-lm/contracts";
 import { useToast } from "../../components/toast.tsx";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
-import { isNotFound } from "../../lib/errors/messages.ts";
+import { isNotFound, messageOf } from "../../lib/errors/messages.ts";
+import { EmojiPicker } from "../preferences/emoji-picker.tsx";
+import { NotebookLanguage } from "../preferences/notebook-language.tsx";
+import { SettingsMenu } from "../preferences/settings-menu.tsx";
 import { validateTitle } from "../../lib/text/title.ts";
 import styles from "./workspace-page.module.css";
 
@@ -25,6 +28,21 @@ export function WorkspaceHeader({
   const { api, user, signOut } = useSignedInSession();
   const toast = useToast();
   const [draft, setDraft] = useState(notebook.title);
+  const [icon, setIcon] = useState(notebook.icon_emoji);
+  const [picking, setPicking] = useState(false);
+
+  const chooseIcon = async (emoji: string) => {
+    setPicking(false);
+    try {
+      const { notebook: next } = await api.call("setNotebookIcon", {
+        params: { notebookId: notebook.id },
+        body: { icon_emoji: emoji },
+      });
+      setIcon(next.icon_emoji);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
   const persisted = useRef(notebook.title);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -78,6 +96,23 @@ export function WorkspaceHeader({
       <Link href="/" className={styles.homeLink} data-testid="home-link">
         Everlast LM
       </Link>
+      <div className={styles.iconAnchor}>
+        <button
+          type="button"
+          className={styles.notebookIcon}
+          data-testid="notebook-icon"
+          aria-label="Change notebook icon"
+          onClick={() => setPicking((v) => !v)}
+        >
+          {icon}
+        </button>
+        {picking ? (
+          <EmojiPicker
+            onPick={(emoji) => void chooseIcon(emoji)}
+            onClose={() => setPicking(false)}
+          />
+        ) : null}
+      </div>
       <input
         className={styles.title}
         data-testid="notebook-title"
@@ -100,6 +135,8 @@ export function WorkspaceHeader({
       >
         Delete
       </button>
+      <NotebookLanguage notebookId={notebook.id} />
+      <SettingsMenu />
       <div className={styles.profile} data-testid="user-profile">
         <span>{user.email ?? user.displayName ?? "Signed in"}</span>
         <button type="button" onClick={() => void signOut()}>

@@ -76,7 +76,18 @@ describe("notebook repository (FR-WM-01, FR-WM-07)", () => {
     const { notebook, replayed } = await createNotebook(db, owner, {});
     expect(replayed).toBe(false);
     expect(notebook.title).toBe("Untitled notebook");
-    expect(Object.keys(notebook).sort()).toEqual(["created_at", "id", "title", "updated_at"]);
+    expect(Object.keys(notebook).sort()).toEqual([
+      "created_at",
+      "icon_emoji",
+      "icon_source",
+      "id",
+      "is_pinned",
+      "last_opened_at",
+      "ready_source_count",
+      "title",
+      "updated_at",
+    ]);
+    expect(notebook).toMatchObject({ icon_emoji: "📓", icon_source: "default", is_pinned: false });
     expect(notebook.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(await getNotebook(db, owner, notebook.id)).toEqual(notebook);
   });

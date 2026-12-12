@@ -174,6 +174,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
         if (!cancelled) {
           setQuota(data.quota);
           setState({ kind: "ready", data });
+          // FR-WM-03: the `recent` sort key; best effort, never blocks the workspace.
+          api.call("recordNotebookOpened", { params: { notebookId } }).catch(() => undefined);
         }
       },
       (err: unknown) => {

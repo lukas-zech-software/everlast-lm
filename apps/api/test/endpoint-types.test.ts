@@ -8,6 +8,7 @@ import type { ChatController } from "../src/chat/chat.controller.ts";
 import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
 import type { NotebooksController } from "../src/notebooks/notebooks.controller.ts";
+import type { PreferencesController } from "../src/preferences/preferences.controller.ts";
 import type { SourcesController } from "../src/sources/sources.controller.ts";
 import type { StudioController } from "../src/studio/studio.controller.ts";
 
@@ -21,18 +22,10 @@ type Returned<C, M extends keyof C> = C[M] extends (...args: never[]) => infer R
   : never;
 
 /**
- * Package 4.5.3 manifest entries whose controller has not landed yet (specs/018 T020). Each user story removes its
- * keys when it adds the controller rows below; [018-curation-text-studio] T088 asserts the union is `never`.
+ * Package 4.5.3 manifest entries whose controller had not landed yet (specs/018 T020). Each user story removed its
+ * keys; [018-curation-text-studio] T088: the union is `never` — every manifest endpoint has a typed controller route.
  */
-export type PendingCurationRoute =
-  | "setNotebookIcon"
-  | "recordNotebookOpened"
-  | "getNotebookPreferences"
-  | "patchNotebookPreferences"
-  | "getUserPreferences"
-  | "patchUserPreferences";
-
-type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
+export type PendingCurationRoute = never;
 
 /** One entry per manifest endpoint: a missing route or a different return type fails type-checking. */
 interface ControllerRoutes {
@@ -69,6 +62,12 @@ interface ControllerRoutes {
   renameNotebook: Returned<NotebooksController, "rename">;
   deleteNotebook: Returned<NotebooksController, "delete">;
   getNotebookQuota: Returned<NotebooksController, "quota">;
+  setNotebookIcon: Returned<NotebooksController, "setIcon">;
+  recordNotebookOpened: Returned<NotebooksController, "recordOpened">;
+  getUserPreferences: Returned<PreferencesController, "getUser">;
+  patchUserPreferences: Returned<PreferencesController, "patchUser">;
+  getNotebookPreferences: Returned<PreferencesController, "getNotebook">;
+  patchNotebookPreferences: Returned<PreferencesController, "patchNotebook">;
   getNotebookDeletion: Returned<DeletionsController, "get">;
   listSources: Returned<SourcesController, "list">;
   getSource: Returned<SourcesController, "get">;
@@ -116,6 +115,12 @@ const ROUTES = [
   "renameNotebook",
   "deleteNotebook",
   "getNotebookQuota",
+  "setNotebookIcon",
+  "recordNotebookOpened",
+  "getUserPreferences",
+  "patchUserPreferences",
+  "getNotebookPreferences",
+  "patchNotebookPreferences",
   "getNotebookDeletion",
   "listSources",
   "getSource",
@@ -129,23 +134,18 @@ const ROUTES = [
   "searchChatHistory",
 ] as const satisfies ReadonlyArray<keyof ControllerRoutes>;
 
-const PENDING_CURATION_ROUTES: readonly PendingCurationRoute[] = [
-  "setNotebookIcon",
-  "recordNotebookOpened",
-  "getNotebookPreferences",
-  "patchNotebookPreferences",
-  "getUserPreferences",
-  "patchUserPreferences",
-];
-
 describe("FR-029: controller return types come from ENDPOINTS", () => {
   it("every controller route returns EndpointResponse<N> for its manifest entry", () => {
     expectTypeOf<ControllerRoutes>().toEqualTypeOf<{
-      [N in ImplementedRoute]: EndpointResponse<N>;
+      [N in EndpointName]: EndpointResponse<N>;
     }>();
   });
 
   it("the route table covers the whole manifest", () => {
-    expect([...ROUTES, ...PENDING_CURATION_ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
+    expect([...ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
+  });
+
+  it("T088: no package 4.5.3 route is pending", () => {
+    expectTypeOf<PendingCurationRoute>().toEqualTypeOf<never>();
   });
 });

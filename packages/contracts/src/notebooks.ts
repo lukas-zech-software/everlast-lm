@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { countCodePoints, DEFAULT_NOTEBOOK_TITLE } from "./text-limits.ts";
-import { NotebookDtoSchema, UUID_V4_REGEX } from "./workspace.ts";
+import { NotebookWorkspaceMetadataSchema } from "./preferences.ts";
+import { NotebookCoreDtoSchema, UUID_V4_REGEX } from "./workspace.ts";
 
 /**
  * Notebook HTTP contracts of the v4.5 backend (FR-WM-01, FR-WM-04, FR-WM-07; specs/016 contracts/http-api.md).
@@ -50,6 +51,15 @@ export const IdempotencyKeySchema = z
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     "Idempotency-Key must be a UUID",
   );
+
+/**
+ * A notebook as every notebook response returns it (FR-WM-01..03; [018-curation-text-studio] T079): core fields
+ * plus the caller's workspace metadata (icon, `Ready` source count, pin, last opened).
+ */
+export const NotebookDtoSchema = NotebookCoreDtoSchema.extend(
+  NotebookWorkspaceMetadataSchema.shape,
+).strict();
+export type NotebookDto = z.infer<typeof NotebookDtoSchema>;
 
 export const NotebookResponseSchema = z.object({ notebook: NotebookDtoSchema }).strict();
 

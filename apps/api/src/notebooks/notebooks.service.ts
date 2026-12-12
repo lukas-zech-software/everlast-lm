@@ -1,7 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AppError,
+  CurationError,
   IdempotencyKeySchema,
+  SetNotebookIconBodySchema,
   type EndpointResponse,
   type ParsedCreateNotebookBody,
 } from "@everlast-lm/contracts";
@@ -12,7 +14,9 @@ import {
   getNotebookDeletion,
   listNotebooks,
   readNotebookQuota,
+  recordNotebookOpened,
   renameNotebook,
+  setNotebookIconRecord,
   type Database,
 } from "@everlast-lm/db";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
@@ -33,6 +37,8 @@ export interface NotebookRepository {
   deleteNotebook: DropDb<typeof deleteNotebook>;
   readNotebookQuota: DropDb<typeof readNotebookQuota>;
   getNotebookDeletion: DropDb<typeof getNotebookDeletion>;
+  setNotebookIconRecord: DropDb<typeof setNotebookIconRecord>;
+  recordNotebookOpened: DropDb<typeof recordNotebookOpened>;
 }
 
 export const NOTEBOOK_REPOSITORY = Symbol("NOTEBOOK_REPOSITORY");
@@ -52,6 +58,8 @@ export function bindNotebookRepository(database: Database): NotebookRepository {
     deleteNotebook: (...args) => deleteNotebook(database, ...args),
     readNotebookQuota: (...args) => readNotebookQuota(database, ...args),
     getNotebookDeletion: (...args) => getNotebookDeletion(database, ...args),
+    setNotebookIconRecord: (...args) => setNotebookIconRecord(database, ...args),
+    recordNotebookOpened: (...args) => recordNotebookOpened(database, ...args),
   };
 }
 
@@ -105,6 +113,25 @@ export class NotebooksService {
     notebookId: string,
   ): Promise<EndpointResponse<"getNotebookQuota">> {
     return this.repository.readNotebookQuota(user.userId, notebookId, this.limits);
+  }
+
+  /** FR-WM-02: one emoji grapheme cluster becomes the custom icon; `updated_at` stays (not a content change). */
+  async setIcon(
+    user: AuthenticatedUser,
+    notebookId: string,
+    raw: unknown,
+  ): Promise<EndpointResponse<"setNotebookIcon">> {
+    const parsed = SetNotebookIconBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new CurationError("InvalidEmoji", "Icon must be exactly one emoji");
+    }
+    await this.repository.setNotebookIconRecord(notebookId, parsed.data.icon_emoji);
+    return { notebook: await this.repository.getNotebook(user.userId, notebookId) };
+  }
+
+  /** FR-WM-03: the `recent` sort key; never changes `updated_at`. */
+  async opened(user: AuthenticatedUser, notebookId: string): Promise<void> {
+    await this.repository.recordNotebookOpened(user.userId, notebookId);
   }
 
   deletion(

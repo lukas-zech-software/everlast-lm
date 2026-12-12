@@ -113,6 +113,8 @@ export const CURATION_ERROR_STATUS = {
   EmptyNoteContent: 422,
   NotSavedResponse: 409,
   ArtifactNotCompleted: 409,
+  InvalidEmoji: 422,
+  InvalidPreference: 422,
 } as const satisfies Partial<Record<AppErrorCode, number>>;
 
 export type CurationErrorCode = keyof typeof CURATION_ERROR_STATUS;

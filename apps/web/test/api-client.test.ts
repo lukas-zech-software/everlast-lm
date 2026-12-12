@@ -9,6 +9,11 @@ const NOTEBOOK = {
   title: "Research",
   created_at: "2026-12-10T10:00:00.000Z",
   updated_at: "2026-12-10T10:00:00.000Z",
+  icon_emoji: "📓",
+  icon_source: "default",
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
 };
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {

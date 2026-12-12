@@ -19,6 +19,11 @@ const NOTEBOOK = {
   title: "T",
   created_at: "2026-12-10T10:00:00.000Z",
   updated_at: "2026-12-10T10:00:00.000Z",
+  icon_emoji: "📓",
+  icon_source: "default" as const,
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
 };
 const QUOTA = {
   notebooks_used: 1,
