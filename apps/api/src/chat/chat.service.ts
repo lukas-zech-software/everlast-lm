@@ -21,6 +21,7 @@ import {
   retrieveScopedChunks,
   searchNotebookChatMessages,
   type Pool,
+  type ScopeSnapshot,
   type StoredMessage,
 } from "@everlast-lm/db";
 import {
@@ -62,6 +63,24 @@ export interface TurnRequest {
   activeSourceIds: string[];
   requestId: string;
 }
+
+/**
+ * A turn whose scope snapshot and evidence the caller prepared (Note Assistant, FR-NM-04): the same model,
+ * verifier, clear-chat fencing, observer and atomic publication as a chat turn, without retrieval or history.
+ */
+export interface PreparedTurn {
+  ownerId: string;
+  notebookId: string;
+  requestId: string;
+  /** The visible question stored in the chat thread. */
+  question: string;
+  snapshot: ScopeSnapshot;
+  chunks: UnifiedDocumentChunk[];
+  task?: string | undefined;
+  outputLanguage?: string | undefined;
+}
+
+type Thread = Awaited<ReturnType<typeof getOrCreateThread>>;
 
 export type TurnEvent =
   | { type: "status"; phase: "retrieving" | "generating" | "verifying" }
@@ -213,6 +232,8 @@ export class ChatService {
     chunks: UnifiedDocumentChunk[];
     history: HistoryTurn[];
     signal: AbortSignal;
+    task?: string | undefined;
+    outputLanguage?: string | undefined;
   }): AsyncGenerator<
     TurnEvent,
     {
@@ -251,6 +272,8 @@ export class ChatService {
       chunks: params.chunks,
       history: params.history,
       signal: params.signal,
+      ...(params.task === undefined ? {} : { task: params.task }),
+      ...(params.outputLanguage === undefined ? {} : { outputLanguage: params.outputLanguage }),
     };
     const draft = await this.invokeModel(modelInput, params.signal);
     yield { type: "status", phase: "verifying" };
@@ -296,53 +319,115 @@ export class ChatService {
         snapshot.sources,
       );
 
-      const generated = yield* this.generateVerifiedTurn({
+      yield* this.completeTurn({
         request,
-        snapshotSources: snapshot.sources,
+        thread,
+        snapshot,
         chunks,
         history,
         signal: controller.signal,
       });
-
-      this.observer({
-        requestId: request.requestId,
-        notebookId: request.notebookId,
-        snapshot: snapshot.sources,
-        retrieved: chunks.map((c) => ({
-          chunk_id: c.chunk_id,
-          source_id: c.source_id,
-          revision: c.revision,
-          text: c.text,
-        })),
-        modelInput: generated.modelInput,
-        draft: generated.draft,
-        result: generated.result,
-      });
-
-      if (controller.signal.aborted) {
-        throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
-      }
-
-      const answer =
-        generated.result.kind === "answer"
-          ? generated.result
-          : { kind: "refusal" as const, content: generated.result.content, citations: [] };
-
-      const stored = await publishTurn(this.pool, {
-        thread,
-        snapshot,
-        requestId: request.requestId,
-        question: request.message,
-        answer,
-      });
-
-      yield {
-        type: "final",
-        messages: await projectVisibleChatMessages(this.pool, request.notebookId, stored),
-        replayed: false,
-      };
     } finally {
       cleanup();
     }
+  }
+
+  /** FR-NM-04: runs a prepared turn; a `requestId` replay returns the published turn without a model call. */
+  async *runPreparedTurn(turn: PreparedTurn, signal?: AbortSignal): AsyncGenerator<TurnEvent> {
+    if (signal?.aborted) {
+      throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
+    }
+    const thread = await getOrCreateThread(this.pool, turn.ownerId, turn.notebookId);
+    const replay = await findTurnByRequest(this.pool, thread.id, turn.requestId);
+    if (replay.length > 0) {
+      yield {
+        type: "final",
+        messages: await projectVisibleChatMessages(this.pool, turn.notebookId, replay),
+        replayed: true,
+      };
+      return;
+    }
+    const { controller, cleanup } = this.registerActiveTurn(thread.id, signal);
+    try {
+      yield* this.completeTurn({
+        request: {
+          ownerId: turn.ownerId,
+          notebookId: turn.notebookId,
+          message: turn.question,
+          activeSourceIds: turn.snapshot.sources.map((p) => p.source_id),
+          requestId: turn.requestId,
+        },
+        thread,
+        snapshot: turn.snapshot,
+        chunks: turn.chunks,
+        history: [],
+        signal: controller.signal,
+        task: turn.task,
+        outputLanguage: turn.outputLanguage,
+      });
+    } finally {
+      cleanup();
+    }
+  }
+
+  /** Model → verifier → observer → atomic publication (D13, C-02) shared by chat and prepared turns. */
+  private async *completeTurn(params: {
+    request: TurnRequest;
+    thread: Thread;
+    snapshot: ScopeSnapshot;
+    chunks: UnifiedDocumentChunk[];
+    history: HistoryTurn[];
+    signal: AbortSignal;
+    task?: string | undefined;
+    outputLanguage?: string | undefined;
+  }): AsyncGenerator<TurnEvent> {
+    const { request, snapshot, chunks } = params;
+    const generated = yield* this.generateVerifiedTurn({
+      request,
+      snapshotSources: snapshot.sources,
+      chunks,
+      history: params.history,
+      signal: params.signal,
+      task: params.task,
+      outputLanguage: params.outputLanguage,
+    });
+
+    this.observer({
+      requestId: request.requestId,
+      notebookId: request.notebookId,
+      snapshot: snapshot.sources,
+      retrieved: chunks.map((c) => ({
+        chunk_id: c.chunk_id,
+        source_id: c.source_id,
+        revision: c.revision,
+        text: c.text,
+      })),
+      modelInput: generated.modelInput,
+      draft: generated.draft,
+      result: generated.result,
+    });
+
+    if (params.signal.aborted) {
+      throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
+    }
+
+    const answer =
+      generated.result.kind === "answer"
+        ? generated.result
+        : { kind: "refusal" as const, content: generated.result.content, citations: [] };
+
+    const stored = await publishTurn(this.pool, {
+      thread: params.thread,
+      snapshot,
+      requestId: request.requestId,
+      question: request.message,
+      answer,
+    });
+
+    yield {
+      type: "final",
+      messages: await projectVisibleChatMessages(this.pool, request.notebookId, stored),
+      replayed: false,
+    };
   }
 }

@@ -24,3 +24,41 @@
   overflow-wrap: anywhere;
   margin-block: 1rem;
 }
+.editor {
+  display: grid;
+  gap: 0.5rem;
+}
+.editorHeader {
+  display: flex;
+  gap: 0.5rem;
+}
+.editorHeader input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.textarea {
+  min-height: 12rem;
+  resize: vertical;
+  font: inherit;
+}
+.saveStatus {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.assistant {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border, #d0d4da);
+  border-radius: 0.5rem;
+}
+.assistantHint {
+  margin: 0;
+  font-size: 0.85rem;
+}

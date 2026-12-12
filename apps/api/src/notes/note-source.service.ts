@@ -58,6 +58,27 @@ export class NoteSourceService {
     return this.store.slots(notebookId);
   }
 
+  /**
+   * FR-NM-04: the Ready note-source converted from exactly these notes at these revisions (no new slot), else a
+   * new conversion through `convert`.
+   */
+  async reuseOrConvert(
+    ownerId: string,
+    notebookId: string,
+    notes: readonly NoteRecord[],
+    requestId: string,
+  ): Promise<{ source: SourceDto; reused: boolean }> {
+    const origins = notes.map((n) => ({ note_id: n.id, revision: n.revision, title: n.title }));
+    const existing = await this.store.findReusable(ownerId, notebookId, origins);
+    if (existing) {
+      return {
+        source: await getNotebookSource(this.database, ownerId, notebookId, existing.id),
+        reused: true,
+      };
+    }
+    return { source: await this.convert(ownerId, notebookId, notes, requestId), reused: false };
+  }
+
   /** Snapshot `notes` (display order) into one Ready note-source; `requestId` replays return the same source. */
   convert(
     ownerId: string,

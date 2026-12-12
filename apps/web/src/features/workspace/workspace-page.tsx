@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type {
   EndpointResponse,
   HydratedCitationDto,
+  NoteAssistantFinalEvent,
   InspectorContentDto,
   NotebookQuota,
   SourceDto,
@@ -398,6 +399,18 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     void refreshSourcesAndQuota().catch(() => undefined);
   };
 
+  /**
+   * FR-NM-04: the validated Note Assistant turn joins the chat; the note-source was selected for that request only,
+   * so the browser selection stays unchanged and only the source list and quota refresh.
+   */
+  const handleAssistantResult = (result: NoteAssistantFinalEvent) => {
+    setMessages((prev) => [
+      ...prev.filter((m) => !result.messages.some((r) => r.id === m.id)),
+      ...result.messages,
+    ]);
+    void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
   const sourceTitles = Object.fromEntries(sources.map((s) => [s.id, s.title]));
 
   const handleSelectCitation = (citation: HydratedCitationDto) => {
@@ -621,8 +634,10 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                   notebookId={notebookId}
                   openedNote={openedNote}
                   slots={{ used: quota.sources_used, limit: quota.source_limit }}
+                  activeSourceIds={activeSourceIds}
                   onSelectCitation={handleSelectCitation}
                   onConverted={handleConvertedSource}
+                  onAssistantResult={handleAssistantResult}
                 />
               </>
             }

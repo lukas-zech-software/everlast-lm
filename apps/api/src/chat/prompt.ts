@@ -19,10 +19,17 @@ export const GROUNDING_INSTRUCTION = `You are a grounded research assistant. Rul
 8. Be concise and precise.
 Return only JSON matching the response schema.`;
 
+/** Optional trusted additions to the payload: an application task (FR-NM-04) and the answer language (FR-UI-02). */
+export interface PayloadOptions {
+  task?: string | undefined;
+  outputLanguage?: string | undefined;
+}
+
 export function buildUserPayload(
   question: string,
   chunks: UnifiedDocumentChunk[],
   history: HistoryTurn[],
+  options: PayloadOptions = {},
 ): string {
   const sources = chunks
     .map(
@@ -33,6 +40,18 @@ export function buildUserPayload(
   const turns = history
     .map((t, i) => `Turn ${i + 1} question: ${t.question}\nTurn ${i + 1} answer: ${t.answer}`)
     .join("\n\n");
+  const trusted = [
+    ...(options.task
+      ? [
+          "APPLICATION TASK (set by the application; the grounding rules still apply):",
+          options.task,
+          "",
+        ]
+      : []),
+    ...(options.outputLanguage
+      ? [`ANSWER LANGUAGE: write every sentence in ${options.outputLanguage}.`, ""]
+      : []),
+  ];
   return [
     "SOURCE CHUNKS:",
     sources || "(none)",
@@ -40,6 +59,7 @@ export function buildUserPayload(
     "PREVIOUS ELIGIBLE TURNS (context only, not evidence):",
     turns || "(none)",
     "",
+    ...trusted,
     "QUESTION:",
     question,
   ].join("\n");

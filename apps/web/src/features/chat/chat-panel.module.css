@@ -330,3 +330,8 @@
   background: none;
   font-size: 0.82rem;
 }
+.noteLabel {
+  margin-left: 0.2rem;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}

@@ -95,6 +95,12 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     `studio-runtime.ts` and handed over as one `STUDIO_RUNTIME` token; conversion reuses `NoteSourceService`
     (FR-NM-03 slot reservation); web Studio components call only the typed client. `pnpm check:architecture`
     0 findings; `check:architecture-artifacts` 0 findings against `release/v4.5`.
+  - *US4 (notes, Note Assistant)*: `NotesController` owns SSE transport and body parsing (`EmptyScope` for
+    comparison actions); `NotesAssistantService` owns the workflow and delegates model → verifier → atomic
+    publication to `ChatService.runPreparedTurn` (no duplicated publication path); note-source reuse stays behind
+    the `NoteSourceStore` port (`findReusable`); trusted action instructions and the output language travel as
+    `GroundedModelInput.task`/`outputLanguage`. Web editor/autosave/assistant components call only the typed
+    client. `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

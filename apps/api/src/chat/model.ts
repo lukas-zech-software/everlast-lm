@@ -182,7 +182,10 @@ export class AdkGroundedModel implements GroundedModel {
         },
       });
       sessionId = session.id;
-      const payload = buildUserPayload(input.question, input.chunks, input.history);
+      const payload = buildUserPayload(input.question, input.chunks, input.history, {
+        task: input.task,
+        outputLanguage: input.outputLanguage,
+      });
       const text = await this.collectText(sessionId, payload, controller.signal);
       return GroundedDraftSchema.parse(JSON.parse(text));
     } catch (err) {

@@ -135,6 +135,10 @@ export interface GroundedModelInput {
   history: HistoryTurn[];
   signal?: AbortSignal | undefined;
   guides?: SourceGuide[] | undefined;
+  /** Trusted, application-chosen task instruction (Note Assistant actions, FR-NM-04); never user text. */
+  task?: string | undefined;
+  /** Effective output language (BCP-47, FR-UI-02) the answer must be written in. */
+  outputLanguage?: string | undefined;
 }
 
 export interface GroundedModel {
