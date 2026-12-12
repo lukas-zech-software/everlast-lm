@@ -15,6 +15,8 @@ export { testOnlyProbe } from "./test-only.module.ts";
 export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 export { stripBadges } from "../chat/verifier.ts";
+export { DeterministicStructuredModel } from "./deterministic-structured-model.ts";
+export { DeterministicReportModel } from "@everlast-lm/studio/testing";
 export {
   UnverifiableDraftError,
   type DraftSentence,
@@ -22,7 +24,12 @@ export {
   type GroundedModel,
   type GroundedModelInput,
   type HistoryTurn,
+  type CurationLimits,
   type JobNotifier,
+  type ReportModelClient,
+  type StructuredModel,
+  type StructuredSourceMaterial,
+  type TopicEmojiSelector,
   type TurnObservation,
   type TurnObserver,
 } from "../cloud/tokens.ts";

@@ -21,6 +21,8 @@
     "@everlast-lm/cloud": "workspace:*",
     "@everlast-lm/contracts": "workspace:*",
     "@everlast-lm/db": "workspace:*",
+    "@everlast-lm/notes": "workspace:*",
+    "@everlast-lm/studio": "workspace:*",
     "@google/adk": "2.5.0",
     "@google/genai": "^3.6.1",
     "@nestjs/common": "^12.6.3",

@@ -22,7 +22,7 @@ import {
   type TestDatabase,
 } from "@everlast-lm/db/testing";
 import { drainJobs } from "../src/jobs.ts";
-import { StudioJobRunner } from "../src/studio/runner.ts";
+import { StudioJobRunner } from "@everlast-lm/studio";
 import { createStudioOutboxHandler, DurableStudioDispatcher } from "../src/studio/handler.ts";
 
 /**
@@ -140,7 +140,7 @@ describe("[011-studio-mindmaps-data-tables] T006: StudioJobRunner per-kind valid
       },
     });
 
-    const dispatcher = new DurableStudioDispatcher(db.pool, runner, { notifyImmediate: false });
+    const dispatcher = new DurableStudioDispatcher(runner, { notifyImmediate: false });
     const created = await repo.createQueued({
       notebook_id: nb,
       owner_id: owner,

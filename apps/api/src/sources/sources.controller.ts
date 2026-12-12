@@ -12,7 +12,6 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import {
-  AppError,
   CompleteSourceUploadBodySchema,
   CreateCopiedTextBodySchema,
   InitSourceUploadsBodySchema,
@@ -24,6 +23,7 @@ import {
 } from "@everlast-lm/contracts";
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { RequestValidationError, toValidationIssues } from "../common/error-envelope.ts";
+import { readJsonBodyBounded } from "../common/json-body.ts";
 import { NotebookOwnershipGuard } from "../notebooks/notebook-ownership.guard.ts";
 import { SourcesService } from "./sources.service.ts";
 
@@ -33,25 +33,6 @@ import { SourcesService } from "./sources.service.ts";
  */
 
 const COPIED_TEXT_BODY_LIMIT = 16 * 1024 * 1024;
-
-async function readJsonBodyBounded(req: Request, maxBytes: number): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const raw of req as AsyncIterable<Buffer | Uint8Array | string>) {
-    const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
-    total += chunk.length;
-    if (total > maxBytes) {
-      throw new AppError("PayloadTooLarge", 413, "Request body is too large");
-    }
-    chunks.push(chunk);
-  }
-  const text = Buffer.concat(chunks, total).toString("utf8");
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new RequestValidationError([{ path: [], message: "Request body must be valid JSON" }]);
-  }
-}
 
 @Controller("api/notebooks/:notebookId/sources")
 @UseGuards(NotebookOwnershipGuard)

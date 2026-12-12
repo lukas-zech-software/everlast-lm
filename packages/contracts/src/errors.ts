@@ -45,6 +45,16 @@ export const AppErrorCodeSchema = z.enum([
   "RequestAlreadyHandled",
   // Release v4.5 package 4.5.1 (FR-PL-01): readiness while starting or draining
   "ServiceUnavailable",
+  // Release v4.5 package 4.5.3 (FR-NM-01..04, FR-GC-09, FR-ST-10/11; specs/018 contracts/http-api.md)
+  "NoteNotFound",
+  "NoteReadOnly",
+  "RevisionConflict",
+  "MessageNotFound",
+  "ArtifactNotFound",
+  "RetryNotAllowed",
+  "EmptyNoteContent",
+  "NotSavedResponse",
+  "ArtifactNotCompleted",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;
@@ -90,4 +100,29 @@ export class AppError extends Error {
 
 export function isAppError(err: unknown): err is AppError {
   return err instanceof AppError;
+}
+
+/** HTTP statuses of the package 4.5.3 codes (specs/018 contracts/http-api.md). */
+export const CURATION_ERROR_STATUS = {
+  NoteNotFound: 404,
+  NoteReadOnly: 409,
+  RevisionConflict: 409,
+  MessageNotFound: 404,
+  ArtifactNotFound: 404,
+  RetryNotAllowed: 409,
+  EmptyNoteContent: 422,
+  NotSavedResponse: 409,
+  ArtifactNotCompleted: 409,
+  InvalidEmoji: 422,
+  InvalidPreference: 422,
+} as const satisfies Partial<Record<AppErrorCode, number>>;
+
+export type CurationErrorCode = keyof typeof CURATION_ERROR_STATUS;
+
+/** A package 4.5.3 error with its fixed status; messages never carry note, source or model text (NFR-SEC-01). */
+export class CurationError extends AppError {
+  constructor(code: CurationErrorCode, message: string, options?: ErrorOptions) {
+    super(code, CURATION_ERROR_STATUS[code], message, options);
+    this.name = "CurationError";
+  }
 }

@@ -35,7 +35,7 @@ Layer separation does not require separate services or databases. It can be appl
 - [API package dependencies](../apps/api/package.json)
 - Shared runtime currently in worker (`apps/api/src/source-guides/package-v2-2-runtime.ts`, v4.0)
 - Ready-source hooks (`apps/api/src/source-guides/ready-hooks.ts`, v4.0)
-- [Studio registry](../apps/worker/src/studio/registry.ts), [runner](../apps/worker/src/studio/runner.ts), and [dispatcher](../apps/worker/src/studio/dispatcher.ts)
+- Studio registry, runner and dispatcher (`apps/worker/src/studio/{registry,runner,dispatcher}.ts`, v4.0; moved to [`packages/studio`](../packages/studio/src/index.ts) by specs/018-curation-text-studio)
 - Model interfaces and adapters under `apps/worker/src/studio/{reports,mindmaps,tables}/`, plus `apps/worker/src/package-v2-2-gemini.ts` and `apps/worker/src/ingestion/topic-emoji.ts`
 
 **Proposed direction:** Extract genuinely shared workflows and their public interfaces into a focused workspace package, selecting its name and ownership during planning. Keep API and worker entry points responsible for configuration and lifecycle wiring. Use explicit exports instead of exposing all internal files. Preserve the existing single definitions of C-01..C-03 in `packages/contracts`.
@@ -103,7 +103,7 @@ Existing examples to reuse: NotesService (`apps/api/src/notes/service.ts`, v4.0)
 
 - [Scope guards](../packages/db/src/scope-guard.ts): explicit Ready-source selection, captured revisions, ownership verification and publication fencing (C-02, NFR-EVAL-04).
 - [Shared contracts](../packages/contracts/src/index.ts): one canonical definition of cross-feature contracts (C-01..C-03).
-- [Studio registry](../apps/worker/src/studio/registry.ts) and [runner](../apps/worker/src/studio/runner.ts): replaceable generators and validation before publication (C-03, D13).
+- [Studio registry](../packages/studio/src/registry.ts) and [runner](../packages/studio/src/runner.ts): replaceable generators and validation before publication (C-03, D13).
 - Durable persistence and dispatch mechanisms already present in the runtime. The system must not be described as entirely in-memory or as lacking durable jobs.
 
 ## Suggested sequence and verification

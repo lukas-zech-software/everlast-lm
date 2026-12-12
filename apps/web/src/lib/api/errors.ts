@@ -22,3 +22,11 @@ export class ApiUnavailableError extends Error {
     this.name = "ApiUnavailableError";
   }
 }
+
+/**
+ * A limit the user can wait out (FR-SI-02 on-demand guide admission `429`, FR-PL-02): views show "try again later"
+ * instead of an error state.
+ */
+export function isRetryLater(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === "GuideAdmissionLimited" || err.status === 429);
+}

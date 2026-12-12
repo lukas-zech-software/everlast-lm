@@ -18,6 +18,9 @@
       "path": "packages/notes"
     },
     {
+      "path": "packages/studio"
+    },
+    {
       "path": "packages/testkit"
     },
     {

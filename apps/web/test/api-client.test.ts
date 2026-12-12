@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../src/lib/api/client.ts";
-import { ApiError, ApiUnavailableError } from "../src/lib/api/errors.ts";
+import { ApiError, ApiUnavailableError, isRetryLater } from "../src/lib/api/errors.ts";
 
 /** specs/016 T038 — the typed API client (FR-020, FR-025, FR-029). */
 
@@ -9,6 +9,11 @@ const NOTEBOOK = {
   title: "Research",
   created_at: "2026-12-10T10:00:00.000Z",
   updated_at: "2026-12-10T10:00:00.000Z",
+  icon_emoji: "📓",
+  icon_source: "default",
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
 };
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -216,5 +221,117 @@ describe("FR-SI-01..04 / FR-GC-01..06: query params, 204, signed upload and SSE 
         request_id: NOTEBOOK.id,
       }),
     ).rejects.toMatchObject({ status: 400, code: "EmptyScope" });
+  });
+});
+
+/** [018-curation-text-studio] T025 — package 4.5.3 endpoints, guide admission and the Note Assistant stream (FR-PL-02). */
+describe("[018] T025 curation endpoints", () => {
+  const NB = NOTEBOOK.id;
+  const NOTE = {
+    id: "00000000-0000-4000-8000-000000000011",
+    notebook_id: NB,
+    title: "Idea",
+    content_md: "Body",
+    origin_type: "manual",
+    read_only: false,
+    source_message_id: null,
+    citations: [],
+    display_order: 1,
+    revision: 2,
+    created_at: "2026-12-10T10:00:00.000Z",
+    updated_at: "2026-12-10T10:00:00.000Z",
+  };
+  const api = () =>
+    createApiClient({ baseUrl: "http://b.test", getToken: () => Promise.resolve("t") });
+
+  it("patches a note with its revision and parses the note DTO", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(200, { note: NOTE })));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await api().call("updateNote", {
+      params: { notebookId: NB, noteId: NOTE.id },
+      body: { content_md: "Body", revision: 1 },
+    });
+    expect(result.note.revision).toBe(2);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://b.test/api/notebooks/${NB}/notes/${NOTE.id}`);
+    expect(init.method).toBe("PATCH");
+  });
+
+  it("records a notebook open as 204 and asks for a guide language", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { guide: { status: "GuidePending", language: "de-DE", revision: 1 } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      api().call("recordNotebookOpened", { params: { notebookId: NB } }),
+    ).resolves.toBeUndefined();
+    const guide = await api().call("getSourceGuide", {
+      params: { notebookId: NB, sourceId: NOTE.id },
+      query: { language: "de-DE" },
+    });
+    expect(guide.guide.status).toBe("GuidePending");
+    const [url] = fetchMock.mock.calls[1] as unknown as [string];
+    expect(url).toBe(`http://b.test/api/notebooks/${NB}/sources/${NOTE.id}/guide?language=de-DE`);
+  });
+
+  it("maps 429 GuideAdmissionLimited to a retry-later ApiError (FR-SI-02)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          jsonResponse(429, {
+            error: { code: "GuideAdmissionLimited", message: "Too many guides" },
+            request_id: "r-1",
+          }),
+        ),
+      ),
+    );
+    const err = await api()
+      .call("getSourceGuide", { params: { notebookId: NB, sourceId: NOTE.id } })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 429, code: "GuideAdmissionLimited" });
+    expect(isRetryLater(err)).toBe(true);
+    expect(isRetryLater(new ApiError(409, "RevisionConflict", "x", "r"))).toBe(false);
+  });
+
+  it("streams the Note Assistant: status phases, then the final messages and note-source", async () => {
+    const message = {
+      id: "00000000-0000-4000-8000-000000000021",
+      turn_id: "00000000-0000-4000-8000-000000000022",
+      role: "assistant",
+      kind: "answer",
+      content: "Summary",
+      unavailable_reason: null,
+      citations: [],
+      code_execution_trace: null,
+      created_at: "2026-12-10T10:00:00.000Z",
+    };
+    const sse = [
+      `event: status\ndata: ${JSON.stringify({ phase: "converting" })}\n\n`,
+      `event: status\ndata: ${JSON.stringify({ phase: "synthesizing" })}\n\n`,
+      `event: final\ndata: ${JSON.stringify({ messages: [message], note_source_id: NOTE.id })}\n\n`,
+    ].join("");
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const phases: string[] = [];
+    const final = await api().streamNoteAssistant(
+      NB,
+      { note_ids: [NOTE.id], action: "summarize", request_id: message.turn_id },
+      { onStatus: (e) => phases.push(e.phase) },
+    );
+    expect(phases).toEqual(["converting", "synthesizing"]);
+    expect(final.note_source_id).toBe(NOTE.id);
+    expect(final.messages[0]?.content).toBe("Summary");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://b.test/api/notebooks/${NB}/notes/assistant`);
+    expect(init.method).toBe("POST");
   });
 });

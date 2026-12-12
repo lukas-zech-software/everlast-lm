@@ -4,20 +4,33 @@ import {
   createVertexClient,
   VertexEmbedder,
   vertexConfigFromEnv,
+  createVertexStructuredGenerationFromEnv,
   type Embedder,
   type ObjectStorage,
 } from "@everlast-lm/cloud";
+import { VertexTopicEmojiClient, VertexTopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
+import { createVertexReportModelFromEnv } from "@everlast-lm/studio";
 import { AppError } from "@everlast-lm/contracts";
 import { createGroundedModelFromEnv } from "../chat/model.ts";
 import { DevStorageController } from "./dev-storage.controller.ts";
 import {
+  CURATION_LIMITS,
   EMBEDDER,
   GROUNDED_MODEL,
   JOB_NOTIFIER,
   OBJECT_STORAGE,
+  REPORT_MODEL,
+  curationLimitsFromEnv,
+  resolveCurationLimits,
+  STRUCTURED_MODEL,
+  TOPIC_EMOJI_SELECTOR,
   TURN_OBSERVER,
+  type CurationLimits,
   type GroundedModel,
   type JobNotifier,
+  type ReportModelClient,
+  type StructuredModel,
+  type TopicEmojiSelector,
   type TurnObserver,
 } from "./tokens.ts";
 
@@ -32,6 +45,40 @@ export interface CloudOverrides {
   groundedModel?: GroundedModel | undefined;
   notifyJobs?: JobNotifier | undefined;
   onTurnObserved?: TurnObserver | undefined;
+  /** Package 4.5.3 (specs/018 T024): curation ports and limits. */
+  structuredModel?: StructuredModel | undefined;
+  topicEmoji?: TopicEmojiSelector | undefined;
+  reportModel?: ReportModelClient | undefined;
+  curationLimits?: Partial<CurationLimits> | undefined;
+}
+
+const unconfigured = (what: string) => () =>
+  Promise.reject(new AppError("RetryableFailure", 503, `${what} is not configured`));
+
+/** Without a Vertex project the structured paths answer `503 RetryableFailure` (FR-GC-04/05, FR-ST-11). */
+function defaultStructuredModel(): StructuredModel {
+  const model = createVertexStructuredGenerationFromEnv();
+  if (model) return model;
+  const fail = unconfigured("Structured generation model");
+  return {
+    generateSourceGuide: fail,
+    generateOverview: fail,
+    generateFollowUps: fail,
+    generateReportSuggestions: fail,
+  };
+}
+
+/** Report jobs record a `GenerationError` failure when no model is configured (C-03). */
+function defaultReportModel(): ReportModelClient {
+  const model = createVertexReportModelFromEnv();
+  if (model) return model;
+  const fail = unconfigured("Report model");
+  return { extract: fail, compose: fail };
+}
+
+/** Topic emoji enrichment is optional: any failure keeps the default icon (FR-WM-02). */
+function defaultTopicEmoji(): TopicEmojiSelector {
+  return new VertexTopicEmojiSelector(new VertexTopicEmojiClient({ env: process.env }));
 }
 
 function defaultEmbedder(): Embedder {
@@ -87,8 +134,38 @@ export class CloudModule {
           provide: TURN_OBSERVER,
           useValue: overrides.onTurnObserved ?? (() => undefined),
         },
+        {
+          provide: STRUCTURED_MODEL,
+          useFactory: () => overrides.structuredModel ?? defaultStructuredModel(),
+        },
+        {
+          provide: TOPIC_EMOJI_SELECTOR,
+          useFactory: () => overrides.topicEmoji ?? defaultTopicEmoji(),
+        },
+        {
+          provide: REPORT_MODEL,
+          useFactory: () => overrides.reportModel ?? defaultReportModel(),
+        },
+        {
+          provide: CURATION_LIMITS,
+          useFactory: () =>
+            resolveCurationLimits({
+              ...curationLimitsFromEnv(process.env),
+              ...overrides.curationLimits,
+            }),
+        },
       ],
-      exports: [OBJECT_STORAGE, EMBEDDER, GROUNDED_MODEL, JOB_NOTIFIER, TURN_OBSERVER],
+      exports: [
+        OBJECT_STORAGE,
+        EMBEDDER,
+        GROUNDED_MODEL,
+        JOB_NOTIFIER,
+        TURN_OBSERVER,
+        STRUCTURED_MODEL,
+        TOPIC_EMOJI_SELECTOR,
+        REPORT_MODEL,
+        CURATION_LIMITS,
+      ],
     };
   }
 }

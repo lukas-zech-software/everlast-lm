@@ -51,8 +51,10 @@ export interface ChartArtifacts {
 }
 
 export interface ChatConfigurations {
+  custom_instructions: string | null;
   notebook_id: string;
-  record: Json;
+  response_length: Generated<string>;
+  style: Generated<string>;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }
@@ -195,18 +197,23 @@ export interface LearningProgress {
 }
 
 export interface MessageFeedback {
+  category: string | null;
+  comment: string | null;
+  created_at: Generated<Timestamp>;
   message_id: string;
   notebook_id: string;
-  record: Json;
+  rating: string;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }
 
 export interface MessageFollowups {
+  followups: Json;
+  generated_at: Timestamp;
   message_id: string;
   notebook_id: string;
   output_language: string;
-  record: Json;
+  source_revisions: Json;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }
@@ -221,8 +228,14 @@ export interface NotebookCreateRequests {
 export interface NotebookOverviews {
   authorization_key: string;
   cache_key: string;
+  generated_at: Timestamp;
+  generation_parameters: Generated<Json>;
   notebook_id: string;
-  record: Json;
+  output_language: string;
+  overview_md: string;
+  source_revisions: Json;
+  starter_prompts: Json;
+  supporting_chunk_ids: Json;
   updated_at: Generated<Timestamp>;
 }
 
@@ -235,8 +248,11 @@ export interface Notebooks {
 }
 
 export interface NotebookUserPreferences {
+  input_language: string | null;
+  is_pinned: Generated<boolean>;
+  last_opened_at: Timestamp | null;
   notebook_id: string;
-  record: Json;
+  output_language: string | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }
@@ -284,12 +300,18 @@ export interface OauthStates {
 }
 
 export interface SourceGuides {
+  failure_code: string | null;
+  generated_at: Timestamp | null;
+  key_topics: Generated<Json>;
   notebook_id: string;
   output_language: string;
-  record: Json;
+  ready_at: Timestamp | null;
   revision: number;
   source_id: string;
+  source_word_count: Generated<number>;
   status: string;
+  summary_md: string | null;
+  supporting_chunk_ids: Generated<Json>;
   updated_at: Generated<Timestamp>;
 }
 
@@ -410,6 +432,7 @@ export interface StudioArtifacts {
   payload_json: Json | null;
   plugin_type: string;
   progress_json: Json | null;
+  request_id: string | null;
   retry_of: string | null;
   seq: Generated<Int8>;
   source_revisions_snapshot: Json;
@@ -421,7 +444,9 @@ export interface StudioArtifacts {
 }
 
 export interface UserPreferences {
-  record: Json;
+  input_language: Generated<string>;
+  output_language: string | null;
+  theme: Generated<string>;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }

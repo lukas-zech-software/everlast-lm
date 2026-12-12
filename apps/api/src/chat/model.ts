@@ -5,13 +5,14 @@ import {
   UnverifiableDraftError,
   type GroundedModel,
   type GroundedModelInput,
+  type ResponsePreferences,
 } from "../cloud/tokens.ts";
 import {
   GROUNDED_DRAFT_RESPONSE_SCHEMA,
   GroundedDraftSchema,
   type GroundedDraft,
 } from "./draft.ts";
-import { buildUserPayload, GROUNDING_INSTRUCTION } from "./prompt.ts";
+import { buildUserPayload, GROUNDING_INSTRUCTION, lengthInstruction } from "./prompt.ts";
 
 /**
  * Grounded reasoning model boundary (FR-GC-01, FR-GC-02, NFR-SEC-01, D23).
@@ -130,7 +131,13 @@ export class AdkGroundedModel implements GroundedModel {
       },
       description: "Answers strictly from scoped source chunks with chunk-level citations.",
       model: this.llm,
-      instruction: GROUNDING_INSTRUCTION,
+      // FR-GC-07, NFR-SEC-02: only the validated, request-local length enum changes system-level form.
+      instruction: (context) => {
+        const length = lengthInstruction(
+          context.state.get<ResponsePreferences["response_length"]>("response_length"),
+        );
+        return length ? `${GROUNDING_INSTRUCTION}\n${length}` : GROUNDING_INSTRUCTION;
+      },
       outputSchema: GROUNDED_DRAFT_RESPONSE_SCHEMA as AdkSchema,
       includeContents: "none",
       disallowTransferToParent: true,
@@ -178,11 +185,15 @@ export class AdkGroundedModel implements GroundedModel {
         sessionId: randomUUID(),
         state: {
           operational_probe: input.operationalProbe ?? false,
+          response_length: input.preferences?.response_length ?? "default",
           operational_model_calls: 0,
         },
       });
       sessionId = session.id;
-      const payload = buildUserPayload(input.question, input.chunks, input.history);
+      const payload = buildUserPayload(input.question, input.chunks, input.history, {
+        task: input.task,
+        preferences: input.preferences,
+      });
       const text = await this.collectText(sessionId, payload, controller.signal);
       return GroundedDraftSchema.parse(JSON.parse(text));
     } catch (err) {

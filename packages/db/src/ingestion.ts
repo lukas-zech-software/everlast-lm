@@ -228,7 +228,7 @@ export async function requirePublicationDelegation(
 export async function publishReadySource(pool: Pool, input: PublishInput): Promise<PublishOutcome> {
   validateRevisionContent(input);
 
-  return withTransaction(pool, async (tx) => {
+  const outcome = await withTransaction(pool, async (tx): Promise<PublishOutcome> => {
     const source = await lockSourceForTransition(tx, input.sourceId);
     if (!source) return { published: false, reason: "fenced" };
     if (source.attempt_id !== input.attemptId)
@@ -280,4 +280,23 @@ export async function publishReadySource(pool: Pool, input: PublishInput): Promi
     await recordPublicationEvent(tx, notebookId, input.sourceId, input.revision);
     return { published: true, revision: input.revision };
   });
+  if (outcome.published) await touchNotebookAfterReady(pool, input.sourceId);
+  return outcome;
+}
+
+/**
+ * FR-WM-03: a source becoming Ready is a content change of its notebook (strictly increasing). Runs after the
+ * publication commits: inside it, the notebook row lock would invert the lock order of quota reservations
+ * (`notebooks FOR SHARE` before `sources`) and deadlock concurrent uploads. Metadata only: the source is already
+ * Ready, so a failed touch must not fail the job (which would retry a committed publication); the next content
+ * change advances the time again.
+ */
+async function touchNotebookAfterReady(pool: Pool, sourceId: string): Promise<void> {
+  await pool
+    .query(
+      `UPDATE notebooks SET updated_at = greatest(now(), updated_at + interval '1 millisecond')
+        WHERE id = (SELECT notebook_id FROM sources WHERE id = $1)`,
+      [sourceId],
+    )
+    .catch(() => undefined);
 }

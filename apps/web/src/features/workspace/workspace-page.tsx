@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type {
   EndpointResponse,
   HydratedCitationDto,
+  NoteAssistantFinalEvent,
   InspectorContentDto,
   NotebookQuota,
   SourceDto,
@@ -22,9 +23,16 @@ import {
   hasPendingAddSources,
 } from "../../lib/navigation/pending-add-sources.ts";
 import { ChatPanel, type StreamingPhase } from "../chat/chat-panel.tsx";
+import { NotesPanel } from "../notes/notes-panel.tsx";
+import { StudioPanel } from "../studio/studio-panel.tsx";
+import { ResponseToolbar } from "../chat/response-toolbar.tsx";
+import { NotebookOverview } from "../chat/notebook-overview.tsx";
+import { FollowUpChips } from "../chat/follow-up-chips.tsx";
+import { ChatConfigControl } from "../chat/chat-config-dialog.tsx";
 import { ChatSearch } from "../chat/chat-search.tsx";
 import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
 import { AddSourcesDialog } from "../sources/add-sources-dialog.tsx";
+import { SourceGuideCard } from "../sources/source-guide-card.tsx";
 import { SourceInspector } from "../sources/source-inspector.tsx";
 import { SourcesPanel } from "../sources/sources-panel.tsx";
 import {
@@ -95,6 +103,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const inspectorCacheRef = useRef<Map<string, InspectorContentDto>>(new Map());
   const inspectSeqRef = useRef(0);
 
+  const [openedNote, setOpenedNote] = useState<{ id: string; sequence: number } | null>(null);
   const [messages, setMessages] = useState<VisibleChatMessageDto[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [draft, setDraft] = useState("");
@@ -165,6 +174,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
         if (!cancelled) {
           setQuota(data.quota);
           setState({ kind: "ready", data });
+          // FR-WM-03: the `recent` sort key; best effort, never blocks the workspace.
+          api.call("recordNotebookOpened", { params: { notebookId } }).catch(() => undefined);
         }
       },
       (err: unknown) => {
@@ -383,18 +394,46 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     }
   };
 
+  /** A converted note or report joins this browser's selection (FR-NM-03, FR-ST-10). */
+  const handleConvertedSource = (source: SourceDto) => {
+    const next = [...new Set([...activeIdsRef.current, source.id])];
+    activeIdsRef.current = next;
+    setActiveSourceIds(next);
+    saveSessionSelection(notebookId, next);
+    setSources((prev) => [...prev.filter((s) => s.id !== source.id), source]);
+    void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
+  /**
+   * FR-NM-04: the validated Note Assistant turn joins the chat; the note-source was selected for that request only,
+   * so the browser selection stays unchanged and only the source list and quota refresh.
+   */
+  const handleAssistantResult = (result: NoteAssistantFinalEvent) => {
+    setMessages((prev) => [
+      ...prev.filter((m) => !result.messages.some((r) => r.id === m.id)),
+      ...result.messages,
+    ]);
+    void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
+  const sourceTitles = Object.fromEntries(sources.map((s) => [s.id, s.title]));
+
   const handleSelectCitation = (citation: HydratedCitationDto) => {
     if (citation.status === "deleted") return;
     void openInspector(citation.source_id, citation.chunk_id);
   };
 
-  const handleSend = () => {
-    const trimmed = draft.trim();
+  /**
+   * Sends one grounded turn over the current selection. A typed question clears the draft and gets it back on
+   * failure; a generated question (topic chip, FR-SI-02) leaves the user's draft untouched.
+   */
+  const sendTurn = (message: string, fromDraft: boolean) => {
+    const trimmed = message.trim();
     if (!trimmed || !sourcesLoaded || !historyLoaded || activeSourceIds.length === 0) return;
     const controller = new AbortController();
     chatAbortRef.current?.abort();
     chatAbortRef.current = controller;
-    setDraft("");
+    if (fromDraft) setDraft("");
     setStreamError(null);
     setHighlightedMessageId(null);
     setStreamingPhase("retrieving");
@@ -432,9 +471,32 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
           void refreshSourcesAndQuota().catch(() => undefined);
         }
         // Give the unsent question back unless the user already started a new one.
-        setDraft((current) => (current === "" ? trimmed : current));
+        if (fromDraft) setDraft((current) => (current === "" ? trimmed : current));
         setStreamError(messageOf(err));
       });
+  };
+
+  const last = messages.at(-1);
+  const lastAnswer = last?.role === "assistant" && last.kind === "answer" ? last : null;
+
+  const handleSend = () => {
+    sendTurn(draft, true);
+  };
+
+  const handleTopic = (topic: string) => {
+    sendTurn(
+      `Explain “${topic}” using only the selected sources and cite supporting passages.`,
+      false,
+    );
+  };
+
+  const handleSelectSource = (sourceId: string) => {
+    setActiveSourceIds((prev) => {
+      if (prev.includes(sourceId)) return prev;
+      const next = [...prev, sourceId];
+      saveSessionSelection(notebookId, next);
+      return next;
+    });
   };
 
   const handleClearChat = async () => {
@@ -523,6 +585,19 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       const leftContent = inspectorContent ? (
         <SourceInspector
           content={inspectorContent}
+          guide={
+            <SourceGuideCard
+              key={`${inspectorContent.source.id}:${String(inspectorContent.source.revision)}`}
+              notebookId={notebookId}
+              sourceId={inspectorContent.source.id}
+              revision={inspectorContent.source.revision}
+              selected={activeSourceIds.includes(inspectorContent.source.id)}
+              onTopic={handleTopic}
+              onSelectSource={() => {
+                handleSelectSource(inspectorContent.source.id);
+              }}
+            />
+          }
           loadingMore={inspectorLoadingMore}
           onLoadMore={(cursor) => void loadMoreInspectorPages(cursor)}
           onClose={() => {
@@ -552,8 +627,31 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
               setLayout((current) => ({ ...current, tab }));
             }}
             sourcesContent={leftContent}
+            studioContent={
+              <>
+                <StudioPanel
+                  key={`studio-${notebookId}`}
+                  notebookId={notebookId}
+                  activeSourceIds={activeSourceIds}
+                  sourceTitles={sourceTitles}
+                  onSelectCitation={handleSelectCitation}
+                  onConverted={handleConvertedSource}
+                />
+                <NotesPanel
+                  key={notebookId}
+                  notebookId={notebookId}
+                  openedNote={openedNote}
+                  slots={{ used: quota.sources_used, limit: quota.source_limit }}
+                  activeSourceIds={activeSourceIds}
+                  onSelectCitation={handleSelectCitation}
+                  onConverted={handleConvertedSource}
+                  onAssistantResult={handleAssistantResult}
+                />
+              </>
+            }
             chatActions={
               <>
+                <ChatConfigControl notebookId={notebookId} />
                 <ChatSearch onSearch={handleSearchChat} onJumpToMessage={handleJumpToMessage} />
                 <ClearChatDialog
                   hasMessages={messages.length > 0}
@@ -565,6 +663,48 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             chatContent={
               <ChatPanel
                 messages={messages}
+                hero={
+                  <NotebookOverview
+                    notebookId={notebookId}
+                    activeSourceIds={activeSourceIds}
+                    onPrompt={(prompt) => {
+                      sendTurn(prompt, false);
+                    }}
+                  />
+                }
+                followUps={
+                  lastAnswer ? (
+                    <FollowUpChips
+                      notebookId={notebookId}
+                      messageId={lastAnswer.id}
+                      activeSourceIds={activeSourceIds}
+                      streaming={streamingPhase !== null}
+                      onPick={(text) => {
+                        sendTurn(text, false);
+                      }}
+                    />
+                  ) : null
+                }
+                renderResponseActions={(message) => (
+                  <ResponseToolbar
+                    notebookId={notebookId}
+                    messageId={message.id}
+                    content={message.content ?? ""}
+                    citations={message.citations}
+                    feedback={message.feedback}
+                    onSaved={(id) => {
+                      setOpenedNote((previous) => ({
+                        id,
+                        sequence: (previous?.sequence ?? 0) + 1,
+                      }));
+                      setLayout((current) => ({
+                        ...current,
+                        rightCollapsed: false,
+                        tab: current.mode === "tabs" ? "studio" : current.tab,
+                      }));
+                    }}
+                  />
+                )}
                 activeSourceCount={activeSourceIds.length}
                 readyToSend={sourcesLoaded && historyLoaded}
                 streamingPhase={streamingPhase}

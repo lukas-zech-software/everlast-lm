@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Type-chain proofs P0–P7 (FR-PL-03 FR-032, SC-006; specs/016 and specs/017 contracts/type-proofs.md). In one throwaway worktree
+ * Type-chain proofs P0–P9 (FR-PL-03 FR-032, SC-006; specs/016, specs/017 and specs/018 contracts/type-proofs.md). In one throwaway worktree
  * of HEAD with a real `pnpm install --frozen-lockfile --offline` and the real `pnpm typecheck --force` (no overlay
  * tsconfig), P0 must pass unmutated; each committed patch in scripts/type-proofs/ must then make type-checking
  * fail in its expected file(s). Diagnostics in other files are listed but allowed. Total wall clock <= 300 s.
@@ -55,6 +55,16 @@ export const PROOFS = [
     id: "P7",
     patch: "P7-source-status-variant.patch",
     expected: ["apps/web/src/features/sources/source-status-badge.tsx"],
+  },
+  {
+    id: "P8",
+    patch: "P8-note-column-rename.patch",
+    expected: ["packages/db/src/notes/note-mappers.ts"],
+  },
+  {
+    id: "P9",
+    patch: "P9-studio-status-variant.patch",
+    expected: ["apps/web/src/features/studio/artifact-status-badge.tsx"],
   },
 ];
 

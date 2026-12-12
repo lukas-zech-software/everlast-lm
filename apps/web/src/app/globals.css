@@ -7,6 +7,16 @@
   --border: #dde1e8;
   --accent: #2f5bd3;
   --danger: #c0392b;
+  /* [018-curation-text-studio] T090: panel palette, overridden for the dark theme below (FR-UI-02). */
+  --surface-muted: #f8fafc;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+  --on-accent: #ffffff;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --warning: #92400e;
+  --warning-soft: #fef3c7;
+  --success: #166534;
   --radius: 0.5rem;
   font-family:
     system-ui,
@@ -15,6 +25,27 @@
     sans-serif;
   color: var(--text);
   background: var(--bg);
+  color-scheme: light;
+}
+
+/* FR-UI-02 ([018-curation-text-studio] T082): set by the pre-paint script and the settings menu. */
+:root[data-theme="dark"] {
+  --bg: #12151b;
+  --surface: #1c2029;
+  --text: #e6e9ef;
+  --muted: #a3abba;
+  --border: #323846;
+  --accent: #7ea2ff;
+  --danger: #ff7b6b;
+  --surface-muted: #232834;
+  --accent-soft: #1e2a4a;
+  --accent-border: #34508f;
+  --danger-soft: #3a1d1d;
+  --danger-border: #6b2b2b;
+  --warning: #fbbf24;
+  --warning-soft: #3a2f12;
+  --success: #4ade80;
+  color-scheme: dark;
 }
 
 * {

@@ -9,8 +9,7 @@ import {
 } from "../src/testing.ts";
 import { createNotebook } from "../src/workspace/notebook-repository.ts";
 import { createDatabase } from "../src/kysely.ts";
-import { getSourceGuide, saveSourceGuide } from "../src/package-v2-2.ts";
-import { runWithV2Persistence } from "../src/v2-persistence.ts";
+import { getSourceGuide, saveSourceGuide } from "../src/guides/guide-repository.ts";
 import * as sync from "../src/source-sync.ts";
 
 /**
@@ -121,13 +120,12 @@ describe("publication events (FR-SI-02, D16)", () => {
 describe("Guide publication fence (FR-SI-02, FR-SI-05)", () => {
   it("GUIDE-DB-02: a guide for the replaced revision finishing late is not stored; the current revision's guide is", async () => {
     const { nb, sourceId } = await resynced();
-    await runWithV2Persistence(db.pool, async () => {
-      await saveSourceGuide(guide(nb, sourceId, 1));
-      expect(await getSourceGuide(nb, sourceId, 1, "en")).toBeNull();
-      await saveSourceGuide(guide(nb, sourceId, 2));
-      expect((await getSourceGuide(nb, sourceId, 2, "en"))?.summary_md).toBe(
-        "Summary of revision 2.",
-      );
-    });
+    const kdb = createDatabase(db.pool);
+    await saveSourceGuide(kdb, guide(nb, sourceId, 1));
+    expect(await getSourceGuide(kdb, nb, sourceId, 1, "en")).toBeNull();
+    await saveSourceGuide(kdb, guide(nb, sourceId, 2));
+    expect((await getSourceGuide(kdb, nb, sourceId, 2, "en"))?.summary_md).toBe(
+      "Summary of revision 2.",
+    );
   });
 });

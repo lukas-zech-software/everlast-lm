@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateReportPayload } from "@everlast-lm/worker/studio/runner";
+import { validateReportPayload } from "@everlast-lm/studio";
 
 /**
- * [008-studio-text-reports] T042 — Gate v2.0 #3 (deterministic): all four standard templates run through the
- * runtime path (StudioJobRunner → ReportGeneratorPlugin → validateReportPayload) on the declared two-source
+ * [008-studio-text-reports] T042, [018-curation-text-studio] T049 — Gate v2.0 #3 (deterministic): all four standard
+ * templates are submitted through `createTestApp` (`POST …/studio/artifacts`, inline runner, PostgreSQL) on the
+ * declared two-source
  * fixture (dated events + technical definitions, plus one unselected source for leakage). Every template must
  * reach Completed with every required section key, every factual sentence of a required section must end in a
  * `[n]` marker that resolves to a chunk of the captured snapshot, citation-ID precision 1.0, leakage 0 and

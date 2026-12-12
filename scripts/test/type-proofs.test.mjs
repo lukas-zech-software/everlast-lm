@@ -82,6 +82,8 @@ test("the proof table matches contracts/type-proofs.md", () => {
       ["P5", "P5-field-type-change.patch"],
       ["P6", "P6-source-column-rename.patch"],
       ["P7", "P7-source-status-variant.patch"],
+      ["P8", "P8-note-column-rename.patch"],
+      ["P9", "P9-studio-status-variant.patch"],
     ],
   );
 });
@@ -98,6 +100,25 @@ test("P6 and P7 verify source-schema column rename and exhaustive SourceStatus u
       files: ["apps/web/src/features/sources/source-status-badge.tsx"],
     }).pass,
     true,
+  );
+});
+
+test("[018-curation-text-studio] T086: P8 and P9 verify the note column rename and the exhaustive Studio status check", () => {
+  const p8 = PROOFS.find((proof) => proof.id === "P8");
+  const p9 = PROOFS.find((proof) => proof.id === "P9");
+  assert.deepEqual(p8?.expected, ["packages/db/src/notes/note-mappers.ts"]);
+  assert.deepEqual(p9?.expected, ["apps/web/src/features/studio/artifact-status-badge.tsx"]);
+  assert.equal(
+    evaluateProof(p9, {
+      applied: true,
+      exitCode: 2,
+      files: [
+        "apps/web/src/features/studio/artifact-status-badge.tsx",
+        "packages/contracts/src/studio.ts",
+      ],
+    }).pass,
+    true,
+    "diagnostics in other files are allowed",
   );
 });
 

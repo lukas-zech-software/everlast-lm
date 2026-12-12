@@ -116,6 +116,7 @@ export class ChatController {
               message: body.message,
               activeSourceIds: body.active_source_ids,
               requestId: body.request_id,
+              acceptLanguage: req.header("accept-language"),
             },
             controller.signal,
           )) {

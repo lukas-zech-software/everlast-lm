@@ -66,7 +66,7 @@ it("counts failed starts in a rolling hour, including across restart and boundar
       )
     ).state,
   ).toBe("rate");
-  await recoverOnDemandGuides(db.pool);
+  await recoverOnDemandGuides(createDatabase(db.pool));
   expect(
     (
       await admitOnDemandGuide(
@@ -85,7 +85,7 @@ it("counts failed starts in a rolling hour, including across restart and boundar
       )
     ).state,
   ).toBe("started");
-  await recoverOnDemandGuides(db.pool);
+  await recoverOnDemandGuides(createDatabase(db.pool));
   expect(
     (
       await db.pool.query<{ n: number }>(

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/generated/db.ts b/packages/db/src/generated/db.ts
+--- a/packages/db/src/generated/db.ts
++++ b/packages/db/src/generated/db.ts
+@@ -267,7 +267,7 @@ export interface NotebookV2Metadata {
+ 
+ export interface Notes {
+   citations_json: Generated<Json>;
+-  content_md: Generated<string>;
++  body_md: Generated<string>;
+   created_at: Generated<Timestamp>;
+   display_order: number;
+   id: string;

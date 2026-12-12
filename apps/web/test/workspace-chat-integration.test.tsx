@@ -149,7 +149,7 @@ describe("FR-GC-06: ChatSearch & ClearChatDialog", () => {
 });
 
 describe("FR-UI-01 / FR-GC-03: WorkspacePage full three-pane integration", () => {
-  it("keeps Studio empty placeholder, un-collapses Left Panel on citation click without losing chat draft", async () => {
+  it("shows the Notes host, un-collapses Left Panel on citation click without losing chat draft", async () => {
     const { api } = fakeApi({
       getNotebook: () => ({ notebook: notebook(NB_ID, "Workspace"), quota: QUOTA }),
       listSources: () => ({ sources: [READY_SOURCE] }),
@@ -160,7 +160,7 @@ describe("FR-UI-01 / FR-GC-03: WorkspacePage full three-pane integration", () =>
     renderSignedIn(<WorkspacePage notebookId={NB_ID} />, api);
 
     await screen.findByTestId("source-row");
-    expect(screen.getByTestId("studio-placeholder")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Notes" })).toBeTruthy();
 
     fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "follow-up draft" } });
     fireEvent.click(screen.getByTestId("collapse-left"));

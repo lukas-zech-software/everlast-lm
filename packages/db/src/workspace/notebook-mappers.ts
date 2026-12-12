@@ -1,11 +1,14 @@
 import type { Selectable } from "kysely";
 import {
+  DEFAULT_NOTEBOOK_ICON,
+  DEFAULT_NOTEBOOK_ICON_SOURCE,
   DeletionStatusSchema,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_WORDS,
   type NotebookDeletion,
   type NotebookDto,
   type NotebookQuota,
+  type NotebookWorkspaceMetadata,
 } from "@everlast-lm/contracts";
 import type { CleanupOperations, Notebooks } from "../generated/db.ts";
 
@@ -21,12 +24,23 @@ export function formatTimestamp(value: Date): string {
 
 export type NotebookRow = Pick<Selectable<Notebooks>, "id" | "title" | "created_at" | "updated_at">;
 
-export function toNotebookDto(row: NotebookRow): NotebookDto {
+/** Core row + the caller's workspace metadata (FR-WM-02/03); a brand-new notebook has the defaults. */
+export function toNotebookDto(
+  row: NotebookRow,
+  metadata: NotebookWorkspaceMetadata = {
+    icon_emoji: DEFAULT_NOTEBOOK_ICON,
+    icon_source: DEFAULT_NOTEBOOK_ICON_SOURCE,
+    ready_source_count: 0,
+    is_pinned: false,
+    last_opened_at: null,
+  },
+): NotebookDto {
   return {
     id: row.id,
     title: row.title,
     created_at: formatTimestamp(row.created_at),
     updated_at: formatTimestamp(row.updated_at),
+    ...metadata,
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useId, useMemo, useRef, useState, type ReactElement } from "react";
-import type { HydratedCitationDto } from "@everlast-lm/contracts";
+import { NOTE_SOURCE_MEDIA_TYPE, type HydratedCitationDto } from "@everlast-lm/contracts";
 import styles from "./chat-panel.module.css";
 
 /**
@@ -55,6 +55,22 @@ interface SingleBadgeProps {
   onSelect: (citation: HydratedCitationDto) => void;
 }
 
+/** FR-NM-04 FR-017: citations to note-sources carry a `Note` label. */
+function NoteLabel({ citation }: { citation: HydratedCitationDto | undefined }) {
+  if (citation?.source_media_type !== NOTE_SOURCE_MEDIA_TYPE) return null;
+  return (
+    <span className={styles.noteLabel} data-testid="citation-note-label">
+      Note
+    </span>
+  );
+}
+
+function badgeLabel(badgeNumber: number, citation: HydratedCitationDto | undefined): string {
+  if (!citation) return `Citation ${badgeNumber}: Source deleted`;
+  const note = citation.source_media_type === NOTE_SOURCE_MEDIA_TYPE ? "Note · " : "";
+  return `Citation ${badgeNumber}: ${note}${citation.source_title ?? "Source"}`;
+}
+
 function SingleBadge({ badgeNumber, citation, onSelect }: SingleBadgeProps) {
   const [open, setOpen] = useState(false);
   const [flipAbove, setFlipAbove] = useState(false);
@@ -89,11 +105,7 @@ function SingleBadge({ badgeNumber, citation, onSelect }: SingleBadgeProps) {
         data-badge-number={String(badgeNumber)}
         data-chunk-id={citation?.chunk_id ?? ""}
         aria-describedby={open ? popoverId : undefined}
-        aria-label={
-          isDeleted
-            ? `Citation ${badgeNumber}: Source deleted`
-            : `Citation ${badgeNumber}: ${citation.source_title ?? "Source"}`
-        }
+        aria-label={badgeLabel(badgeNumber, isDeleted ? undefined : citation)}
         disabled={isDeleted}
         onFocus={show}
         onBlur={hide}
@@ -104,6 +116,7 @@ function SingleBadge({ badgeNumber, citation, onSelect }: SingleBadgeProps) {
         }}
       >
         {badgeNumber}
+        <NoteLabel citation={citation} />
       </button>
       {open ? (
         <span

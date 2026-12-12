@@ -4,6 +4,8 @@ import {
   ChatTurnStatusEventSchema,
   ENDPOINTS,
   ErrorEnvelopeSchema,
+  NoteAssistantFinalEventSchema,
+  NoteAssistantStatusEventSchema,
   type ChatTurnFinalEvent,
   type ChatTurnRequestInput,
   type ChatTurnStatusEvent,
@@ -12,6 +14,9 @@ import {
   type EndpointParams,
   type EndpointQuery,
   type EndpointResponse,
+  type NoteAssistantBody,
+  type NoteAssistantFinalEvent,
+  type NoteAssistantStatusEvent,
 } from "@everlast-lm/contracts";
 import { ApiError, ApiUnavailableError } from "./errors.ts";
 
@@ -41,10 +46,12 @@ export type CallOptions<N extends EndpointName> = ParamsArg<N> &
   BodyArg<N> &
   QueryArg<N> & { headers?: Record<string, string> };
 
-export interface StreamTurnCallbacks {
-  onStatus?: (event: ChatTurnStatusEvent) => void;
+export interface StreamCallbacks<S> {
+  onStatus?: (event: S) => void;
   signal?: AbortSignal | undefined;
 }
+
+export type StreamTurnCallbacks = StreamCallbacks<ChatTurnStatusEvent>;
 
 export interface ApiClient {
   call: <N extends EndpointName>(name: N, options: CallOptions<N>) => Promise<EndpointResponse<N>>;
@@ -54,6 +61,12 @@ export interface ApiClient {
     body: ChatTurnRequestInput,
     callbacks?: StreamTurnCallbacks,
   ) => Promise<ChatTurnFinalEvent>;
+  /** Note Assistant SSE (FR-NM-04, specs/018): `status` (`converting`, `synthesizing`) → `final` or `error`. */
+  streamNoteAssistant: (
+    notebookId: string,
+    body: NoteAssistantBody,
+    callbacks?: StreamCallbacks<NoteAssistantStatusEvent>,
+  ) => Promise<NoteAssistantFinalEvent>;
 }
 
 function buildPath(
@@ -94,10 +107,26 @@ function throwFromFailureResponse(
   throw new ApiError(status, error.code, error.message, request_id);
 }
 
-function parseSseBlock(
+interface SseSchemas<S, F> {
+  status: { parse: (raw: unknown) => S };
+  final: { parse: (raw: unknown) => F };
+}
+
+const CHAT_TURN_SSE: SseSchemas<ChatTurnStatusEvent, ChatTurnFinalEvent> = {
+  status: ChatTurnStatusEventSchema,
+  final: ChatTurnFinalEventSchema,
+};
+
+const NOTE_ASSISTANT_SSE: SseSchemas<NoteAssistantStatusEvent, NoteAssistantFinalEvent> = {
+  status: NoteAssistantStatusEventSchema,
+  final: NoteAssistantFinalEventSchema,
+};
+
+function parseSseBlock<S, F>(
   block: string,
-  onStatus?: (event: ChatTurnStatusEvent) => void,
-): ChatTurnFinalEvent | null {
+  schemas: SseSchemas<S, F>,
+  onStatus?: (event: S) => void,
+): F | null {
   let eventName = "message";
   const dataLines: string[] = [];
   for (const line of block.split(/\r?\n/)) {
@@ -107,11 +136,11 @@ function parseSseBlock(
   if (dataLines.length === 0) return null;
   const raw: unknown = JSON.parse(dataLines.join("\n"));
   if (eventName === "status") {
-    onStatus?.(ChatTurnStatusEventSchema.parse(raw));
+    onStatus?.(schemas.status.parse(raw));
     return null;
   }
   if (eventName === "final") {
-    return ChatTurnFinalEventSchema.parse(raw);
+    return schemas.final.parse(raw);
   }
   if (eventName === "error") {
     const err = ChatTurnErrorEventSchema.parse(raw);
@@ -120,14 +149,15 @@ function parseSseBlock(
   return null;
 }
 
-async function readSseStream(
+async function readSseStream<S, F>(
   body: ReadableStream<Uint8Array>,
-  onStatus?: (event: ChatTurnStatusEvent) => void,
-): Promise<ChatTurnFinalEvent> {
+  schemas: SseSchemas<S, F>,
+  onStatus?: (event: S) => void,
+): Promise<F> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let finalResult: ChatTurnFinalEvent | null = null;
+  let finalResult: F | null = null;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -137,12 +167,12 @@ async function readSseStream(
       if (splitIndex < 0) break;
       const block = buffer.slice(0, splitIndex);
       buffer = buffer.slice(splitIndex + 2);
-      const parsed = parseSseBlock(block, onStatus);
+      const parsed = parseSseBlock(block, schemas, onStatus);
       if (parsed) finalResult = parsed;
     }
   }
   if (buffer.trim()) {
-    const parsed = parseSseBlock(buffer, onStatus);
+    const parsed = parseSseBlock(buffer, schemas, onStatus);
     if (parsed) finalResult = parsed;
   }
   if (!finalResult) throw new ApiUnavailableError();
@@ -151,6 +181,39 @@ async function readSseStream(
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const base = options.baseUrl.replace(/\/+$/, "");
+
+  /** Posts JSON and reads an SSE answer; errors before the stream arrive as a JSON envelope. */
+  async function postSse<S, F>(
+    path: string,
+    body: unknown,
+    schemas: SseSchemas<S, F>,
+    callbacks: StreamCallbacks<S>,
+  ): Promise<F> {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = await options.getToken();
+    if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+
+    let response: Response;
+    try {
+      response = await fetch(`${base}${path}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        ...(callbacks.signal ? { signal: callbacks.signal } : {}),
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      throw new ApiUnavailableError();
+    }
+
+    if (!response.ok) {
+      const json = await readJson(response);
+      throwFromFailureResponse(response.status, json, options.onUnauthenticated);
+    }
+    if (!response.body) throw new ApiUnavailableError();
+    return readSseStream(response.body, schemas, callbacks.onStatus);
+  }
+
   return {
     async call(name, callOptions) {
       const endpoint = ENDPOINTS[name];
@@ -206,33 +269,22 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }
     },
 
-    async streamChatTurn(notebookId, body, callbacks = {}) {
-      const headers = new Headers({ "Content-Type": "application/json" });
-      const token = await options.getToken();
-      if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+    streamChatTurn(notebookId, body, callbacks = {}) {
+      return postSse(
+        `/api/notebooks/${encodeURIComponent(notebookId)}/chat/turns`,
+        body,
+        CHAT_TURN_SSE,
+        callbacks,
+      );
+    },
 
-      let response: Response;
-      try {
-        response = await fetch(
-          `${base}/api/notebooks/${encodeURIComponent(notebookId)}/chat/turns`,
-          {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
-            ...(callbacks.signal ? { signal: callbacks.signal } : {}),
-          },
-        );
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") throw err;
-        throw new ApiUnavailableError();
-      }
-
-      if (!response.ok) {
-        const json = await readJson(response);
-        throwFromFailureResponse(response.status, json, options.onUnauthenticated);
-      }
-      if (!response.body) throw new ApiUnavailableError();
-      return readSseStream(response.body, callbacks.onStatus);
+    streamNoteAssistant(notebookId, body, callbacks = {}) {
+      return postSse(
+        `/api/notebooks/${encodeURIComponent(notebookId)}/notes/assistant`,
+        body,
+        NOTE_ASSISTANT_SSE,
+        callbacks,
+      );
     },
   };
 }

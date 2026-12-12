@@ -1,0 +1,64 @@
+.panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block: 1rem;
+}
+.editor {
+  display: grid;
+  gap: 0.5rem;
+}
+.editorHeader {
+  display: flex;
+  gap: 0.5rem;
+}
+.editorHeader input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.textarea {
+  min-height: 12rem;
+  resize: vertical;
+  font: inherit;
+}
+.saveStatus {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.assistant {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.assistantHint {
+  margin: 0;
+  font-size: 0.85rem;
+}

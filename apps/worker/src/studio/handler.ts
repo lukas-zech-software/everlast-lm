@@ -1,6 +1,6 @@
-import { runWithV2Persistence, type JobRecord, type Pool } from "@everlast-lm/db";
+import type { JobRecord } from "@everlast-lm/db";
 import type { JobHandler, JobResult } from "../jobs.ts";
-import type { StudioJobRunner } from "./runner.ts";
+import type { StudioJobRunner } from "@everlast-lm/studio";
 
 /**
  * [011-studio-mindmaps-data-tables] T010 — Durable identifier-only Studio outbox handler and dispatcher
@@ -11,17 +11,14 @@ import type { StudioJobRunner } from "./runner.ts";
  * or evidence refusals are never silently retried on redelivery.
  */
 
-export function createStudioOutboxHandler(
-  runner: Pick<StudioJobRunner, "run">,
-  pool?: Pool,
-): JobHandler {
+export function createStudioOutboxHandler(runner: Pick<StudioJobRunner, "run">): JobHandler {
   return async (job: JobRecord): Promise<JobResult> => {
     const artifactId = job.payload.artifact_id;
     if (!artifactId) {
       return { kind: "dead", errorCode: "MissingArtifactId" };
     }
-    const exec = async () => runner.run(artifactId);
-    const record = pool ? await runWithV2Persistence(pool, exec) : await exec();
+    // The runner holds its own explicit pool ([018-curation-text-studio] T084: no app-scoped store selection).
+    const record = await runner.run(artifactId);
     if (
       record.status === "Completed" ||
       record.status === "Failed" ||
@@ -42,16 +39,13 @@ export interface DurableStudioDispatcherOptions {
 
 export class DurableStudioDispatcher {
   private readonly pending = new Set<Promise<void>>();
-  private readonly pool: Pool;
   private readonly runner: { run: (id: string) => Promise<unknown> };
   private readonly options: DurableStudioDispatcherOptions;
 
   constructor(
-    pool: Pool,
     runner: { run: (id: string) => Promise<unknown> },
     options: DurableStudioDispatcherOptions = {},
   ) {
-    this.pool = pool;
     this.runner = runner;
     this.options = options;
   }
@@ -62,7 +56,7 @@ export class DurableStudioDispatcher {
       return Promise.resolve();
     }
     const task = Promise.resolve()
-      .then(() => runWithV2Persistence(this.pool, () => this.runner.run(artifactId)))
+      .then(() => this.runner.run(artifactId))
       .then(
         () => undefined,
         () => undefined,

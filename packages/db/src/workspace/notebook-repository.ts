@@ -12,6 +12,7 @@ import {
 } from "@everlast-lm/contracts";
 import { DeletionNotFoundError } from "../cleanup.ts";
 import { ABANDONED_UPLOAD_SQL } from "../quota.ts";
+import { listNotebookMetadata } from "../preferences/notebook-metadata-repository.ts";
 import { inTransaction, type Database, type DatabaseTransaction } from "../kysely.ts";
 import {
   InvalidTitleError,
@@ -106,6 +107,24 @@ export async function findNotebookOwner(db: Database, notebookId: string): Promi
   return row?.owner_id ?? null;
 }
 
+/**
+ * Marks a content change (Ready source, note or Studio artifact) as the notebook's modification time; strictly
+ * increasing per notebook. Opening a notebook never calls this ([018-curation-text-studio], FR-WM-02/03).
+ */
+export async function touchNotebookContentModified(
+  db: Database,
+  notebookId: string,
+): Promise<string | null> {
+  if (!isUuid(notebookId)) return null;
+  const row = await db
+    .updateTable("notebooks")
+    .set({ updated_at: sql<Date>`greatest(now(), updated_at + interval '1 millisecond')` })
+    .where("id", "=", notebookId)
+    .returning("updated_at")
+    .executeTakeFirst();
+  return row ? row.updated_at.toISOString() : null;
+}
+
 export async function createNotebook(
   db: Database,
   ownerId: string,
@@ -140,7 +159,8 @@ export async function createNotebook(
         if (!existing) {
           throw new NotebookNotFoundError("The notebook created by this request no longer exists");
         }
-        return { notebook: toNotebookDto(existing), replayed: true };
+        const meta = await listNotebookMetadata(trx, ownerId, [existing.id]);
+        return { notebook: toNotebookDto(existing, meta.get(existing.id)), replayed: true };
       }
     }
 
@@ -171,7 +191,9 @@ export async function getNotebook(
   ownerId: string,
   notebookId: string,
 ): Promise<NotebookDto> {
-  return toNotebookDto(await requireOwnedNotebook(db, ownerId, notebookId));
+  const row = await requireOwnedNotebook(db, ownerId, notebookId);
+  const meta = await listNotebookMetadata(db, ownerId, [row.id]);
+  return toNotebookDto(row, meta.get(row.id));
 }
 
 export async function listNotebooks(
@@ -186,8 +208,13 @@ export async function listNotebooks(
     .orderBy("created_at", "desc")
     .orderBy("id")
     .execute();
+  const meta = await listNotebookMetadata(
+    db,
+    ownerId,
+    rows.map((r) => r.id),
+  );
   return {
-    notebooks: rows.map(toNotebookDto),
+    notebooks: rows.map((row) => toNotebookDto(row, meta.get(row.id))),
     notebooks_used: rows.length,
     notebook_limit: options.notebookLimit ?? MAX_NOTEBOOKS_PER_USER,
   };
@@ -208,7 +235,10 @@ export async function renameNotebook(
     .where("owner_id", "=", ownerId)
     .returning(NOTEBOOK_COLUMNS)
     .executeTakeFirst();
-  if (updated) return toNotebookDto(updated);
+  if (updated) {
+    const meta = await listNotebookMetadata(db, ownerId, [updated.id]);
+    return toNotebookDto(updated, meta.get(updated.id));
+  }
   // Nothing updated: distinguish unknown (404) from another owner's notebook (403).
   if ((await findNotebookOwner(db, notebookId)) === null) throw new NotebookNotFoundError();
   throw new NotebookForbiddenError();

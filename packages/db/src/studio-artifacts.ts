@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { sql } from "kysely";
 import { enqueueJob } from "./jobs.ts";
+import { createDatabase, type Database } from "./kysely.ts";
 import { withTransaction } from "./transaction.ts";
 import {
   InvalidStudioTransitionError,
@@ -31,6 +33,14 @@ export class StudioRetryNotAllowedError extends Error {
   }
 }
 
+/** A `request_id` already created an artifact in this notebook for this owner (unique replay key, migration 0016). */
+export class StudioRequestConflictError extends Error {
+  constructor(message = "This request already created a Studio artifact") {
+    super(message);
+    this.name = "StudioRequestConflictError";
+  }
+}
+
 export class StudioLeaseFenceError extends Error {
   constructor(message = "Studio job lease is stale or no longer active") {
     super(message);
@@ -48,6 +58,8 @@ export interface CreateQueuedStudioArtifactInput {
   snapshot: SourceRevisionPair[];
   output_language?: string | undefined;
   enqueueOutbox?: boolean | undefined;
+  /** Client replay key (FR-ST-10): unique per owner and notebook when set. */
+  request_id?: string | undefined;
 }
 
 export interface CreateStudioRetryInput {
@@ -56,6 +68,7 @@ export interface CreateStudioRetryInput {
   snapshot: SourceRevisionPair[];
   output_language?: string | undefined;
   enqueueOutbox?: boolean | undefined;
+  request_id?: string | undefined;
 }
 
 export interface StudioClaimResult {
@@ -69,6 +82,12 @@ export interface StudioArtifactRepository {
   createRetry: (input: CreateStudioRetryInput) => Promise<StudioArtifactRecord>;
   getById: (id: string) => Promise<StudioArtifactRecord | null>;
   get: (notebookId: string, ownerId: string, id: string) => Promise<StudioArtifactRecord | null>;
+  /** The artifact a `request_id` created in this notebook for this owner, or null. */
+  findByRequestId: (
+    notebookId: string,
+    ownerId: string,
+    requestId: string,
+  ) => Promise<StudioArtifactRecord | null>;
   list: (notebookId: string, ownerId: string) => Promise<StudioArtifactSummary[]>;
   markRunning: (id: string) => Promise<StudioArtifactRecord>;
   claimExecution?: (id: string, leaseDurationSeconds?: number) => Promise<StudioClaimResult | null>;
@@ -110,9 +129,39 @@ export class InMemoryStudioArtifactRepository implements StudioArtifactRepositor
     { token: string; expiresAt: number; version: number }
   >();
   private readonly order: string[] = [];
+  private readonly requests = new Map<string, string>();
+
+  private requestKey(ownerId: string, notebookId: string, requestId: string): string {
+    return `${ownerId}:${notebookId}:${requestId}`;
+  }
+
+  private remember(record: StudioArtifactRecord, requestId: string | undefined): void {
+    if (requestId === undefined) return;
+    const key = this.requestKey(record.owner_id, record.notebook_id, requestId);
+    if (this.requests.has(key)) throw new StudioRequestConflictError();
+    this.requests.set(key, record.id);
+  }
 
   createQueued(input: CreateQueuedStudioArtifactInput): Promise<StudioArtifactRecord> {
-    return Promise.resolve(this.insert(input, 1, null));
+    if (
+      input.request_id !== undefined &&
+      this.requests.has(this.requestKey(input.owner_id, input.notebook_id, input.request_id))
+    ) {
+      return Promise.reject(new StudioRequestConflictError());
+    }
+    const record = this.insert(input, 1, null);
+    this.remember(record, input.request_id);
+    return Promise.resolve(record);
+  }
+
+  findByRequestId(
+    notebookId: string,
+    ownerId: string,
+    requestId: string,
+  ): Promise<StudioArtifactRecord | null> {
+    const id = this.requests.get(this.requestKey(ownerId, notebookId, requestId));
+    const row = id === undefined ? undefined : this.rows.get(id);
+    return Promise.resolve(row ? structuredClone(row) : null);
   }
 
   createRetry(input: CreateStudioRetryInput): Promise<StudioArtifactRecord> {
@@ -123,22 +172,28 @@ export class InMemoryStudioArtifactRepository implements StudioArtifactRepositor
     if (prev.status !== "Failed" && prev.status !== "Cancelled") {
       return Promise.reject(new StudioRetryNotAllowedError());
     }
-    return Promise.resolve(
-      this.insert(
-        {
-          notebook_id: prev.notebook_id,
-          owner_id: prev.owner_id,
-          plugin_type: prev.plugin_type,
-          subtype: prev.subtype,
-          title: prev.title,
-          params_json: prev.params_json,
-          snapshot: input.snapshot,
-          output_language: input.output_language ?? prev.output_language ?? undefined,
-        },
-        prev.attempt + 1,
-        prev.id,
-      ),
+    if (
+      input.request_id !== undefined &&
+      this.requests.has(this.requestKey(prev.owner_id, prev.notebook_id, input.request_id))
+    ) {
+      return Promise.reject(new StudioRequestConflictError());
+    }
+    const record = this.insert(
+      {
+        notebook_id: prev.notebook_id,
+        owner_id: prev.owner_id,
+        plugin_type: prev.plugin_type,
+        subtype: prev.subtype,
+        title: prev.title,
+        params_json: prev.params_json,
+        snapshot: input.snapshot,
+        output_language: input.output_language ?? prev.output_language ?? undefined,
+      },
+      prev.attempt + 1,
+      prev.id,
     );
+    this.remember(record, input.request_id);
+    return Promise.resolve(record);
   }
 
   getById(id: string): Promise<StudioArtifactRecord | null> {
@@ -316,7 +371,12 @@ export class InMemoryStudioArtifactRepository implements StudioArtifactRepositor
   }
 }
 
-// ---- PostgreSQL (specs/013 + specs/011, migrations 0008 + 0011) -----------------------------------------------
+// ---- PostgreSQL (specs/013 + specs/011, migrations 0008 + 0011 + 0016) ----------------------------------------
+
+function isUniqueViolation(err: unknown, constraint: string): boolean {
+  const e = err as { code?: unknown; constraint?: unknown } | null;
+  return e?.code === "23505" && e.constraint === constraint;
+}
 
 interface StudioRow {
   id: string;
@@ -413,6 +473,7 @@ export class PostgresStudioArtifactRepository implements StudioArtifactRepositor
             params_json: prev.params_json,
             snapshot: input.snapshot,
             output_language: input.output_language ?? prev.output_language ?? undefined,
+            request_id: input.request_id,
           },
           prev.attempt + 1,
           prev.id,
@@ -442,6 +503,19 @@ export class PostgresStudioArtifactRepository implements StudioArtifactRepositor
     const { rows } = await this.pool.query<StudioRow>(
       `SELECT ${STUDIO_COLUMNS} FROM studio_artifacts WHERE id = $1 AND notebook_id = $2 AND owner_id = $3`,
       [id, notebookId, ownerId],
+    );
+    return rows[0] ? toRecord(rows[0]) : null;
+  }
+
+  async findByRequestId(
+    notebookId: string,
+    ownerId: string,
+    requestId: string,
+  ): Promise<StudioArtifactRecord | null> {
+    const { rows } = await this.pool.query<StudioRow>(
+      `SELECT ${STUDIO_COLUMNS} FROM studio_artifacts
+        WHERE notebook_id = $1 AND owner_id = $2 AND request_id = $3`,
+      [notebookId, ownerId, requestId],
     );
     return rows[0] ? toRecord(rows[0]) : null;
   }
@@ -690,24 +764,32 @@ export class PostgresStudioArtifactRepository implements StudioArtifactRepositor
     attempt: number,
     retryOf: string | null,
   ): Promise<StudioArtifactRecord> {
-    const { rows } = await db.query<StudioRow>(
-      `INSERT INTO studio_artifacts (id, notebook_id, owner_id, plugin_type, subtype, status, title, params_json, source_revisions_snapshot, output_language, attempt, retry_of)
-       VALUES ($1, $2, $3, $4, $5, 'Queued', $6, $7, $8, $9, $10, $11)
+    const { rows } = await db
+      .query<StudioRow>(
+        `INSERT INTO studio_artifacts (id, notebook_id, owner_id, plugin_type, subtype, status, title, params_json, source_revisions_snapshot, output_language, attempt, retry_of, request_id)
+       VALUES ($1, $2, $3, $4, $5, 'Queued', $6, $7, $8, $9, $10, $11, $12)
        RETURNING ${STUDIO_COLUMNS}`,
-      [
-        randomUUID(),
-        input.notebook_id,
-        input.owner_id,
-        input.plugin_type ?? "report",
-        input.subtype,
-        input.title,
-        JSON.stringify(input.params_json),
-        JSON.stringify(input.snapshot),
-        input.output_language ?? null,
-        attempt,
-        retryOf,
-      ],
-    );
+        [
+          randomUUID(),
+          input.notebook_id,
+          input.owner_id,
+          input.plugin_type ?? "report",
+          input.subtype,
+          input.title,
+          JSON.stringify(input.params_json),
+          JSON.stringify(input.snapshot),
+          input.output_language ?? null,
+          attempt,
+          retryOf,
+          input.request_id ?? null,
+        ],
+      )
+      .catch((err: unknown) => {
+        if (isUniqueViolation(err, "studio_artifacts_request_key")) {
+          throw new StudioRequestConflictError();
+        }
+        throw err;
+      });
     return toRecord(requireFirstRow(rows, "insert studio artifact"));
   }
 
@@ -780,19 +862,18 @@ export const INTERRUPTED_REPORT_MESSAGE =
  * Durable new-kind jobs (`mindmap`, `data_table`) are excluded from this sweep so their outbox/lease recovery
  * resumes the same attempt (`CHK037`, `T005`, `T012`).
  */
-export async function sweepInterruptedStudioArtifacts(pool: Pool): Promise<number> {
-  const { rowCount } = await pool.query(
-    `UPDATE studio_artifacts
+export async function sweepInterruptedStudioArtifacts(db: Pool | Database): Promise<number> {
+  const failure = JSON.stringify({ code: "GenerationError", message: INTERRUPTED_REPORT_MESSAGE });
+  // [018-curation-text-studio] T053: the API's D16 restart sweep passes its Kysely `Database`; tests pass a pool.
+  const result = await sql`UPDATE studio_artifacts
         SET status = 'Failed',
             progress_json = NULL,
-            failure_json = $1,
+            failure_json = ${failure}::jsonb,
             lease_token = NULL,
             lease_expires_at = NULL,
             updated_at = now()
       WHERE plugin_type = 'report'
         AND status IN ('Queued', 'Running')
-        AND updated_at < now()`,
-    [JSON.stringify({ code: "GenerationError", message: INTERRUPTED_REPORT_MESSAGE })],
-  );
-  return rowCount ?? 0;
+        AND updated_at < now()`.execute("executeQuery" in db ? db : createDatabase(db));
+  return Number(result.numAffectedRows ?? 0n);
 }

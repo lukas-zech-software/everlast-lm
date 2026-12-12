@@ -10,6 +10,12 @@ import { LifecycleModule } from "./lifecycle/lifecycle.module.ts";
 import { NotebooksModule } from "./notebooks/notebooks.module.ts";
 import { SourcesModule } from "./sources/sources.module.ts";
 import { ChatModule } from "./chat/chat.module.ts";
+import { ChatControlModule } from "./chat-control/chat-control.module.ts";
+import { NotesModule } from "./notes/notes.module.ts";
+import { SourceGuidesModule } from "./source-guides/source-guides.module.ts";
+import { SOURCE_GUIDE_RESTART_SWEEPS } from "./source-guides/guide-sweeps.ts";
+import { PreferencesModule } from "./preferences/preferences.module.ts";
+import { StudioModule, STUDIO_RESTART_SWEEPS } from "./studio/studio.module.ts";
 import type { RestartSweep } from "./lifecycle/lifecycle.service.ts";
 
 /**
@@ -39,12 +45,21 @@ export class AppModule {
         ConfigModule.register(config),
         DatabaseModule.register({ databaseUrl: options.databaseUrl }),
         CloudModule.register(options.overrides),
-        LifecycleModule.register(options.overrides?.restartSweeps),
+        LifecycleModule.register([
+          ...SOURCE_GUIDE_RESTART_SWEEPS,
+          ...STUDIO_RESTART_SWEEPS,
+          ...(options.overrides?.restartSweeps ?? []),
+        ]),
         HealthModule,
         AuthModule.register(config, options.overrides?.tokenVerifier),
         NotebooksModule,
         SourcesModule,
         ChatModule,
+        ChatControlModule,
+        PreferencesModule,
+        NotesModule,
+        SourceGuidesModule,
+        StudioModule,
         ...(options.extraModules ?? []),
       ],
     };

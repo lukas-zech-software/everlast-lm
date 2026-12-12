@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { UUID_V7_REGEX, type UnifiedDocumentChunk } from "./document-chunk.ts";
-import { OutputLanguageSchema } from "./package-v2-1.ts";
-import { StudioParamsError, type PromptValidationResult } from "./package-v2-4.ts";
+import { OutputLanguageSchema } from "./preferences.ts";
+import { StudioParamsError, type PromptValidationResult } from "./studio.ts";
 import {
   STUDIO_NODE_ID_PATTERN,
   StudioCoverageManifestSchema,

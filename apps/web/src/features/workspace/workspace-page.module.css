@@ -99,3 +99,13 @@
 .placeholder {
   color: var(--muted);
 }
+
+/* Notebook icon (FR-WM-02; [018-curation-text-studio] T082). */
+.iconAnchor {
+  position: relative;
+}
+.notebookIcon {
+  font-size: 1.4rem;
+  border: none;
+  background: transparent;
+}

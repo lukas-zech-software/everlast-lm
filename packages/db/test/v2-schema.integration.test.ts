@@ -39,6 +39,7 @@ const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 const snapshot = (sourceId: string) => JSON.stringify([{ source_id: sourceId, revision: 1 }]);
 
+// [018-curation-text-studio] T014: seeds use the typed columns of migration 0015 (record blobs removed).
 async function seedAll(owner: string, nb: string) {
   const q = (sql: string, params: unknown[]) => db.pool.query(sql, params);
   const { sourceId } = await seedReadySource(db.pool, owner, nb, {
@@ -60,29 +61,26 @@ async function seedAll(owner: string, nb: string) {
     [message, thread, nb, owner, randomUUID(), randomUUID()],
   );
   await q("INSERT INTO notebook_v2_metadata (notebook_id) VALUES ($1)", [nb]);
-  await q("INSERT INTO user_preferences (user_id, record) VALUES ($1, '{}')", [owner]);
+  await q("INSERT INTO user_preferences (user_id) VALUES ($1)", [owner]);
+  await q("INSERT INTO notebook_user_preferences (user_id, notebook_id) VALUES ($1, $2)", [
+    owner,
+    nb,
+  ]);
   await q(
-    "INSERT INTO notebook_user_preferences (user_id, notebook_id, record) VALUES ($1, $2, '{}')",
-    [owner, nb],
-  );
-  await q(
-    "INSERT INTO source_guides (source_id, revision, output_language, notebook_id, status, record) VALUES ($1, 1, 'en-US', $2, 'GuideReady', '{}')",
+    "INSERT INTO source_guides (source_id, revision, output_language, notebook_id, status, summary_md) VALUES ($1, 1, 'en-US', $2, 'GuideReady', 'S')",
     [sourceId, nb],
   );
   await q(
-    "INSERT INTO notebook_overviews (cache_key, notebook_id, authorization_key, record) VALUES ($1, $2, 'k', '{}')",
+    "INSERT INTO notebook_overviews (cache_key, notebook_id, authorization_key, output_language, source_revisions, overview_md, starter_prompts, supporting_chunk_ids, generated_at) VALUES ($1, $2, 'k', 'en-US', '[]', 'O', '[]', '[]', now())",
     [randomUUID(), nb],
   );
-  await q("INSERT INTO chat_configurations (notebook_id, user_id, record) VALUES ($1, $2, '{}')", [
-    nb,
-    owner,
-  ]);
+  await q("INSERT INTO chat_configurations (notebook_id, user_id) VALUES ($1, $2)", [nb, owner]);
   await q(
-    "INSERT INTO message_feedback (notebook_id, user_id, message_id, record) VALUES ($1, $2, $3, '{}')",
+    "INSERT INTO message_feedback (notebook_id, user_id, message_id, rating) VALUES ($1, $2, $3, 'up')",
     [nb, owner, message],
   );
   await q(
-    "INSERT INTO message_followups (notebook_id, user_id, message_id, output_language, record) VALUES ($1, $2, $3, 'en-US', '{}')",
+    "INSERT INTO message_followups (notebook_id, user_id, message_id, output_language, source_revisions, followups, generated_at) VALUES ($1, $2, $3, 'en-US', '[]', '[]', now())",
     [nb, owner, message],
   );
   await q(

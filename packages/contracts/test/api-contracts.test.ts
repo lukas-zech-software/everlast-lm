@@ -41,6 +41,12 @@ const NOTEBOOK = {
   title: "Research",
   created_at: "2026-12-10T10:00:00.000Z",
   updated_at: "2026-12-10T10:00:00.000Z",
+  // [018-curation-text-studio] T079: every notebook response carries the workspace metadata (FR-WM-02/03).
+  icon_emoji: "📓",
+  icon_source: "default",
+  ready_source_count: 0,
+  is_pinned: false,
+  last_opened_at: null,
 };
 const FIREBASE = { api_key: "public-key", auth_domain: "project.firebaseapp.com" };
 
@@ -187,7 +193,8 @@ describe("FR-029: the endpoint manifest matches contracts/http-api.md", () => {
       e.public,
       e.successStatus,
     ]);
-    expect(table).toEqual([
+    // Package 4.5.3 entries follow and are asserted in curation.test.ts (specs/018 T016).
+    const expected = [
       ["health", "GET", "/healthz", true, 200],
       ["readiness", "GET", "/readyz", true, 200],
       ["authConfig", "GET", "/auth/config", true, 200],
@@ -227,7 +234,8 @@ describe("FR-029: the endpoint manifest matches contracts/http-api.md", () => {
       ["getChatHistory", "GET", "/api/notebooks/:notebookId/chat", false, 200],
       ["clearChatHistory", "DELETE", "/api/notebooks/:notebookId/chat", false, 200],
       ["searchChatHistory", "GET", "/api/notebooks/:notebookId/chat/search", false, 200],
-    ]);
+    ];
+    expect(table.slice(0, expected.length)).toEqual(expected);
   });
 });
 

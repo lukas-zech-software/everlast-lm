@@ -18,7 +18,7 @@ import {
   type TestDatabase,
 } from "@everlast-lm/db/testing";
 import { createWorkerHandler } from "../src/server.ts";
-import { StudioJobRunner } from "../src/studio/runner.ts";
+import { StudioJobRunner } from "@everlast-lm/studio";
 
 /** [011-studio-mindmaps-data-tables] PR #161 review — durable Studio recovery and lease fencing (FR-017, SC-011). */
 let db: TestDatabase;

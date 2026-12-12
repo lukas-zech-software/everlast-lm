@@ -10,20 +10,24 @@ import { defineConfig } from "vitest/config";
 const UNIT = [
   // Package 4.5.1 (specs/016): shared API contracts.
   "packages/contracts/test/api-contracts.test.ts",
+  // Package 4.5.3 (specs/018): curation HTTP contracts.
+  "packages/contracts/test/curation.test.ts",
   "apps/api/test/config.test.ts",
   "apps/api/test/error-envelope.test.ts",
   "apps/api/test/module-coverage.test.ts",
   "apps/api/test/notebooks.service.test.ts",
   "apps/api/test/endpoint-types.test.ts",
+  "apps/api/test/source-guides/guide-generator.test.ts",
+  "apps/api/test/source-guides/guide-admission-config.test.ts",
   "packages/evals/test/v3-scale-runner.test.ts",
-  "apps/worker/test/studio-context-session.test.ts",
-  "apps/worker/test/studio-context-vertex.test.ts",
+  "packages/studio/test/studio-context-session.test.ts",
+  "packages/studio/test/studio-context-vertex.test.ts",
   "packages/evals/test/latency.test.ts",
   "packages/evals/test/v3-scale-client.test.ts",
   "packages/cloud/test/ocr.test.ts",
   // Grill remediation (failure visibility): pure logging, error-cause and config tests.
   "packages/cloud/test/log.test.ts",
-  "packages/db/test/v2-persistence.test.ts",
+  "packages/cloud/test/structured-generation.test.ts",
   "apps/render/test/render-failure-log.test.ts",
   "apps/worker/test/poll-interval.test.ts",
   "packages/evals/test/release-v1.boundaries.test.ts",
@@ -34,23 +38,23 @@ const UNIT = [
   "packages/evals/test/code-execution-collection-cli.test.ts",
   // Package 3.3 (specs/011 T003): pure mindmap/table pipeline, viewer layout, eval and performance aggregation tests.
   "packages/evals/test/studio-collector.test.ts",
-  "apps/worker/test/mindmap.test.ts",
-  "apps/worker/test/studio-evidence.test.ts",
-  "apps/worker/test/data-table.test.ts",
+  "packages/studio/test/mindmap.test.ts",
+  "packages/studio/test/studio-evidence.test.ts",
+  "packages/studio/test/data-table.test.ts",
   "packages/evals/test/studio-structure.eval.test.ts",
   "packages/evals/test/studio-structure-performance.test.ts",
   // Package 3.4 (specs/012): unit tests for context plan, cache lifecycle and reduction.
-  "apps/worker/test/studio-context-cache.test.ts",
-  "apps/worker/test/studio-context-plan.test.ts",
-  "apps/worker/test/studio-reduction.test.ts",
+  "packages/studio/test/studio-context-cache.test.ts",
+  "packages/studio/test/studio-context-plan.test.ts",
+  "packages/studio/test/studio-reduction.test.ts",
   // Package 4.1 (specs/014 T002): pure active learning pipeline, semantic quiz grader, web viewer, and eval tests.
-  "apps/worker/test/flashcards.test.ts",
-  "apps/worker/test/quiz.test.ts",
-  "apps/worker/test/learning-overview.test.ts",
+  "packages/studio/test/flashcards.test.ts",
+  "packages/studio/test/quiz.test.ts",
+  "packages/studio/test/learning-overview.test.ts",
   "packages/evals/test/studio-active-learning.eval.test.ts",
   // Package 4.2 (specs/015 T002): pure slide deck/infographic pipeline, PPTX/PDF/SVG export, web viewer, and eval tests.
-  "apps/worker/test/slide-deck.test.ts",
-  "apps/worker/test/infographic.test.ts",
+  "packages/studio/test/slide-deck.test.ts",
+  "packages/studio/test/infographic.test.ts",
   "packages/evals/test/studio-v4.eval.test.ts",
   // Package 4.5.2 (specs/017 T044): pure chat pipeline, cloud config/module, and eval unit tests.
   "apps/api/test/chat-verifier.test.ts",
@@ -67,7 +71,6 @@ const UNIT = [
 export default defineConfig({
   test: {
     globals: true,
-    setupFiles: ["./vitest.setup.ts"],
     environment: "node",
     passWithNoTests: false,
     projects: [
