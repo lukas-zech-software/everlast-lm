@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SourceRevisionPairSchema } from "./scoped-context.ts";
 import { countCodePoints } from "./text-limits.ts";
+import { FeedbackCategorySchema, FeedbackRatingSchema } from "./chat.ts";
 
 const uuid = z.uuid();
 const codePoints = (value: string) => countCodePoints(value.trim());
@@ -111,6 +112,8 @@ export type PersistedMessageFollowUps = z.infer<typeof PersistedMessageFollowUps
 
 export const ChatStyleSchema = z.enum(["default", "learning_guide", "analyst", "custom"]);
 export const ResponseLengthSchema = z.enum(["default", "longer", "shorter"]);
+export type ChatStyle = z.infer<typeof ChatStyleSchema>;
+export type ResponseLength = z.infer<typeof ResponseLengthSchema>;
 export const ChatConfigurationSchema = z
   .object({
     style: ChatStyleSchema.default("default"),
@@ -141,13 +144,12 @@ export const ChatConfigurationSchema = z
   });
 export type ChatConfiguration = z.infer<typeof ChatConfigurationSchema>;
 
-export const FeedbackRatingSchema = z.enum(["up", "down"]);
-export const FeedbackCategorySchema = z.enum([
-  "hallucination",
-  "wrong_citation",
-  "incomplete",
-  "other",
-]);
+export {
+  FeedbackCategorySchema,
+  FeedbackRatingSchema,
+  type FeedbackCategory,
+  type FeedbackRating,
+} from "./chat.ts";
 const MessageFeedbackBaseSchema = z
   .object({
     message_id: uuid,
@@ -231,6 +233,7 @@ export const NotebookOverviewResponseSchema = z
 /** `PATCH .../chat/configuration`: a rejected save leaves the stored configuration unchanged (FR-GC-07). */
 export const ChatConfigurationBodySchema = ChatConfigurationSchema;
 export type ChatConfigurationBody = z.input<typeof ChatConfigurationBodySchema>;
+export type ParsedChatConfigurationBody = z.output<typeof ChatConfigurationBodySchema>;
 
 export const ChatConfigurationDtoSchema = z
   .object({
@@ -257,11 +260,7 @@ export const MessageFeedbackBodySchema = MessageFeedbackBaseSchema.omit({ messag
   .superRefine((body, ctx) => validateFeedback({ ...body, message_id: "" }, ctx));
 export type MessageFeedbackBody = z.output<typeof MessageFeedbackBodySchema>;
 
-/** The caller's rating as chat history shows it. */
-export const MessageFeedbackSummarySchema = z
-  .object({ rating: FeedbackRatingSchema, category: FeedbackCategorySchema.nullable() })
-  .strict();
-export type MessageFeedbackSummary = z.infer<typeof MessageFeedbackSummarySchema>;
+export { MessageFeedbackSummarySchema, type MessageFeedbackSummary } from "./chat.ts";
 
 export const MessageFeedbackDtoSchema = z
   .object({

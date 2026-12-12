@@ -37,10 +37,10 @@ the implementation may add more and must record changes here.
 
 | Element | Selector | Behaviour |
 | :- | :- | :- |
-| Overview hero | `notebook-overview`, `starter-prompt` (3–5) | for the current selection only; hidden immediately on scope change; `"Add a source to get started"` (`overview-empty`) for empty scope |
-| Follow-ups | `follow-up-chip` (0–3) | above the input after completion; hidden while streaming and after scope change |
-| Configure | `configure-chat` → `chat-config-dialog`, `style-*`, `length-*`, `custom-instructions` (counter), `chat-config-save`, `chat-config-indicator` | 5,000 accepted / 5,001 rejected; empty Custom rejected |
-| Toolbar | `save-to-note`, `copy-answer` (`copy-with-citations` default, `copy-without-citations`), `rate-up`, `rate-down` | toast `"Copied to clipboard"`, `"Saved to notes"`; save disabled while pending |
+| Overview hero | `notebook-overview`, `starter-prompt` (3–5), `overview-pending` | shown in the empty chat for the current selection only; hidden immediately on scope change (`overview-pending` until the new result); `"Add a source to get started"` (`overview-empty`) for empty scope, no request; a starter prompt sends a turn without touching the draft |
+| Follow-ups | `follow-up-chip` (0–3) | for the latest `answer` message, above the input after completion; hidden while streaming and after scope change; a failed request shows nothing |
+| Configure | `configure-chat` → `chat-config-dialog`, `style-*`, `length-*`, `custom-instructions` (`custom-instructions-counter` `"n / 5000"`), `chat-config-save`, `chat-config-cancel`, `chat-config-indicator` (`"<Style> · <Length>"`, only when not default) | 5,000 accepted / 5,001 rejected (save disabled); empty Custom rejected; a failed save keeps the dialog |
+| Toolbar | `save-to-note`, `copy-answer` (`copy-with-citations` default, `copy-without-citations`), `rate-up`, `rate-down` | toast `"Copied to clipboard"`, `"Saved to notes"`; save disabled while pending; with citations keeps `[n]` and appends `Sources:` lines (`[n] Title · p. N`), without strips the markers |
 | Feedback | `feedback-popover`, `feedback-category-*`, `feedback-comment`, `feedback-submit` | active thumb stays highlighted; clicking it again clears |
 
 ## Right Panel: Notes (`features/notes`) and Studio (`features/studio`)

@@ -13,7 +13,17 @@ describe("Save to note", () => {
           release = () => resolve({ note: { id: "note" } });
         }),
     });
-    renderSignedIn(<ResponseToolbar notebookId="nb" messageId="message" onSaved={onSaved} />, api);
+    renderSignedIn(
+      <ResponseToolbar
+        notebookId="nb"
+        messageId="message"
+        content="Answer"
+        citations={[]}
+        feedback={null}
+        onSaved={onSaved}
+      />,
+      api,
+    );
     fireEvent.click(screen.getByTestId("save-to-note"));
     expect(screen.getByTestId("save-to-note")).toHaveProperty("disabled", true);
     expect(call).toHaveBeenCalledWith("saveMessageAsNote", {

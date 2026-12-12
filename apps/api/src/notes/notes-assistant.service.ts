@@ -145,7 +145,11 @@ export class NotesAssistantService {
         snapshot,
         chunks,
         task: action.task,
-        outputLanguage: prepared.outputLanguage,
+        preferences: {
+          style: "default",
+          response_length: "default",
+          output_language: prepared.outputLanguage,
+        },
       },
       signal,
     );

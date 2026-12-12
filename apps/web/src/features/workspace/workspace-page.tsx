@@ -26,6 +26,9 @@ import { ChatPanel, type StreamingPhase } from "../chat/chat-panel.tsx";
 import { NotesPanel } from "../notes/notes-panel.tsx";
 import { StudioPanel } from "../studio/studio-panel.tsx";
 import { ResponseToolbar } from "../chat/response-toolbar.tsx";
+import { NotebookOverview } from "../chat/notebook-overview.tsx";
+import { FollowUpChips } from "../chat/follow-up-chips.tsx";
+import { ChatConfigControl } from "../chat/chat-config-dialog.tsx";
 import { ChatSearch } from "../chat/chat-search.tsx";
 import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
 import { AddSourcesDialog } from "../sources/add-sources-dialog.tsx";
@@ -471,6 +474,9 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       });
   };
 
+  const last = messages.at(-1);
+  const lastAnswer = last?.role === "assistant" && last.kind === "answer" ? last : null;
+
   const handleSend = () => {
     sendTurn(draft, true);
   };
@@ -643,6 +649,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             }
             chatActions={
               <>
+                <ChatConfigControl notebookId={notebookId} />
                 <ChatSearch onSearch={handleSearchChat} onJumpToMessage={handleJumpToMessage} />
                 <ClearChatDialog
                   hasMessages={messages.length > 0}
@@ -654,10 +661,35 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             chatContent={
               <ChatPanel
                 messages={messages}
-                renderResponseActions={(messageId) => (
+                hero={
+                  <NotebookOverview
+                    notebookId={notebookId}
+                    activeSourceIds={activeSourceIds}
+                    onPrompt={(prompt) => {
+                      sendTurn(prompt, false);
+                    }}
+                  />
+                }
+                followUps={
+                  lastAnswer ? (
+                    <FollowUpChips
+                      notebookId={notebookId}
+                      messageId={lastAnswer.id}
+                      activeSourceIds={activeSourceIds}
+                      streaming={streamingPhase !== null}
+                      onPick={(text) => {
+                        sendTurn(text, false);
+                      }}
+                    />
+                  ) : null
+                }
+                renderResponseActions={(message) => (
                   <ResponseToolbar
                     notebookId={notebookId}
-                    messageId={messageId}
+                    messageId={message.id}
+                    content={message.content ?? ""}
+                    citations={message.citations}
+                    feedback={message.feedback}
                     onSaved={(id) => {
                       setOpenedNote((previous) => ({
                         id,

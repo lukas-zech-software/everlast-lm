@@ -21,7 +21,11 @@ const PHASE_LABEL: Record<Exclude<StreamingPhase, null>, string> = {
 
 export interface ChatPanelProps {
   messages: readonly VisibleChatMessageDto[];
-  renderResponseActions?: ((messageId: string) => ReactNode) | undefined;
+  renderResponseActions?: ((message: VisibleChatMessageDto) => ReactNode) | undefined;
+  /** Overview hero for an empty chat (FR-GC-04). */
+  hero?: ReactNode;
+  /** Follow-up chips above the input (FR-GC-05). */
+  followUps?: ReactNode;
   activeSourceCount: number;
   readyToSend: boolean;
   streamingPhase: StreamingPhase;
@@ -69,6 +73,8 @@ function renderMessageBody(
 export function ChatPanel({
   messages,
   renderResponseActions,
+  hero,
+  followUps,
   activeSourceCount,
   readyToSend,
   streamingPhase,
@@ -95,36 +101,38 @@ export function ChatPanel({
   return (
     <div className={styles.panel}>
       <div ref={scrollRef} className={styles.messages} data-testid="chat-messages">
-        {messages.length === 0 ? (
-          <p className={styles.emptyState}>Ask a question grounded in your selected sources.</p>
-        ) : (
-          messages.map((msg) => {
-            const highlighted = highlightedMessageId === msg.id;
-            const roleClass = msg.role === "user" ? styles.userMessage : styles.assistantMessage;
-            const testId = msg.role === "user" ? "message-user" : "message-assistant";
-            const cls = [
-              "message",
-              styles.message,
-              roleClass,
-              highlighted ? `search-highlight ${styles.searchHighlight}` : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+        {messages.length === 0
+          ? (hero ?? (
+              <p className={styles.emptyState}>Ask a question grounded in your selected sources.</p>
+            ))
+          : messages.map((msg) => {
+              const highlighted = highlightedMessageId === msg.id;
+              const roleClass = msg.role === "user" ? styles.userMessage : styles.assistantMessage;
+              const testId = msg.role === "user" ? "message-user" : "message-assistant";
+              const cls = [
+                "message",
+                styles.message,
+                roleClass,
+                highlighted ? `search-highlight ${styles.searchHighlight}` : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
 
-            return (
-              <article key={msg.id} className={cls} data-testid={testId} data-message-id={msg.id}>
-                <header className={styles.messageRole}>
-                  {msg.role === "user" ? "You" : "Assistant"}
-                </header>
-                {renderMessageBody(msg, onSelectCitation)}
-                {msg.role === "assistant" && msg.content !== null
-                  ? renderResponseActions?.(msg.id)
-                  : null}
-              </article>
-            );
-          })
-        )}
+              return (
+                <article key={msg.id} className={cls} data-testid={testId} data-message-id={msg.id}>
+                  <header className={styles.messageRole}>
+                    {msg.role === "user" ? "You" : "Assistant"}
+                  </header>
+                  {renderMessageBody(msg, onSelectCitation)}
+                  {msg.role === "assistant" && msg.content !== null
+                    ? renderResponseActions?.(msg)
+                    : null}
+                </article>
+              );
+            })}
       </div>
+
+      {followUps}
 
       {streamingPhase ? (
         <div className={styles.statusBar} data-testid="chat-status" aria-live="polite">

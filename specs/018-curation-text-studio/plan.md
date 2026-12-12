@@ -99,8 +99,19 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     comparison actions); `NotesAssistantService` owns the workflow and delegates model → verifier → atomic
     publication to `ChatService.runPreparedTurn` (no duplicated publication path); note-source reuse stays behind
     the `NoteSourceStore` port (`findReusable`); trusted action instructions and the output language travel as
-    `GroundedModelInput.task`/`outputLanguage`. Web editor/autosave/assistant components call only the typed
-    client. `pnpm check:architecture` 0 findings.
+    `GroundedModelInput.task`/`preferences.output_language`. Web editor/autosave/assistant components call only
+    the typed client. `pnpm check:architecture` 0 findings.
+  - *US5 (chat control)*: `ChatControlController` owns transport (scope parsing through the shared
+    `common/scoped-body.ts`, also used by `StudioController`); `OverviewService`/`FollowUpsService` own the
+    structured-generation workflows (C-02 capture, D13 chunk validation, scope-key caching, re-verification before
+    storage); `ChatConfigurationService` and `FeedbackService` are authorized simple CRUD (single-row upsert behind
+    `NotebookOwnershipGuard`, validation in the contract schema). SQL lives only in
+    `packages/db/src/chat-control/chat-control-repository.ts` (explicit Kysely executor, typed mappers parsing JSONB
+    with contract schemas). `ChatService` applies the stored configuration and effective language as
+    `GroundedModelInput.preferences`; only the validated length enum reaches the system instruction (ADK
+    `instruction` function over session state), style/custom text stay in the user payload. Feedback enums moved
+    into `contracts/chat.ts` so chat history carries `feedback` without an import cycle. Web components call only
+    the typed client. `pnpm check:architecture` 0 findings.
 
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 

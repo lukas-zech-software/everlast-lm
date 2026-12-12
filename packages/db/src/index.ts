@@ -104,6 +104,11 @@ export { toSourceGuideDto, type SourceGuideRecord } from "./guides/guide-mappers
 export * from "./package-v2-2.ts";
 export * from "./notes.ts";
 export * from "./studio-artifacts.ts";
+export * from "./chat-control/chat-control-repository.ts";
+export {
+  DEFAULT_CHAT_CONFIGURATION,
+  type StoredFollowUps,
+} from "./chat-control/chat-control-mappers.ts";
 export { toStudioArtifactDto, toStudioArtifactSummaryDto } from "./studio/studio-mappers.ts";
 export * from "./learning-progress.ts";
 export * from "./scoped-corpus.ts";

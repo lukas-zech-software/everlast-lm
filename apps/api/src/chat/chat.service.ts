@@ -12,6 +12,10 @@ import {
 import {
   captureScopeSnapshot,
   clearNotebookChatThread,
+  createDatabase,
+  getChatConfigurationRecord,
+  listMessageFeedbackSummaries,
+  type Database,
   findTurnByRequest,
   getOrCreateThread,
   listThreadMessages,
@@ -33,9 +37,11 @@ import {
   type GroundedModel,
   type GroundedModelInput,
   type HistoryTurn,
+  type ResponsePreferences,
   type TurnObserver,
 } from "../cloud/tokens.ts";
 import { PG_POOL } from "../database/database.module.ts";
+import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import { planChatContext } from "./context-plan.ts";
 import { ModelUnavailableError } from "./model.ts";
 import {
@@ -62,6 +68,8 @@ export interface TurnRequest {
   message: string;
   activeSourceIds: string[];
   requestId: string;
+  /** Browser locale for the effective output language (FR-UI-02). */
+  acceptLanguage?: string | undefined;
 }
 
 /**
@@ -77,7 +85,7 @@ export interface PreparedTurn {
   snapshot: ScopeSnapshot;
   chunks: UnifiedDocumentChunk[];
   task?: string | undefined;
-  outputLanguage?: string | undefined;
+  preferences?: ResponsePreferences | undefined;
 }
 
 type Thread = Awaited<ReturnType<typeof getOrCreateThread>>;
@@ -136,7 +144,33 @@ export class ChatService {
     @Inject(EMBEDDER) private readonly embedder: Embedder,
     @Inject(GROUNDED_MODEL) private readonly model: GroundedModel,
     @Inject(TURN_OBSERVER) private readonly observer: TurnObserver,
-  ) {}
+    private readonly languages: EffectiveLanguageService,
+  ) {
+    this.database = createDatabase(pool);
+  }
+
+  private readonly database: Database;
+
+  /** FR-GC-07, FR-UI-02: the caller's stored configuration and effective output language for one turn. */
+  private async preferencesFor(request: TurnRequest): Promise<ResponsePreferences> {
+    const [config, language] = await Promise.all([
+      getChatConfigurationRecord(this.database, request.ownerId, request.notebookId),
+      this.languages.resolve({
+        userId: request.ownerId,
+        notebookId: request.notebookId,
+        jobLanguage: undefined,
+        acceptLanguage: request.acceptLanguage,
+      }),
+    ]);
+    return {
+      style: config.style,
+      ...(config.custom_instructions === null
+        ? {}
+        : { custom_instructions: config.custom_instructions }),
+      response_length: config.response_length,
+      output_language: language,
+    };
+  }
 
   abortThread(threadId: string): void {
     for (const controller of this.active.get(threadId) ?? []) {
@@ -149,7 +183,17 @@ export class ChatService {
     notebookId: string,
   ): Promise<EndpointResponse<"getChatHistory">> {
     const messages = await loadVisibleChatMessages(this.pool, ownerId, notebookId);
-    return { messages };
+    const feedback = await listMessageFeedbackSummaries(
+      this.database,
+      ownerId,
+      notebookId,
+      messages.filter((m) => m.role === "assistant").map((m) => m.id),
+    );
+    return {
+      messages: messages.map((m) =>
+        m.role === "assistant" ? { ...m, feedback: feedback.get(m.id) ?? null } : m,
+      ),
+    };
   }
 
   async clearHistory(
@@ -233,7 +277,7 @@ export class ChatService {
     history: HistoryTurn[];
     signal: AbortSignal;
     task?: string | undefined;
-    outputLanguage?: string | undefined;
+    preferences?: ResponsePreferences | undefined;
   }): AsyncGenerator<
     TurnEvent,
     {
@@ -273,7 +317,7 @@ export class ChatService {
       history: params.history,
       signal: params.signal,
       ...(params.task === undefined ? {} : { task: params.task }),
-      ...(params.outputLanguage === undefined ? {} : { outputLanguage: params.outputLanguage }),
+      ...(params.preferences === undefined ? {} : { preferences: params.preferences }),
     };
     const draft = await this.invokeModel(modelInput, params.signal);
     yield { type: "status", phase: "verifying" };
@@ -326,6 +370,7 @@ export class ChatService {
         chunks,
         history,
         signal: controller.signal,
+        preferences: await this.preferencesFor(request),
       });
     } finally {
       cleanup();
@@ -363,7 +408,7 @@ export class ChatService {
         history: [],
         signal: controller.signal,
         task: turn.task,
-        outputLanguage: turn.outputLanguage,
+        preferences: turn.preferences,
       });
     } finally {
       cleanup();
@@ -379,7 +424,7 @@ export class ChatService {
     history: HistoryTurn[];
     signal: AbortSignal;
     task?: string | undefined;
-    outputLanguage?: string | undefined;
+    preferences?: ResponsePreferences | undefined;
   }): AsyncGenerator<TurnEvent> {
     const { request, snapshot, chunks } = params;
     const generated = yield* this.generateVerifiedTurn({
@@ -389,7 +434,7 @@ export class ChatService {
       history: params.history,
       signal: params.signal,
       task: params.task,
-      outputLanguage: params.outputLanguage,
+      preferences: params.preferences,
     });
 
     this.observer({

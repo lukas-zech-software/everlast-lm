@@ -28,6 +28,11 @@ const DEFAULT_WORKSPACE_HANDLERS: Partial<Record<EndpointName, Handler>> = {
   searchChatHistory: () => ({ results: [] }),
   clearChatHistory: () => ({ cleared: true, generation_epoch: 1 }),
   getSourceGuide: () => ({ guide: { status: "GuidePending", language: "en-US", revision: 1 } }),
+  getNotebookOverview: () => new Promise(() => undefined),
+  getChatConfiguration: () => ({
+    configuration: { style: "default", custom_instructions: null, response_length: "default" },
+  }),
+  getMessageFollowUps: () => ({ follow_ups: [] }),
 };
 
 export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {
@@ -52,7 +57,19 @@ export const authClient: AuthClient = {
   subscribe: () => () => undefined,
 };
 
-export function renderSignedIn(ui: ReactNode, api: ApiClient): RenderResult {
+function signedIn(ui: ReactNode, session: Session): ReactNode {
+  return (
+    <ToastProvider>
+      <SessionContext value={session}>{ui}</SessionContext>
+    </ToastProvider>
+  );
+}
+
+/** Renders `ui` signed in; `rerender` keeps the session and toast providers (props-change tests). */
+export function renderSignedIn(
+  ui: ReactNode,
+  api: ApiClient,
+): RenderResult & { rerenderSignedIn: (next: ReactNode) => void } {
   const session: Session = {
     status: "signed-in",
     user: { email: "dev@example.test", displayName: null },
@@ -60,11 +77,13 @@ export function renderSignedIn(ui: ReactNode, api: ApiClient): RenderResult {
     authClient,
     signOut: () => authClient.signOut(),
   };
-  return render(
-    <ToastProvider>
-      <SessionContext value={session}>{ui}</SessionContext>
-    </ToastProvider>,
-  );
+  const view = render(signedIn(ui, session));
+  return {
+    ...view,
+    rerenderSignedIn: (next) => {
+      view.rerender(signedIn(next, session));
+    },
+  };
 }
 
 export const notebook = (id: string, title: string, updated = "2026-12-10T10:00:00.000Z") => ({

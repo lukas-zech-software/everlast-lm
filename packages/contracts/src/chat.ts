@@ -12,6 +12,23 @@ import { countCodePoints } from "./text-limits.ts";
 export const MAX_CHAT_MESSAGE_CODE_POINTS = 10_000;
 export const MAX_CHAT_SEARCH_CODE_POINTS = 1_000;
 
+/** Feedback enums (FR-GC-09); defined here so chat history can carry the caller's rating without a cycle. */
+export const FeedbackRatingSchema = z.enum(["up", "down"]);
+export const FeedbackCategorySchema = z.enum([
+  "hallucination",
+  "wrong_citation",
+  "incomplete",
+  "other",
+]);
+export type FeedbackRating = z.infer<typeof FeedbackRatingSchema>;
+export type FeedbackCategory = z.infer<typeof FeedbackCategorySchema>;
+
+/** The caller's rating as chat history shows it (FR-GC-09). */
+export const MessageFeedbackSummarySchema = z
+  .object({ rating: FeedbackRatingSchema, category: FeedbackCategorySchema.nullable() })
+  .strict();
+export type MessageFeedbackSummary = z.infer<typeof MessageFeedbackSummarySchema>;
+
 export const ChatMessageKindSchema = z.enum(["question", "answer", "refusal", "clarification"]);
 export type ChatMessageKind = z.infer<typeof ChatMessageKindSchema>;
 
@@ -40,6 +57,8 @@ export const VisibleChatMessageSchema = z
     citations: z.array(HydratedCitationDtoSchema),
     code_execution_trace: CodeExecutionTraceSchema.nullable(),
     created_at: z.iso.datetime(),
+    /** The caller's rating of an assistant message in chat history (FR-GC-09); omitted on turn events. */
+    feedback: MessageFeedbackSummarySchema.nullable().optional(),
   })
   .strict();
 export type VisibleChatMessageDto = z.infer<typeof VisibleChatMessageSchema>;

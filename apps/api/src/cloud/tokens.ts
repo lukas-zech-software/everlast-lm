@@ -137,8 +137,17 @@ export interface GroundedModelInput {
   guides?: SourceGuide[] | undefined;
   /** Trusted, application-chosen task instruction (Note Assistant actions, FR-NM-04); never user text. */
   task?: string | undefined;
-  /** Effective output language (BCP-47, FR-UI-02) the answer must be written in. */
-  outputLanguage?: string | undefined;
+  /** Stored chat configuration and effective output language (FR-GC-07, FR-UI-02); form only, never rules. */
+  preferences?: ResponsePreferences | undefined;
+}
+
+/** Response form for one turn (FR-GC-07): only `response_length` may change trusted system instructions. */
+export interface ResponsePreferences {
+  style?: "default" | "learning_guide" | "analyst" | "custom" | undefined;
+  custom_instructions?: string | undefined;
+  response_length: "default" | "longer" | "shorter";
+  /** Effective output language (BCP-47, FR-UI-02). */
+  output_language?: string | undefined;
 }
 
 export interface GroundedModel {

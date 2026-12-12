@@ -15,7 +15,6 @@ import {
   getOrCreateThread,
   listThreadMessages,
   loadVisibleThread,
-  projectVisibleMessages,
   publishTurn,
   searchThread,
 } from "../src/chat-history.ts";
@@ -36,13 +35,11 @@ import {
   requestSourceSync,
 } from "../src/source-sync.ts";
 import {
-  saveMessageFeedback,
-  saveMessageFollowUps,
-  getMessageFeedback,
-  getMessageFollowUps,
-} from "../src/package-v2-2.ts";
-import { configureChatMessageReader } from "../src/poc-bridge.ts";
-import { runWithV2Persistence } from "../src/v2-persistence.ts";
+  getMessageFollowUpsRecord,
+  listMessageFeedbackSummaries,
+  saveMessageFollowUpsRecord,
+  upsertMessageFeedbackRecord,
+} from "../src/chat-control/chat-control-repository.ts";
 
 /**
  * [010-code-execution-sandbox] T033 — PostgreSQL persistence & history projection tests for code-execution traces
@@ -60,34 +57,6 @@ beforeAll(async () => {
   db = await createTestDatabase();
   dropDb = () => db.drop();
   owner = await createTestUser(db.pool);
-  configureChatMessageReader(async (notebookId, userId) => {
-    const thread = await getOrCreateThread(db.pool, userId, notebookId);
-    const stored = await listThreadMessages(db.pool, thread.id);
-    const visible = await projectVisibleMessages(db.pool, notebookId, stored);
-    const provenance = new Map(stored.map((m) => [m.id, m.provenance]));
-    return visible
-      .filter((m) => m.content !== null)
-      .map((m) => ({
-        id: m.id,
-        thread_id: thread.id,
-        notebook_id: notebookId,
-        user_id: userId,
-        role: m.role,
-        content: m.content!,
-        active_source_revisions_snapshot: provenance.get(m.id) ?? [],
-        citations: m.citations
-          .filter((c) => c.status === "available")
-          .map((c) => ({
-            badge_number: c.badge_number,
-            source_id: c.source_id,
-            source_title: c.source_title!,
-            chunk_id: c.chunk_id,
-            snippet: c.snippet!,
-            locator: c.locator!,
-          })),
-        created_at: m.created_at,
-      }));
-  });
 });
 
 afterAll(async () => {
@@ -440,26 +409,18 @@ describe("T033 clear-chat hygiene, notebook deletion cascade, and app-pool isola
     const ctx = await setupTwoSources();
     const computed = await publishComputedTurn(ctx);
 
-    await runWithV2Persistence(db.pool, async () => {
-      await saveMessageFeedback({
-        notebook_id: ctx.notebookId,
-        user_id: owner,
-        message_id: computed.messageId,
-        rating: "up",
-      });
-      await saveMessageFollowUps({
-        notebook_id: ctx.notebookId,
-        user_id: owner,
-        message_id: computed.messageId,
-        followups: {
-          suggested_followups: [
-            { text: "Follow-up 1?", supporting_chunk_ids: [ctx.s1.chunkIds[0]!] },
-          ],
-          source_revisions: ctx.snapshot.sources,
-          output_language: "en-US",
-          generated_at: new Date().toISOString(),
-        },
-      });
+    // [018-curation-text-studio] T066: written through the chat-control repository (0015 tables).
+    const kdb = createDatabase(db.pool);
+    await upsertMessageFeedbackRecord(kdb, owner, ctx.notebookId, computed.messageId, {
+      rating: "up",
+    });
+    await saveMessageFollowUpsRecord(kdb, {
+      ownerId: owner,
+      notebookId: ctx.notebookId,
+      messageId: computed.messageId,
+      outputLanguage: "en-US",
+      sourceRevisions: ctx.snapshot.sources,
+      followUps: [{ text: "Follow-up 1?", supporting_chunk_ids: [ctx.s1.chunkIds[0]!] }],
     });
 
     const { generation_epoch } = await clearThread(db.pool, owner, ctx.notebookId);
@@ -481,12 +442,12 @@ describe("T033 clear-chat hygiene, notebook deletion cascade, and app-pool isola
       ).rows[0]?.state,
     ).toBe("invalidated");
 
-    await runWithV2Persistence(db.pool, async () => {
-      expect(await getMessageFeedback(ctx.notebookId, owner, computed.messageId)).toBeNull();
-      expect(
-        await getMessageFollowUps(ctx.notebookId, owner, computed.messageId, "en-US"),
-      ).toBeNull();
-    });
+    expect(
+      (await listMessageFeedbackSummaries(kdb, owner, ctx.notebookId, [computed.messageId])).size,
+    ).toBe(0);
+    expect(
+      await getMessageFollowUpsRecord(kdb, owner, ctx.notebookId, computed.messageId, "en-US"),
+    ).toBeNull();
   });
 
   it("CE-HIST-DB-05: deleteNotebook cascades threads, messages, code_executions and chart_artifacts while preserving code_execution_sandboxes for remote teardown", async () => {

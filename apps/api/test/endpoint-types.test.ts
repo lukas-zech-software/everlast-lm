@@ -31,12 +31,6 @@ export type PendingCurationRoute =
   | "patchNotebookPreferences"
   | "getUserPreferences"
   | "patchUserPreferences"
-  | "getNotebookOverview"
-  | "getChatConfiguration"
-  | "patchChatConfiguration"
-  | "getMessageFollowUps"
-  | "rateMessage"
-  | "clearMessageRating"
   | "getReportSuggestions";
 
 type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
@@ -44,6 +38,12 @@ type ImplementedRoute = Exclude<EndpointName, PendingCurationRoute>;
 /** One entry per manifest endpoint: a missing route or a different return type fails type-checking. */
 interface ControllerRoutes {
   saveMessageAsNote: Returned<ChatControlController, "saveMessageAsNote">;
+  getNotebookOverview: Returned<ChatControlController, "getOverview">;
+  getChatConfiguration: Returned<ChatControlController, "getConfiguration">;
+  patchChatConfiguration: Returned<ChatControlController, "patchConfiguration">;
+  getMessageFollowUps: Returned<ChatControlController, "getFollowUps">;
+  rateMessage: Returned<ChatControlController, "rate">;
+  clearMessageRating: Returned<ChatControlController, "clearRating">;
   getSourceGuide: Returned<SourceGuidesController, "get">;
   listNotes: Returned<NotesController, "list">;
   createNote: Returned<NotesController, "create">;
@@ -84,6 +84,12 @@ interface ControllerRoutes {
 
 const ROUTES = [
   "saveMessageAsNote",
+  "getNotebookOverview",
+  "getChatConfiguration",
+  "patchChatConfiguration",
+  "getMessageFollowUps",
+  "rateMessage",
+  "clearMessageRating",
   "listStudioArtifacts",
   "createStudioArtifact",
   "getStudioArtifact",
@@ -129,12 +135,6 @@ const PENDING_CURATION_ROUTES: readonly PendingCurationRoute[] = [
   "patchNotebookPreferences",
   "getUserPreferences",
   "patchUserPreferences",
-  "getNotebookOverview",
-  "getChatConfiguration",
-  "patchChatConfiguration",
-  "getMessageFollowUps",
-  "rateMessage",
-  "clearMessageRating",
   "getReportSuggestions",
 ];
 

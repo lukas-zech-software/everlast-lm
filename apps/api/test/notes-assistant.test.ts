@@ -182,7 +182,7 @@ describe("FR-NM-04: Note Assistant actions over the note snapshot", () => {
   it("answers in the effective output language", async () => {
     const { nb, ids } = await setup();
     await run(nb, { action: "summarize", note_ids: ids }, { "accept-language": "de-DE" });
-    expect(model.calls[0]?.outputLanguage).toBe("de-DE");
+    expect(model.calls[0]?.preferences?.output_language).toBe("de-DE");
   });
 
   it("a request_id replay returns the published turn without a second model call", async () => {

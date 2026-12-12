@@ -71,11 +71,11 @@ The guide is read through a `C-02` singleton scope; it never changes the chat se
 
 | `ENDPOINTS` key | Method & path | Request | Success |
 | :- | :- | :- | :- |
-| `getNotebookOverview` | `POST /api/notebooks/:notebookId/overview` | `{ active_source_ids: uuid[≥1] }` | `200 { overview: { overview_md, starter_prompts[3–5], supporting_chunk_ids, scope_key } }` |
+| `getNotebookOverview` | `POST /api/notebooks/:notebookId/overview` | `{ active_source_ids: uuid[≥1] }` | `200 { overview: { overview_md, starter_prompts[3–5, ≤ 120], supporting_chunk_ids, source_revisions, output_language, generated_at } }`; cached per scope key (notebook, sorted revisions, authorization, output language, pipeline parameters — stored as `cache_key`, never returned); invalid or `< 3` prompts → `503 RetryableFailure` (never padded) |
 | `getChatConfiguration` | `GET /api/notebooks/:notebookId/chat/configuration` | — | `200 { configuration: { style, custom_instructions, response_length } }` |
 | `patchChatConfiguration` | `PATCH /api/notebooks/:notebookId/chat/configuration` | `{ style, custom_instructions?, response_length }` | `200 { configuration }`; `422` keeps the previous row |
-| `getMessageFollowUps` | `POST /api/notebooks/:notebookId/chat/messages/:messageId/follow-ups` | `{ active_source_ids }` | `200 { follow_ups: { question, supporting_chunk_ids }[0–3] }` (cached per scope, filtered by current scope) |
-| `rateMessage` | `POST /api/notebooks/:notebookId/chat/messages/:messageId/feedback` | `{ rating: "up" \| "down", category?, comment? }` | `200 { feedback }` (replaces) |
+| `getMessageFollowUps` | `POST /api/notebooks/:notebookId/chat/messages/:messageId/follow-ups` | `{ active_source_ids }` | `200 { follow_ups: { text, supporting_chunk_ids }[0–3] }`: generated once per message and output language from the message's provenance snapshot, then filtered to chips supported by the current scope; `404 MessageNotFound` for user/unknown messages |
+| `rateMessage` | `POST /api/notebooks/:notebookId/chat/messages/:messageId/feedback` | `{ rating: "up" \| "down", category?, comment? }` | `200 { feedback: { message_id, rating, category, comment, updated_at } }` (replaces); category required for `down`, forbidden for `up`; `GET …/chat` assistant messages carry the caller's `feedback: { rating, category } \| null` |
 | `clearMessageRating` | `DELETE /api/notebooks/:notebookId/chat/messages/:messageId/feedback` | — | `204` |
 | `saveMessageAsNote` | `POST /api/notebooks/:notebookId/chat/messages/:messageId/note` | `{ notebook_id, message_id }` (must equal path IDs) | `201 { note }` first time, `200 { note }` on replay (idempotent per user and message) |
 

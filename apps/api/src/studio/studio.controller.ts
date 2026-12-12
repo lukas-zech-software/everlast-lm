@@ -13,12 +13,11 @@ import type { z } from "zod";
 import {
   ConvertArtifactToSourceBodySchema,
   CreateReportArtifactBodySchema,
-  EmptyScopeError,
   RetryStudioArtifactBodySchema,
   type EndpointResponse,
 } from "@everlast-lm/contracts";
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
-import { RequestValidationError, toValidationIssues } from "../common/error-envelope.ts";
+import { parseScopedBody } from "../common/scoped-body.ts";
 import { NotebookOwnershipGuard } from "../notebooks/notebook-ownership.guard.ts";
 import { StudioService, type StudioCaller } from "./studio.service.ts";
 
@@ -28,20 +27,6 @@ import { StudioService, type StudioCaller } from "./studio.service.ts";
  * `400 EmptyScope` (no server fallback), every other schema failure `422 ValidationFailed`. No cancel route: v2
  * reports have no cancel action (`Cancelled` stays a `C-03` state).
  */
-
-/** `C-02`: an omitted or empty scope is rejected before schema validation (as in the chat transport). */
-function parseScoped<S extends z.ZodType>(raw: unknown, schema: S): z.output<S> {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RequestValidationError([{ path: [], message: "Request body must be an object" }]);
-  }
-  const active = (raw as { active_source_ids?: unknown }).active_source_ids;
-  if (active === undefined || (Array.isArray(active) && active.length === 0)) {
-    throw new EmptyScopeError();
-  }
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw new RequestValidationError(toValidationIssues(parsed.error.issues));
-  return parsed.data;
-}
 
 @Controller("api/notebooks/:notebookId/studio")
 @UseGuards(NotebookOwnershipGuard)
@@ -72,7 +57,7 @@ export class StudioController {
     @Body() raw: unknown,
     @Headers("accept-language") acceptLanguage: string | undefined,
   ): Promise<EndpointResponse<"createStudioArtifact">> {
-    const body = parseScoped(raw, CreateReportArtifactBodySchema);
+    const body = parseScopedBody(raw, CreateReportArtifactBodySchema);
     return this.studio.create(this.caller(user, notebookId, acceptLanguage), body);
   }
 
@@ -104,7 +89,7 @@ export class StudioController {
     @Body() raw: unknown,
     @Headers("accept-language") acceptLanguage: string | undefined,
   ): Promise<EndpointResponse<"retryStudioArtifact">> {
-    const body = parseScoped(raw, RetryStudioArtifactBodySchema);
+    const body = parseScopedBody(raw, RetryStudioArtifactBodySchema);
     return this.studio.retry(this.caller(user, notebookId, acceptLanguage), artifactId, body);
   }
 
