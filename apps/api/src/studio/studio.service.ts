@@ -42,8 +42,8 @@ import type { InlineStudioRuntime } from "./studio-runtime.ts";
  * [019-multimodal-analytics] T042). Submit
  * and retry capture the explicit `(source_id, revision)` snapshot and the effective output language, create one
  * `Queued` artifact per client `request_id` and hand it to the injected dispatcher (inline runner, D16). Every
- * write advances the notebook's modified time. Reports, mindmaps and data tables are accepted; the other plugins
- * follow in 4.5.5.
+ * write advances the notebook's modified time. All registered plugins are accepted
+ * ([020-active-learning-cutover] T004).
  */
 
 /** The inline Studio runtime ports (repository, registry, dispatcher, access verifier) wired by `StudioModule`. */
@@ -71,6 +71,26 @@ function jobParams(body: ParsedCreateStudioArtifactBody) {
         params: { focus_prompt: body.focus_prompt, schema_id: body.schema_id },
         field: "focus_prompt",
       };
+    }
+    case "flashcards": {
+      const { difficulty, card_count, focus_prompt } = body;
+      return { params: { difficulty, card_count, focus_prompt }, field: "focus_prompt" };
+    }
+    case "quiz": {
+      const { difficulty, question_count, focus_prompt } = body;
+      return { params: { difficulty, question_count, focus_prompt }, field: "focus_prompt" };
+    }
+    case "learning_overview": {
+      const { section_count, focus_prompt } = body;
+      return { params: { section_count, focus_prompt }, field: "focus_prompt" };
+    }
+    case "slide_deck": {
+      const { slide_count, focus_prompt } = body;
+      return { params: { slide_count, focus_prompt }, field: "focus_prompt" };
+    }
+    case "infographic": {
+      const { style, focus_prompt } = body;
+      return { params: { style, focus_prompt }, field: "focus_prompt" };
     }
   }
 }
@@ -227,7 +247,7 @@ export class StudioService implements BeforeApplicationShutdown {
     return { artifact: toStudioArtifactDto(redacted), unavailable };
   }
 
-  /** Mindmaps and data tables only; reports have no cancel action (FR-ST-10). */
+  /** Every durable kind; reports have no cancel action (FR-ST-10). */
   async cancel(
     caller: StudioCaller,
     artifactId: string,

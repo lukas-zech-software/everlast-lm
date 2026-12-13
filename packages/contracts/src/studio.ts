@@ -23,6 +23,7 @@ import {
   type StudioPluginType,
 } from "./package-v3-3.ts";
 import {
+  LearningProgressDtoSchema,
   FlashcardCountInputSchema,
   LEARNING_OVERVIEW_MAX_SECTIONS,
   LEARNING_OVERVIEW_MIN_SECTIONS,
@@ -865,7 +866,6 @@ export class StudioPluginRegistry {
 }
 
 // ---- HTTP contracts of package 4.5.3 (specs/018 contracts/http-api.md; FR-ST-10, FR-ST-11, C-03) ----------------
-// Only `plugin_type: report` is accepted here; the other registered plugins get endpoints in 4.5.4/4.5.5.
 
 const REPORT_PROMPT_SUBTYPES = new Set<string>(["dynamic", "custom"]);
 
@@ -924,10 +924,86 @@ export const CreateDataTableArtifactBodySchema = z
   .strict();
 export type ParsedCreateDataTableArtifactBody = z.output<typeof CreateDataTableArtifactBodySchema>;
 
+/* ---- Package 4.5.5 create variants (FR-ST-12..17, C-03; specs/020 contracts/http-api.md) ---- */
+
+const createBase = {
+  subtype: z.literal("default"),
+  active_source_ids: ActiveSourceIdsSchema,
+  output_language: OutputLanguageSchema.optional(),
+  request_id: z.uuid(),
+};
+
+/** Optional focus prompt: rejected (never truncated) over the plugin's code point limit. */
+const focusPrompt = (check: (input: string) => PromptValidationResult) =>
+  z
+    .string()
+    .superRefine((value, ctx) => {
+      const result = check(value);
+      if (!result.valid) addCustomIssue(ctx, [], result.error ?? "Invalid focus prompt");
+    })
+    .optional();
+
+export const CreateFlashcardsArtifactBodySchema = z
+  .object({
+    ...createBase,
+    plugin_type: z.literal(STUDIO_FLASHCARDS_PLUGIN_TYPE),
+    difficulty: PedagogyDifficultySchema.optional(),
+    card_count: FlashcardCountInputSchema.optional(),
+    focus_prompt: focusPrompt(validatePedagogyFocusPrompt),
+  })
+  .strict();
+
+export const CreateQuizArtifactBodySchema = z
+  .object({
+    ...createBase,
+    plugin_type: z.literal(STUDIO_QUIZ_PLUGIN_TYPE),
+    difficulty: PedagogyDifficultySchema.optional(),
+    question_count: z.number().int().min(QUIZ_MIN_QUESTIONS).max(QUIZ_MAX_QUESTIONS).optional(),
+    focus_prompt: focusPrompt(validatePedagogyFocusPrompt),
+  })
+  .strict();
+
+export const CreateLearningOverviewArtifactBodySchema = z
+  .object({
+    ...createBase,
+    plugin_type: z.literal(STUDIO_LEARNING_OVERVIEW_PLUGIN_TYPE),
+    section_count: z
+      .number()
+      .int()
+      .min(LEARNING_OVERVIEW_MIN_SECTIONS)
+      .max(LEARNING_OVERVIEW_MAX_SECTIONS)
+      .optional(),
+    focus_prompt: focusPrompt(validatePedagogyFocusPrompt),
+  })
+  .strict();
+
+export const CreateSlideDeckArtifactBodySchema = z
+  .object({
+    ...createBase,
+    plugin_type: z.literal(STUDIO_SLIDE_DECK_PLUGIN_TYPE),
+    slide_count: z.number().int().min(SLIDE_COUNT_MIN).max(SLIDE_COUNT_MAX).optional(),
+    focus_prompt: focusPrompt(validateSlideFocusPrompt),
+  })
+  .strict();
+
+export const CreateInfographicArtifactBodySchema = z
+  .object({
+    ...createBase,
+    plugin_type: z.literal(STUDIO_INFOGRAPHIC_PLUGIN_TYPE),
+    style: InfographicStyleSchema.optional(),
+    focus_prompt: focusPrompt(validateInfographicFocusPrompt),
+  })
+  .strict();
+
 export const CreateStudioArtifactBodySchema = z.discriminatedUnion("plugin_type", [
   CreateReportArtifactBodySchema,
   CreateMindmapArtifactBodySchema,
   CreateDataTableArtifactBodySchema,
+  CreateFlashcardsArtifactBodySchema,
+  CreateQuizArtifactBodySchema,
+  CreateLearningOverviewArtifactBodySchema,
+  CreateSlideDeckArtifactBodySchema,
+  CreateInfographicArtifactBodySchema,
 ]);
 export type CreateStudioArtifactBody = z.input<typeof CreateStudioArtifactBodySchema>;
 export type ParsedCreateStudioArtifactBody = z.output<typeof CreateStudioArtifactBodySchema>;
@@ -1002,4 +1078,19 @@ export type StudioArtifactResponse = z.infer<typeof StudioArtifactResponseSchema
 /** Save the report as a read-only note, then convert it to a source (FR-NM-03). */
 export const ConvertArtifactToSourceResponseSchema = z
   .object({ note: NoteDtoSchema, source: SourceDtoSchema })
+  .strict();
+
+/* ---- Package 4.5.5 learning routes (FR-ST-13/14/15, C-03) ---- */
+
+export const LearningProgressResponseSchema = z
+  .object({ progress: LearningProgressDtoSchema })
+  .strict();
+
+export const StudioExplainResponseSchema = z
+  .object({
+    prompt: z.string().min(1),
+    item_id: z.uuid(),
+    item_kind: z.enum(["flashcard", "quiz_question"]),
+    messages: z.array(VisibleChatMessageSchema),
+  })
   .strict();

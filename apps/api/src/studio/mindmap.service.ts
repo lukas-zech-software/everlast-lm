@@ -1,45 +1,35 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import {
-  AppError,
   CurationError,
   StudioParamsError,
   type EndpointResponse,
   type MindmapDrilldownRequest,
   type MindmapExportRequest,
   type StudioMindmapPayload,
-  type VisibleChatMessageDto,
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
   createDatabase,
-  getSnapshotChunksByIds,
   isUuid,
-  retrieveScopedChunks,
   touchNotebookContentModified,
   type Database,
   type Pool,
-  type ScopeSnapshot,
 } from "@everlast-lm/db";
-import { ChatService } from "../chat/chat.service.ts";
-import type { Embedder } from "@everlast-lm/cloud";
-import { EMBEDDER } from "../cloud/tokens.ts";
 import { RequestValidationError } from "../common/error-envelope.ts";
 import { PG_POOL } from "../database/database.module.ts";
-import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import {
   assertSupportingSourcesSelected,
   drilldownPrompt,
   drilldownTarget,
   supportingCitations,
 } from "./drilldown.ts";
+import { GroundedTurnService } from "./grounded-turn.service.ts";
 import { buildMindmapExportScene } from "./map-export.ts";
 import type { InlineStudioRuntime } from "./studio-runtime.ts";
 import { STUDIO_RUNTIME, type StudioCaller } from "./studio.service.ts";
 
 /** Mindmap drilldown and export workflows (FR-ST-09; [019-multimodal-analytics] T043). */
-
-const RETRIEVAL_LIMIT = 8;
 
 @Injectable()
 export class MindmapService {
@@ -48,9 +38,7 @@ export class MindmapService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(STUDIO_RUNTIME) private readonly runtime: InlineStudioRuntime,
-    @Inject(EMBEDDER) private readonly embedder: Embedder,
-    private readonly chat: ChatService,
-    private readonly languages: EffectiveLanguageService,
+    private readonly turns: GroundedTurnService,
   ) {
     this.database = createDatabase(pool);
   }
@@ -102,17 +90,12 @@ export class MindmapService {
     );
     assertSupportingSourcesSelected(target, snapshot.sources);
     const prompt = drilldownPrompt(target);
-    const messages = await this.publish(caller, {
+    const messages = await this.turns.publish(caller, {
       requestId: body.request_id ?? randomUUID(),
       prompt,
       snapshot,
       cited: supportingCitations(target).map((c) => c.chunk_id),
-      outputLanguage: await this.languages.resolve({
-        userId: caller.userId,
-        notebookId: caller.notebookId,
-        jobLanguage: body.output_language,
-        acceptLanguage: caller.acceptLanguage,
-      }),
+      outputLanguage: body.output_language,
     });
     await touchNotebookContentModified(this.database, caller.notebookId);
     return {
@@ -122,56 +105,5 @@ export class MindmapService {
       parent_label: target.parent?.label ?? null,
       messages,
     };
-  }
-
-  /** The node's cited passages come first, then what retrieval finds for the question. */
-  private async evidence(snapshot: ScopeSnapshot, prompt: string, cited: string[]) {
-    let queryEmbedding: number[];
-    try {
-      queryEmbedding = (await this.embedder.embed([prompt], "RETRIEVAL_QUERY"))[0] ?? [];
-    } catch (err) {
-      throw new AppError("RetryableFailure", 503, "The answer is temporarily unavailable.", {
-        cause: err,
-      });
-    }
-    const [supporting, retrieved] = await Promise.all([
-      getSnapshotChunksByIds(this.pool, snapshot, [...new Set(cited)]),
-      retrieveScopedChunks(this.pool, snapshot, {
-        queryText: prompt,
-        queryEmbedding,
-        limit: RETRIEVAL_LIMIT,
-      }),
-    ]);
-    return [...new Map([...supporting, ...retrieved].map((c) => [c.chunk_id, c])).values()];
-  }
-
-  private async publish(
-    caller: StudioCaller,
-    turn: {
-      requestId: string;
-      prompt: string;
-      snapshot: ScopeSnapshot;
-      cited: string[];
-      outputLanguage: string;
-    },
-  ): Promise<VisibleChatMessageDto[]> {
-    const events = this.chat.runPreparedTurn({
-      ownerId: caller.userId,
-      notebookId: caller.notebookId,
-      requestId: turn.requestId,
-      question: turn.prompt,
-      snapshot: turn.snapshot,
-      chunks: await this.evidence(turn.snapshot, turn.prompt, turn.cited),
-      preferences: {
-        style: "default",
-        response_length: "default",
-        output_language: turn.outputLanguage,
-      },
-    });
-    let messages: VisibleChatMessageDto[] = [];
-    for await (const event of events) {
-      if (event.type === "final") messages = event.messages;
-    }
-    return messages;
   }
 }

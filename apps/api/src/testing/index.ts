@@ -18,8 +18,13 @@ export { stripBadges, verifyDraft } from "../chat/verifier.ts";
 export { DeterministicStructuredModel } from "./deterministic-structured-model.ts";
 export {
   DeterministicDataTableModel,
+  DeterministicFlashcardsModel,
+  DeterministicInfographicModel,
+  DeterministicLearningOverviewModel,
   DeterministicMindmapModel,
+  DeterministicQuizModel,
   DeterministicReportModel,
+  DeterministicSlideDeckModel,
 } from "@everlast-lm/studio/testing";
 export {
   UnverifiableDraftError,
@@ -33,8 +38,14 @@ export {
   type GroundedModelInput,
   type HistoryTurn,
   type CurationLimits,
+  type FlashcardsModelClient,
+  type InfographicModelClient,
   type JobNotifier,
+  type LearningOverviewModelClient,
+  type LearningStudioModels,
   type MindmapModelClient,
+  type QuizModelClient,
+  type SlideDeckModelClient,
   type RawSandboxExecution,
   type ReportModelClient,
   type SandboxFile,

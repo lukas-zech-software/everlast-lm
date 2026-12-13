@@ -3,49 +3,50 @@
 **Input**: `specs/020-active-learning-cutover/` (spec, plan, research, data-model, contracts)
 **Package Source**: `spec/requirements/v4.5/package_4_5_5_active_learning_cutover.md` + `spec/requirements/README.md`
 **SRS IDs in Scope**: `FR-ST-12..17`, `FR-PL-01..03`, `NFR-SEC-01/02`, `NFR-EVAL-01..04`, `C-01..C-03` | **Release Gate**: `Gate v4.5`
+**Architecture**: `CC-09` boundaries follow the plan's evidence table (controllers transport only, services own workflows, `@everlast-lm/db` owns SQL, ports wired in composition roots).
 **Tests**: mandatory and first (`CC-02`); "port" means copy from `v4.0-legacy` and adapt only paths, fields, status and error codes (`DEV-08`).
 
 ## Phase 1: Setup
 
-- [ ] T001 Verify the baseline of `release/v4.5` (install, typecheck, build) before changes (`Gate v4.5`) in `package.json`
+- [X] T001 Verify the baseline of `release/v4.5` (install, typecheck, build) before changes (`Gate v4.5`) in `package.json`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Write failing contract tests for the five create variants and six new endpoints (`C-03`, `FR-PL-03`) in `packages/contracts/test/package-v4-5-5.test.ts`
-- [ ] T003 Extend the create union and endpoint registry (`C-03`, `FR-ST-12..17`) in `packages/contracts/src/studio.ts` and `packages/contracts/src/endpoints.ts`
-- [ ] T004 Add `LEARNING_STUDIO_MODELS` and `QUIZ_GRADER` ports with Vertex defaults and overrides, pass them to the registry, accept the five kinds (`NFR-SEC-01`, `C-03`) in `apps/api/src/cloud/`, `apps/api/src/studio/studio-runtime.ts`, `studio.service.ts`, `artifact-availability.ts`
+- [X] T002 Write failing contract tests for the five create variants and six new endpoints (`C-03`, `FR-PL-03`) in `packages/contracts/test/package-v4-5-5.test.ts`
+- [X] T003 Extend the create union and endpoint registry (`C-03`, `FR-ST-12..17`) in `packages/contracts/src/studio.ts` and `packages/contracts/src/endpoints.ts`
+- [X] T004 Add `LEARNING_STUDIO_MODELS` and `QUIZ_GRADER` ports with Vertex defaults and overrides, pass them to the registry, accept the five kinds (`NFR-SEC-01`, `C-03`) in `apps/api/src/cloud/`, `apps/api/src/studio/studio-runtime.ts`, `studio.service.ts`, `artifact-availability.ts`
 
 ## Phase 3: US1 Flashcards with Explain (P1)
 
-- [ ] T005 [US1] Port failing API tests for flashcard jobs, scope, limits, cancel, retry and Explain (`FR-ST-13`) in `apps/api/test/studio-active-learning.test.ts`
-- [ ] T006 [US1] Implement Explain workflow and route through the chat service (`FR-ST-13`, `FR-GC-01`) in `apps/api/src/studio/explain.ts`, `learning.service.ts`, `learning.controller.ts`
+- [X] T005 [US1] Port failing API tests for flashcard jobs, scope, limits, cancel, retry and Explain (`FR-ST-13`) in `apps/api/test/studio-active-learning.test.ts`
+- [X] T006 [US1] Implement Explain workflow and route through the chat service (`FR-ST-13`, `FR-GC-01`) in `apps/api/src/studio/explain.ts`, `learning.service.ts`, `learning.controller.ts`
 - [ ] T007 [P] [US1] Port failing viewer tests (`FR-ST-13`) in `apps/web/test/studio-flashcards.test.tsx`
 - [ ] T008 [US1] Implement tile, setup dialog and flashcard viewer (`FR-ST-13`) in `apps/web/src/features/studio/`
 
 ## Phase 4: US2 Quizzes (P1)
 
-- [ ] T009 [P] [US2] Port failing grader tests including unit equivalence and injection (`FR-ST-14`) in `apps/api/test/studio-quiz-grader.test.ts`
-- [ ] T010 [US2] Implement grader and grade route (`FR-ST-14`) in `apps/api/src/studio/quiz-grader.ts`, `learning.service.ts`
+- [X] T009 [P] [US2] Port failing grader tests including unit equivalence and injection (`FR-ST-14`) in `apps/api/test/studio-quiz-grader.test.ts`
+- [X] T010 [US2] Implement grader and grade route (`FR-ST-14`) in `apps/api/src/studio/quiz-grader.ts`, `learning.service.ts`
 - [ ] T011 [P] [US2] Port failing viewer tests (`FR-ST-14`) in `apps/web/test/studio-quiz.test.tsx`
 - [ ] T012 [US2] Implement quiz viewer (`FR-ST-14`) in `apps/web/src/features/studio/quiz-viewer.tsx`
 
 ## Phase 5: US3 Progress and review (P1)
 
-- [ ] T013 [US3] Port failing progress API tests: persistence, ownership, reset confirmation, foreign item (`FR-ST-15`) in `apps/api/test/studio-active-learning.test.ts`
-- [ ] T014 [US3] Implement progress read, record and reset routes (`FR-ST-15`) in `apps/api/src/studio/learning.service.ts`
+- [X] T013 [US3] Port failing progress API tests: persistence, ownership, reset confirmation, foreign item (`FR-ST-15`) in `apps/api/test/studio-active-learning.test.ts`
+- [X] T014 [US3] Implement progress read, record and reset routes (`FR-ST-15`) in `apps/api/src/studio/learning.service.ts`
 - [ ] T015 [US3] Wire "Review missed", "Practice all again" and reset in both viewers (`FR-ST-15`) in `apps/web/src/features/studio/use-learning-progress.ts`
 
 ## Phase 6: US4 Slide decks (P1)
 
-- [ ] T016 [P] [US4] Port failing job and export tests (`FR-ST-16`) in `apps/api/test/studio-visuals.test.ts`, `studio-slide-export.test.ts`
-- [ ] T017 [US4] Implement PPTX/PDF export and route (`FR-ST-16`, `D8`) in `apps/api/src/studio/slide-export.ts`, `ooxml-zip.ts`, `visual-export.service.ts`, `visual-export.controller.ts`
+- [X] T016 [P] [US4] Port failing job and export tests (`FR-ST-16`) in `apps/api/test/studio-visuals.test.ts`, `studio-slide-export.test.ts`
+- [X] T017 [US4] Implement PPTX/PDF export and route (`FR-ST-16`, `D8`) in `apps/api/src/studio/slide-export.ts`, `ooxml-zip.ts`, `visual-export.service.ts`, `visual-export.controller.ts`
 - [ ] T018 [P] [US4] Port failing viewer tests (`FR-ST-16`) in `apps/web/test/studio-slide-deck.test.tsx`
 - [ ] T019 [US4] Implement slide deck viewer and downloads (`FR-ST-16`) in `apps/web/src/features/studio/slide-deck-viewer.tsx`
 
 ## Phase 7: US5 Infographics (P2)
 
-- [ ] T020 [P] [US5] Port failing export tests (`FR-ST-17`) in `apps/api/test/studio-infographic-export.test.ts`
-- [ ] T021 [US5] Implement export scene and route (`FR-ST-17`) in `apps/api/src/studio/infographic-export.ts`, `visual-export.service.ts`
+- [X] T020 [P] [US5] Port failing export tests (`FR-ST-17`) in `apps/api/test/studio-infographic-export.test.ts`
+- [X] T021 [US5] Implement export scene and route (`FR-ST-17`) in `apps/api/src/studio/infographic-export.ts`, `visual-export.service.ts`
 - [ ] T022 [P] [US5] Port failing viewer tests (`FR-ST-17`) in `apps/web/test/studio-infographic.test.tsx`
 - [ ] T023 [US5] Implement infographic viewer with zoom, SVG and 2x PNG download (`FR-ST-17`, `D9`) in `apps/web/src/features/studio/infographic-viewer.tsx`
 

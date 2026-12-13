@@ -8,12 +8,18 @@ import {
   createVertexStructuredGenerationFromEnv,
   type Embedder,
   type ObjectStorage,
+  type StructuredGenerator,
 } from "@everlast-lm/cloud";
 import { VertexTopicEmojiClient, VertexTopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
 import {
   createVertexReportModelFromEnv,
   VertexDataTableModel,
+  VertexFlashcardsModel,
+  VertexInfographicModel,
+  VertexLearningOverviewModel,
   VertexMindmapModel,
+  VertexQuizModel,
+  VertexSlideDeckModel,
 } from "@everlast-lm/studio";
 import { AppError } from "@everlast-lm/contracts";
 import { createGroundedModelFromEnv } from "../chat/model.ts";
@@ -28,8 +34,10 @@ import {
   EMBEDDER,
   GROUNDED_MODEL,
   JOB_NOTIFIER,
+  LEARNING_STUDIO_MODELS,
   MINDMAP_MODEL,
   OBJECT_STORAGE,
+  QUIZ_GRADER,
   REPORT_MODEL,
   curationLimitsFromEnv,
   resolveCurationLimits,
@@ -42,6 +50,7 @@ import {
   type DriveOAuthClient,
   type GroundedModel,
   type JobNotifier,
+  type LearningStudioModels,
   type MindmapModelClient,
   type ReportModelClient,
   type SandboxRuntimePort,
@@ -70,6 +79,9 @@ export interface CloudOverrides {
   /** Package 4.5.4 (specs/019 T008): multimodal Drive OAuth, sandbox & structured Studio models. */
   mindmapModel?: MindmapModelClient | undefined;
   dataTableModel?: DataTableModelClient | undefined;
+  /** Package 4.5.5 (specs/020): pedagogy and visual generators, and the semantic quiz grader. */
+  learningModels?: Partial<LearningStudioModels> | undefined;
+  quizGrader?: StructuredGenerator | null | undefined;
   driveOAuthClient?: DriveOAuthClient | null | undefined;
   codeExecutionSandbox?: SandboxRuntimePort | null | undefined;
   codeExecutionOptions?: CodeExecutionOptions | undefined;
@@ -128,6 +140,27 @@ function defaultDataTableModel(): DataTableModelClient {
   if (generator) return new VertexDataTableModel(generator);
   const fail = unconfigured("Data table model");
   return { extract: fail, compose: fail };
+}
+
+function defaultLearningModels(): LearningStudioModels {
+  const generator = defaultEnterpriseFlashGenerator();
+  if (generator) {
+    return {
+      flashcardsModel: new VertexFlashcardsModel(generator),
+      quizModel: new VertexQuizModel(generator),
+      learningOverviewModel: new VertexLearningOverviewModel(generator),
+      slideDeckModel: new VertexSlideDeckModel(generator),
+      infographicModel: new VertexInfographicModel(generator),
+    };
+  }
+  const model = (what: string) => ({ extract: unconfigured(what), compose: unconfigured(what) });
+  return {
+    flashcardsModel: model("Flashcards model"),
+    quizModel: model("Quiz model"),
+    learningOverviewModel: model("Learning overview model"),
+    slideDeckModel: model("Slide deck model"),
+    infographicModel: model("Infographic model"),
+  };
 }
 
 /** Topic emoji enrichment is optional: any failure keeps the default icon (FR-WM-02). */
@@ -209,6 +242,20 @@ export class CloudModule {
           useFactory: () => overrides.dataTableModel ?? defaultDataTableModel(),
         },
         {
+          provide: LEARNING_STUDIO_MODELS,
+          useFactory: (): LearningStudioModels => ({
+            ...defaultLearningModels(),
+            ...overrides.learningModels,
+          }),
+        },
+        {
+          provide: QUIZ_GRADER,
+          useFactory: () =>
+            overrides.quizGrader === undefined
+              ? defaultEnterpriseFlashGenerator()
+              : overrides.quizGrader,
+        },
+        {
           provide: DRIVE_OAUTH_CLIENT,
           useFactory: () =>
             overrides.driveOAuthClient === undefined
@@ -246,6 +293,8 @@ export class CloudModule {
         REPORT_MODEL,
         MINDMAP_MODEL,
         DATA_TABLE_MODEL,
+        LEARNING_STUDIO_MODELS,
+        QUIZ_GRADER,
         DRIVE_OAUTH_CLIENT,
         CODE_EXECUTION_SANDBOX,
         CODE_EXECUTION_OPTIONS,
