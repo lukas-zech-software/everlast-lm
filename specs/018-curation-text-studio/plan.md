@@ -150,6 +150,15 @@ deterministic evals and Playwright journeys; type proofs P8–P9 extend `FR-PL-0
     (no new cross-feature store, no API change); theme colours are CSS custom properties in `app/globals.css`.
     `pnpm check:architecture` 0 findings.
 
+### Post-merge fix: owner-row lock order (2026-12-13)
+
+`FR-SI-02`, `FR-GC-01`, `FR-WM-01`, `CC-09`. A chat write's foreign-key checks take `KEY SHARE` on the notebook row
+and then on the owner row. Guide admission, the primary-language claim (`packages/db/src/guide-admission.ts`) and
+notebook create/delete (`packages/db/src/workspace/notebook-repository.ts`) locked the owner row `FOR UPDATE` first,
+which deadlocked against it. They now lock the owner row `FOR NO KEY UPDATE`: owner writers still serialize, child
+inserts are no longer blocked. Notebook row locks are unchanged. Persistence adapters only; no export, port,
+dependency or workflow-ownership change. Regression: `packages/db/test/guide-admission.integration.test.ts`.
+
 ## Legacy Test Port Plan (`CC-02`, `DEV-08`)
 
 | Legacy file (`v4.0-legacy`) | Destination in v4.5 | Scenarios | `DEV-08` adjustments |
