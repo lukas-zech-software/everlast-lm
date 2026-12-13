@@ -47,7 +47,7 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 | `ENDPOINTS` key | Method & path | Request | Success |
 | :- | :- | :- | :- |
 | `listDriveConnections` | `GET /api/connections/google-drive` | — | `200 { connections, picker: { developer_key, app_id, client_id, scope: drive.file } | null }` (public identifiers only; the browser obtains its own token, `D11`) |
-| `authorizeGoogleDrive` | `POST /api/connections/google-drive/authorize` | `{ return_to? }` | `201 { start_url, expires_at }` (first-party API origin URL with opaque ticket; `D11`) |
+| `authorizeGoogleDrive` | `POST /api/connections/google-drive/authorize` | `{ return_to? }` | `201 { start_url, expires_at }` (first-party API origin URL with opaque ticket; `D11`). `return_to` is a path on the frontend origin: it starts with a single `/` and contains no backslash, tab, CR, LF or NUL (`NFR-SEC-02`) |
 | `revokeGoogleDrive` | `DELETE /api/connections/google-drive/:connectionId` | — | `204` |
 
 ### Studio Extensions (`apps/api/src/studio/`)

@@ -42,6 +42,12 @@ describe("Package 4.5.4 shared contracts", () => {
     ).toBe(false);
   });
 
+  it("rejects return_to values that leave the origin once the URL parser drops control characters (FR-SI-01, NFR-SEC-02)", () => {
+    for (const return_to of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example"]) {
+      expect(AuthorizeDriveBodySchema.safeParse({ return_to }).success).toBe(false);
+    }
+  });
+
   it("exposes 4.5.4 manifest routes in ENDPOINTS", () => {
     for (const key of [
       "importSource",
