@@ -74,9 +74,9 @@
 
 ## Phase 11: US9 Judged evals and live runner (P2)
 
-- [ ] T036 [US9] Write failing tests for the runner stages and the CI job (`Gate v4.5`, `NFR-EVAL-01/03`) in `scripts/test/cloud-dev.test.mjs`
-- [ ] T037 [US9] Port the live evaluation runner with judged, latency and smoke checks (`NFR-PERF-01`, `D24`, `D27`) in `scripts/test-cloud-dev.mjs`
-- [ ] T038 [US9] Restore the judged eval job (`NFR-EVAL-01/03`) in `.github/workflows/ci.yml`
+- [X] T036 [US9] Write failing tests for the runner stages and the CI job (`Gate v4.5`, `NFR-EVAL-01/03`) in `scripts/test/cloud-dev.test.mjs`
+- [X] T037 [US9] Port the live evaluation runner with judged, latency and smoke checks (`NFR-PERF-01`, `D24`, `D27`) in `scripts/test-cloud-dev.mjs`
+- [X] T038 [US9] Restore the judged eval job (`NFR-EVAL-01/03`) in `.github/workflows/ci.yml`
 
 ## Phase 12: Polish
 

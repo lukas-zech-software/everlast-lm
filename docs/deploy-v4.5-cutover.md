@@ -107,9 +107,24 @@ Delete `<file>` afterwards.
 
 ## 5. Gate v4.5 live evaluation
 
-Run `pnpm test:cloud:dev` against the deployed services; see the header of `scripts/test-cloud-dev.mjs` for its
-settings. It calls paid models. Complete the browser checklist it prints (sign in, open a notebook, grounded chat with a
-citation, open the Drive picker). Record the results in `specs/020-active-learning-cutover/validation.md`.
+It calls paid models. On a machine with Application Default Credentials, a local PostgreSQL (`pnpm db:test:up`) and the
+Playwright Chromium:
+
+```sh
+export GATE_API_URL="$(tofu -chdir=infra/environments/dev output -raw api_origin)"
+export GATE_WEB_URL="$(tofu -chdir=infra/environments/dev output -raw web_origin)"
+export GATE_EMAIL=<test account> GATE_PASSWORD=<its password>
+export AUDIO_SMOKE_FIXTURE=<the 5-minute reference recording>
+export TEST_DATABASE_URL=<local PostgreSQL>
+export VERTEX_PROJECT=<project> VERTEX_LOCATION=europe-west4
+pnpm test:cloud:dev
+```
+
+The run covers the Gate v4.0 live stages, the judged evals (`NFR-EVAL-01`, `NFR-EVAL-03`) and the latency spot checks,
+and writes `reports/gate-v4.5-live.json`. Exit `0` means every scripted check passed; `2` means a check did not run, so
+the gate stays open. The sandbox checks need code execution enabled on the deployment. Then complete the browser
+checklist it prints (sign in, open a notebook, grounded chat with a citation, open the Drive picker), and record both in
+`specs/020-active-learning-cutover/validation.md`.
 
 ## 6. Merge
 

@@ -15,6 +15,8 @@ export { testOnlyProbe } from "./test-only.module.ts";
 export type { AppOverrides } from "../app.module.ts";
 export type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 export { stripBadges, verifyDraft } from "../chat/verifier.ts";
+// The judged eval CLI drives the production chat model against the real provider (NFR-EVAL-01/03).
+export { AdkGroundedModel } from "../chat/model.ts";
 export { DeterministicStructuredModel } from "./deterministic-structured-model.ts";
 export {
   DeterministicDataTableModel,

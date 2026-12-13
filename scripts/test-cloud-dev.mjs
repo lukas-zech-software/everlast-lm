@@ -1,17 +1,32 @@
 #!/usr/bin/env node
 /**
- * Practical Live-Cloud Smoke Runner (`dev` environment only).
- * - Enforces `EVERLAST_ENV=dev` (never staging/prod).
- * - Inspects `everlast-dev-pg` (and `everlast-dev-api` with `--warmup-api`); asks permission once before
- *   starting `dev` if currently scaled down to zero, and scales it back down in `finally` unless it was
- *   already manually running beforehand.
+ * Gate v4.5 live evaluation and dev smoke runner (`dev` environment only; SRS §5.4, NFR-PERF-01, NFR-EVAL-01/03,
+ * D24, D27). Usage: `pnpm test:cloud:dev [--only gate,judged,latency,extras] [--warmup-api] [--audio-fixture file]`
+ *
+ * Settings (environment):
+ *   GATE_API_URL          API origin of the deployment (`tofu output api_origin`); a localhost URL rehearses the
+ *                         stages against a local backend without touching Google Cloud.
+ *   GATE_WEB_URL          Web origin (`tofu output web_origin`), printed with the browser checklist.
+ *   GATE_EMAIL            An existing account that may be used for test notebooks (deleted afterwards).
+ *   GATE_PASSWORD         Its password (not needed for local sign-in).
+ *   GATE_SAMPLES          Latency samples per item, default and minimum 5.
+ *   AUDIO_SMOKE_FIXTURE   The 5-minute reference recording for the ASR check.
+ *   TEST_DATABASE_URL     Local PostgreSQL for the judged run.
+ *   VERTEX_PROJECT, VERTEX_LOCATION and Application Default Credentials for the judged run.
+ *
+ * Exit 0: every gate check that can run by script passed (the browser checklist stays manual); 1: a check failed;
+ * 2: a gate check did not run. The report is written to `reports/gate-v4.5-live.json`.
  */
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import {
   assertDevOnlyEnvironment,
   ensureDevEnvironmentForTests,
 } from "../packages/testkit/src/live-fixtures.ts";
+import { createClient } from "./cloud-dev/api.mjs";
+import { runLatencyChecks } from "./cloud-dev/latency.mjs";
+import { exitCodeFor, MIN_SAMPLES } from "./cloud-dev/measure.mjs";
+import { STAGES } from "./cloud-dev/stages.mjs";
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -32,106 +47,195 @@ delete env.GEMINI_API_KEY;
 delete env.GOOGLE_API_KEY;
 delete env.GOOGLE_GENAI_API_KEY;
 
-const warmupApi = process.argv.includes("--warmup-api");
+const selected = new Set((arg("only") ?? "gate,judged,latency,extras").split(","));
 const audioFixture = arg("audio-fixture") ?? env.AUDIO_SMOKE_FIXTURE;
+const samples = Math.max(MIN_SAMPLES, Number(env.GATE_SAMPLES) || MIN_SAMPLES);
+const apiUrl = env.GATE_API_URL;
+const local = Boolean(apiUrl) && ["localhost", "127.0.0.1"].includes(new URL(apiUrl).hostname);
 
-let lease;
-try {
-  lease = await ensureDevEnvironmentForTests({ env, warmupApi });
-} catch (err) {
-  const msg = err instanceof Error ? err.message : String(err);
-  console.error(`[UNAVAILABLE] test:cloud:dev: ${msg}`);
-  process.exit(2);
-}
 const results = [];
+function record(result) {
+  results.push(result);
+  console.log(`[${result.status}] ${result.name}${result.detail ? `: ${result.detail}` : ""}`);
+}
+const reason = (err) => (err instanceof Error ? err.message : String(err));
 
-function runStep(name, cmd, args, extraEnv = {}) {
+let lease = { restore: () => Promise.resolve() };
+// The judged run is local; only checks against the deployment need `dev` started.
+if (!local && ["gate", "latency", "extras"].some((part) => selected.has(part))) {
+  try {
+    lease = await ensureDevEnvironmentForTests({
+      env,
+      warmupApi: process.argv.includes("--warmup-api"),
+    });
+  } catch (err) {
+    console.error(`[UNAVAILABLE] test:cloud:dev: ${reason(err)}`);
+    process.exit(2);
+  }
+}
+
+/** Gate v4.5 (2): boot and sign-in, the Gate v4.0 stages, then the latency spot checks (b). */
+async function runApiChecks() {
+  if (!selected.has("gate") && !selected.has("latency")) return;
+  const unavailable = (detail) => {
+    if (selected.has("gate")) record({ name: "API stages", status: "UNAVAILABLE", detail });
+    if (selected.has("latency")) {
+      record({ name: "latency spot checks", status: "UNAVAILABLE", detail });
+    }
+  };
+  if (!apiUrl || !env.GATE_EMAIL) return unavailable("set GATE_API_URL and GATE_EMAIL");
+
+  const client = createClient({ baseUrl: apiUrl });
+  const cleanup = [];
+  try {
+    await client.call("GET", "/readyz");
+    await client.signIn(env.GATE_EMAIL, env.GATE_PASSWORD);
+    record({ name: "Boot and sign-in (/readyz, /auth/config)", status: "PASS" });
+  } catch (err) {
+    record({
+      name: "Boot and sign-in (/readyz, /auth/config)",
+      status: "FAIL",
+      detail: reason(err),
+    });
+    return;
+  }
+  try {
+    if (selected.has("gate")) {
+      const ctx = { client, cleanup };
+      for (const [name, stage] of STAGES) {
+        try {
+          record({ name, status: "PASS", detail: await stage(ctx) });
+        } catch (err) {
+          record({ name, status: "FAIL", detail: reason(err) });
+        }
+      }
+    }
+    if (selected.has("latency")) {
+      try {
+        await runLatencyChecks({ client, cleanup, audioFixture, samples, record });
+      } catch (err) {
+        record({ name: "latency spot checks", status: "FAIL", detail: reason(err) });
+      }
+    }
+  } finally {
+    for (const notebook of cleanup) {
+      await client.call("DELETE", `/api/notebooks/${notebook}`).catch((err) => {
+        console.warn(`cleanup: notebook ${notebook} not deleted (${reason(err)})`);
+      });
+    }
+  }
+}
+
+function runStep(name, command, args, { optional = false, extraEnv = {} } = {}) {
   console.log(`\n=== [dev-cloud] ${name} ===`);
-  const res = spawnSync(cmd, args, {
+  const res = spawnSync(command, args, {
     stdio: "inherit",
     env: { ...env, EVERLAST_START_DEV_APPROVED: "1", ...extraEnv },
   });
-  let status = "FAIL";
-  if (res.status === 0) {
-    status = "PASS";
-  } else if (res.status === 2) {
-    status = "UNAVAILABLE";
-  }
-  results.push({ name, status, code: res.status ?? 1 });
+  const status = { 0: "PASS", 2: "UNAVAILABLE" }[res.status] ?? "FAIL";
+  record({ name, status, optional });
+  return status;
 }
 
-try {
-  // specs/016 T094 (DEV-08, D27): the judged suite, the v3 scale eval and the code-execution eval were removed with
-  // the old apps and the retired NFR-PERF-01 benchmark tooling; they return with the ported cloud runner in 4.5.5.
-  for (const name of [
-    "1. Vertex Chat/Embeddings/Reports/SourceGuide (eval:judged --smoke)",
-    "2. Vertex Context Cache (eval:v3-scale --smoke)",
-  ]) {
-    results.push({ name: `${name}: returns in 4.5.5`, status: "UNAVAILABLE", code: 2 });
-  }
-  runStep("3. Studio Mindmap & Data Table Live (eval:v3-studio --smoke)", "node", [
-    "scripts/eval-v3-studio.mjs",
-    "--smoke",
-  ]);
+const skipped = (name, detail) => record({ name, status: "UNAVAILABLE", detail, optional: true });
 
-  results.push({
-    name: "4. Agent Engine Code Execution Live (v3.2): returns in 4.5.5",
-    status: "UNAVAILABLE",
-    code: 2,
-  });
+/** Gate v4.5 (a): NFR-EVAL-01 < 10 %, NFR-EVAL-03 >= 90 % on the release sample, with the UI evidence it needs. */
+function runJudged() {
+  const name = "Judged evals (NFR-EVAL-01 < 10 %, NFR-EVAL-03 >= 90 %)";
+  if (!env.TEST_DATABASE_URL) {
+    record({ name, status: "UNAVAILABLE", detail: "set TEST_DATABASE_URL" });
+    return;
+  }
+  const ui = runStep("Gate v1.0 UI evidence (gate-v1.spec.ts)", "pnpm", [
+    "exec",
+    "playwright",
+    "test",
+    "apps/web/test/e2e/gate-v1.spec.ts",
+    "--project=chromium",
+  ]);
+  if (ui === "PASS") runStep(name, "pnpm", ["eval:judged"]);
+  else record({ name, status: "UNAVAILABLE", detail: "no UI evidence" });
+}
+
+/** Provider smoke checks of earlier releases; informative, not part of Gate v4.5. */
+function runExtras() {
+  runStep(
+    "Studio mindmap and data table live (eval:v3-studio --smoke)",
+    "node",
+    ["scripts/eval-v3-studio.mjs", "--smoke"],
+    { optional: true },
+  );
 
   if (audioFixture && existsSync(audioFixture)) {
-    runStep("5. Speech V2 Audio Transcription Live (v3.1)", "node", [
-      "scripts/eval-v3-audio.mjs",
-      "--smoke",
-      "--fixture",
-      audioFixture,
-    ]);
-  } else {
-    results.push({
-      name: "5. Speech V2 Audio Transcription Live (v3.1)",
-      status: "UNAVAILABLE",
-      code: 2,
-    });
-  }
-
-  if (
-    env.WORKSPACE_STORAGE_IT === "1" ||
-    ((env.WORKSPACE_IT_BUCKET ?? env.GCS_WORKSPACE_BUCKET ?? env.STORAGE_BUCKET) &&
-      env.TEST_DATABASE_URL)
-  ) {
     runStep(
-      "6. GCS Signed PUT & Versioned Cleanup (notebook-cleanup.integration)",
-      "pnpm",
-      ["vitest", "run", "apps/worker/test/notebook-cleanup.integration.test.ts"],
-      { WORKSPACE_STORAGE_IT: "1" },
+      "Speech V2 transcription live (eval:v3-audio --smoke)",
+      "node",
+      ["scripts/eval-v3-audio.mjs", "--smoke", "--fixture", audioFixture],
+      { optional: true },
     );
   } else {
-    results.push({ name: "6. GCS Signed PUT & Versioned Cleanup", status: "UNAVAILABLE", code: 2 });
+    skipped("Speech V2 transcription live", "no audio fixture");
+  }
+
+  const bucket = env.WORKSPACE_IT_BUCKET ?? env.GCS_WORKSPACE_BUCKET ?? env.STORAGE_BUCKET;
+  if (env.WORKSPACE_STORAGE_IT === "1" || (bucket && env.TEST_DATABASE_URL)) {
+    runStep(
+      "GCS signed PUT and versioned cleanup (notebook-cleanup.integration)",
+      "pnpm",
+      ["vitest", "run", "apps/worker/test/notebook-cleanup.integration.test.ts"],
+      { optional: true, extraEnv: { WORKSPACE_STORAGE_IT: "1" } },
+    );
+  } else {
+    skipped("GCS signed PUT and versioned cleanup", "no test bucket");
   }
 
   if (env.WORKSPACE_IDENTITY_IT === "1" && env.WORKSPACE_IT_API_KEY && env.WORKSPACE_IT_EMAIL) {
     runStep(
-      // The live identity test was ported with the backend rebuild (specs/016 T044/T094).
-      "7. Identity Platform Sign-In & Revocation (identity.integration)",
+      "Identity Platform sign-in and revocation (identity.integration)",
       "pnpm",
       ["vitest", "run", "apps/api/test/identity.integration.test.ts"],
-      { WORKSPACE_IDENTITY_IT: "1" },
+      { optional: true, extraEnv: { WORKSPACE_IDENTITY_IT: "1" } },
     );
   } else {
-    results.push({
-      name: "7. Identity Platform Sign-In & Revocation",
-      status: "UNAVAILABLE",
-      code: 2,
-    });
+    skipped("Identity Platform sign-in and revocation", "not enabled");
   }
+}
+
+try {
+  await runApiChecks();
+  if (selected.has("judged")) runJudged();
+  if (selected.has("extras")) runExtras();
 } finally {
   await lease.restore();
 }
 
-console.log("\n=== Dev Live-Cloud Smoke Summary ===");
+/** Gate v4.5 (c): done by a person in a browser. */
+const checklist = [
+  `open ${env.GATE_WEB_URL ?? "the web origin (`tofu output web_origin`)"} and sign in`,
+  "open a notebook with a Ready source",
+  "ask one question and click the citation of the answer",
+  'add a source, choose "Google Drive" and see the Google Picker open',
+];
+console.log("\n=== Gate v4.5 (c) browser smoke test (manual) ===");
+checklist.forEach((line, i) => console.log(`  ${i + 1}. ${line}`));
+record({ name: "Browser smoke test (checklist above)", status: "MANUAL" });
+
+console.log("\n=== Summary ===");
 for (const r of results) {
-  console.log(`  [${r.status}] ${r.name}`);
+  console.log(`  [${r.status}] ${r.name}${r.optional ? " (optional)" : ""}`);
 }
-if (results.some((r) => r.status === "FAIL")) process.exitCode = 1;
-else if (!results.some((r) => r.status === "PASS")) process.exitCode = 2;
+mkdirSync("reports", { recursive: true });
+writeFileSync(
+  "reports/gate-v4.5-live.json",
+  `${JSON.stringify(
+    {
+      commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      timestamp: new Date().toISOString(),
+      api: apiUrl ?? null,
+      results,
+    },
+    null,
+    2,
+  )}\n`,
+);
+process.exitCode = exitCodeFor(results);
