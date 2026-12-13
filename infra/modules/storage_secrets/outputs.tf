@@ -27,3 +27,8 @@ output "document_ai_layout_processor_name" {
   description = "Full resource name of the Document AI Layout Parser processor (FR-SI-01 Subset A)."
   value       = google_document_ai_processor.layout_parser.name
 }
+
+output "delegated_oauth_secret_id" {
+  description = "Secret ID of the delegated Drive OAuth client secret; empty while ingestion is disabled."
+  value       = try(google_secret_manager_secret.delegated_oauth_client[0].secret_id, "")
+}

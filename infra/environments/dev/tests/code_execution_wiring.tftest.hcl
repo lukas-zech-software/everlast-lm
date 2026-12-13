@@ -19,6 +19,7 @@ variables {
   project_id              = "everlast-test"
   api_image               = "europe-west4-docker.pkg.dev/everlast-test/everlast/everlast:test"
   worker_image            = "europe-west4-docker.pkg.dev/everlast-test/everlast/everlast:test"
+  web_image               = "europe-west4-docker.pkg.dev/everlast-test/everlast/web:test"
   mount_secrets           = true
   authorized_domains      = ["everlast-test.web.app"]
   cors_allowed_origins    = ["https://everlast-test.web.app"]

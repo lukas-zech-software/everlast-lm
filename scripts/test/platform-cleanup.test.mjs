@@ -86,3 +86,8 @@ test("FR-021: apps/web/src reads only API_BASE_URL and NODE_ENV from the environ
   }
   assert.deepEqual(offenders, []);
 });
+
+test("[020-active-learning-cutover] the frontend image build leaves the web tests out (FR-PL-02)", () => {
+  // next build type-checks every file in the context; the specs import packages the image does not copy.
+  assert.match(read(".dockerignore"), /^apps\/web\/test\/$/m);
+});

@@ -14,7 +14,7 @@ variable "region" {
 }
 
 variable "api_image" {
-  description = "Container image URI for everlast-api (serves SPA static assets + BFF + ADK Chat Agent)."
+  description = "Container image URI for everlast-api (apps/api/Dockerfile)."
   type        = string
 }
 
@@ -214,17 +214,35 @@ variable "code_execution_env_vars" {
   default     = {}
 }
 
-# NFR-PERF-01 / D16-D17 / Package 012 T068: explicit temporary owner-approved private window.
-variable "private_benchmark_bridge_enabled" {
-  type    = bool
-  default = false
+# [020-active-learning-cutover] FR-PL-02, FR-SI-01, D26: the split frontend and delegated Drive.
+variable "web_image" {
+  description = "Container image URI for everlast-web (apps/web/Dockerfile)."
+  type        = string
 }
-variable "private_benchmark_env_vars" {
-  description = "Pinned non-secret private benchmark configuration; NEVER a signing private key or credentials."
-  type        = map(string)
-  default     = {}
-  validation {
-    condition     = alltrue([for key in keys(var.private_benchmark_env_vars) : contains(["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "BENCHMARK_BRIDGE_FIXTURES", "BENCHMARK_APPROVED_NOTEBOOKS"], key)])
-    error_message = "Only fixed private bridge bootstrap configuration is allowed."
-  }
+
+variable "web_service_account_email" {
+  description = "Runtime service account email for everlast-web (may only write logs)."
+  type        = string
+}
+
+variable "web_max_instances" {
+  description = "Maximum instances for everlast-web."
+  type        = number
+  default     = 3
+}
+
+variable "api_origin" {
+  description = "Public origin of everlast-api (deterministic run.app URL)."
+  type        = string
+}
+
+variable "web_origin" {
+  description = "Public origin of everlast-web (deterministic run.app URL); the API allows only this browser origin."
+  type        = string
+}
+
+variable "delegated_oauth_secret_id" {
+  description = "Secret Manager ID of the delegated Drive OAuth client secret; empty until it has a version."
+  type        = string
+  default     = ""
 }

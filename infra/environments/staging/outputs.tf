@@ -52,3 +52,7 @@ output "workload_identity_provider_name" {
   description = "GitHub Actions Workload Identity Provider resource name (when enabled)."
   value       = module.v1_foundation.workload_identity_provider_name
 }
+
+output "web_service_uri" {
+  value = module.v1_foundation.web_service_uri
+}
