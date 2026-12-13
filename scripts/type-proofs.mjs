@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Type-chain proofs P0–P11 (FR-PL-03 FR-032, SC-006; specs/016–019 contracts/type-proofs.md). In one throwaway worktree
+ * Type-chain proofs P0–P12 (FR-PL-03 FR-032, SC-006; specs/016–020 contracts/type-proofs.md). In one throwaway worktree
  * of HEAD with a real `pnpm install --frozen-lockfile --offline` and the real `pnpm typecheck --force` (no overlay
  * tsconfig), P0 must pass unmutated; each committed patch in scripts/type-proofs/ must then make type-checking
  * fail in its expected file(s). Diagnostics in other files are listed but allowed. Total wall clock <= 300 s.
@@ -75,6 +75,14 @@ export const PROOFS = [
     id: "P11",
     patch: "P11-mindmap-export-format-variant.patch",
     expected: ["apps/web/src/features/studio/mindmap-viewer.tsx"],
+  },
+  {
+    id: "P12",
+    patch: "P12-learning-progress-field-rename.patch",
+    expected: [
+      "apps/api/src/studio/learning.service.ts",
+      "apps/web/src/features/studio/use-learning-progress.ts",
+    ],
   },
 ];
 
