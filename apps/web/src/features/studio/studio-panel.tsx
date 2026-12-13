@@ -15,15 +15,18 @@ import { messageOf } from "../../lib/errors/messages.ts";
 import { ArtifactList } from "./artifact-list.tsx";
 import { ReportViewer } from "./report-viewer.tsx";
 import { CreateReportModal, REPORT_TEMPLATES, type ReportRequest } from "./create-report-modal.tsx";
+import { CreateStudioModal, STUDIO_SETUPS, type ConfigurableKind } from "./create-studio-modal.tsx";
 import { DataTableModal } from "./data-table-modal.tsx";
+import { LearningArtifact } from "./learning-artifact.tsx";
 import { StructuredArtifact, Unavailable } from "./structured-artifact.tsx";
 import { useStudioArtifacts } from "./use-studio-artifacts.ts";
+import { VisualArtifact } from "./visual-artifact.tsx";
 import styles from "./studio.module.css";
 
 /**
  * Studio section of the right panel (FR-ST-08/09/10/18, C-02, C-03; [018-curation-text-studio] T055,
- * [019-multimodal-analytics] T044/T054): report, mindmap and data table tiles over the explicit current selection,
- * a polled artifact list and the viewers. Every request goes through the typed API client.
+ * [019-multimodal-analytics] T044/T054, [020-active-learning-cutover] T008): generator tiles over the explicit
+ * current selection, a polled artifact list and the viewers. Every request goes through the typed API client.
  */
 
 export interface StudioPanelProps {
@@ -32,7 +35,7 @@ export interface StudioPanelProps {
   sourceTitles: Readonly<Record<string, string>>;
   onSelectCitation: (citation: HydratedCitationDto) => void;
   onConverted: (source: SourceDto) => void;
-  /** Messages of a mindmap node drilldown, to show in the chat (FR-ST-09). */
+  /** Messages of a mindmap drilldown or learning item Explain, to show in the chat (FR-ST-09, FR-ST-13/14). */
   onChatMessages?: ((messages: VisibleChatMessageDto[]) => void) | undefined;
   /** Raised by the notebook overview's Mind Map chip; each new value creates one mindmap. */
   mindmapRequest?: number | undefined;
@@ -116,10 +119,30 @@ function OpenArtifact({
     }
     case "flashcards":
     case "quiz":
-    case "learning_overview":
+    case "learning_overview": {
+      return (
+        <LearningArtifact
+          {...common}
+          kind={artifact.plugin_type}
+          notebookId={panel.notebookId}
+          activeSourceIds={panel.activeSourceIds}
+          sourceTitles={panel.sourceTitles}
+          onSelectCitation={panel.onSelectCitation}
+          onChatMessages={(messages) => panel.onChatMessages?.(messages)}
+        />
+      );
+    }
     case "slide_deck":
     case "infographic": {
-      return <Unavailable {...common} message="This output cannot be shown yet." />;
+      return (
+        <VisualArtifact
+          {...common}
+          kind={artifact.plugin_type}
+          notebookId={panel.notebookId}
+          sourceTitles={panel.sourceTitles}
+          onSelectCitation={panel.onSelectCitation}
+        />
+      );
     }
   }
 }
@@ -129,7 +152,7 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
   const { api } = useSignedInSession();
   const studio = useStudioArtifacts({ notebookId, activeSourceIds, pollMs });
   const [opened, setOpened] = useState<Opened | null>(null);
-  const [modal, setModal] = useState<"report" | "data_table" | null>(null);
+  const [modal, setModal] = useState<"report" | "data_table" | ConfigurableKind | null>(null);
   const hasScope = activeSourceIds.length > 0;
   const hint = hasScope ? undefined : "Select at least one source";
 
@@ -210,6 +233,18 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
         >
           Data Table…
         </button>
+        {(Object.keys(STUDIO_SETUPS) as ConfigurableKind[]).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            data-testid={`studio-tile-${kind}`}
+            disabled={!hasScope}
+            title={hint}
+            onClick={() => setModal(kind)}
+          >
+            {STUDIO_SETUPS[kind].title}…
+          </button>
+        ))}
       </div>
       {studio.error ? (
         <div role="alert">
@@ -240,6 +275,17 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
           onSubmit={(request) => {
             setModal(null);
             void create({ plugin_type: "data_table", subtype: "default", ...request });
+          }}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal && modal !== "report" && modal !== "data_table" && hasScope ? (
+        <CreateStudioModal
+          key={modal}
+          kind={modal}
+          onSubmit={(request) => {
+            setModal(null);
+            void create(request);
           }}
           onClose={() => setModal(null)}
         />

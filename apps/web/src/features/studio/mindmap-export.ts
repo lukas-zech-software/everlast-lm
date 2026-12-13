@@ -1,12 +1,17 @@
-import type { StudioMindmapExportScene } from "@everlast-lm/contracts";
+import type {
+  StudioInfographicExportScene,
+  StudioMindmapExportScene,
+} from "@everlast-lm/contracts";
 import { downloadBlob } from "../../lib/download.ts";
 
 /**
- * SVG download and `2x` Canvas PNG conversion of a server-built mindmap scene (FR-ST-09, NFR-SEC-02;
- * [019-multimodal-analytics] T044).
+ * SVG download and `2x` Canvas PNG conversion of a server-built mindmap or infographic scene (FR-ST-09,
+ * FR-ST-17, NFR-SEC-02; [019-multimodal-analytics] T044).
  */
 
-async function rasterizeSvgToPng(scene: StudioMindmapExportScene): Promise<Blob> {
+type SvgScene = StudioMindmapExportScene | StudioInfographicExportScene;
+
+async function rasterizeSvgToPng(scene: SvgScene): Promise<Blob> {
   const width = Math.round(scene.width * scene.scale);
   const height = Math.round(scene.height * scene.scale);
   const url = URL.createObjectURL(new Blob([scene.svg], { type: "image/svg+xml;charset=utf-8" }));
@@ -36,7 +41,7 @@ async function rasterizeSvgToPng(scene: StudioMindmapExportScene): Promise<Blob>
   }
 }
 
-export async function downloadMindmapScene(scene: StudioMindmapExportScene): Promise<void> {
+export async function downloadSvgScene(scene: SvgScene): Promise<void> {
   const blob =
     scene.format === "svg"
       ? new Blob([scene.svg], { type: "image/svg+xml;charset=utf-8" })

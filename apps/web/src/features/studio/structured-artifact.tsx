@@ -18,7 +18,7 @@ import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { downloadBlob } from "../../lib/download.ts";
 import { ApiError } from "../../lib/api/errors.ts";
 import { messageOf } from "../../lib/errors/messages.ts";
-import { downloadMindmapScene } from "./mindmap-export.ts";
+import { downloadSvgScene } from "./mindmap-export.ts";
 import { MindmapViewer } from "./mindmap-viewer.tsx";
 import { TableViewer } from "./table-viewer.tsx";
 import styles from "./studio.module.css";
@@ -36,7 +36,13 @@ interface StructuredProps {
   onClose: () => void;
 }
 
-function DeleteAction({ title, onDelete }: { title: string; onDelete: () => void }): ReactElement {
+export function DeleteAction({
+  title,
+  onDelete,
+}: {
+  title: string;
+  onDelete: () => void;
+}): ReactElement {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className={styles.viewerActions}>
@@ -104,7 +110,7 @@ function MindmapArtifact(props: StructuredProps): ReactElement {
         params,
         body: { format, expanded_node_ids: expandedNodeIds },
       });
-      await downloadMindmapScene(scene);
+      await downloadSvgScene(scene);
     } catch (err) {
       toast(messageOf(err));
     }

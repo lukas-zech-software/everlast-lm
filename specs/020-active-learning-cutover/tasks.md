@@ -20,40 +20,40 @@
 
 - [X] T005 [US1] Port failing API tests for flashcard jobs, scope, limits, cancel, retry and Explain (`FR-ST-13`) in `apps/api/test/studio-active-learning.test.ts`
 - [X] T006 [US1] Implement Explain workflow and route through the chat service (`FR-ST-13`, `FR-GC-01`) in `apps/api/src/studio/explain.ts`, `learning.service.ts`, `learning.controller.ts`
-- [ ] T007 [P] [US1] Port failing viewer tests (`FR-ST-13`) in `apps/web/test/studio-flashcards.test.tsx`
-- [ ] T008 [US1] Implement tile, setup dialog and flashcard viewer (`FR-ST-13`) in `apps/web/src/features/studio/`
+- [X] T007 [P] [US1] Port failing viewer tests (`FR-ST-13`) in `apps/web/test/studio-flashcards.test.tsx`
+- [X] T008 [US1] Implement tile, setup dialog and flashcard viewer (`FR-ST-13`) in `apps/web/src/features/studio/`
 
 ## Phase 4: US2 Quizzes (P1)
 
 - [X] T009 [P] [US2] Port failing grader tests including unit equivalence and injection (`FR-ST-14`) in `apps/api/test/studio-quiz-grader.test.ts`
 - [X] T010 [US2] Implement grader and grade route (`FR-ST-14`) in `apps/api/src/studio/quiz-grader.ts`, `learning.service.ts`
-- [ ] T011 [P] [US2] Port failing viewer tests (`FR-ST-14`) in `apps/web/test/studio-quiz.test.tsx`
-- [ ] T012 [US2] Implement quiz viewer (`FR-ST-14`) in `apps/web/src/features/studio/quiz-viewer.tsx`
+- [X] T011 [P] [US2] Port failing viewer tests (`FR-ST-14`) in `apps/web/test/studio-quiz.test.tsx`
+- [X] T012 [US2] Implement quiz viewer (`FR-ST-14`) in `apps/web/src/features/studio/quiz-viewer.tsx`
 
 ## Phase 5: US3 Progress and review (P1)
 
 - [X] T013 [US3] Port failing progress API tests: persistence, ownership, reset confirmation, foreign item (`FR-ST-15`) in `apps/api/test/studio-active-learning.test.ts`
 - [X] T014 [US3] Implement progress read, record and reset routes (`FR-ST-15`) in `apps/api/src/studio/learning.service.ts`
-- [ ] T015 [US3] Wire "Review missed", "Practice all again" and reset in both viewers (`FR-ST-15`) in `apps/web/src/features/studio/use-learning-progress.ts`
+- [X] T015 [US3] Wire "Review missed", "Practice all again" and reset in both viewers (`FR-ST-15`) in `apps/web/src/features/studio/use-learning-progress.ts`
 
 ## Phase 6: US4 Slide decks (P1)
 
 - [X] T016 [P] [US4] Port failing job and export tests (`FR-ST-16`) in `apps/api/test/studio-visuals.test.ts`, `studio-slide-export.test.ts`
 - [X] T017 [US4] Implement PPTX/PDF export and route (`FR-ST-16`, `D8`) in `apps/api/src/studio/slide-export.ts`, `ooxml-zip.ts`, `visual-export.service.ts`, `visual-export.controller.ts`
-- [ ] T018 [P] [US4] Port failing viewer tests (`FR-ST-16`) in `apps/web/test/studio-slide-deck.test.tsx`
-- [ ] T019 [US4] Implement slide deck viewer and downloads (`FR-ST-16`) in `apps/web/src/features/studio/slide-deck-viewer.tsx`
+- [X] T018 [P] [US4] Port failing viewer tests (`FR-ST-16`) in `apps/web/test/studio-slide-deck.test.tsx`
+- [X] T019 [US4] Implement slide deck viewer and downloads (`FR-ST-16`) in `apps/web/src/features/studio/slide-deck-viewer.tsx`
 
 ## Phase 7: US5 Infographics (P2)
 
 - [X] T020 [P] [US5] Port failing export tests (`FR-ST-17`) in `apps/api/test/studio-infographic-export.test.ts`
 - [X] T021 [US5] Implement export scene and route (`FR-ST-17`) in `apps/api/src/studio/infographic-export.ts`, `visual-export.service.ts`
-- [ ] T022 [P] [US5] Port failing viewer tests (`FR-ST-17`) in `apps/web/test/studio-infographic.test.tsx`
-- [ ] T023 [US5] Implement infographic viewer with zoom, SVG and 2x PNG download (`FR-ST-17`, `D9`) in `apps/web/src/features/studio/infographic-viewer.tsx`
+- [X] T022 [P] [US5] Port failing viewer tests (`FR-ST-17`) in `apps/web/test/studio-infographic.test.tsx`
+- [X] T023 [US5] Implement infographic viewer with zoom, SVG and 2x PNG download (`FR-ST-17`, `D9`) in `apps/web/src/features/studio/infographic-viewer.tsx`
 
 ## Phase 8: US6 Learning overview (P2)
 
-- [ ] T024 [P] [US6] Port failing viewer tests (`FR-ST-12`) in `apps/web/test/studio-learning-overview.test.tsx`
-- [ ] T025 [US6] Implement overview viewer reusing card and quiz items (`FR-ST-12`, `FR-ST-15`) in `apps/web/src/features/studio/learning-overview-viewer.tsx`
+- [X] T024 [P] [US6] Port failing viewer tests (`FR-ST-12`) in `apps/web/test/studio-learning-overview.test.tsx`
+- [X] T025 [US6] Implement overview viewer reusing card and quiz items (`FR-ST-12`, `FR-ST-15`) in `apps/web/src/features/studio/learning-overview-viewer.tsx`
 - [ ] T026 [US6] Port the browser journeys for all five kinds (`Gate v4.0` #1-#3) in `apps/web/test/e2e/studio-active-learning.spec.ts`, `studio-visuals.spec.ts`
 - [ ] T027 [US6] Keep the deterministic evals green on the new stack (`NFR-EVAL-02/04`) in `packages/evals/test/studio-active-learning.eval.test.ts`, `studio-v4.eval.test.ts`
 - [ ] T028 [US6] Extend the type-propagation proofs with one type of this slice (`FR-PL-03`) in `scripts/type-proofs/`
