@@ -71,12 +71,14 @@ function normalizeCreateTitle(title: string | undefined): string {
   return normalizeTitle(title);
 }
 
+// NO KEY UPDATE serializes owner writers without blocking the FK KEY SHARE of child inserts (a full UPDATE
+// lock deadlocks against a chat write, which already holds KEY SHARE on the notebook).
 async function lockOwner(trx: DatabaseTransaction, ownerId: string): Promise<void> {
   const owner = await trx
     .selectFrom("users")
     .select("id")
     .where("id", "=", ownerId)
-    .forUpdate()
+    .forNoKeyUpdate()
     .executeTakeFirst();
   if (!owner) throw new AppError("Unauthenticated", 401, "Unknown principal");
 }

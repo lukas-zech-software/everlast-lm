@@ -28,7 +28,7 @@ export async function admitOnDemandGuide(
     if (!Number.isSafeInteger(n) || n < 1)
       throw new Error("Guide admission limits must be positive integers");
   return withTransaction(pool, async (tx) => {
-    await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [input.user_id]);
+    await tx.query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [input.user_id]);
     await requireOwnedNotebook(tx, input.user_id, input.notebook_id, "update");
     const source = await tx.query(
       "SELECT id FROM sources WHERE notebook_id=$1 AND id=$2 AND status='Ready' AND active_revision=$3 FOR SHARE",
@@ -104,7 +104,7 @@ export async function claimPrimaryGuideLanguage(
   },
 ): Promise<string> {
   return withTransaction(pool, async (tx) => {
-    await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [input.user_id]);
+    await tx.query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [input.user_id]);
     await requireOwnedNotebook(tx, input.user_id, input.notebook_id, "update");
     const source = await tx.query(
       "SELECT id FROM sources WHERE notebook_id=$1 AND id=$2 AND status='Ready' AND active_revision=$3 FOR SHARE",
