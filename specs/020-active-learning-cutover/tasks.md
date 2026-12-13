@@ -65,6 +65,7 @@
 
 ## Phase 10: US8 Split `dev` deployment (P1)
 
+- [X] T031a [US8] Port the v4.0 worker wake-up with failing tests first (`FR-020`, `FR-SI-01`, `DEV-08`) in `apps/api/src/cloud/job-notifier.ts`, `apps/api/test/job-notifier.test.ts`
 - [ ] T031 [US8] Write failing infrastructure tests: api image, web service, Drive secret and IAM, no benchmark variables (`FR-PL-01/02`, `D27`) in `infra/modules/*/tests/`
 - [ ] T032 [US8] Implement the api image and web service with deterministic URLs, CORS and authorised domains, and check both images build and start locally (`FR-PL-01/02`) in `infra/modules/compute/`, `infra/stacks/v1_foundation/`, `infra/environments/*/`
 - [ ] T033 [US8] Implement delegated Drive secret, environment and IAM (`FR-SI-01`, `NFR-SEC-01`) in `infra/modules/storage_secrets/`, `iam_identity/`

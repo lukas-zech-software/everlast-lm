@@ -58,6 +58,7 @@ import {
   type TopicEmojiSelector,
   type TurnObserver,
 } from "./tokens.ts";
+import { createJobNotifierFromEnv } from "./job-notifier.ts";
 import { createGoogleDriveOAuthFromEnv } from "./google-drive-oauth.ts";
 
 /**
@@ -215,7 +216,7 @@ export class CloudModule {
         },
         {
           provide: JOB_NOTIFIER,
-          useValue: overrides.notifyJobs ?? (() => undefined),
+          useFactory: () => overrides.notifyJobs ?? createJobNotifierFromEnv(),
         },
         {
           provide: TURN_OBSERVER,

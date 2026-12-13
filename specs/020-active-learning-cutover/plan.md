@@ -43,6 +43,7 @@ Expose the five existing Studio generators (`@everlast-lm/studio`) through the N
 | `FR-ST-13..15` | `apps/api/src/studio/learning.service.ts`, `quiz-grader.ts`, `explain.ts` | workflow | `LearningService` | `@everlast-lm/db`, contracts, `ChatService` | `studio.module.ts` | `studio-active-learning.test.ts`, `studio-quiz-grader.test.ts` |
 | `FR-ST-16/17` | `apps/api/src/studio/visual-export.service.ts`, `slide-export.ts`, `infographic-export.ts`, `ooxml-zip.ts` | workflow / serialisation | `VisualExportService` | db, contracts | `studio.module.ts` | `studio-visuals.test.ts`, export tests |
 | `C-03`, `NFR-SEC-01` | `apps/api/src/cloud/tokens.ts`, `cloud.module.ts` | adapter wiring | `LEARNING_STUDIO_MODELS`, `QUIZ_GRADER` | `@everlast-lm/studio`, `@everlast-lm/cloud` | `CloudModule` | `cloud-module.test.ts` |
+| `FR-SI-01`, `FR-PL-01` | `apps/api/src/cloud/job-notifier.ts` | adapter | `createJobNotifierFromEnv` behind `JOB_NOTIFIER` | `google-auth-library` | `CloudModule` | `job-notifier.test.ts` |
 | `FR-ST-15` | `packages/db/src/learning-progress.ts` (unchanged) | adapter | `LearningProgressRepository` | API | `studio.module.ts` | `packages/db/test/studio-active-learning.integration.test.ts` |
 | `FR-ST-12..17`, `FR-PL-02` | `apps/web/src/features/studio/*` | view | React components | contracts, typed API client | `studio-panel.tsx` | `apps/web/test/`, Playwright |
 | `DEV-08` | `packages/db/migrations/0001_baseline.sql` | schema | `runMigrations` | API, worker, CLI | `migrate.ts` | integration suite, `db:types:check` |

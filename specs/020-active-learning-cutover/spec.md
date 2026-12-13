@@ -190,6 +190,7 @@ The `dev` infrastructure definition runs backend, frontend and worker as separat
 2. **Given** that definition, **Then** service URLs are deterministic and the web origin is allowed by the backend's CORS, the upload bucket and Identity Platform (`FR-PL-02`).
 3. **Given** delegated Drive is configured, **Then** backend and worker receive the client secret from Secret Manager, the backend receives its public origin, and only the backend may create delegated tokens while both may read them (package duty).
 4. **Given** the repository, **Then** no private-benchmark variable remains in modules, stacks or environment files (`D27`).
+5. **Given** the deployed split services, **When** the backend accepts an upload or queues a job, **Then** it wakes the scale-to-zero worker through the task queue, and refuses to start on Cloud Run without that configuration (`FR-SI-01`).
 
 ---
 
@@ -242,6 +243,7 @@ CI runs the judged evaluation again; the live `dev` evaluation runs against the 
 - **FR-014 (`DEV-08`)**: All migrations MUST be squashed into one baseline with an equivalent schema.
 - **FR-015 (`FR-PL-01`, `FR-PL-02`, `D26`)**: Infrastructure MUST define separate backend, frontend and worker services as in User Story 8, including delegated Drive configuration and the `web_image` variable.
 - **FR-016 (`D27`)**: Retired private-benchmark variables MUST be removed.
+- **FR-020 (`FR-SI-01`, `FR-PL-01`, `D26`)**: The backend MUST wake the worker for every queued job. Found during implementation: the backend rebuilt in 4.5.1/4.5.2 had only a no-op notifier, so the v4.0 Cloud Tasks wake-up was never ported.
 - **FR-017 (`Gate v4.5`)**: CI MUST include the judged eval job on the ported runner.
 - **FR-018 (`Gate v4.5`, `D24`, `D27`)**: The live evaluation runner MUST target the new API and include the Gate v4.5 judged, latency and browser-smoke checks (the browser smoke may be a documented manual checklist where it needs a real Google sign-in).
 - **FR-019 (`Gate v4.5`)**: A deploy runbook MUST record the order (images → recreate `dev` database → apply → live gate → merge to `main`), manual console steps and rollback.
