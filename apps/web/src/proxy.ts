@@ -8,6 +8,9 @@ import { NextResponse, type NextRequest } from "next/server";
 const IDENTITY_HOSTS =
   "https://storage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
 
+/** Google Identity Services, which gives the Picker its browser token (FR-SI-01, D11). */
+const GOOGLE_TOKEN_CLIENT = "https://accounts.google.com/gsi/";
+
 function originOf(url: string | undefined): string {
   if (url === undefined) return "";
   try {
@@ -33,9 +36,12 @@ export function contentSecurityPolicy(nonce: string, env: CspEnv): string {
     // FR-SI-01: audio/video players stream from the backend's capability URLs.
     `media-src 'self' ${originOf(env.API_BASE_URL)}`.trim(),
     "font-src 'self'",
-    `connect-src 'self' ${originOf(env.API_BASE_URL)} ${IDENTITY_HOSTS}`.replace(/\s+/g, " "),
+    `connect-src 'self' ${originOf(env.API_BASE_URL)} ${IDENTITY_HOSTS} ${GOOGLE_TOKEN_CLIENT}`.replace(
+      /\s+/g,
+      " ",
+    ),
     // FR-SI-01: the Google Picker dialog is an iframe of docs.google.com.
-    "frame-src 'self' https://*.firebaseapp.com https://docs.google.com",
+    `frame-src 'self' https://*.firebaseapp.com https://docs.google.com ${GOOGLE_TOKEN_CLIENT}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

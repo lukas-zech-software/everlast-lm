@@ -4,17 +4,12 @@ import type { DriveOAuthClient } from "./tokens.ts";
 
 /**
  * Production `DriveOAuthClient` (FR-SI-01, D11, NFR-SEC-01/02; [019-multimodal-analytics] T013; ported from
- * v4.0-legacy `GoogleDelegationBroker`): user consent with PKCE, the refresh token kept only in Secret Manager
- * (`europe-west4`), and a `drive.file` access token for the browser Picker.
+ * v4.0-legacy `GoogleDelegationBroker`): read-only user consent with PKCE and the refresh token kept only in Secret
+ * Manager (`europe-west4`). The browser Picker gets its own `drive.file` token from Google, so the server offers it
+ * public identifiers only.
  */
 
-const DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
-const CONSENT_SCOPES = [
-  "https://www.googleapis.com/auth/drive.readonly",
-  DRIVE_FILE,
-  "openid",
-  "email",
-].join(" ");
+const CONSENT_SCOPES = "https://www.googleapis.com/auth/drive.readonly openid email";
 const CALLBACK_PATH = "/api/connections/google-drive/callback";
 const SECRET_MANAGER = "https://secretmanager.googleapis.com/v1";
 
@@ -33,7 +28,6 @@ interface OAuthSettings {
 
 interface TokenResponse {
   refresh_token?: string;
-  access_token?: string;
   scope?: string;
   id_token?: string;
 }
@@ -157,21 +151,6 @@ export function createGoogleDriveOAuthFromEnv(
         scopes: (token.scope ?? "").split(" ").filter(Boolean),
         accountLabel: emailOf(token.id_token),
       };
-    },
-    async mintPickerAccessToken(_userId, secretRef) {
-      const secret = await deps.request({
-        url: `${SECRET_MANAGER}/${secretRef}:access`,
-        method: "GET",
-      });
-      const encoded = (secret.data as { payload: { data: string } }).payload.data;
-      const token = await tokenRequest(settings, deps, {
-        grant_type: "refresh_token",
-        refresh_token: Buffer.from(encoded, "base64").toString("utf8"),
-        // The browser only ever gets per-file access.
-        scope: DRIVE_FILE,
-      });
-      if (!token.access_token) throw new Error("Google granted no access token");
-      return token.access_token;
     },
   };
 }

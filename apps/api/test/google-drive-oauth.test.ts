@@ -20,16 +20,11 @@ function deps(tokenResponse: unknown, status = 200) {
   const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
     Promise.resolve(new Response(JSON.stringify(tokenResponse), { status })),
   );
-  const request = vi.fn((input: { url: string; method: string; data?: unknown }) => {
-    if (input.url.endsWith(":access")) {
-      return Promise.resolve({
-        data: { payload: { data: Buffer.from("refresh-1").toString("base64") } },
-      });
-    }
-    return Promise.resolve({
+  const request = vi.fn((_input: { url: string; method: string; data?: unknown }) =>
+    Promise.resolve({
       data: { name: "projects/demo-project/secrets/delegated-google-x/versions/1" },
-    });
-  });
+    }),
+  );
   return { fetchFn, request };
 }
 
@@ -56,7 +51,8 @@ describe("Google Drive delegation adapter", () => {
       code_challenge_method: "S256",
     });
     expect(url.searchParams.get("scope")).toContain("auth/drive.readonly");
-    expect(url.searchParams.get("scope")).toContain("auth/drive.file");
+    // D11: the server delegation is read-only; the Picker token is obtained by the browser itself.
+    expect(url.searchParams.get("scope")).not.toContain("auth/drive.file");
   });
 
   it("stores the refresh token in an EU secret and returns only the reference", async () => {
@@ -83,20 +79,14 @@ describe("Google Drive delegation adapter", () => {
     await expect(client.exchangeAndStore("user-1", "c", "v")).rejects.toThrow(/refresh token/);
   });
 
-  it("offers the Picker only with its public identifiers, with a drive.file token", async () => {
+  it("offers the Picker only with its public identifiers and never mints browser tokens", () => {
     expect(createGoogleDriveOAuthFromEnv(ENV)!.pickerConfig).toBeNull();
-    const d = deps({ access_token: "short-lived" });
-    const client = createGoogleDriveOAuthFromEnv({ ...ENV, ...PICKER_ENV }, d)!;
+    const client = createGoogleDriveOAuthFromEnv({ ...ENV, ...PICKER_ENV })!;
     expect(client.pickerConfig).toEqual({
       developerKey: "picker-key",
       appId: "123",
       clientId: ENV.GOOGLE_OAUTH_CLIENT_ID,
     });
-    const secretRef = "projects/demo-project/secrets/s/versions/1";
-    expect(await client.mintPickerAccessToken!("user-1", secretRef)).toBe("short-lived");
-    const body = form(d.fetchFn.mock.calls[0]?.[1]);
-    expect(body.get("grant_type")).toBe("refresh_token");
-    expect(body.get("refresh_token")).toBe("refresh-1");
-    expect(body.get("scope")).toBe("https://www.googleapis.com/auth/drive.file");
+    expect(client).not.toHaveProperty("mintPickerAccessToken");
   });
 });

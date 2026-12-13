@@ -97,7 +97,6 @@ const broker: DriveOAuthClient = {
       accountLabel: "owner@example.test",
     });
   },
-  mintPickerAccessToken: () => Promise.resolve("picker-access-token"),
   pickerConfig: null,
 };
 
@@ -466,34 +465,28 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     ).toEqual([]);
   });
 
-  it("OFFICE-API-08 (FR-002): the picker token endpoint returns public identifiers only when configured", async () => {
+  it("OFFICE-API-08 (T055, FR-002): the picker is offered only when configured and exposes public identifiers only", async () => {
     const as = "office-8";
     await api.fetch("/api/notebooks", { as });
-    const connection = await createDelegatedConnection(api.db.pool, {
-      userId: await userId(as),
-      secretRef: "secret-ref-picker",
-      scopes: ["https://www.googleapis.com/auth/drive.readonly"],
-    });
-    const off = await api.fetch(`/api/connections/google-drive/${connection.id}/picker-token`, {
-      as,
-    });
-    expect(off.status).toBe(503);
+    const off = await readJson<{ picker: Record<string, string> | null }>(
+      await api.fetch("/api/connections/google-drive", { as }),
+    );
+    expect(off.picker).toBeNull();
     broker.pickerConfig = {
       developerKey: "public-browser-key",
       appId: "123456789",
       clientId: "client.apps.example.test",
     };
-    const on = await api.fetch(`/api/connections/google-drive/${connection.id}/picker-token`, {
-      as,
-    });
-    expect(on.status).toBe(200);
-    const body = await readJson(on);
-    expect(body).toMatchObject({
-      access_token: "picker-access-token",
-      api_key: "public-browser-key",
+    const on = await readJson<{ picker: Record<string, string> | null }>(
+      await api.fetch("/api/connections/google-drive", { as }),
+    );
+    expect(on.picker).toEqual({
+      developer_key: "public-browser-key",
       app_id: "123456789",
+      client_id: "client.apps.example.test",
+      scope: "https://www.googleapis.com/auth/drive.file",
     });
-    expect(JSON.stringify(body)).not.toMatch(/refresh|secret_ref/i);
+    expect(JSON.stringify(on)).not.toMatch(/secret|refresh|secret_ref/i);
     expect((await api.fetch("/api/connections/google-drive")).status).toBe(401);
     broker.pickerConfig = null;
   });

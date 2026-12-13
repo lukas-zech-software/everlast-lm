@@ -42,8 +42,8 @@ Normative behaviour, numeric limits, error cases and gate checks come from the s
 
 - **Studio cancel (`C-03`, `FR-ST-08/18`)**: mindmap and data table jobs keep the v3 cancel action (`POST …/artifacts/:artifactId/cancel`, `409 CancelNotAllowed`); reports have none.
 - **Long corpora (`NFR-PERF-01`, `D24`)**: the API's inline Studio runner must receive the report model's context runtime and streamed scoped reads, else `CachedFullContext` is never used.
-- **Drive delegation (`FR-SI-01`, `D11`)**: the production adapter reads `GOOGLE_OAUTH_CLIENT_ID`, `DELEGATED_OAUTH_CLIENT_SECRET`, `PUBLIC_BASE_URL` and the project ID; consent asks for `drive.readonly` and `drive.file`, and the browser Picker only receives a `drive.file` token.
-- **Web CSP (`FR-PL-01/02`)**: `media-src` allows the backend origin; `frame-src` allows `docs.google.com` for the Picker.
+- **Drive delegation (`FR-SI-01`, `D11`)**: the production adapter reads `GOOGLE_OAUTH_CLIENT_ID`, `DELEGATED_OAUTH_CLIENT_SECRET`, `PUBLIC_BASE_URL` and the project ID; consent asks for `drive.readonly` only; the browser obtains its own `drive.file` token for the Picker, and the API offers public identifiers only.
+- **Web CSP (`FR-PL-01/02`)**: `media-src` allows the backend origin; `frame-src` allows `docs.google.com` for the Picker; `connect-src`/`frame-src` allow `accounts.google.com/gsi/` for its token.
 - **`D27`**: the legacy `v3-scale` runner and `chat-scale` API test only drive the retired private benchmark and are not rebuilt.
 
 ## User Scenarios & Testing *(mandatory)*

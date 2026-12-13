@@ -97,7 +97,6 @@ interface ControllerRoutes {
   listDriveConnections: Returned<ConnectionsController, "list">;
   authorizeGoogleDrive: Returned<ConnectionsController, "authorize">;
   revokeGoogleDrive: Returned<ConnectionsController, "revoke">;
-  getDrivePickerToken: Returned<ConnectionsController, "pickerToken">;
   getChatHistory: Returned<ChatController, "getHistory">;
   clearChatHistory: Returned<ChatController, "clearHistory">;
   searchChatHistory: Returned<ChatController, "searchHistory">;
@@ -163,7 +162,6 @@ const ROUTES = [
   "listDriveConnections",
   "authorizeGoogleDrive",
   "revokeGoogleDrive",
-  "getDrivePickerToken",
   "getChatHistory",
   "clearChatHistory",
   "searchChatHistory",

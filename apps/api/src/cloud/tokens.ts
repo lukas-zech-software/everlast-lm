@@ -98,7 +98,6 @@ export interface DriveOAuthClient {
     code: string,
     codeVerifier: string,
   ) => Promise<{ secretRef: string; scopes: string[]; accountLabel: string | null }>;
-  mintPickerAccessToken?: (userId: string, secretRef: string) => Promise<string>;
   pickerConfig?: DrivePickerConfig | null | undefined;
 }
 

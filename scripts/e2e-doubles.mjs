@@ -29,7 +29,6 @@ export function driveOAuthDouble(apiUrl) {
         scopes: ["https://www.googleapis.com/auth/drive.readonly"],
         accountLabel: "e2e-owner@example.test",
       }),
-    mintPickerAccessToken: () => Promise.resolve("e2e-picker-token"),
     // Public test identifiers; Google's scripts are faked per test with network routes.
     pickerConfig: {
       developerKey: "e2e-public-picker-key",

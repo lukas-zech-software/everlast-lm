@@ -45,10 +45,9 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 
 | `ENDPOINTS` key | Method & path | Request | Success |
 | :- | :- | :- | :- |
-| `listDriveConnections` | `GET /api/connections/google-drive` | — | `200 { connections: DelegatedConnectionDto[] }` |
+| `listDriveConnections` | `GET /api/connections/google-drive` | — | `200 { connections, picker: { developer_key, app_id, client_id, scope: drive.file } | null }` (public identifiers only; the browser obtains its own token, `D11`) |
 | `authorizeGoogleDrive` | `POST /api/connections/google-drive/authorize` | `{ return_to? }` | `201 { start_url, expires_at }` (first-party API origin URL with opaque ticket; `D11`) |
 | `revokeGoogleDrive` | `DELETE /api/connections/google-drive/:connectionId` | — | `204` |
-| `getDrivePickerToken` | `GET /api/connections/google-drive/:connectionId/picker-token` | — | `200 { access_token, expires_at, api_key, app_id }` (or `503` when Picker unconfigured) |
 
 ### Studio Extensions (`apps/api/src/studio/`)
 

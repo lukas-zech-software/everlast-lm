@@ -3,6 +3,7 @@ import {
   AppErrorCodeSchema,
   AuthorizeDriveBodySchema,
   CreateStudioArtifactBodySchema,
+  DelegatedConnectionListResponseSchema,
   ENDPOINTS,
   MindmapDrilldownRequestSchema,
   MindmapExportRequestSchema,
@@ -51,12 +52,26 @@ describe("Package 4.5.4 shared contracts", () => {
       "listDriveConnections",
       "authorizeGoogleDrive",
       "revokeGoogleDrive",
-      "getDrivePickerToken",
       "mindmapDrilldown",
       "exportMindmap",
     ] as const) {
       expect(ENDPOINTS[key]).toBeDefined();
     }
+  });
+
+  it("offers only public Picker identifiers with the connections (FR-SI-01, D11)", () => {
+    const picker = {
+      developer_key: "public-browser-key",
+      app_id: "123456789",
+      client_id: "client.apps.example.test",
+      scope: "https://www.googleapis.com/auth/drive.file",
+    };
+    const parse = (value: unknown) =>
+      DelegatedConnectionListResponseSchema.safeParse({ connections: [], picker: value }).success;
+    expect(parse(picker)).toBe(true);
+    expect(parse(null)).toBe(true);
+    expect(parse({ ...picker, access_token: "x" })).toBe(false);
+    expect(ENDPOINTS).not.toHaveProperty("getDrivePickerToken");
   });
 
   it("accepts report, mindmap, and data_table in CreateStudioArtifactBodySchema", () => {

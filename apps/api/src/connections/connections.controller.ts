@@ -119,12 +119,4 @@ export class ConnectionsController {
   ): Promise<EndpointResponse<"revokeGoogleDrive">> {
     return this.connections.revoke(user, connectionId);
   }
-
-  @Get(":connectionId/picker-token")
-  pickerToken(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param("connectionId") connectionId: string,
-  ): Promise<EndpointResponse<"getDrivePickerToken">> {
-    return this.connections.getPickerToken(user, connectionId);
-  }
 }

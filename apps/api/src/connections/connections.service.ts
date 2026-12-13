@@ -11,7 +11,6 @@ import {
   createDelegatedConnection,
   createOAuthStartTicket,
   createOAuthState,
-  getActiveDelegatedConnection,
   listDelegatedConnectionsForUser,
   requestSourceSync,
   resolveSyncChannel,
@@ -38,7 +37,6 @@ import { createSignedState, verifySignedState } from "./oauth-state.ts";
 
 const START_TICKET_TTL_SECONDS = 5 * 60;
 const OAUTH_STATE_TTL_SECONDS = 10 * 60;
-const PICKER_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 function sha256Base64Url(value: string): string {
   return createHash("sha256").update(value).digest("base64url");
@@ -68,7 +66,19 @@ export class ConnectionsService {
 
   async list(user: AuthenticatedUser): Promise<EndpointResponse<"listDriveConnections">> {
     const connections = await listDelegatedConnectionsForUser(this.database, user.userId);
-    return { connections };
+    const config = this.driveOAuth?.pickerConfig;
+    return {
+      connections,
+      // Public identifiers only: the browser obtains its own `drive.file` token (D11).
+      picker: config
+        ? {
+            developer_key: config.developerKey,
+            app_id: config.appId,
+            client_id: config.clientId,
+            scope: "https://www.googleapis.com/auth/drive.file",
+          }
+        : null,
+    };
   }
 
   async authorize(
@@ -196,29 +206,6 @@ export class ConnectionsService {
       throw new AppError("ConnectionNotFound", 404, "Connection not found");
     }
     return undefined;
-  }
-
-  async getPickerToken(
-    user: AuthenticatedUser,
-    connectionId: string,
-  ): Promise<EndpointResponse<"getDrivePickerToken">> {
-    if (!this.driveOAuth?.pickerConfig || !this.driveOAuth.mintPickerAccessToken) {
-      throw new AppError("RetryableFailure", 503, "Google Picker is not configured");
-    }
-    const connection = await getActiveDelegatedConnection(this.pool, user.userId, connectionId);
-    if (!connection) {
-      throw new AppError("ConnectionNotFound", 404, "Connection not found");
-    }
-    const accessToken = await this.driveOAuth.mintPickerAccessToken(
-      user.userId,
-      connection.secret_ref,
-    );
-    return {
-      access_token: accessToken,
-      expires_at: new Date(Date.now() + PICKER_TOKEN_TTL_MS).toISOString(),
-      api_key: this.driveOAuth.pickerConfig.developerKey,
-      app_id: this.driveOAuth.pickerConfig.appId,
-    };
   }
 
   async handleWebhook(

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from "rea
 import { useRouter } from "next/navigation";
 import type {
   DelegatedConnectionDto,
+  DrivePickerConfigDto,
   EndpointResponse,
   HydratedCitationDto,
   NoteAssistantFinalEvent,
@@ -78,6 +79,21 @@ type PageState =
   | { kind: "failed"; message: string }
   | { kind: "ready"; data: EndpointResponse<"getNotebook"> };
 
+/** No Picker identifiers, no "Choose from Google Drive" button (D11). */
+function drivePickerProps(config: DrivePickerConfigDto | null, toast: (message: string) => void) {
+  if (!config) return {};
+  return {
+    onPickDriveFile: async (): Promise<{ id: string } | null> => {
+      try {
+        return await openDrivePicker(config);
+      } catch (err) {
+        toast(messageOf(err));
+        return null;
+      }
+    },
+  };
+}
+
 export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElement {
   const { api } = useSignedInSession();
   const fetchChart = useCallback((path: string) => api.fetchBlob(path), [api]);
@@ -88,6 +104,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const [attempt, setAttempt] = useState(0);
   const [addSources, setAddSources] = useState(() => hasPendingAddSources(notebookId));
   const [driveConnections, setDriveConnections] = useState<DelegatedConnectionDto[]>([]);
+  const [drivePicker, setDrivePicker] = useState<DrivePickerConfigDto | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const activeSyncOpsRef = useRef<Map<string, string>>(new Map());
@@ -380,7 +397,9 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     api
       .call("listDriveConnections", {})
       .then((res) => {
-        if (!cancelled) setDriveConnections(res.connections);
+        if (cancelled) return;
+        setDriveConnections(res.connections);
+        setDrivePicker(res.picker);
       })
       .catch(() => undefined);
     return () => {
@@ -424,20 +443,6 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       setDriveConnections((prev) => prev.filter((c) => c.id !== connectionId));
     } catch (err) {
       toast(messageOf(err));
-    }
-  };
-
-  const handlePickDriveFile = async (connectionId: string): Promise<{ id: string } | null> => {
-    try {
-      const tokenRes = await api.call("getDrivePickerToken", { params: { connectionId } });
-      return await openDrivePicker({
-        accessToken: tokenRes.access_token,
-        apiKey: tokenRes.api_key,
-        appId: tokenRes.app_id,
-      });
-    } catch (err) {
-      toast(messageOf(err));
-      return null;
     }
   };
 
@@ -938,7 +943,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             driveConnections={driveConnections}
             onAuthorizeDrive={handleAuthorizeDrive}
             onDisconnectDrive={handleDisconnectDrive}
-            onPickDriveFile={handlePickDriveFile}
+            {...drivePickerProps(drivePicker, toast)}
           />
           {confirmingDelete ? (
             <ConfirmDialog

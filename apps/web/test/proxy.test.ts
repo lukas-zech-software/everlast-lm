@@ -46,6 +46,12 @@ describe("FR-022: Content-Security-Policy", () => {
     expect(run().csp).toMatch(/frame-src [^;]*https:\/\/docs\.google\.com/);
   });
 
+  it("lets the Picker's Google Identity Services token client connect and frame (FR-SI-01, D11)", () => {
+    const { csp } = run();
+    expect(csp).toMatch(/frame-src [^;]*https:\/\/accounts\.google\.com\/gsi\//);
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/accounts\.google\.com\/gsi\//);
+  });
+
   it("passes the nonce to the app on the request (x-nonce)", () => {
     vi.stubEnv("API_BASE_URL", "http://127.0.0.1:8080");
     const { res, nonce } = run();

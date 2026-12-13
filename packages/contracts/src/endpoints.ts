@@ -23,7 +23,6 @@ import {
   AuthorizeDriveBodySchema,
   AuthorizeDriveResponseSchema,
   DelegatedConnectionListResponseSchema,
-  DrivePickerTokenResponseSchema,
 } from "./connections.ts";
 import { SourceGuideQuerySchema, SourceGuideResponseSchema } from "./guides.ts";
 import {
@@ -547,13 +546,6 @@ export const ENDPOINTS = {
     public: false,
     successStatus: 204,
     response: EmptyResponseSchema,
-  },
-  getDrivePickerToken: {
-    method: "GET",
-    path: "/api/connections/google-drive/:connectionId/picker-token",
-    public: false,
-    successStatus: 200,
-    response: DrivePickerTokenResponseSchema,
   },
   cancelStudioArtifact: {
     method: "POST",

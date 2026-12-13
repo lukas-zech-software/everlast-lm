@@ -42,19 +42,21 @@ export const DelegatedConnectionDtoSchema = z
   .strict();
 export type DelegatedConnectionDto = z.infer<typeof DelegatedConnectionDtoSchema>;
 
+/** Public Google Picker identifiers (D11): the browser obtains its own `drive.file` token with them. */
+export const DrivePickerConfigSchema = z
+  .object({
+    developer_key: z.string().min(1),
+    app_id: z.string().min(1),
+    client_id: z.string().min(1),
+    scope: z.literal("https://www.googleapis.com/auth/drive.file"),
+  })
+  .strict();
+export type DrivePickerConfigDto = z.infer<typeof DrivePickerConfigSchema>;
+
 export const DelegatedConnectionListResponseSchema = z
   .object({
     connections: z.array(DelegatedConnectionDtoSchema),
+    picker: DrivePickerConfigSchema.nullable(),
   })
   .strict();
 export type DelegatedConnectionListResponse = z.infer<typeof DelegatedConnectionListResponseSchema>;
-
-export const DrivePickerTokenResponseSchema = z
-  .object({
-    access_token: z.string().min(1),
-    expires_at: z.iso.datetime(),
-    api_key: z.string().min(1),
-    app_id: z.string().min(1),
-  })
-  .strict();
-export type DrivePickerTokenResponse = z.infer<typeof DrivePickerTokenResponseSchema>;

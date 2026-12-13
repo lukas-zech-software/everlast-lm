@@ -15,7 +15,7 @@
   1. `POST /api/connections/google-drive/authorize` (protected by `AuthGuard`): validates optional `return_to`, inserts a single-use `oauth_start_tickets` row (`5 min` TTL, SHA-256 hashed ticket), and returns `{ start_url: "<apiOrigin>/api/connections/google-drive/start?ticket=<raw>" }`.
   2. `GET /api/connections/google-drive/start` (`@Public()`): atomically consumes the non-expired ticket, creates the `oauth_states` row with PKCE `code_verifier`, sets the `HttpOnly`, `SameSite=Lax` nonce cookie on the API origin, and responds `302` to Google OAuth (`drive.readonly`).
   3. `GET /api/connections/google-drive/callback` (`@Public()`): validates cookie + `oauth_states`, exchanges code for tokens, stores the refresh token in Secret Manager (`SECRET_STORE` token), persists `delegated_connections`, clears the nonce cookie, and `302` redirects back to `return_to` on the configured frontend origin.
-  4. `GET /api/connections/google-drive/picker-token`: returns a short-lived browser `drive.file` access token when `GOOGLE_PICKER_API_KEY` / `GOOGLE_PICKER_APP_ID` are configured (`FR-SI-01`, `D11`).
+  4. `GET /api/connections/google-drive`: returns the public Picker identifiers (`picker`) when `GOOGLE_PICKER_API_KEY` / `GOOGLE_PICKER_APP_ID` are configured; the browser obtains its own short-lived `drive.file` token through Google Identity Services and never sends it to the API, as in v4.0 (`FR-SI-01`, `D11`).
   5. `POST /webhooks/google-drive` (`@Public()`): verifies `X-Goog-Channel-ID` + `X-Goog-Channel-Token` hash against `source_sync_channels` and calls `requestSourceSync` (`trigger: "webhook"`).
 
 ## R3 — Real-Endpoint `FR-PL-01` Media & Chart Headers + Pre/Post-Read Auth (`FR-PL-01`, `FR-SI-01`, `FR-SI-04`, `FR-GC-08`)

@@ -12,6 +12,7 @@ import { createNotebook, signIn, uniqueEmail } from "./helpers.ts";
 const FAKE_GOOGLE = `
   window.gapi = { load: (_name, cb) => (typeof cb === "function" ? cb() : cb.callback()) };
   window.google = window.google || {};
+  window.google.accounts = { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: "browser-picker-token" }) }) } };
   class Builder {
     constructor() { this.cfg = {}; }
     addView(v) { this.cfg.view = v; return this; }
@@ -30,6 +31,12 @@ test("PICKER-E01: Choose from Google Drive imports the picked Slides file throug
 }) => {
   await page.route("https://apis.google.com/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_GOOGLE }),
+  );
+  await page.route("https://accounts.google.com/gsi/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: "/* identity services loaded via apis fake */",
+    }),
   );
   const apiBodies: string[] = [];
   page.on("request", (req) => {
@@ -51,6 +58,6 @@ test("PICKER-E01: Choose from Google Drive imports the picked Slides file throug
   await expect(row.getByTestId("source-title")).toHaveText("Steering deck");
   expect(
     await page.evaluate(() => (window as unknown as { __pickerConfig: unknown }).__pickerConfig),
-  ).toEqual({ token: "e2e-picker-token", key: "e2e-public-picker-key", app: "000000000000" });
-  expect(apiBodies.join("\\n")).not.toContain("e2e-picker-token");
+  ).toEqual({ token: "browser-picker-token", key: "e2e-public-picker-key", app: "000000000000" });
+  expect(apiBodies.join("\\n")).not.toContain("browser-picker-token");
 });
