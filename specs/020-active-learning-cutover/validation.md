@@ -1,0 +1,44 @@
+# Validation (4.5.5)
+
+Traceability: `Gate v4.0`, `Gate v4.5`, `FR-PL-01`, `FR-PL-02`, `FR-PL-03`, `NFR-PERF-01`, `NFR-EVAL-01/03`, `D24`, `D27`.
+
+Local run on 2026-12-13 (macOS, Node 26.15.0, PostgreSQL + pgvector in Docker). No cloud resource was called or changed.
+
+## Local results
+
+| Check | Result |
+| :- | :- |
+| `pnpm typecheck`, `pnpm build` | pass |
+| `pnpm test` (unit, web, integration, deterministic evals) | 248 files passed, 3 skipped; 1564 tests passed, 4 skipped |
+| `pnpm test:e2e` | 70 passed |
+| `pnpm test:scripts` | 38 passed |
+| `pnpm type-proofs` | 13/13 passed |
+| `pnpm lint` (base `origin/release/v4.5`), `pnpm test:architecture` | pass; 72 architecture tests |
+| `check-spec-integrity.mjs`, `check:kpi-sanity`, `db:types:check` | pass; 0 KPI failures |
+| `infra:fmt:check`, `infra:init:local`, `infra:validate` (dev, staging, prod) | pass |
+| `tofu test` (compute, iam_identity, storage_secrets, code_execution, dev) | 41 passed |
+| `api`, `web` and `worker` images build; `api` and `web` start with infrastructure-like settings | pass |
+
+Under heavy local load, a single API integration test occasionally failed (a different one each time) and passed on rerun.
+
+## Live runner rehearsal
+
+`scripts/test-cloud-dev.mjs --only gate,latency` against the local test backend (deterministic model doubles): all five
+Gate v4.0 stages and all seven latency checks passed, the ASR upload path with a generated one-second file. This checks
+the request and response shapes only, not model quality or latency.
+
+## Not run (owner-run, see `docs/deploy-v4.5-cutover.md`)
+
+| Gate v4.5 item | State |
+| :- | :- |
+| 1. Local suites of Gates v1.0 to v4.0 on the new stack | pass (above) |
+| 2a. Judged evals (`NFR-EVAL-01` < 10 %, `NFR-EVAL-03` >= 90 %) | `UNAVAILABLE` |
+| 2. Gate v4.0 live stages and latency spot checks on `dev` | `UNAVAILABLE` |
+| 2c. Browser smoke test on the deployed web origin | `UNAVAILABLE` |
+| 3. Architecture checks pass; `dev` runs backend and frontend as separate services | checks pass; deployment not run |
+| 4. Type-propagation proofs pass in CI | pass locally; CI runs on the pull request |
+
+The runbook step that grants the API's database user access to the worker's tables is **unverified**: it has not been
+run against Cloud SQL.
+
+**Gate v4.5 is open.**

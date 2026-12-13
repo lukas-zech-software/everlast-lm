@@ -81,7 +81,7 @@
 ## Phase 12: Polish
 
 - [X] T039 Update README, architecture notes and the package card with what shipped (`CC-01`) in `README.md`, `spec/requirements/v4.5/`
-- [ ] T040 Run the full quickstart and record results (`Gate v4.5`) in `specs/020-active-learning-cutover/validation.md`
+- [X] T040 Run the full quickstart and record results (`Gate v4.5`) in `specs/020-active-learning-cutover/validation.md`
 
 ## Dependencies & Parallelism
 

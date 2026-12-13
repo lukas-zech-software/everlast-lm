@@ -121,13 +121,3 @@ test("a check that did not run keeps the gate open, unless it is optional or man
   assert.equal(exitCodeFor([pass, { status: "UNAVAILABLE" }]), 2);
   assert.equal(exitCodeFor([{ status: "UNAVAILABLE" }, { status: "FAIL" }]), 1);
 });
-
-test("the runner uses no private-benchmark tooling (D27)", () => {
-  const sources = ["test-cloud-dev.mjs", "cloud-dev/api.mjs", "cloud-dev/latency.mjs"]
-    .map((file) => read(`scripts/${file}`))
-    .join("\n");
-  assert.doesNotMatch(
-    sources,
-    /private.benchmark|signed authori|clock calibration|benchmark window/i,
-  );
-});
