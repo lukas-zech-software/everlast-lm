@@ -216,7 +216,7 @@ CI runs the judged evaluation again; the live `dev` evaluation runs against the 
 - **Limits** (`FR-ST-12..17`): focus prompt 0–1,000 code points (slide deck 0–2,000) after trimming; free-text answers 1–1,000; quiz 5–25 questions; slides 5–20; overview sections 3–6; flashcard presets 10/20/35. Over-limit input is rejected, never truncated.
 - **Sparse sources** (`C-03`): fewer items with an explanation; zero supported items fails with insufficient evidence.
 - **Empty selection** (`FR-SI-03`): generator tiles are disabled and the backend rejects the request; no "all Ready sources" fallback.
-- **Source deleted, replaced or revoked mid-job** (`FR-SI-05`, `NFR-SEC-02`): the job fails without publishing; historical artifacts show as unavailable; grading, explaining, progress and export are refused.
+- **Source deleted, replaced or revoked mid-job** (`FR-SI-05`, `NFR-SEC-02`): the job fails without publishing; historical artifacts show as unavailable; grading, explaining, recording progress and export are refused. Reading and resetting one's own item states (IDs and outcomes, no source content) stays allowed, as in v4.0 (`DEV-08`).
 - **Invalid citations or unsafe SVG** (`D13`, `D9`): the job fails; nothing partial is published or exportable.
 - **Non-owner access** (`FR-WM-04`): every artifact, grading, explain, progress and export endpoint refuses.
 - **Export of a non-`Completed` artifact** (`FR-ST-16/17`): refused.

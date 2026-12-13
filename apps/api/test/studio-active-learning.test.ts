@@ -302,6 +302,49 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
     expect(reset.json.progress.item_states_json).toEqual({});
   });
 
+  it("refuses grading, explaining and recording progress once a captured source is deleted (FR-ST-13/14/15, NFR-SEC-02)", async () => {
+    const nb = await n.notebook(OWNER);
+    const src = await seed(nb, "Deleted.txt", [
+      "The maximum payload size is 200 megabytes.",
+      "Every uploaded file must contain at most 500,000 extracted words.",
+    ]);
+    const created = await n.call<ActiveLearningArtifactEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts`,
+      {
+        plugin_type: "quiz",
+        subtype: "default",
+        request_id: crypto.randomUUID(),
+        active_source_ids: [src.sourceId],
+        question_count: 5,
+      },
+    );
+    const done = await waitTerminal(nb, created.json.artifact.id);
+    const artifact = `${studio(nb)}/artifacts/${done.artifact.id}`;
+    const question = done.artifact.payload_json!.questions![0]!;
+
+    await n.api.db.pool.query("DELETE FROM sources WHERE id = $1", [src.sourceId]);
+
+    const grade = await n.call(OWNER, "POST", `${artifact}/grade`, {
+      question_id: question.id,
+      answer: "200 megabytes",
+    });
+    expect(grade.status).toBe(409);
+    const record = await n.call(OWNER, "POST", `${artifact}/progress`, {
+      item_id: question.id,
+      outcome: "mastered",
+    });
+    expect(record.status).toBe(409);
+    const explain = await n.call(OWNER, "POST", `${artifact}/explain`, {
+      item_id: question.id,
+      active_source_ids: [src.sourceId],
+    });
+    expect(explain.status).toBeGreaterThanOrEqual(400);
+    expect(explain.status).toBeLessThan(500);
+    expect(JSON.stringify(explain.json)).not.toContain("megabytes");
+  });
+
   it("generates Learning Overview modules with D9 SVG diagrams, embedded item progress, and Explain scope guard (FR-ST-12)", async () => {
     const nb = await n.notebook(OWNER);
     const src1 = await seed(nb, "Compute.txt", [

@@ -88,3 +88,9 @@
 - T002-T004 block US1-US6. US3 needs US1/US2 routes; US6 needs US1-US3 and US5. US7, US8, US9 are independent of US1-US6.
 - Parallel: tasks marked [P] (tests in different files); phases 9, 10 and 11 among each other.
 - MVP: Phases 2-3 (flashcards with Explain).
+
+## Phase 13: Convergence
+
+- [X] T041 Report `UNAVAILABLE`, never `FAIL`, when the runner lacks `GATE_PASSWORD` or the deployment needs a browser sign-in (failing test first) in `scripts/test-cloud-dev.mjs`, `scripts/cloud-dev/api.mjs` per US9/AC3, FR-018 (partial)
+- [X] T042 Test that grading, explaining and recording progress are refused after a captured source is deleted (`NFR-SEC-02`, `CC-02`) in `apps/api/test/studio-active-learning.test.ts` per Edge Cases "Source deleted" and FR-011 (partial)
+- [X] T043 Correct the "Source deleted" edge case: reading and resetting a user's own item states stays allowed, as in v4.0 (`DEV-08`), in `specs/020-active-learning-cutover/spec.md` per Edge Cases (contradicts)

@@ -4,6 +4,9 @@
  */
 import { randomUUID } from "node:crypto";
 
+/** The runner cannot do this check here; it is reported as `UNAVAILABLE`, never as a failure. */
+export class Unavailable extends Error {}
+
 export class ApiError extends Error {
   constructor(method, path, status, code, message) {
     super(`${method} ${path} -> ${status} ${code}: ${message}`);
@@ -50,8 +53,9 @@ export function createClient({ baseUrl, fetchFn = fetch, timeoutMs = 180_000 }) 
       return;
     }
     if (method.kind !== "password") {
-      throw new Error(`UNAVAILABLE: sign-in method "${method.kind}" needs a browser`);
+      throw new Unavailable(`sign-in method "${method.kind}" needs a browser`);
     }
+    if (!password) throw new Unavailable("set GATE_PASSWORD");
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${method.firebase.api_key}`;
     const response = await fetchFn(url, {
       method: "POST",

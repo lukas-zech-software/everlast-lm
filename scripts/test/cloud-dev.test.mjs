@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createClient } from "../cloud-dev/api.mjs";
+import { createClient, Unavailable } from "../cloud-dev/api.mjs";
 import { exitCodeFor, LATENCY_LIMITS_MS, latencyResult, p95 } from "../cloud-dev/measure.mjs";
 
 /**
@@ -120,4 +120,18 @@ test("a check that did not run keeps the gate open, unless it is optional or man
   assert.equal(exitCodeFor([pass, { status: "UNAVAILABLE", optional: true }]), 0);
   assert.equal(exitCodeFor([pass, { status: "UNAVAILABLE" }]), 2);
   assert.equal(exitCodeFor([{ status: "UNAVAILABLE" }, { status: "FAIL" }]), 1);
+});
+
+test("a sign-in the runner cannot do is UNAVAILABLE, not a failed check", async () => {
+  const configured = (method) =>
+    createClient({
+      baseUrl: "https://api.example.test",
+      fetchFn: async () => json({ method }),
+    });
+  const password = { kind: "password", firebase: { api_key: "public-key" } };
+  await assert.rejects(configured(password).signIn("owner@example.test"), Unavailable);
+  await assert.rejects(
+    configured({ kind: "oidc" }).signIn("owner@example.test", "pw"),
+    Unavailable,
+  );
 });

@@ -9,9 +9,9 @@ Local run on 2026-12-13 (macOS, Node 26.15.0, PostgreSQL + pgvector in Docker). 
 | Check | Result |
 | :- | :- |
 | `pnpm typecheck`, `pnpm build` | pass |
-| `pnpm test` (unit, web, integration, deterministic evals) | 248 files passed, 3 skipped; 1564 tests passed, 4 skipped |
+| `pnpm test` (unit, web, integration, deterministic evals) | 248 files passed, 3 skipped; 1565 tests passed, 4 skipped |
 | `pnpm test:e2e` | 70 passed |
-| `pnpm test:scripts` | 38 passed |
+| `pnpm test:scripts` | 39 passed |
 | `pnpm type-proofs` | 13/13 passed |
 | `pnpm lint` (base `origin/release/v4.5`), `pnpm test:architecture` | pass; 72 architecture tests |
 | `check-spec-integrity.mjs`, `check:kpi-sanity`, `db:types:check` | pass; 0 KPI failures |
