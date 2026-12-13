@@ -88,6 +88,43 @@ describe("NFR-PERF-01 Studio long-context boundary", () => {
     expect(model.extractCalls.every((c) => c.cached_context === undefined)).toBe(true);
   });
 
+  it("a full quota of 300 Ready sources: every original reaches the model", async () => {
+    const created = await api.call<{ notebook: { id: string } }>(
+      OWNER,
+      "POST",
+      "/api/notebooks",
+      {},
+    );
+    const notebookId = created.json.notebook.id;
+    const sources = [];
+    for (let i = 0; i < 300; i++)
+      sources.push(
+        await api.seed(notebookId, `Source ${i + 1}.txt`, [
+          `tokens=400 Sovereignty is principle number ${i + 1}.`,
+        ]),
+      );
+    model.extractCalls = [];
+    const job = await api.call<{ artifact: { id: string } }>(
+      OWNER,
+      "POST",
+      `${studio(notebookId)}/artifacts`,
+      {
+        plugin_type: "report",
+        subtype: "faq",
+        active_source_ids: sources.map((s) => s.sourceId),
+        request_id: randomUUID(),
+      },
+    );
+    expect((await api.waitTerminal(notebookId, job.json.artifact.id)).artifact.status).toBe(
+      "Completed",
+    );
+    const read = model.extractCalls.flatMap((call) => call.chunks.map((c) => c.chunk_id));
+    expect([...read].sort()).toEqual(sources.flatMap((s) => s.chunkIds).sort());
+    expect(Math.max(...model.extractCalls.map((call) => call.chunks.length))).toBeLessThanOrEqual(
+      8,
+    );
+  }, 120_000);
+
   it("falls back to ChunkMapReduce when the provider cannot create the cache", async () => {
     create.mockClear();
     create.mockRejectedValueOnce(new Error("cache unavailable"));

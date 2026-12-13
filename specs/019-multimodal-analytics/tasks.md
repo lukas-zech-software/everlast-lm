@@ -189,3 +189,12 @@
 
 - All tasks preserve `C-01..C-03` frozen schemas, `C-02` snapshots, atomic quotas (`FR-WM-07`), `D16` single-API-instance sweeps, `applyEmbeddableMediaHeaders` on real media/chart endpoints, and zero `apps/api` → `apps/worker` production imports.
 - Boundary inventory ownership in `plan.md` maps every new module (`ConnectionsModule`, `MediaModule`, `chat/execution`, `ChartsController`, `StudioModule` extensions) and verifies `pnpm check:architecture` + `pnpm check:architecture-artifacts` with `0` exceptions on the final diff (T081).
+
+## Phase 11: Convergence
+
+- [X] T084 Port the missing non-report cases of `v4.0-legacy` `studio-runtime.integration.test.ts` into `apps/api/test/studio-runtime.integration.test.ts`: a Studio job receives all chunks of two sources (> 200 in total, > 200 in the first) in order through the API's inline runner and `scoped-context.ts`; the Vertex report adapter is wired only when Vertex is configured; an unsupported report-suggestion language is rejected and starts no guide, per SC-005, US4/AC1, D12 (partial)
+- [X] T085 Port the dropped case "refuses unsupported and foreign-citation drafts without publishing stripped content" into `packages/evals/test/v3-scale.eval.test.ts` per SC-005, NFR-EVAL-02 (partial)
+- [X] T086 Restore the lost viewer assertions (AI-generated badge shown, no convert-to-source action for a mindmap) in `apps/web/test/studio-mindmap.test.tsx` per FR-ST-08, DEV-08 (partial)
+- [X] T087 Record in the Legacy Test Port Plan of `plan.md` why the two `code-execution-scope` profiling cases and the legacy `studio-scale-api` forty-Guide full-quota stress run (its `scripts/eval-v3-context.mjs` is not on this stack) are not rebuilt, or restore their coverage, per SC-005, D27 (partial)
+- [X] T088 Align `contracts/web-ui.md` with the `v4.0-legacy` selectors the code uses, add `GET …/sources/:sourceId/media` (`getSourceMediaUrl`) to `contracts/http-api.md`, and correct `plan.md`'s claim that `deleteSource` aborts in-flight executions (FR card: only clear-chat and notebook deletion do) per CC-01 (contradicts)
+- [X] T089 Amend the delegated Drive deployment duty in the package 4.5.5 card: the worker also needs `DELEGATED_OAUTH_CLIENT_SECRET`, and `infra` defines no secret for it, per D11, CC-01 (partial)

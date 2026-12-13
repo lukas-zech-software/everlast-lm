@@ -118,6 +118,8 @@ describe("T041 Studio mindmaps", () => {
     });
     await openFirst();
     expect(await screen.findAllByTestId("mindmap-node")).toHaveLength(36);
+    expect(screen.getByTestId("studio-ai-generated-badge").textContent).toContain("AI-generated");
+    expect(screen.queryByTestId("report-convert-to-source")).toBeNull();
     fireEvent.click(screen.getAllByTestId("mindmap-node-body")[0]!);
     await waitFor(() => expect(onChatMessages).toHaveBeenCalledWith(messages));
     expect(lastCall(call, "mindmapDrilldown")?.body).toMatchObject({

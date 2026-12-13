@@ -38,6 +38,7 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 | `deleteSource` | `DELETE /api/notebooks/:notebookId/sources/:sourceId` | — | `204` (`0 ms` retrieval staleness + invalidates charts/media) |
 | `syncSource` | `POST /api/notebooks/:notebookId/sources/:sourceId/sync` | `SourceSyncRequestSchema` (`{ attempt_id }`) | `202 SourceSyncAcceptedSchema`; `409 SyncAlreadyInProgress` |
 | `getSourceOperation` | `GET /api/notebooks/:notebookId/sources/:sourceId/operations/:operationId` | — | `200 { operation: SourceOperationDto }` |
+| `getSourceMediaUrl` | `GET /api/notebooks/:notebookId/sources/:sourceId/media` | — | `200 { url }` (a fresh `/media/{capability}` URL for the active revision, as in v3.0; `409 SourceNotReady`) |
 
 `getSourceContent` (`InspectorContentDto`) continues to return `viewer_kind`, `transcript` (`TranscriptSegmentView[]` with derived `display_time: "mm:ss"`), and `player` (`InspectorPlayerSchema`, pointing to `/media/{capability}`).
 

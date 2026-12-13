@@ -5,7 +5,7 @@ import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import type { VisibleChatMessageDto } from "@everlast-lm/contracts";
 import { createDatabase, createNotebook } from "@everlast-lm/db";
 import { createTestDatabase, seedReadySource, type TestDatabase } from "@everlast-lm/db/testing";
-import { createTestApp, type TestApp } from "@everlast-lm/api/testing";
+import { createTestApp, verifyDraft, type TestApp } from "@everlast-lm/api/testing";
 import {
   checkScaleAnswer,
   checkScaleResponses,
@@ -79,6 +79,18 @@ describe("NFR-EVAL-01..04 sample and strict scale assertions", () => {
 });
 
 describe("NFR-EVAL-01..04 scaled thresholds", () => {
+  it("refuses unsupported and foreign-citation drafts without publishing stripped content", () => {
+    expect(verifyDraft({ status: "not_in_sources", sentences: [] }, []).kind).toBe("refusal");
+    const refused = verifyDraft(
+      {
+        status: "answered",
+        sentences: [{ kind: "claim", text: "142.8 bar", citations: [raw.needle_chunk_id] }],
+      },
+      [],
+    );
+    expect(refused.kind).toBe("refusal");
+    expect("content" in refused && refused.content).not.toContain("142.8 bar");
+  });
   it("preserves exact numeric thresholds and rejects empty metric populations", () => {
     expect(() => ratio(0, 0, "scale")).toThrow();
     for (const [metric, value] of [

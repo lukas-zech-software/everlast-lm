@@ -8,10 +8,10 @@ The frontend (`apps/web`) keeps `@everlast-lm/contracts` as its sole workspace p
 
 | Element | Selector (`data-testid`) | Behaviour |
 | :- | :- | :- |
-| Add Sources modal | `add-sources-dialog`, `tab-upload`, `tab-website`, `tab-youtube`, `tab-drive`, `tab-copied-text` | File upload accepts `.pdf`, `.txt`, `.md`, `.docx`, `.pptx`, `.mp3`, `.wav`, `.m4a`; Website/Video URL inputs; Drive link + `"Connect Google Drive"` (redirects to API `start_url`) + `"Choose from Google Drive"` Picker when configured |
-| Source menu (`⋮`) | `source-menu-trigger`, `source-action-rename`, `source-action-delete`, `source-action-resync` | Rename input (`1–200` code points, trimmed); delete confirmation dialog; Re-sync button on `web` and `drive` sources (`"Syncing..."` indicator, `"Sync already in progress"` / error toast) |
-| Inspector media & transcript | `inspector-audio-player`, `inspector-video-player`, `inspector-youtube-link`, `transcript-segment`, `transcript-timestamp` | Displays `display_time` (`mm:ss`), highlights and scrolls to cited segment, seeks player to `start_ms` on citation click (or `#t=` on link) |
-| Format badges/icons | `source-type-icon` | Distinct icons for PDF, text, Office doc/slides, web, video, audio, note |
+| Add Sources modal | `add-sources-modal`, `close-add-sources`, `upload-tab`, `copied-text`, `add-website`, `add-video`, `add-drive`, `upload-dropzone`, `file-input`, `paste-text`, `insert-text`, `url-input`, `url-import`, `drive-link`, `drive-import`, `drive-connect`, `drive-account`, `drive-disconnect`, `drive-picker` | File upload accepts `.pdf`, `.txt`, `.md`, `.docx`, `.pptx`, `.mp3`, `.wav`, `.m4a`; Website/Video URL inputs; Drive link + `"Connect Google Drive"` (redirects to API `start_url`) + `"Choose from Google Drive"` Picker when configured |
+| Source menu (`⋮`) | `source-menu`, `source-rename`, `source-remove`, `source-resync`, `rename-input`, `rename-save`, `rename-error` | Rename input (`1–200` code points, trimmed); delete confirmation dialog; Re-sync on `web` and `drive` sources (`"Syncing…"` indicator, `"Sync already in progress"` / error toast) |
+| Inspector media & transcript | `media-player`, `original-video-link`, `transcript-time`, `inspector-resync`, `inspector-syncing` | `media-player` holds the `<audio>`/`<video>` element; transcript rows show `display_time` (`mm:ss`), the cited one gets the `chunk-highlight` class and is scrolled to; a citation click or `#t=` link seeks to `start_ms` |
+| Format badges/icons | `source-icon` (`data-kind`) | Distinct icons for PDF, text, Office doc/slides, web, video, audio, note |
 
 ## Grounded Chat: Code Execution & Charts (`features/chat/`)
 
