@@ -47,6 +47,13 @@ Gate v4.0 items 1–3 on the local suites, then **Gate v4.5**:
 
 `FR-PL-04` is not part of Gate v4.5.
 
+## Implementation notes (2026-12-13)
+
+- **Worker wake-up (found here).** The 4.5.1 rebuild lost the Cloud Tasks wake-up: the deployed API would have queued jobs that nothing drained. The API enqueues a drain task again (`FR-SI-01`, `FR-PL-01`).
+- **Deployment fixes.** The web image build excludes the Playwright specs; the role pattern of `infra/sql/001_v1_extensions.sql` matched no service account and is corrected.
+- **Live runner.** `pnpm test:cloud:dev` runs the Gate v4.0 live stages through the public API, then the judged evals and latency spot checks. Source Guide latency is one of those spot checks. The live `FR-GC-07` response-length measurement has had no runner since the rebuild; the judged report records it as `UNAVAILABLE`. It is not a Gate v4.5 criterion.
+- **Owner-run.** Deployment, the live Gate v4.5 evaluation and the merge into `main` follow [`docs/deploy-v4.5-cutover.md`](../../../docs/deploy-v4.5-cutover.md). Gate v4.5 is open until then.
+
 ## Out of scope
 
 - Staging and production deployments (`dev` only; staging and production variable files stay valid but are not applied).
