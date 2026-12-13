@@ -95,7 +95,13 @@ export function ArtifactList({
   return (
     <ul className={styles.list} aria-label="Studio outputs">
       {artifacts.map((a) => (
-        <li key={a.id} className={styles.row} data-testid="studio-artifact">
+        <li
+          key={a.id}
+          className={styles.row}
+          data-testid="studio-artifact"
+          data-artifact-id={a.id}
+          data-plugin-type={a.plugin_type}
+        >
           <ArtifactStatusBadge status={a.status} />
           <RowTitle artifact={a} onOpen={onOpen} />
           <time className={styles.meta} dateTime={a.updated_at}>

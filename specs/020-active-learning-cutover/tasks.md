@@ -54,7 +54,7 @@
 
 - [X] T024 [P] [US6] Port failing viewer tests (`FR-ST-12`) in `apps/web/test/studio-learning-overview.test.tsx`
 - [X] T025 [US6] Implement overview viewer reusing card and quiz items (`FR-ST-12`, `FR-ST-15`) in `apps/web/src/features/studio/learning-overview-viewer.tsx`
-- [ ] T026 [US6] Port the browser journeys for all five kinds (`Gate v4.0` #1-#3) in `apps/web/test/e2e/studio-active-learning.spec.ts`, `studio-visuals.spec.ts`
+- [X] T026 [US6] Port the browser journeys for all five kinds (`Gate v4.0` #1-#3) in `apps/web/test/e2e/studio-active-learning.spec.ts`, `studio-visuals.spec.ts`
 - [ ] T027 [US6] Keep the deterministic evals green on the new stack (`NFR-EVAL-02/04`) in `packages/evals/test/studio-active-learning.eval.test.ts`, `studio-v4.eval.test.ts`
 - [ ] T028 [US6] Extend the type-propagation proofs with one type of this slice (`FR-PL-03`) in `scripts/type-proofs/`
 

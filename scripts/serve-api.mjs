@@ -28,7 +28,15 @@ const [
   { HashingTestEmbedder, LocalObjectStorage },
   { createWorkerHandler },
   { createDurableStudioRunner },
-  { DeterministicMindmapModel, DeterministicDataTableModel },
+  {
+    DeterministicMindmapModel,
+    DeterministicDataTableModel,
+    DeterministicFlashcardsModel,
+    DeterministicQuizModel,
+    DeterministicLearningOverviewModel,
+    DeterministicSlideDeckModel,
+    DeterministicInfographicModel,
+  },
   doubles,
 ] = await Promise.all([
   import(pathToFileURL(testingEntry).href),
@@ -133,6 +141,14 @@ const storage = new LocalObjectStorage({
   publicBaseUrl: `http://127.0.0.1:${String(port)}`,
 });
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+// Pedagogy and visual generators (FR-ST-12..17): the same doubles for the inline runner and the worker.
+const learningModels = {
+  flashcardsModel: new DeterministicFlashcardsModel(),
+  quizModel: new DeterministicQuizModel(),
+  learningOverviewModel: new DeterministicLearningOverviewModel(),
+  slideDeckModel: new DeterministicSlideDeckModel(),
+  infographicModel: new DeterministicInfographicModel(),
+};
 const studioModels = {
   reportModel: new DeterministicReportModel(),
   mindmapModel: new DeterministicMindmapModel(),
@@ -147,7 +163,7 @@ const worker = createWorkerHandler(
     ocr: { name: "none", recognize: () => Promise.resolve(new Map()) },
     adapters: doubles.adapters(storage),
     screener: doubles.screener,
-    studioRunner: createDurableStudioRunner(database.pool, studioModels),
+    studioRunner: createDurableStudioRunner(database.pool, { ...studioModels, ...learningModels }),
   },
   { NODE_ENV: "test" },
 );
@@ -175,6 +191,9 @@ const testApp = await createTestApp({
     structuredModel: new DeterministicStructuredModel(),
     // Studio outputs (FR-ST-08/10/18): deterministic doubles for the inline runner (D16).
     ...studioModels,
+    learningModels,
+    // Deterministic rubric matching only; never calls Vertex.
+    quizGrader: null,
     driveOAuthClient: doubles.driveOAuthDouble(`http://127.0.0.1:${String(port)}`),
     codeExecutionSandbox: doubles.sandbox,
     // Topic emoji (FR-WM-02): a fixed suggestion for the first Ready source; never calls Vertex.
