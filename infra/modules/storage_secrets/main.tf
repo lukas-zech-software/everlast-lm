@@ -161,6 +161,35 @@ resource "google_secret_manager_secret_iam_member" "worker_secret_accessor" {
   member    = "serviceAccount:${var.worker_service_account_email}"
 }
 
+# Delegated Drive OAuth client secret (D11, FR-SI-01). Kept out of `managed_secrets`: it is mounted only once a
+# version exists (`mount_delegated_oauth_secret`). Per-user refresh tokens are created at runtime, not here.
+resource "google_secret_manager_secret" "delegated_oauth_client" {
+  count     = var.enable_v3_ingestion ? 1 : 0
+  project   = var.project_id
+  secret_id = "${local.name_prefix}-delegated-oauth-client-secret"
+  labels    = var.labels
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "delegated_oauth_client" {
+  for_each = var.enable_v3_ingestion ? {
+    api    = var.api_service_account_email
+    worker = var.worker_service_account_email
+  } : {}
+
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.delegated_oauth_client[0].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${each.value}"
+}
+
 # 4. Document AI Layout Parser Processor for Scanned/Tabular PDFs (FR-SI-01 Subset A, Gate v1.0 #1)
 locals {
   # Document AI uses multi-regional "eu" location for European data residency

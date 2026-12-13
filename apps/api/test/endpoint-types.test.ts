@@ -11,6 +11,8 @@ import type { NotebooksController } from "../src/notebooks/notebooks.controller.
 import type { PreferencesController } from "../src/preferences/preferences.controller.ts";
 import type { ConnectionsController } from "../src/connections/connections.controller.ts";
 import type { SourcesController } from "../src/sources/sources.controller.ts";
+import type { LearningController } from "../src/studio/learning.controller.ts";
+import type { VisualExportController } from "../src/studio/visual-export.controller.ts";
 import type { StudioController } from "../src/studio/studio.controller.ts";
 
 /**
@@ -62,6 +64,12 @@ interface ControllerRoutes {
   cancelStudioArtifact: Returned<StudioController, "cancel">;
   mindmapDrilldown: Returned<StudioController, "drilldown">;
   exportMindmap: Returned<StudioController, "exportMindmap">;
+  getLearningProgress: Returned<LearningController, "getProgress">;
+  recordLearningProgress: Returned<LearningController, "recordProgress">;
+  resetLearningProgress: Returned<LearningController, "resetProgress">;
+  gradeQuizAnswer: Returned<LearningController, "grade">;
+  explainLearningItem: Returned<LearningController, "explain">;
+  exportInfographic: Returned<VisualExportController, "exportInfographic">;
   convertArtifactToSource: Returned<StudioController, "convertToSource">;
 
   health: Returned<HealthController, "health">;
@@ -119,6 +127,12 @@ const ROUTES = [
   "cancelStudioArtifact",
   "mindmapDrilldown",
   "exportMindmap",
+  "getLearningProgress",
+  "recordLearningProgress",
+  "resetLearningProgress",
+  "gradeQuizAnswer",
+  "explainLearningItem",
+  "exportInfographic",
   "convertArtifactToSource",
   "getSourceGuide",
   "listNotes",

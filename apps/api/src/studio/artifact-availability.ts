@@ -17,7 +17,15 @@ interface ArtifactKind {
   source_revisions_snapshot: SourceRevisionPair[];
 }
 
-const KIND_NAME: Record<string, string> = { mindmap: "Mindmap", data_table: "Data table" };
+const KIND_NAME: Record<string, string> = {
+  mindmap: "Mindmap",
+  data_table: "Data table",
+  flashcards: "Flashcards",
+  quiz: "Quiz",
+  learning_overview: "Learning overview",
+  slide_deck: "Slide deck",
+  infographic: "Infographic",
+};
 
 export const genericTitle = (pluginType: string): string =>
   KIND_NAME[pluginType] ?? "Studio artifact";

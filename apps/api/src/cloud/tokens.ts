@@ -12,6 +12,11 @@ import type {
   ReportModelClient,
   MindmapModelClient,
   DataTableModelClient,
+  FlashcardsModelClient,
+  QuizModelClient,
+  LearningOverviewModelClient,
+  SlideDeckModelClient,
+  InfographicModelClient,
 } from "@everlast-lm/studio";
 
 /**
@@ -34,6 +39,19 @@ export const REPORT_MODEL = Symbol("REPORT_MODEL");
 export const MINDMAP_MODEL = Symbol("MINDMAP_MODEL");
 /** Data table extract/compose model of the Studio runner (FR-ST-18, D12, D13). */
 export const DATA_TABLE_MODEL = Symbol("DATA_TABLE_MODEL");
+/** Extract/compose models of the pedagogy and visual generators (FR-ST-12..17, D12, D13). */
+export const LEARNING_STUDIO_MODELS = Symbol("LEARNING_STUDIO_MODELS");
+/** Semantic grader of free-text quiz answers (FR-ST-14); `null` leaves deterministic matching only. */
+export const QUIZ_GRADER = Symbol("QUIZ_GRADER");
+
+/** The registry would fall back to deterministic doubles, so production wiring always passes all five. */
+export interface LearningStudioModels {
+  flashcardsModel: FlashcardsModelClient;
+  quizModel: QuizModelClient;
+  learningOverviewModel: LearningOverviewModelClient;
+  slideDeckModel: SlideDeckModelClient;
+  infographicModel: InfographicModelClient;
+}
 /** Guide admission limits and the `Ready`-transition watcher interval (FR-SI-02, D16). */
 export const CURATION_LIMITS = Symbol("CURATION_LIMITS");
 /** Delegated Google Drive OAuth & Picker broker (FR-SI-01, D11). */
@@ -83,7 +101,17 @@ export interface StructuredModel {
   ) => Promise<Parsed<typeof ReportSuggestionsOutputSchema>>;
 }
 
-export type { DataTableModelClient, MindmapModelClient, ReportModelClient, TopicEmojiSelector };
+export type {
+  DataTableModelClient,
+  FlashcardsModelClient,
+  InfographicModelClient,
+  LearningOverviewModelClient,
+  MindmapModelClient,
+  QuizModelClient,
+  ReportModelClient,
+  SlideDeckModelClient,
+  TopicEmojiSelector,
+};
 
 export interface DrivePickerConfig {
   developerKey: string;

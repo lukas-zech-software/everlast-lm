@@ -72,3 +72,21 @@ run "least_privilege_object_access" {
     error_message = "Only bucket-scoped object roles are granted (NFR-SEC-01)."
   }
 }
+
+# [020-active-learning-cutover] T031 — FR-SI-01, NFR-SEC-01.
+run "delegated_oauth_client_secret_is_separate_from_the_always_mounted_ones" {
+  command = plan
+  variables { enable_v3_ingestion = true }
+  assert {
+    condition     = google_secret_manager_secret.delegated_oauth_client[0].secret_id == "everlast-dev-delegated-oauth-client-secret"
+    error_message = "The delegated Drive client secret must be defined."
+  }
+  assert {
+    condition     = !contains(keys(output.secret_ids), "delegated_oauth_client_secret")
+    error_message = "mount_secrets must not start to depend on this secret having a version."
+  }
+  assert {
+    condition     = toset(keys(google_secret_manager_secret_iam_member.delegated_oauth_client)) == toset(["api", "worker"])
+    error_message = "Backend and worker read the client secret."
+  }
+}

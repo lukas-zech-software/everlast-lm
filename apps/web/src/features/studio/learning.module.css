@@ -1,0 +1,67 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.card,
+.question,
+.slide,
+.module {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.card {
+  min-height: 8rem;
+  cursor: pointer;
+}
+.card[data-side="back"] {
+  background: rgb(127 127 127 / 8%);
+}
+.options {
+  display: grid;
+  gap: 0.25rem;
+}
+.kind {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  text-transform: capitalize;
+}
+.diagram svg,
+.canvas svg {
+  width: 100%;
+  height: auto;
+}
+.canvas {
+  overflow: auto;
+  max-height: 32rem;
+  background: #fff;
+}
+.slide {
+  aspect-ratio: 16 / 9;
+  overflow: auto;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.metric {
+  font-size: 2rem;
+  margin: 0;
+}
+.thumbnails {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+.thumbnails button {
+  flex: 0 0 auto;
+}
+.thumbnails button[aria-pressed="true"] {
+  font-weight: 700;
+}

@@ -43,3 +43,8 @@ output "render_service_account_email" {
   description = "Email of the everlast-render job service account (specs/009)."
   value       = google_service_account.render.email
 }
+
+output "web_service_account_email" {
+  description = "Email of the everlast-web runtime service account."
+  value       = google_service_account.web.email
+}

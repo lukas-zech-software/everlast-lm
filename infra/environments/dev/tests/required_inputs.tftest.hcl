@@ -14,6 +14,7 @@ variables {
   project_id              = "everlast-test"
   api_image               = "europe-west4-docker.pkg.dev/everlast-test/everlast/everlast:test"
   worker_image            = "europe-west4-docker.pkg.dev/everlast-test/everlast/everlast:test"
+  web_image               = "europe-west4-docker.pkg.dev/everlast-test/everlast/web:test"
   mount_secrets           = true
   authorized_domains      = ["everlast-test.web.app"]
   cors_allowed_origins    = ["https://everlast-test.web.app"]
@@ -34,6 +35,12 @@ run "placeholder_worker_image_is_rejected" {
   command = plan
   variables { worker_image = "us-docker.pkg.dev/cloudrun/container/hello:latest" }
   expect_failures = [var.worker_image]
+}
+
+run "placeholder_web_image_is_rejected" {
+  command = plan
+  variables { web_image = "us-docker.pkg.dev/cloudrun/container/hello:latest" }
+  expect_failures = [var.web_image]
 }
 
 # Final review I1: a verbatim copy of opentofu.auto.tfvars.example must not plan.

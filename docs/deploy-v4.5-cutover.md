@@ -1,0 +1,140 @@
+# Deploying v4.5 to `dev` (cut-over)
+
+Traceability: `Gate v4.5`, `FR-PL-01`, `FR-PL-02`, `FR-SI-01`, `D26`, `D27`, `DEV-08`.
+
+Owner-run. Nothing here was executed by the pull request that added it: the OpenTofu definition was checked with mocked
+plans, and the images were built and started locally. Steps marked *unverified* have not been run against Google Cloud.
+
+The order is fixed: **images → recreate the `dev` database → apply → Gate v4.5 → merge `release/v4.5` into `main`.**
+
+Set these once per shell:
+
+```bash
+export PROJECT=<project-id> REGION=europe-west4 TAG=$(git rev-parse --short HEAD)
+export REPO=$REGION-docker.pkg.dev/$PROJECT/everlast-dev-containers
+export API_SA=everlast-dev-api-sa@$PROJECT.iam.gserviceaccount.com
+```
+
+## 0. Prepare
+
+- Check out the merged `release/v4.5`.
+- Note the v4.0 image references now deployed and **keep those tags**; rollback needs them.
+- Copy the `dev` variables file (kept outside the repository; pass it with `-var-file` on every plan) and edit the
+  original:
+  - add `web_image`; point `api_image` at the new backend image (no longer the worker image);
+  - remove `private_benchmark_bridge_enabled` and `private_benchmark_env_vars`;
+  - keep `mount_delegated_oauth_secret = false` for the first apply.
+
+## 1. Build and push the images
+
+Cloud Run runs `linux/amd64`.
+
+```bash
+gcloud auth configure-docker $REGION-docker.pkg.dev
+docker buildx build --platform linux/amd64 -f apps/api/Dockerfile -t $REPO/api:$TAG --push .
+docker buildx build --platform linux/amd64 -f apps/web/Dockerfile -t $REPO/web:$TAG --push .
+docker buildx build --platform linux/amd64 -f Dockerfile          -t $REPO/worker:$TAG --push .
+```
+
+Keep the current `render_image` unless `apps/render` changed.
+
+## 2. Recreate the `dev` database (destroys all `dev` data)
+
+The baseline cannot be applied over the v4.0 schema. Stop the v4.0 services first: a v4.0 backend that starts against the
+new empty database would create the old tables again, and the v4.5 backend would then fail to start.
+
+```bash
+gcloud tasks queues pause everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
+gcloud run services update everlast-dev-api --ingress=internal --region=$REGION --project=$PROJECT
+gcloud sql databases delete everlast --instance=everlast-dev-pg --project=$PROJECT
+gcloud sql databases create everlast --instance=everlast-dev-pg --charset=UTF8 --collation=en_US.UTF8 --project=$PROJECT
+```
+
+If the delete reports open sessions, wait until the idle instances have stopped (about 15 minutes) and repeat it.
+
+Then, signed in to the `everlast` database as `postgres`, run `infra/sql/001_v1_extensions.sql` (extensions, and
+connect and schema rights for the service accounts).
+
+Check the queue location against `tasks_location` in your variables file (default `europe-west1`).
+
+## 3. Apply
+
+```bash
+tofu -chdir=infra/environments/dev plan -var-file=<dev-vars-file> -out=tfplan.binary
+tofu -chdir=infra/environments/dev apply tfplan.binary
+```
+
+The plan must show: the `web` service and its service account, the `api` service on the new image, no benchmark
+settings, and, with `enable_v3_ingestion`, the delegated secret and its IAM bindings. It must not destroy the Cloud SQL
+instance or the workspace bucket. Applying also restores the backend's ingress. Then resume the queue:
+
+```bash
+gcloud tasks queues resume everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
+tofu -chdir=infra/environments/dev output web_origin api_origin
+```
+
+### Grant the worker access to the tables (*unverified*)
+
+The backend creates the tables, so they belong to its IAM user. Once the backend is ready, grant the worker access as
+that user (you need `roles/iam.serviceAccountTokenCreator` on the backend's service account):
+
+```bash
+cloud-sql-proxy --auto-iam-authn --impersonate-service-account=$API_SA $PROJECT:$REGION:everlast-dev-pg
+psql "host=127.0.0.1 port=5432 dbname=everlast user=everlast-dev-api-sa@$PROJECT.iam" <<SQL
+GRANT ALL ON ALL TABLES IN SCHEMA public TO "everlast-dev-worker-sa@$PROJECT.iam";
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO "everlast-dev-worker-sa@$PROJECT.iam";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO "everlast-dev-worker-sa@$PROJECT.iam";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO "everlast-dev-worker-sa@$PROJECT.iam";
+SELECT version FROM schema_migrations; -- expected: 0001_baseline.sql only
+SQL
+```
+
+## 4. Manual console settings and delegated Drive
+
+Not expressible in OpenTofu. Use the two origins from the outputs.
+
+- OAuth client: add the **web origin** to the authorised JavaScript origins, and
+  `<api origin>/api/connections/google-drive/callback` to the authorised redirect URIs.
+- Picker API key: if it has a referrer restriction, add the web origin.
+- OAuth consent screen: add the `drive.file` scope (requested by the browser Picker).
+- Add the client secret, set `mount_delegated_oauth_secret = true`, then plan and apply again:
+
+```bash
+gcloud secrets versions add everlast-dev-delegated-oauth-client-secret --data-file=<file> --project=$PROJECT
+```
+
+Delete `<file>` afterwards.
+
+## 5. Gate v4.5 live evaluation
+
+It calls paid models. On a machine with Application Default Credentials, a local PostgreSQL (`pnpm db:test:up`) and the
+Playwright Chromium:
+
+```sh
+export GATE_API_URL="$(tofu -chdir=infra/environments/dev output -raw api_origin)"
+export GATE_WEB_URL="$(tofu -chdir=infra/environments/dev output -raw web_origin)"
+export GATE_EMAIL=<test account> GATE_PASSWORD=<its password>
+export AUDIO_SMOKE_FIXTURE=<the 5-minute reference recording>
+export TEST_DATABASE_URL=<local PostgreSQL>
+export VERTEX_PROJECT=<project> VERTEX_LOCATION=europe-west4
+pnpm test:cloud:dev
+```
+
+The run covers the Gate v4.0 live stages, the judged evals (`NFR-EVAL-01`, `NFR-EVAL-03`) and the latency spot checks,
+and writes `reports/gate-v4.5-live.json`. Exit `0` means every scripted check passed; `2` means a check did not run, so
+the gate stays open. The sandbox checks need code execution enabled on the deployment. Then complete the browser
+checklist it prints (sign in, open a notebook, grounded chat with a citation, open the Drive picker), and record both in
+`specs/020-active-learning-cutover/validation.md`.
+
+## 6. Merge
+
+Only after Gate v4.5 passes: merge `release/v4.5` into `main`.
+
+## Rollback
+
+The v4.5 schema is not v4.0-compatible, so rolling back also destroys the `dev` data:
+
+1. `git switch --detach v4.0-legacy` (its infrastructure definition and migration chain).
+2. Repeat step 2 (recreate the database).
+3. Apply that revision with the copied v4.0 variables file and the kept v4.0 image tags. This removes the `web` service.
+4. Grant table access as before the cut-over.

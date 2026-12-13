@@ -9,7 +9,7 @@ import {
 } from "../src/testing.ts";
 
 /**
- * [013-v2-persistence-postgres] T002 — v2 tables (migrations 0005–0008) and the notebook cascade
+ * [013-v2-persistence-postgres] T002 — v2 tables and the notebook cascade
  * (DEV-04, FR-WM-01, FR-008, FR-013). Replaces the SQLite checks of the former v3-draft schema.
  */
 
@@ -39,7 +39,7 @@ const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 const snapshot = (sourceId: string) => JSON.stringify([{ source_id: sourceId, revision: 1 }]);
 
-// [018-curation-text-studio] T014: seeds use the typed columns of migration 0015 (record blobs removed).
+// [018-curation-text-studio] T014: seeds use the typed v2 columns (record blobs removed).
 async function seedAll(owner: string, nb: string) {
   const q = (sql: string, params: unknown[]) => db.pool.query(sql, params);
   const { sourceId } = await seedReadySource(db.pool, owner, nb, {
@@ -105,22 +105,8 @@ const count = async (table: string, nb: string): Promise<number> =>
         )
       ).rows[0]?.c ?? 0);
 
-describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
-  it("applies 0005–0008 in order after 0004 and creates every v2 table", async () => {
-    const versions = (
-      await db.pool.query<{ version: string }>(
-        "SELECT version FROM schema_migrations ORDER BY version",
-      )
-    ).rows.map((r) => r.version);
-    // Later releases append migrations (0009+, specs/009); 0004–0008 must still apply in this exact order.
-    const from = versions.indexOf("0004_note_sources.sql");
-    expect(versions.slice(from, from + 5)).toEqual([
-      "0004_note_sources.sql",
-      "0005_v2_workspace.sql",
-      "0006_v2_context.sql",
-      "0007_notes.sql",
-      "0008_studio_artifacts.sql",
-    ]);
+describe("DEV-04 / FR-013: v2 tables of the baseline", () => {
+  it("creates every v2 table", async () => {
     const tables = (
       await db.pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",

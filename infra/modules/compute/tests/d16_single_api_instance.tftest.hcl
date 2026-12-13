@@ -20,6 +20,10 @@ variables {
   studio_queue_name                   = "everlast-dev-studio-queue"
   document_ai_layout_processor_name   = "projects/everlast-test/locations/eu/processors/123"
   secret_ids                          = {}
+  web_image                           = "europe-west4-docker.pkg.dev/everlast-test/everlast/web:test"
+  web_service_account_email           = "web@everlast-test.iam.gserviceaccount.com"
+  api_origin                          = "https://everlast-dev-api-123456789012.europe-west4.run.app"
+  web_origin                          = "https://everlast-dev-web-123456789012.europe-west4.run.app"
 }
 
 run "api_cpu_stays_allocated" {

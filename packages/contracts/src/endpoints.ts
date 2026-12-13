@@ -63,7 +63,20 @@ import {
   StudioArtifactListResponseSchema,
   StudioArtifactResponseSchema,
   StudioDrilldownResponseDtoSchema,
+  LearningProgressResponseSchema,
+  StudioExplainResponseSchema,
 } from "./studio.ts";
+import {
+  GradeQuizQuestionRequestSchema,
+  GradeQuizQuestionResponseSchema,
+  RecordLearningProgressRequestSchema,
+  ResetLearningProgressRequestSchema,
+  StudioExplainRequestSchema,
+} from "./package-v4-1.ts";
+import {
+  InfographicExportRequestSchema,
+  StudioInfographicExportSceneSchema,
+} from "./package-v4-2.ts";
 import { HealthResponseSchema, ReadinessResponseSchema } from "./health.ts";
 import {
   CreateNotebookBodySchema,
@@ -569,6 +582,53 @@ export const ENDPOINTS = {
     successStatus: 200,
     body: MindmapExportRequestSchema,
     response: StudioMindmapExportSceneSchema,
+  },
+  getLearningProgress: {
+    method: "GET",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/progress",
+    public: false,
+    successStatus: 200,
+    response: LearningProgressResponseSchema,
+  },
+  recordLearningProgress: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/progress",
+    public: false,
+    successStatus: 200,
+    body: RecordLearningProgressRequestSchema,
+    response: LearningProgressResponseSchema,
+  },
+  resetLearningProgress: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/progress/reset",
+    public: false,
+    successStatus: 200,
+    body: ResetLearningProgressRequestSchema,
+    response: LearningProgressResponseSchema,
+  },
+  gradeQuizAnswer: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/grade",
+    public: false,
+    successStatus: 200,
+    body: GradeQuizQuestionRequestSchema,
+    response: GradeQuizQuestionResponseSchema,
+  },
+  explainLearningItem: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/explain",
+    public: false,
+    successStatus: 200,
+    body: StudioExplainRequestSchema,
+    response: StudioExplainResponseSchema,
+  },
+  exportInfographic: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/export-infographic",
+    public: false,
+    successStatus: 200,
+    body: InfographicExportRequestSchema,
+    response: StudioInfographicExportSceneSchema,
   },
 } as const satisfies Record<string, EndpointDefinition>;
 

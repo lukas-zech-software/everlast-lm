@@ -102,9 +102,10 @@ describe("Package 4.5.4 shared contracts", () => {
         request_id: REQ_ID,
       }).success,
     ).toBe(false);
+    // The other kinds are accepted since 4.5.5 (package-v4-5-5.test.ts); unknown kinds stay rejected.
     expect(
       CreateStudioArtifactBodySchema.safeParse({
-        plugin_type: "flashcards",
+        plugin_type: "podcast",
         subtype: "default",
         active_source_ids: [SRC_ID],
         request_id: REQ_ID,

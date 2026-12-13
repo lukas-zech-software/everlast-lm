@@ -48,8 +48,11 @@ export { VertexMindmapModel, type MindmapModelClient } from "./mindmaps/model.ts
 export { generateDataTable } from "./tables/pipeline.ts";
 export { validateDataTablePayload } from "./tables/validation.ts";
 export { VertexDataTableModel, type DataTableModelClient } from "./tables/model.ts";
-export type { FlashcardsModelClient } from "./flashcards/model.ts";
-export type { QuizModelClient } from "./quizzes/model.ts";
-export type { LearningOverviewModelClient } from "./learning-overview/model.ts";
-export type { SlideDeckModelClient } from "./slides/model.ts";
-export type { InfographicModelClient } from "./infographics/model.ts";
+export { VertexFlashcardsModel, type FlashcardsModelClient } from "./flashcards/model.ts";
+export { VertexQuizModel, type QuizModelClient } from "./quizzes/model.ts";
+export {
+  VertexLearningOverviewModel,
+  type LearningOverviewModelClient,
+} from "./learning-overview/model.ts";
+export { VertexSlideDeckModel, type SlideDeckModelClient } from "./slides/model.ts";
+export { VertexInfographicModel, type InfographicModelClient } from "./infographics/model.ts";

@@ -54,3 +54,9 @@ variable "enable_v3_ingestion" {
   type        = bool
   default     = false
 }
+
+variable "project_number" {
+  description = "Google Cloud project number, used in IAM conditions on Secret Manager resource names."
+  type        = string
+  default     = ""
+}

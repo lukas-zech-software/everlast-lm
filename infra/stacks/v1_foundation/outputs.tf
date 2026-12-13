@@ -4,7 +4,7 @@ output "required_apis" {
 }
 
 output "api_service_uri" {
-  description = "Public HTTPS URL of everlast-api (serves SPA + BFF + ADK Chat Agent)."
+  description = "Public HTTPS URL of everlast-api (backend)."
   value       = module.compute.api_service_uri
 }
 
@@ -61,4 +61,24 @@ output "workload_identity_provider_name" {
 output "code_execution_reasoning_engine" {
   description = "Selected public bare Agent Engine parent resource name; no readiness or live sandbox result is implied (FR-GC-08)."
   value       = module.code_execution.reasoning_engine_name
+}
+
+output "web_service_uri" {
+  description = "Public HTTPS URL of everlast-web (the application users open)."
+  value       = module.compute.web_service_uri
+}
+
+output "api_origin" {
+  description = "Deterministic API origin; the OAuth redirect URI is <origin>/api/connections/google-drive/callback."
+  value       = local.api_origin
+}
+
+output "web_origin" {
+  description = "Deterministic web origin; add it to the OAuth client and any Picker key referrer restriction."
+  value       = local.web_origin
+}
+
+output "browser_origins" {
+  description = "Browser origins allowed by the upload bucket and Identity Platform."
+  value       = { upload_cors = local.cors_allowed_origins, authorized_domains = local.authorized_domains }
 }

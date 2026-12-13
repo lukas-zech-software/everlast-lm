@@ -5,3 +5,8 @@
 export { DeterministicReportModel } from "./reports/deterministic-model.ts";
 export { DeterministicMindmapModel } from "./mindmaps/model.ts";
 export { DeterministicDataTableModel } from "./tables/model.ts";
+export { DeterministicFlashcardsModel } from "./flashcards/model.ts";
+export { DeterministicQuizModel } from "./quizzes/model.ts";
+export { DeterministicLearningOverviewModel } from "./learning-overview/model.ts";
+export { DeterministicSlideDeckModel } from "./slides/model.ts";
+export { DeterministicInfographicModel } from "./infographics/model.ts";

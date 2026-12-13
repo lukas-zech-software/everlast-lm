@@ -64,6 +64,8 @@ export const AppErrorCodeSchema = z.enum([
   "ChartArtifactNotFound",
   "StudioDrilldownUnsupported",
   "CancelNotAllowed",
+  // Release v4.5 package 4.5.5 (FR-ST-13/14; specs/020 contracts/http-api.md)
+  "SupportingSourcesRequired",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;

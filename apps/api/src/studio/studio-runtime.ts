@@ -20,6 +20,7 @@ import {
   type StudioContextRuntime,
   type StudioDispatcher,
 } from "@everlast-lm/studio";
+import type { LearningStudioModels } from "../cloud/tokens.ts";
 import { studioScopedContext } from "./scoped-context.ts";
 
 /**
@@ -38,7 +39,7 @@ export interface InlineStudioRuntime {
   cancel: (artifactId: string) => Promise<StudioArtifactRecord>;
 }
 
-export interface InlineStudioModels {
+export interface InlineStudioModels extends LearningStudioModels {
   /** The Vertex report model also carries the long-context cache (D23). */
   reportModel: ReportModelClient & { contextRuntime?: StudioContextRuntime | undefined };
   mindmapModel: MindmapModelClient;

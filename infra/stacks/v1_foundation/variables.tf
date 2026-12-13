@@ -233,17 +233,19 @@ variable "create_code_execution_parent_runtime" {
   default     = false
 }
 
-# NFR-PERF-01 / D16-D17 / Package 012 T068: explicit temporary owner-approved private window.
-variable "private_benchmark_bridge_enabled" {
-  type    = bool
-  default = false
+variable "web_image" {
+  description = "Container image URI for everlast-web (apps/web/Dockerfile; FR-PL-02)."
+  type        = string
 }
-variable "private_benchmark_env_vars" {
-  description = "Pinned non-secret private benchmark configuration; NEVER a signing private key or credentials."
-  type        = map(string)
-  default     = {}
-  validation {
-    condition     = alltrue([for key in keys(var.private_benchmark_env_vars) : contains(["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "BENCHMARK_BRIDGE_FIXTURES", "BENCHMARK_APPROVED_NOTEBOOKS"], key)])
-    error_message = "Only fixed private bridge bootstrap configuration is allowed."
-  }
+
+variable "web_max_instances" {
+  description = "Maximum instances for everlast-web."
+  type        = number
+  default     = 3
+}
+
+variable "mount_delegated_oauth_secret" {
+  description = "Mount the delegated Drive OAuth client secret; set only after adding its first version (FR-SI-01)."
+  type        = bool
+  default     = false
 }
