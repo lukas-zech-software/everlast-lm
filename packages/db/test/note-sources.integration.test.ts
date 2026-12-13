@@ -18,7 +18,7 @@ import {
 
 /**
  * [007-notes-pinboard-lifecycle] owner decision 2026-10-20 — note-source provenance and reuse in PostgreSQL
- * (migration 0004_note_sources.sql; FR-NM-03, FR-NM-04 FR-015, SRS §5.6).
+ * (FR-NM-03, FR-NM-04 FR-015, SRS §5.6).
  */
 
 let db: TestDatabase;
@@ -34,7 +34,7 @@ afterAll(async () => {
 const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 
-describe("0004_note_sources: note_markdown sources and provenance", () => {
+describe("note_markdown sources and provenance", () => {
   it("accepts note_markdown sources and still rejects unknown media types", async () => {
     const owner = await createTestUser(db.pool);
     const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;

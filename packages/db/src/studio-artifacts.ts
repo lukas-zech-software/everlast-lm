@@ -20,7 +20,7 @@ import {
 
 /**
  * Studio artifact repository (C-03, FR-ST-08/09/10/11/18). `PostgresStudioArtifactRepository` (table `studio_artifacts`,
- * migrations 0008 + 0011, specs/013 + specs/011) backs the API and worker; the in-memory implementation is the TEST-ONLY double.
+ * specs/013 + specs/011) backs the API and worker; the in-memory implementation is the TEST-ONLY double.
  */
 
 export type StudioArtifactRecord = StudioArtifact & { owner_id: string };
@@ -371,7 +371,7 @@ export class InMemoryStudioArtifactRepository implements StudioArtifactRepositor
   }
 }
 
-// ---- PostgreSQL (specs/013 + specs/011, migrations 0008 + 0011 + 0016) ----------------------------------------
+// ---- PostgreSQL (specs/013 + specs/011) ----------------------------------------
 
 function isUniqueViolation(err: unknown, constraint: string): boolean {
   const e = err as { code?: unknown; constraint?: unknown } | null;

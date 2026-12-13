@@ -96,9 +96,9 @@ async function sqlState(promise: Promise<unknown>): Promise<string | undefined> 
 }
 
 describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
-  it("DB-01: migrations apply in order and are idempotent", async () => {
+  it("[020-active-learning-cutover] DB-01: one baseline builds the schema and is idempotent (FR-PL-03, DEV-08)", async () => {
     const files = getAvailableMigrations().map((f) => f.split("/").pop());
-    expect(files[0]).toBe("0001_workspace.sql");
+    expect(files).toEqual(["0001_baseline.sql"]);
     const applied = await pool.query<{ version: string }>(
       "SELECT version FROM schema_migrations ORDER BY version",
     );

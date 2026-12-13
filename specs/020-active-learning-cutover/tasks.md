@@ -60,8 +60,8 @@
 
 ## Phase 9: US7 Baseline migration (P1)
 
-- [ ] T029 [US7] Write failing baseline tests and re-point file-order assertions (`DEV-08`, research R8) in `packages/db/test/`
-- [ ] T030 [US7] Replace the 17 migrations by `0001_baseline.sql` and verify schema equivalence (`DEV-08`, `FR-PL-03`) in `packages/db/migrations/`
+- [X] T029 [US7] Write failing baseline tests and re-point file-order assertions (`DEV-08`, research R8) in `packages/db/test/`
+- [X] T030 [US7] Replace the 17 migrations by `0001_baseline.sql` and verify schema equivalence (`DEV-08`, `FR-PL-03`) in `packages/db/migrations/`
 
 ## Phase 10: US8 Split `dev` deployment (P1)
 
