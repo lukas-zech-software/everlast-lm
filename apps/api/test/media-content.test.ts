@@ -285,8 +285,8 @@ describe("authorized media proxy & FR-PL-01 headers (FR-SI-05, NFR-SEC-02, FR-PL
         await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}/media`, { as }),
       );
       const originalRead = storage.read.bind(storage);
-      const originalReadRange = storage.readRange?.bind(storage);
-      if (ranged && originalReadRange) {
+      const originalReadRange = storage.readRange.bind(storage);
+      if (ranged) {
         storage.readRange = async (objectName, generation, start, end) => {
           const result = await originalReadRange(objectName, generation, start, end);
           await api.db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
@@ -305,7 +305,7 @@ describe("authorized media proxy & FR-PL-01 headers (FR-SI-05, NFR-SEC-02, FR-PL
         expect(response.headers.get("content-type")).not.toBe("audio/wav");
       } finally {
         storage.read = originalRead;
-        if (originalReadRange) storage.readRange = originalReadRange;
+        storage.readRange = originalReadRange;
       }
     },
   );

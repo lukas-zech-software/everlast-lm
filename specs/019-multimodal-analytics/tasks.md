@@ -38,17 +38,17 @@
 
 ### Tests for User Story 1 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T010 [P] [US1] Port `v4.0-legacy` API tests (`office-import`, `web-import`, `media-content`, `video-player`, `multimodal-scope`) plus Drive start-ticket OAuth and `FR-PL-01` media header assertions (`FR-SI-01`, `FR-SI-04`, `FR-PL-01`, `D11`) in `apps/api/test/office-import.test.ts`
-- [ ] T011 [P] [US1] Port `v4.0-legacy` Web unit tests (`v3-sources`) and Playwright journeys (`office-import`, `web-import`, `drive-picker`, `media-citations`) (`FR-SI-01`, `FR-GC-03`, `FR-PL-02`, `Gate v3.0 #1`) in `apps/web/test/v3-sources.test.tsx`
-- [ ] T012 [P] [US1] Port `v4.0-legacy` deterministic multimodal eval suite (`C-01` `time_span` / `page_span` / `dom_path`, `NFR-EVAL-02 = 1.0`, `NFR-EVAL-04 = 0`) in `packages/evals/test/multimodal-deterministic.eval.test.ts`
+- [X] T010 [P] [US1] Port `v4.0-legacy` API tests (`office-import`, `web-import`, `media-content`, `video-player`, `multimodal-scope`) plus Drive start-ticket OAuth and `FR-PL-01` media header assertions (`FR-SI-01`, `FR-SI-04`, `FR-PL-01`, `D11`) in `apps/api/test/office-import.test.ts`
+- [X] T011 [P] [US1] Port `v4.0-legacy` Web unit tests (`v3-sources`) and Playwright journeys (`office-import`, `web-import`, `drive-picker`, `media-citations`) (`FR-SI-01`, `FR-GC-03`, `FR-PL-02`, `Gate v3.0 #1`) in `apps/web/test/v3-sources.test.tsx`
+- [X] T012 [P] [US1] Port `v4.0-legacy` deterministic multimodal eval suite (`C-01` `time_span` / `page_span` / `dom_path`, `NFR-EVAL-02 = 1.0`, `NFR-EVAL-04 = 0`) in `packages/evals/test/multimodal-deterministic.eval.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T013 [P] [US1] Implement `ConnectionsModule` (`connections.controller.ts`, `connections.service.ts`, `drive-oauth.port.ts`) for `authorize` → `start` (ticket consumption + `HttpOnly` nonce cookie) → `callback` → `picker-token` → `revoke` (`FR-SI-01`, `FR-PL-01`, `D11`) in `apps/api/src/connections/connections.controller.ts`
-- [ ] T014 [P] [US1] Implement `MediaModule` (`media.controller.ts`, `media.service.ts`, `capability.ts`) serving `/media/:capability` with `Range` (`206`), pre/post-read ownership/Ready/revision checks, and `applyEmbeddableMediaHeaders` (`FR-SI-01`, `FR-SI-04`, `FR-PL-01`) in `apps/api/src/media/media.controller.ts`
-- [ ] T015 [US1] Extend `SourcesController`, `SourcesService`, and `SourceRepository` for Subset B uploads (`.docx`, `.pptx`, `.mp3`, `.wav`, `.m4a`), `POST …/sources/import` (`web`/`video`/`drive`), `GET …/operations/:operationId`, and `/media/:capability` player URLs in `inspectContent` (`FR-SI-01`, `FR-WM-07`, `C-01`) in `apps/api/src/sources/sources.service.ts`
-- [ ] T016 [US1] Wire `ConnectionsModule` and `MediaModule` into `AppModule` and extend `@everlast-lm/api/testing` overrides (`FR-PL-01`, `CC-09`) in `apps/api/src/app.module.ts`
-- [ ] T017 [US1] Extend `apps/web/src/lib/api/client.ts` and `apps/web/src/features/sources/` (`add-sources-dialog.tsx`, `source-inspector.tsx`, `sources-panel.tsx`, `drive-picker.ts`) for Website, YouTube, Office/Audio uploads, Drive start-ticket redirect + Picker, format icons, and timestamped audio/video player citation seek (`FR-SI-01`, `FR-SI-04`, `FR-PL-02`) in `apps/web/src/features/sources/add-sources-dialog.tsx`
+- [X] T013 [P] [US1] Implement `ConnectionsModule` (`connections.controller.ts`, `connections.service.ts`, `drive-oauth.port.ts`) for `authorize` → `start` (ticket consumption + `HttpOnly` nonce cookie) → `callback` → `picker-token` → `revoke` (`FR-SI-01`, `FR-PL-01`, `D11`) in `apps/api/src/connections/connections.controller.ts` — *Done 2026-12-13*: the port is `DriveOAuthClient` in `cloud/tokens.ts`; the production Google adapter is `apps/api/src/cloud/google-drive-oauth.ts` (no `drive-oauth.port.ts`).
+- [X] T014 [P] [US1] Implement `MediaModule` (`media.controller.ts`, `media.service.ts`, `capability.ts`) serving `/media/:capability` with `Range` (`206`), pre/post-read ownership/Ready/revision checks, and `applyEmbeddableMediaHeaders` (`FR-SI-01`, `FR-SI-04`, `FR-PL-01`) in `apps/api/src/media/media.controller.ts`
+- [X] T015 [US1] Extend `SourcesController`, `SourcesService`, and `SourceRepository` for Subset B uploads (`.docx`, `.pptx`, `.mp3`, `.wav`, `.m4a`), `POST …/sources/import` (`web`/`video`/`drive`), `GET …/operations/:operationId`, and `/media/:capability` player URLs in `inspectContent` (`FR-SI-01`, `FR-WM-07`, `C-01`) in `apps/api/src/sources/sources.service.ts`
+- [X] T016 [US1] Wire `ConnectionsModule` and `MediaModule` into `AppModule` and extend `@everlast-lm/api/testing` overrides (`FR-PL-01`, `CC-09`) in `apps/api/src/app.module.ts`
+- [X] T017 [US1] Extend `apps/web/src/lib/api/client.ts` and `apps/web/src/features/sources/` (`add-sources-dialog.tsx`, `source-inspector.tsx`, `sources-panel.tsx`, `drive-picker.ts`) for Website, YouTube, Office/Audio uploads, Drive start-ticket redirect + Picker, format icons, and timestamped audio/video player citation seek (`FR-SI-01`, `FR-SI-04`, `FR-PL-02`) in `apps/web/src/features/sources/add-sources-dialog.tsx`
 
 **Checkpoint**: All US1 API, Web, Playwright, and `multimodal-deterministic.eval.test.ts` tests pass (`Green`).
 
@@ -60,15 +60,15 @@
 
 ### Tests for User Story 2 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T020 [P] [US2] Port `v4.0-legacy` API tests (`source-sync.test.ts`, `source-guide-sync.test.ts`) covering rename `200`/`201` code-point limits, `0 ms` deletion staleness, atomic re-sync & rollback, overlapping `"Sync already in progress"`, Drive webhook verification, revoked Drive lock, and `updated` citations (`FR-SI-05`, `FR-SI-02`, `FR-GC-03`) in `apps/api/test/source-sync.test.ts`
-- [ ] T021 [P] [US2] Port `v4.0-legacy` Playwright journey (`source-management.spec.ts`) for Left Panel rename, delete confirmation, Re-sync trigger, and `updated` citation toast/UI (`FR-SI-05`, `FR-PL-02`) in `apps/web/test/e2e/source-management.spec.ts`
+- [X] T020 [P] [US2] Port `v4.0-legacy` API tests (`source-sync.test.ts`, `source-guide-sync.test.ts`) covering rename `200`/`201` code-point limits, `0 ms` deletion staleness, atomic re-sync & rollback, overlapping `"Sync already in progress"`, Drive webhook verification, revoked Drive lock, and `updated` citations (`FR-SI-05`, `FR-SI-02`, `FR-GC-03`) in `apps/api/test/source-sync.test.ts`
+- [X] T021 [P] [US2] Port `v4.0-legacy` Playwright journey (`source-management.spec.ts`) for Left Panel rename, delete confirmation, Re-sync trigger, and `updated` citation toast/UI (`FR-SI-05`, `FR-PL-02`) in `apps/web/test/e2e/source-management.spec.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] Implement `PATCH …/sources/:sourceId` (rename), `DELETE …/sources/:sourceId` (atomic deletion + chart/execution invalidation hook + `updated_at`), and `POST …/sources/:sourceId/sync` in `SourcesController`/`SourcesService` (`FR-SI-05`, `FR-WM-02`, `FR-WM-07`, `D15`) in `apps/api/src/sources/sources.controller.ts`
-- [ ] T023 [P] [US2] Implement `DriveWebhookController` (`POST /webhooks/google-drive` verifying `X-Goog-Channel-ID` + token hash) and `ReadyWatcherService` draining durable `source_publication_events` (`FR-SI-05`, `FR-SI-02`, `D11`, `D16`) in `apps/api/src/connections/drive-webhook.controller.ts`
-- [ ] T024 [P] [US2] Ensure chat history citation hydration marks replaced revisions `updated` (`"Source updated"`) and excludes them from new prompt history (`FR-SI-05`, `FR-GC-03`) in `apps/api/src/chat/chat.service.ts`
-- [ ] T025 [US2] Add Left Panel `⋮` menu (`rename`, `delete`, `re-sync` on `web`/`drive`), `"Syncing..."` badge, and `"Source updated"` citation tooltip in `apps/web` (`FR-SI-05`, `FR-PL-02`) in `apps/web/src/features/sources/sources-panel.tsx`
+- [X] T022 [US2] Implement `PATCH …/sources/:sourceId` (rename), `DELETE …/sources/:sourceId` (atomic deletion + chart/execution invalidation hook + `updated_at`), and `POST …/sources/:sourceId/sync` in `SourcesController`/`SourcesService` (`FR-SI-05`, `FR-WM-02`, `FR-WM-07`, `D15`) in `apps/api/src/sources/sources.controller.ts`
+- [X] T023 [P] [US2] Implement `DriveWebhookController` (`POST /webhooks/google-drive` verifying `X-Goog-Channel-ID` + token hash) and `ReadyWatcherService` draining durable `source_publication_events` (`FR-SI-05`, `FR-SI-02`, `D11`, `D16`) in `apps/api/src/connections/drive-webhook.controller.ts`
+- [X] T024 [P] [US2] Ensure chat history citation hydration marks replaced revisions `updated` (`"Source updated"`) and excludes them from new prompt history (`FR-SI-05`, `FR-GC-03`) in `apps/api/src/chat/chat.service.ts`
+- [X] T025 [US2] Add Left Panel `⋮` menu (`rename`, `delete`, `re-sync` on `web`/`drive`), `"Syncing..."` badge, and `"Source updated"` citation tooltip in `apps/web` (`FR-SI-05`, `FR-PL-02`) in `apps/web/src/features/sources/sources-panel.tsx`
 
 **Checkpoint**: All US2 API, DB, Guide-sync, and Playwright source-management suites pass (`Green`).
 
@@ -80,16 +80,16 @@
 
 ### Tests for User Story 3 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T030 [P] [US3] Port `v4.0-legacy` API code-execution & chart tests (`code-execution*.test.ts`, `code-execution-runtime.integration.test.ts`, `chat-charts.test.ts` — excluding `D27`-retired collector tests) asserting `FR-PL-01` chart headers and `410 Gone` invalidation (`FR-GC-08`, `FR-PL-01`, `D18`–`D20`, `Gate v3.0 #2`) in `apps/api/test/code-execution.test.ts`
-- [ ] T031 [P] [US3] Port `v4.0-legacy` Web tests (`code-execution.test.tsx`, `code-execution-retry.test.tsx`) and Playwright specs (`code-execution.spec.ts`, `code-execution-history.spec.ts`) (`FR-GC-08`, `FR-PL-02`) in `apps/web/test/code-execution.test.tsx`
-- [ ] T032 [P] [US3] Port `v4.0-legacy` deterministic code-execution eval (`code-execution.eval.test.ts`) verifying `NFR-EVAL-02 = 1.0`, `NFR-EVAL-04 = 0`, and `Computed` provenance (`FR-GC-08`, `NFR-EVAL-02/04`) in `packages/evals/test/code-execution.eval.test.ts`
+- [x] T030 [P] [US3] Port `v4.0-legacy` API code-execution & chart tests (`code-execution*.test.ts`, `code-execution-runtime.integration.test.ts`, `chat-charts.test.ts` — excluding `D27`-retired collector tests) asserting `FR-PL-01` chart headers and `410 Gone` invalidation (`FR-GC-08`, `FR-PL-01`, `D18`–`D20`, `Gate v3.0 #2`) in `apps/api/test/code-execution.test.ts`
+- [X] T031 [P] [US3] Port `v4.0-legacy` Web tests (`code-execution.test.tsx`, `code-execution-retry.test.tsx`) and Playwright specs (`code-execution.spec.ts`, `code-execution-history.spec.ts`) (`FR-GC-08`, `FR-PL-02`) in `apps/web/test/code-execution.test.tsx`
+- [x] T032 [P] [US3] Port `v4.0-legacy` deterministic code-execution eval (`code-execution.eval.test.ts`) verifying `NFR-EVAL-02 = 1.0`, `NFR-EVAL-04 = 0`, and `Computed` provenance (`FR-GC-08`, `NFR-EVAL-02/04`) in `packages/evals/test/code-execution.eval.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Port `controller.ts`, `manifest.ts`, `output.ts`, `reconcile.ts`, and `runtime.ts` into `apps/api/src/chat/execution/` with NestJS DI tokens (`CODE_EXECUTION_SANDBOX`, `CODE_EXECUTION_MODEL`), `15.0 s` deadline, `5.0 s` bounded destroy polling, `neutralizeMarkers()`, and SVG sanitization (`FR-GC-08`, `D18`–`D20`, `NFR-SEC-02`) in `apps/api/src/chat/execution/controller.ts`
-- [ ] T034 [US3] Integrate code execution, clarification turns, abort on clear/delete (`abortNotebook`), and `code-execution.reconcile` startup sweep into `ChatService`, `ChatModule`, and `LifecycleModule`, plus strip traces/badges in `NotesService` (`FR-GC-08`, `FR-NM-02`, `D16`) in `apps/api/src/chat/chat.service.ts`
-- [ ] T035 [P] [US3] Implement `ChartsController` (`GET /api/notebooks/:notebookId/chat/messages/:messageId/charts/:artifactId`) enforcing `AuthGuard` + `NotebookOwnershipGuard`, `published` check (`410 ChartArtifactGone`), provenance recheck, and `applyEmbeddableMediaHeaders` (`FR-GC-08`, `FR-PL-01`) in `apps/api/src/chat/charts.controller.ts`
-- [ ] T036 [US3] Implement Next.js `"Running code…"` status, `Computed` badges, inline chart + download + `chart-unavailable` placeholder, and ordered `"View executed code"` drawer in `apps/web/src/features/chat/` (`FR-GC-08`, `FR-PL-02`) in `apps/web/src/features/chat/code-execution.tsx`
+- [x] T033 [US3] Port `controller.ts`, `manifest.ts`, `output.ts`, `reconcile.ts`, and `runtime.ts` into `apps/api/src/chat/execution/` with NestJS DI tokens (`CODE_EXECUTION_SANDBOX`, `CODE_EXECUTION_MODEL`), `15.0 s` deadline, `5.0 s` bounded destroy polling, `neutralizeMarkers()`, and SVG sanitization (`FR-GC-08`, `D18`–`D20`, `NFR-SEC-02`) in `apps/api/src/chat/execution/controller.ts`
+- [x] T034 [US3] Integrate code execution, clarification turns, abort on clear/delete (`abortNotebook`), and `code-execution.reconcile` startup sweep into `ChatService`, `ChatModule`, and `LifecycleModule`, plus strip traces/badges in `NotesService` (`FR-GC-08`, `FR-NM-02`, `D16`) in `apps/api/src/chat/chat.service.ts`
+- [x] T035 [P] [US3] Implement `ChartsController` (`GET /api/notebooks/:notebookId/chat/messages/:messageId/charts/:artifactId`) enforcing `AuthGuard` + `NotebookOwnershipGuard`, `published` check (`410 ChartArtifactGone`), provenance recheck, and `applyEmbeddableMediaHeaders` (`FR-GC-08`, `FR-PL-01`) in `apps/api/src/chat/charts.controller.ts`
+- [x] T036 [US3] Implement Next.js `"Running code…"` status, `Computed` badges, inline chart + download + `chart-unavailable` placeholder, and ordered `"View executed code"` drawer in `apps/web/src/features/chat/` (`FR-GC-08`, `FR-PL-02`) in `apps/web/src/features/chat/code-execution.tsx`
 
 **Checkpoint**: All US3 API, integration, Web, Playwright, and `code-execution.eval.test.ts` suites pass (`Green`).
 
@@ -101,14 +101,14 @@
 
 ### Tests for User Story 4 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T040 [P] [US4] Port `v4.0-legacy` Mindmap API tests (`studio-structure.test.ts`, `studio-structure-startup.test.ts`, `studio-drilldown.test.ts`, `studio-map-export.test.ts`, `studio-pr161-list.test.ts`, `studio-runtime.integration.test.ts`) (`FR-ST-08`, `FR-ST-09`, `C-02`, `C-03`, `Gate v3.0 #3`) in `apps/api/test/studio-structure.test.ts`
-- [ ] T041 [P] [US4] Port `v4.0-legacy` Web Mindmap tests (`studio-mindmap.test.tsx`, `mindmap-viewer.test.tsx`, `mindmap-performance.test.tsx`) and Playwright specs (`studio-mindmap.spec.ts`, `studio-mindmap-export.spec.ts`) (`FR-ST-08`, `FR-ST-09`, `FR-PL-02`, `DEV-07`) in `apps/web/test/mindmap-viewer.test.tsx`
+- [x] T040 [P] [US4] Port `v4.0-legacy` Mindmap API tests (`studio-structure.test.ts`, `studio-structure-startup.test.ts`, `studio-drilldown.test.ts`, `studio-map-export.test.ts`, `studio-pr161-list.test.ts`, `studio-runtime.integration.test.ts`) (`FR-ST-08`, `FR-ST-09`, `C-02`, `C-03`, `Gate v3.0 #3`) in `apps/api/test/studio-structure.test.ts`
+- [X] T041 [P] [US4] Port `v4.0-legacy` Web Mindmap tests (`studio-mindmap.test.tsx`, `mindmap-viewer.test.tsx`, `mindmap-performance.test.tsx`) and Playwright specs (`studio-mindmap.spec.ts`, `studio-mindmap-export.spec.ts`) (`FR-ST-08`, `FR-ST-09`, `FR-PL-02`, `DEV-07`) in `apps/web/test/mindmap-viewer.test.tsx`
 
 ### Implementation for User Story 4
 
-- [ ] T042 [US4] Wire `mindmap` plugin (`MINDMAP_MODEL`) into `studio-runtime.ts` / `StudioModule` and accept `plugin_type: "mindmap"` in `StudioService.create` while preserving `D16` startup sweep exclusions (`FR-ST-08`, `C-03`, `D16`) in `apps/api/src/studio/studio-runtime.ts`
-- [ ] T043 [P] [US4] Port `drilldown.ts` (server-verified node + parent revisions against `S_aktiv`, routed via `ChatService.runPreparedTurn`) and `map-export.ts` (escaped full-bounds SVG scene, live access recheck, `private, no-store`) and add controller routes in `StudioController` (`FR-ST-09`, `C-02`, `NFR-SEC-02`) in `apps/api/src/studio/drilldown.ts`
-- [ ] T044 [US4] Implement Mindmap Studio tile, `mindmap-layout.ts`, interactive SVG `mindmap-viewer.tsx` (pan/zoom/fit/`>`-`<` expand, `>= 30 fps` `DEV-07`, `select-sources-prompt` on deselected drilldown, SVG & `2x` Canvas PNG download) in `apps/web/src/features/studio/` (`FR-ST-08`, `FR-ST-09`, `FR-PL-02`) in `apps/web/src/features/studio/mindmap-viewer.tsx`
+- [x] T042 [US4] Wire `mindmap` plugin (`MINDMAP_MODEL`) into `studio-runtime.ts` / `StudioModule` and accept `plugin_type: "mindmap"` in `StudioService.create` while preserving `D16` startup sweep exclusions (`FR-ST-08`, `C-03`, `D16`) in `apps/api/src/studio/studio-runtime.ts`
+- [x] T043 [P] [US4] Port `drilldown.ts` (server-verified node + parent revisions against `S_aktiv`, routed via `ChatService.runPreparedTurn`) and `map-export.ts` (escaped full-bounds SVG scene, live access recheck, `private, no-store`) and add controller routes in `StudioController` (`FR-ST-09`, `C-02`, `NFR-SEC-02`) in `apps/api/src/studio/drilldown.ts`
+- [X] T044 [US4] Implement Mindmap Studio tile, `mindmap-layout.ts`, interactive SVG `mindmap-viewer.tsx` (pan/zoom/fit/`>`-`<` expand, `>= 30 fps` `DEV-07`, `select-sources-prompt` on deselected drilldown, SVG & `2x` Canvas PNG download) in `apps/web/src/features/studio/` (`FR-ST-08`, `FR-ST-09`, `FR-PL-02`) in `apps/web/src/features/studio/mindmap-viewer.tsx`
 
 **Checkpoint**: All US4 API, Studio, Web, and Playwright Mindmap/export/performance suites pass (`Green`).
 
@@ -120,14 +120,14 @@
 
 ### Tests for User Story 5 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T050 [P] [US5] Port `v4.0-legacy` Data Table API tests (`studio-table.test.ts`, `studio-table-export.test.ts`, `studio-table-export-numeric.test.ts`) (`FR-ST-18`, `C-03`, `NFR-SEC-02`, `Gate v3.0 #3`) in `apps/api/test/studio-table.test.ts`
-- [ ] T051 [P] [US5] Port `v4.0-legacy` Web Data Table unit test (`studio-table.test.tsx`) and Playwright spec (`studio-table.spec.ts`) (`FR-ST-18`, `FR-PL-02`) in `apps/web/test/studio-table.test.tsx`
+- [x] T050 [P] [US5] Port `v4.0-legacy` Data Table API tests (`studio-table.test.ts`, `studio-table-export.test.ts`, `studio-table-export-numeric.test.ts`) (`FR-ST-18`, `C-03`, `NFR-SEC-02`, `Gate v3.0 #3`) in `apps/api/test/studio-table.test.ts`
+- [X] T051 [P] [US5] Port `v4.0-legacy` Web Data Table unit test (`studio-table.test.tsx`) and Playwright spec (`studio-table.spec.ts`) (`FR-ST-18`, `FR-PL-02`) in `apps/web/test/studio-table.test.tsx`
 
 ### Implementation for User Story 5
 
-- [ ] T052 [US5] Wire `data_table` plugin (`DATA_TABLE_MODEL`) into `studio-runtime.ts` / `StudioModule` and accept `plugin_type: "data_table"` (`focus_prompt` `0–2,000` code points, `schema_id`) in `StudioService.create` (`FR-ST-18`, `C-03`) in `apps/api/src/studio/studio.service.ts`
-- [ ] T053 [P] [US5] Port `table-export.ts` (ExcelJS OOXML `.xlsx` + RFC 4180 UTF-8-BOM `.csv`, `Row item` + adjacent citation columns, header-citation record, citation dictionary, `[Conflict]` arrays, numeric decimal scale preservation `<= 15` sig digits / `<= 30` decimals, formula sanitization) and add `POST …/export-table` in `StudioController` (`FR-ST-18`, `FR-PL-01`, `NFR-SEC-02`) in `apps/api/src/studio/table-export.ts`
-- [ ] T054 [US5] Implement Data Table tile/modal (`0–2,000` prompt), sortable `table-viewer.tsx` (cell citations, `"N/A (Not in sources)"`, `[Conflict]` pills, CSV & XLSX downloads), and `exportDataTable` client helper (`FR-ST-18`, `FR-PL-02`) in `apps/web/src/features/studio/table-viewer.tsx`
+- [x] T052 [US5] Wire `data_table` plugin (`DATA_TABLE_MODEL`) into `studio-runtime.ts` / `StudioModule` and accept `plugin_type: "data_table"` (`focus_prompt` `0–2,000` code points, `schema_id`) in `StudioService.create` (`FR-ST-18`, `C-03`) in `apps/api/src/studio/studio.service.ts`
+- [x] T053 [P] [US5] Port `table-export.ts` (ExcelJS OOXML `.xlsx` + RFC 4180 UTF-8-BOM `.csv`, `Row item` + adjacent citation columns, header-citation record, citation dictionary, `[Conflict]` arrays, numeric decimal scale preservation `<= 15` sig digits / `<= 30` decimals, formula sanitization) and add `POST …/export-table` in `StudioController` (`FR-ST-18`, `FR-PL-01`, `NFR-SEC-02`) in `apps/api/src/studio/table-export.ts`
+- [X] T054 [US5] Implement Data Table tile/modal (`0–2,000` prompt), sortable `table-viewer.tsx` (cell citations, `"N/A (Not in sources)"`, `[Conflict]` pills, CSV & XLSX downloads), and `exportDataTable` client helper (`FR-ST-18`, `FR-PL-02`) in `apps/web/src/features/studio/table-viewer.tsx`
 
 **Checkpoint**: All US5 API, Web, and Playwright Data Table & CSV/XLSX export suites pass (`Green`).
 
@@ -139,13 +139,13 @@
 
 ### Tests for User Story 6 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T060 [P] [US6] Port `v4.0-legacy` API scale tests (`chat-scale.test.ts`, `studio-scale-api.integration.test.ts`) (`NFR-PERF-01`, `C-02`, `C-03`, `D24`/`DEV-07`, `D27`) in `apps/api/test/chat-scale.test.ts`
-- [ ] T061 [P] [US6] Port `v4.0-legacy` Playwright scale specs (`chat-scale.spec.ts`, `studio-scale.spec.ts`) (`NFR-PERF-01`, `FR-PL-02`, `D27`) in `apps/web/test/e2e/chat-scale.spec.ts`
-- [ ] T062 [P] [US6] Port `v4.0-legacy` local 100k scale eval (`v3-scale-runner.test.ts`, `v3-scale.eval.test.ts` targeting `@everlast-lm/api/testing`, without any `D27`-retired private benchmark plumbing) (`NFR-PERF-01`, `NFR-EVAL-02/04`, `D27`/`DEV-09`) in `packages/evals/test/v3-scale.eval.test.ts`
+- [X] T060 [P] [US6] Port `v4.0-legacy` API scale tests (`chat-scale.test.ts`, `studio-scale-api.integration.test.ts`) (`NFR-PERF-01`, `C-02`, `C-03`, `D24`/`DEV-07`, `D27`) in `apps/api/test/chat-scale.test.ts` — *Done 2026-12-13*: `studio-scale-api.integration.test.ts` covers the 99,999/100,000/100,001 boundary; legacy `chat-scale.test.ts` only tests the `D27`-retired private recorder and is not ported.
+- [X] T061 [P] [US6] Port `v4.0-legacy` Playwright scale specs (`chat-scale.spec.ts`, `studio-scale.spec.ts`) (`NFR-PERF-01`, `FR-PL-02`, `D27`) in `apps/web/test/e2e/chat-scale.spec.ts`
+- [X] T062 [P] [US6] Port `v4.0-legacy` local 100k scale eval (`v3-scale-runner.test.ts`, `v3-scale.eval.test.ts` targeting `@everlast-lm/api/testing`, without any `D27`-retired private benchmark plumbing) (`NFR-PERF-01`, `NFR-EVAL-02/04`, `D27`/`DEV-09`) in `packages/evals/test/v3-scale.eval.test.ts` — *Done 2026-12-13*: fixture checks ported, 105k needle run added; legacy `v3-scale-runner.test.ts` drives the `D27`-retired private benchmark client and is not ported.
 
 ### Implementation for User Story 6
 
-- [ ] T063 [US6] Port `packages/evals/src/v3-scale-runner.ts` onto `@everlast-lm/api/testing` (`createTestApp`), verify `ChatService` + `StudioService` (`CachedFullContext` finite TTL/invalidation/no orphan reattach vs `ChunkMapReduce` at `99,999`/`100,000`/`100,001`) satisfy the `105,000`-token needle & zero-leakage scale eval (`NFR-PERF-01`, `D12`, `D24`/`DEV-07`, `D27`/`DEV-09`) in `packages/evals/src/v3-scale-runner.ts`
+- [X] T063 [US6] Port `packages/evals/src/v3-scale-runner.ts` onto `@everlast-lm/api/testing` (`createTestApp`), verify `ChatService` + `StudioService` (`CachedFullContext` finite TTL/invalidation/no orphan reattach vs `ChunkMapReduce` at `99,999`/`100,000`/`100,001`) satisfy the `105,000`-token needle & zero-leakage scale eval (`NFR-PERF-01`, `D12`, `D24`/`DEV-07`, `D27`/`DEV-09`) in `packages/evals/src/v3-scale-runner.ts` — *Done 2026-12-13*: no runner restored (`D27`); the missing work was wiring the `CachedFullContext` runtime into the inline Studio runner (`apps/api/src/studio/scoped-context.ts`).
 
 **Checkpoint**: `v3-scale.eval.test.ts`, `chat-scale.test.ts`, `studio-scale-api.integration.test.ts`, and Playwright scale specs pass (`Green`).
 
@@ -157,12 +157,12 @@
 
 ### Tests for User Story 7 (MANDATORY, test-first — `CC-02`) ⚠️
 
-- [ ] T070 [P] [US7] Extend `endpoint-types.test.ts` (assert `PendingMultimodalRoute = never` and every 4.5.4 `ENDPOINTS` controller return type), `module-coverage.test.ts` (`ConnectionsModule`, `MediaModule`), and real media/chart `FR-PL-01` header assertions (`FR-PL-01`, `FR-PL-03`) in `apps/api/test/endpoint-types.test.ts`
-- [ ] T071 [P] [US7] Update `scripts/test/type-proofs.test.mjs` to cover proofs `P0`–`P11` (`FR-PL-03`, `CC-02`) in `scripts/test/type-proofs.test.mjs`
+- [X] T070 [P] [US7] Extend `endpoint-types.test.ts` (assert `PendingMultimodalRoute = never` and every 4.5.4 `ENDPOINTS` controller return type), `module-coverage.test.ts` (`ConnectionsModule`, `MediaModule`), and real media/chart `FR-PL-01` header assertions (`FR-PL-01`, `FR-PL-03`) in `apps/api/test/endpoint-types.test.ts`
+- [X] T071 [P] [US7] Update `scripts/test/type-proofs.test.mjs` to cover proofs `P0`–`P11` (`FR-PL-03`, `CC-02`) in `scripts/test/type-proofs.test.mjs`
 
 ### Implementation for User Story 7
 
-- [ ] T072 [US7] Author `P10-oauth-ticket-column-rename.patch` and `P11-mindmap-export-format-variant.patch`, register `P10`–`P11` in `scripts/type-proofs.mjs`, and verify `apps/web` keeps `@everlast-lm/contracts` as its only workspace dependency (`FR-PL-02`, `FR-PL-03`) in `scripts/type-proofs.mjs`
+- [X] T072 [US7] Author `P10-oauth-ticket-column-rename.patch` and `P11-mindmap-export-format-variant.patch`, register `P10`–`P11` in `scripts/type-proofs.mjs`, and verify `apps/web` keeps `@everlast-lm/contracts` as its only workspace dependency (`FR-PL-02`, `FR-PL-03`) in `scripts/type-proofs.mjs`
 
 **Checkpoint**: `pnpm test:scripts`, `pnpm test:unit`, `pnpm test:web`, and `pnpm type-proofs` (`P0`–`P11` in `<= 300 s`) pass (`Green`).
 
@@ -170,10 +170,10 @@
 
 ## Phase 10: Polish, Eval Gates, Convergence & Upstream Flow-Back (`CC-01`, `CC-09`, `Gate v4.5`)
 
-- [ ] T080 Extend `scripts/serve-api.mjs` with deterministic v3 doubles (multimodal import/ASR/Drive/web, code execution sandbox + charts, Mindmaps, Data Tables, 100k scale) and build `@everlast-lm/api` for Playwright (`FR-PL-01`, `Gate v3.0`) in `scripts/serve-api.mjs`
-- [ ] T081 [P] Format, lint, and verify `CC-09` boundaries on the integrated diff (`pnpm format:check`, `pnpm lint`, `pnpm test:architecture`, `pnpm check:architecture`, `node scripts/check-architecture-artifacts.mjs --base-ref origin/release/v4.5`) (`CC-09`) in `specs/019-multimodal-analytics/plan.md`
-- [ ] T082 Run full local Package 4.5.4 verification suite (`check:specs`, `check:kpi-sanity --include-specs`, `db:types:check`, `typecheck`, `test:contract`, `test:scripts`, `test:unit`, `test:web`, `test:integration`, `eval:deterministic`, `test:e2e`, `type-proofs`) (`Gate v4.5`, `CC-01`..`CC-09`) in `specs/019-multimodal-analytics/quickstart.md`
-- [ ] T083 Synchronize any implementation discoveries/refinements back into `spec.md`, `plan.md`, and `spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md` (`CC-01`) in `spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md`
+- [X] T080 Extend `scripts/serve-api.mjs` with deterministic v3 doubles (multimodal import/ASR/Drive/web, code execution sandbox + charts, Mindmaps, Data Tables, 100k scale) and build `@everlast-lm/api` for Playwright (`FR-PL-01`, `Gate v3.0`) in `scripts/serve-api.mjs`
+- [X] T081 [P] Format, lint, and verify `CC-09` boundaries on the integrated diff (`pnpm format:check`, `pnpm lint`, `pnpm test:architecture`, `pnpm check:architecture`, `node scripts/check-architecture-artifacts.mjs --base-ref origin/release/v4.5`) (`CC-09`) in `specs/019-multimodal-analytics/plan.md`
+- [X] T082 Run full local Package 4.5.4 verification suite (`check:specs`, `check:kpi-sanity --include-specs`, `db:types:check`, `typecheck`, `test:contract`, `test:scripts`, `test:unit`, `test:web`, `test:integration`, `eval:deterministic`, `test:e2e`, `type-proofs`) (`Gate v4.5`, `CC-01`..`CC-09`) in `specs/019-multimodal-analytics/quickstart.md` — *Done 2026-12-13*: all pass (1520 tests, 4 skipped; 66 Playwright; 12 type proofs on a temporary snapshot of the uncommitted tree).
+- [X] T083 Synchronize any implementation discoveries/refinements back into `spec.md`, `plan.md`, and `spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md` (`CC-01`) in `spec/requirements/v4.5/package_4_5_4_multimodal_analytics.md`
 
 ---
 

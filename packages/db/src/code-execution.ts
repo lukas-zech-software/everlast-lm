@@ -436,6 +436,18 @@ export async function findPublishedChart(
   return result.rows[0] ?? null;
 }
 
+/** State of one of the caller's artifacts, to tell a revoked chart (410) from an unknown one (404). */
+export async function findChartState(
+  db: Queryable,
+  input: { ownerId: string; notebookId: string; artifactId: string },
+): Promise<"candidate" | "published" | "invalidated" | null> {
+  const result = await db.query<{ state: "candidate" | "published" | "invalidated" }>(
+    "SELECT state FROM chart_artifacts WHERE id = $1 AND notebook_id = $2 AND user_id = $3",
+    [input.artifactId, input.notebookId, input.ownerId],
+  );
+  return result.rows[0]?.state ?? null;
+}
+
 /** Clear chat (FR-GC-06): synchronously revokes chart delivery for the thread before messages are removed. */
 export async function invalidateThreadCodeExecutions(
   tx: Queryable,

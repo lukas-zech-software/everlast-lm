@@ -20,9 +20,9 @@ export function issueMediaToken(
   claims: Omit<MediaClaims, "e">,
   now = Date.now(),
 ): string {
-  const payload = Buffer.from(
-    JSON.stringify({ ...claims, e: now + MEDIA_TOKEN_TTL_MS }),
-  ).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ ...claims, e: now + MEDIA_TOKEN_TTL_MS })).toString(
+    "base64url",
+  );
   return `${payload}.${createHmac("sha256", key).update(payload).digest("base64url")}`;
 }
 
@@ -48,9 +48,7 @@ export function verifyMediaToken(key: Buffer, token: string): MediaClaims | null
 }
 
 export type ParsedByteRange =
-  | { kind: "none" }
-  | { kind: "invalid" }
-  | { kind: "slice"; start: number; end: number };
+  { kind: "none" } | { kind: "invalid" } | { kind: "slice"; start: number; end: number };
 
 export function parseByteRange(header: string | undefined, size: number): ParsedByteRange {
   const range = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");

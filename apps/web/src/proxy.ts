@@ -30,9 +30,12 @@ export function contentSecurityPolicy(nonce: string, env: CspEnv): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${devEval}`,
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' blob: data:",
+    // FR-SI-01: audio/video players stream from the backend's capability URLs.
+    `media-src 'self' ${originOf(env.API_BASE_URL)}`.trim(),
     "font-src 'self'",
     `connect-src 'self' ${originOf(env.API_BASE_URL)} ${IDENTITY_HOSTS}`.replace(/\s+/g, " "),
-    "frame-src 'self' https://*.firebaseapp.com",
+    // FR-SI-01: the Google Picker dialog is an iframe of docs.google.com.
+    "frame-src 'self' https://*.firebaseapp.com https://docs.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

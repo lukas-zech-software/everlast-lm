@@ -33,9 +33,7 @@ describe("Package 4.5.4 shared contracts", () => {
 
   it("validates AuthorizeDriveBodySchema with optional safe return_to", () => {
     expect(AuthorizeDriveBodySchema.parse({})).toEqual({});
-    expect(
-      AuthorizeDriveBodySchema.parse({ return_to: `/notebook/${NB_ID}?tab=drive` }),
-    ).toEqual({
+    expect(AuthorizeDriveBodySchema.parse({ return_to: `/notebook/${NB_ID}?tab=drive` })).toEqual({
       return_to: `/notebook/${NB_ID}?tab=drive`,
     });
     expect(

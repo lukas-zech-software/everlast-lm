@@ -108,7 +108,9 @@ export class MediaService {
         ? meta.size
         : (await this.storage.read(media.name, media.generation)).length;
     const contentType =
-      meta?.contentType && meta.generation === media.generation ? meta.contentType : media.mediaType;
+      meta?.contentType && meta.generation === media.generation
+        ? meta.contentType
+        : media.mediaType;
     const baseHeaders = {
       "Content-Type": contentType,
       "Accept-Ranges": "bytes",

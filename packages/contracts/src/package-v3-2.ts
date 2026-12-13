@@ -279,3 +279,19 @@ export const ManifestEntrySchema = z
   })
   .strict();
 export type ManifestEntry = z.infer<typeof ManifestEntrySchema>;
+
+/** Approved managed sandbox profile (D18–D20): verified against the provider's actual response (NFR-SEC-02). */
+export const CodeExecutionRuntimeConfigSchema = z
+  .object({
+    reasoning_engine: z
+      .string()
+      .regex(/^projects\/[a-z0-9-]+\/locations\/europe-west4\/reasoningEngines\/[0-9]+$/),
+    region: z.literal("europe-west4"),
+    vcpu: z.literal(2),
+    memory_gb: z.literal(1.5),
+    network: z.literal("none"),
+    file_io_mb: z.literal(100),
+    deadline_ms: z.literal(15000),
+  })
+  .strict();
+export type CodeExecutionRuntimeConfig = z.infer<typeof CodeExecutionRuntimeConfigSchema>;

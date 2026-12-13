@@ -22,8 +22,7 @@ export function toDelegatedConnectionDto(
     provider: row.provider,
     account_label: row.account_label,
     scopes: row.scopes,
-    created_at:
-      row.created_at instanceof Date ? formatTimestamp(row.created_at) : row.created_at,
+    created_at: row.created_at instanceof Date ? formatTimestamp(row.created_at) : row.created_at,
   });
 }
 

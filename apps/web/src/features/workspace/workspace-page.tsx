@@ -80,6 +80,7 @@ type PageState =
 
 export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElement {
   const { api } = useSignedInSession();
+  const fetchChart = useCallback((path: string) => api.fetchBlob(path), [api]);
   const router = useRouter();
   const toast = useToast();
 
@@ -112,6 +113,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [streamingPhase, setStreamingPhase] = useState<StreamingPhase>(null);
+  const [mindmapRequest, setMindmapRequest] = useState(0);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -168,7 +170,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     setSourcesError(null);
 
     // Check completed sync operations (FR-SI-05)
-    for (const [sourceId, operationId] of [...activeSyncOpsRef.current.entries()]) {
+    for (const [sourceId, operationId] of activeSyncOpsRef.current) {
       const current = sourceRes.sources.find((s) => s.id === sourceId);
       if (current?.sync?.operation_id === operationId) continue;
       activeSyncOpsRef.current.delete(sourceId);
@@ -447,7 +449,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
       });
       setSources((prev) => prev.map((s) => (s.id === sourceId ? source : s)));
       setInspectorContent((prev) =>
-        prev && prev.source.id === sourceId
+        prev?.source.id === sourceId
           ? { ...prev, source: { ...prev.source, title: source.title } }
           : prev,
       );
@@ -584,12 +586,27 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
    * FR-NM-04: the validated Note Assistant turn joins the chat; the note-source was selected for that request only,
    * so the browser selection stays unchanged and only the source list and quota refresh.
    */
+  const appendChatMessages = (added: NoteAssistantFinalEvent["messages"]) => {
+    setMessages((prev) => [...prev.filter((m) => !added.some((a) => a.id === m.id)), ...added]);
+  };
+
   const handleAssistantResult = (result: NoteAssistantFinalEvent) => {
-    setMessages((prev) => [
-      ...prev.filter((m) => !result.messages.some((r) => r.id === m.id)),
-      ...result.messages,
-    ]);
+    appendChatMessages(result.messages);
     void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
+  /** The overview's Mind Map chip: show the Studio and let it start one job (FR-ST-08). */
+  const generateMindmap = () => {
+    setMindmapRequest((n) => n + 1);
+    showStudio();
+  };
+
+  const showStudio = () => {
+    setLayout((current) => ({
+      ...current,
+      rightCollapsed: false,
+      tab: current.mode === "tabs" ? "studio" : current.tab,
+    }));
   };
 
   const sourceTitles = Object.fromEntries(sources.map((s) => [s.id, s.title]));
@@ -628,7 +645,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             if (
               ev.phase === "retrieving" ||
               ev.phase === "generating" ||
-              ev.phase === "verifying"
+              ev.phase === "verifying" ||
+              ev.phase === "running_code"
             ) {
               setStreamingPhase(ev.phase);
             }
@@ -823,6 +841,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                   sourceTitles={sourceTitles}
                   onSelectCitation={handleSelectCitation}
                   onConverted={handleConvertedSource}
+                  onChatMessages={appendChatMessages}
+                  mindmapRequest={mindmapRequest}
                 />
                 <NotesPanel
                   key={notebookId}
@@ -857,6 +877,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                     onPrompt={(prompt) => {
                       sendTurn(prompt, false);
                     }}
+                    onGenerateMindmap={generateMindmap}
                   />
                 }
                 followUps={
@@ -884,11 +905,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                         id,
                         sequence: (previous?.sequence ?? 0) + 1,
                       }));
-                      setLayout((current) => ({
-                        ...current,
-                        rightCollapsed: false,
-                        tab: current.mode === "tabs" ? "studio" : current.tab,
-                      }));
+                      showStudio();
                     }}
                   />
                 )}
@@ -901,6 +918,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                 onDraftChange={setDraft}
                 onSend={handleSend}
                 onSelectCitation={handleSelectCitation}
+                fetchChart={fetchChart}
                 scrollRef={(el) => {
                   chatScrollRef.current = el;
                 }}

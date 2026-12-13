@@ -130,6 +130,7 @@ describe("FR-GC-01 / FR-GC-06 / FR-UI-01: ChatPanel", () => {
     const onSend = vi.fn();
     const { rerender } = render(
       <ChatPanel
+        fetchChart={() => Promise.reject(new Error("no charts"))}
         messages={[]}
         activeSourceCount={2}
         readyToSend={false}
@@ -146,6 +147,7 @@ describe("FR-GC-01 / FR-GC-06 / FR-UI-01: ChatPanel", () => {
 
     rerender(
       <ChatPanel
+        fetchChart={() => Promise.reject(new Error("no charts"))}
         messages={[]}
         activeSourceCount={0}
         readyToSend={true}
@@ -163,6 +165,7 @@ describe("FR-GC-01 / FR-GC-06 / FR-UI-01: ChatPanel", () => {
 
     rerender(
       <ChatPanel
+        fetchChart={() => Promise.reject(new Error("no charts"))}
         messages={[]}
         activeSourceCount={1}
         readyToSend={true}
@@ -205,6 +208,7 @@ describe("FR-GC-01 / FR-GC-06 / FR-UI-01: ChatPanel", () => {
     });
     render(
       <ChatPanel
+        fetchChart={() => Promise.reject(new Error("no charts"))}
         messages={[userMsg, deletedAssistant]}
         activeSourceCount={1}
         readyToSend={true}

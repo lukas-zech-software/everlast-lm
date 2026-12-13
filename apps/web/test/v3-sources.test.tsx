@@ -106,7 +106,7 @@ describe("AddSourcesDialog multimodal tabs", () => {
 
     expect(screen.getByTestId("upload-dropzone").textContent).toContain("Word");
     fireEvent.click(screen.getByTestId("add-website"));
-    expect((screen.getByTestId("url-import") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("url-import").disabled).toBe(true);
     fireEvent.change(screen.getByTestId("url-input"), {
       target: { value: "https://news.example.test/post" },
     });
@@ -174,7 +174,7 @@ describe("SourcesPanel icons & management menu", () => {
     fireEvent.click(screen.getByTestId("source-rename"));
     const input = screen.getByTestId("rename-input");
     fireEvent.change(input, { target: { value: "   " } });
-    expect((screen.getByTestId("rename-save") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("rename-save").disabled).toBe(true);
     fireEvent.change(input, { target: { value: "x".repeat(201) } });
     expect(screen.getByTestId("rename-error")).toBeTruthy();
     fireEvent.change(input, { target: { value: "  Updated depot plan  " } });
@@ -248,11 +248,7 @@ describe("SourceInspector transcript & media player", () => {
     };
 
     render(
-      <SourceInspector
-        content={content}
-        mediaBaseUrl="http://127.0.0.1:8080"
-        onClose={vi.fn()}
-      />,
+      <SourceInspector content={content} mediaBaseUrl="http://127.0.0.1:8080" onClose={vi.fn()} />,
     );
 
     const playerWrap = screen.getByTestId("media-player");

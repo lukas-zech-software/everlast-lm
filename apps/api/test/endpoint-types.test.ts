@@ -32,9 +32,7 @@ export type PendingCurationRoute = never;
  * Package 4.5.4 manifest entries whose NestJS controller route has not landed yet (specs/019 T008). Each story
  * removes its keys until US7 verifies `PendingMultimodalRoute = never`.
  */
-export type PendingMultimodalRoute =
-  | "mindmapDrilldown"
-  | "exportMindmap";
+export type PendingMultimodalRoute = never;
 
 type ImplementedEndpointName = Exclude<EndpointName, PendingMultimodalRoute>;
 
@@ -61,6 +59,9 @@ interface ControllerRoutes {
   getStudioArtifact: Returned<StudioController, "get">;
   deleteStudioArtifact: Returned<StudioController, "remove">;
   retryStudioArtifact: Returned<StudioController, "retry">;
+  cancelStudioArtifact: Returned<StudioController, "cancel">;
+  mindmapDrilldown: Returned<StudioController, "drilldown">;
+  exportMindmap: Returned<StudioController, "exportMindmap">;
   convertArtifactToSource: Returned<StudioController, "convertToSource">;
 
   health: Returned<HealthController, "health">;
@@ -116,6 +117,9 @@ const ROUTES = [
   "getStudioArtifact",
   "deleteStudioArtifact",
   "retryStudioArtifact",
+  "cancelStudioArtifact",
+  "mindmapDrilldown",
+  "exportMindmap",
   "convertArtifactToSource",
   "getSourceGuide",
   "listNotes",
@@ -173,10 +177,7 @@ describe("FR-029: controller return types come from ENDPOINTS", () => {
   });
 
   it("the route table covers the whole manifest", () => {
-    const pending = new Set<string>([
-      "mindmapDrilldown",
-      "exportMindmap",
-    ]);
+    const pending = new Set<string>();
     expect([...ROUTES].sort()).toEqual(
       Object.keys(ENDPOINTS)
         .filter((k) => !pending.has(k))
@@ -186,5 +187,9 @@ describe("FR-029: controller return types come from ENDPOINTS", () => {
 
   it("T088: no package 4.5.3 route is pending", () => {
     expectTypeOf<PendingCurationRoute>().toEqualTypeOf<never>();
+  });
+
+  it("T070: no package 4.5.4 route is pending", () => {
+    expectTypeOf<PendingMultimodalRoute>().toEqualTypeOf<never>();
   });
 });

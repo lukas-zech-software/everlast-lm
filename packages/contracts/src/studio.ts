@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { UUID_V7_REGEX, type UnifiedDocumentChunk } from "./document-chunk.ts";
+import { VisibleChatMessageSchema } from "./chat.ts";
 import { SourceRevisionPairSchema, type SourceRevisionPair } from "./scoped-context.ts";
 import { countCodePoints } from "./text-limits.ts";
 import { NoteDtoSchema } from "./notes.ts";
@@ -937,7 +938,7 @@ export const StudioDrilldownResponseDtoSchema = z
     node_id: z.string().min(1),
     node_label: z.string().min(1),
     parent_label: z.string().nullable(),
-    messages: z.array(z.unknown()),
+    messages: z.array(VisibleChatMessageSchema),
   })
   .strict();
 export type StudioDrilldownResponseDto = z.infer<typeof StudioDrilldownResponseDtoSchema>;
@@ -984,8 +985,17 @@ export type StudioArtifactDto = z.infer<typeof StudioArtifactDtoSchema>;
 export const StudioArtifactListResponseSchema = z
   .object({ artifacts: z.array(StudioArtifactSummaryDtoSchema) })
   .strict();
+/** Why a `Completed` mindmap or table no longer exposes its payload (FR-WM-04, NFR-EVAL-04). */
+export const StudioArtifactUnavailableSchema = z
+  .object({ code: z.enum(["SourceChanged", "Unauthorized"]), message: z.string().min(1) })
+  .strict();
+export type StudioArtifactUnavailable = z.infer<typeof StudioArtifactUnavailableSchema>;
+
 export const StudioArtifactResponseSchema = z
-  .object({ artifact: StudioArtifactDtoSchema })
+  .object({
+    artifact: StudioArtifactDtoSchema,
+    unavailable: StudioArtifactUnavailableSchema.optional(),
+  })
   .strict();
 export type StudioArtifactResponse = z.infer<typeof StudioArtifactResponseSchema>;
 

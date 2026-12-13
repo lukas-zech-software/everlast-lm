@@ -32,31 +32,22 @@ export interface AddSourcesDialogProps {
 
 type DialogTab = "upload" | "copied" | "web" | "video" | "drive";
 
-export function AddSourcesDialog({
-  open,
+const TABS: ReadonlyArray<{ mode: DialogTab; testId: string; label: string }> = [
+  { mode: "upload", testId: "upload-tab", label: "Upload files" },
+  { mode: "copied", testId: "copied-text", label: "Copied text" },
+  { mode: "web", testId: "add-website", label: "Website" },
+  { mode: "video", testId: "add-video", label: "YouTube / Video" },
+  { mode: "drive", testId: "add-drive", label: "Google Drive" },
+];
+
+function UploadPanel({
   quota,
   busy,
-  onClose,
   onUploadFiles,
-  onSubmitCopiedText,
-  onImportSource,
-  driveConnections = [],
-  onAuthorizeDrive,
-  onDisconnectDrive,
-  onPickDriveFile,
-}: AddSourcesDialogProps): ReactNode {
-  const [mode, setMode] = useState<DialogTab>("upload");
-  const [text, setText] = useState("");
-  const [urlInput, setUrlInput] = useState("");
-  const [driveLink, setDriveLink] = useState("");
+}: Pick<AddSourcesDialogProps, "quota" | "busy" | "onUploadFiles">): ReactNode {
   const [dragging, setDragging] = useState(false);
-
-  if (!open) return null;
-
   const atLimit = quota.sources_used >= quota.source_limit;
   const disabled = atLimit || busy;
-  const activeConnection = driveConnections[0] ?? null;
-  const parsedDrive = parseGoogleDocumentLink(driveLink.trim());
 
   const handleFiles = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || disabled) return;
@@ -73,6 +64,262 @@ export function AddSourcesDialog({
     setDragging(false);
     handleFiles(event.dataTransfer.files);
   };
+
+  return (
+    <div
+      className={dragging ? styles.dropzoneActive : styles.dropzone}
+      data-testid="upload-dropzone"
+      data-disabled={atLimit ? "true" : undefined}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!disabled) setDragging(true);
+      }}
+      onDragLeave={() => {
+        setDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
+      <p className={styles.dropzonePrompt}>
+        Upload files: PDF, .txt, Markdown, Word (.docx), PowerPoint (.pptx), MP3, WAV, M4A
+      </p>
+      <p className={styles.dropzoneHint}>
+        {atLimit
+          ? `${quota.sources_used} / ${quota.source_limit} sources used. Limit reached.`
+          : "Up to 200 MB and 500,000 words per source."}
+      </p>
+      <input
+        type="file"
+        multiple
+        accept={UPLOAD_ACCEPT}
+        data-testid="file-input"
+        disabled={disabled}
+        onChange={handleFileChange}
+      />
+    </div>
+  );
+}
+
+function CopiedTextPanel({
+  disabled,
+  text,
+  onTextChange,
+  onInsert,
+}: {
+  disabled: boolean;
+  text: string;
+  onTextChange: (value: string) => void;
+  onInsert: () => void;
+}): ReactNode {
+  return (
+    <div className={styles.copiedForm}>
+      <label htmlFor="copied-text-area">Paste text</label>
+      <textarea
+        id="copied-text-area"
+        rows={8}
+        data-testid="paste-text"
+        placeholder="Paste clipboard text here…"
+        value={text}
+        disabled={disabled}
+        onChange={(e) => {
+          onTextChange(e.target.value);
+        }}
+      />
+      <div className={styles.copiedActions}>
+        <button
+          type="button"
+          data-testid="insert-text"
+          disabled={disabled || text.trim().length === 0}
+          onClick={onInsert}
+        >
+          Insert
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function UrlImportPanel({
+  kind,
+  disabled,
+  url,
+  canImport,
+  onUrlChange,
+  onImport,
+}: {
+  kind: "web" | "video";
+  disabled: boolean;
+  url: string;
+  canImport: boolean;
+  onUrlChange: (value: string) => void;
+  onImport: () => void;
+}): ReactNode {
+  return (
+    <div className={styles.urlForm}>
+      <label htmlFor="source-url-input">
+        {kind === "web" ? "Website URL" : "YouTube or Video URL"}
+      </label>
+      <input
+        id="source-url-input"
+        type="url"
+        data-testid="url-input"
+        placeholder={
+          kind === "web" ? "https://example.com/article" : "https://www.youtube.com/watch?v=..."
+        }
+        value={url}
+        disabled={disabled}
+        onChange={(e) => {
+          onUrlChange(e.target.value);
+        }}
+      />
+      <div className={styles.copiedActions}>
+        <button
+          type="button"
+          data-testid="url-import"
+          disabled={disabled || url.trim().length === 0 || !canImport}
+          onClick={onImport}
+        >
+          Import
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type DriveActions = "onImportSource" | "onAuthorizeDrive" | "onDisconnectDrive" | "onPickDriveFile";
+
+type DrivePanelProps = {
+  [K in DriveActions]: AddSourcesDialogProps[K] | undefined;
+} & {
+  busy: boolean;
+  disabled: boolean;
+  connection: DelegatedConnectionDto | null;
+  link: string;
+  onLinkChange: (value: string) => void;
+};
+
+function DrivePanel({
+  busy,
+  disabled,
+  connection,
+  link,
+  onLinkChange,
+  onImportSource,
+  onAuthorizeDrive,
+  onDisconnectDrive,
+  onPickDriveFile,
+}: DrivePanelProps): ReactNode {
+  if (!connection) {
+    return (
+      <div className={styles.driveCard}>
+        <p className={styles.dropzoneHint}>
+          Connect your Google Drive account to import Docs or Slides with your own delegation.
+        </p>
+        <div className={styles.driveActions}>
+          <button
+            type="button"
+            data-testid="drive-connect"
+            disabled={disabled || !onAuthorizeDrive}
+            onClick={() => {
+              if (onAuthorizeDrive) void onAuthorizeDrive();
+            }}
+          >
+            Connect Google Drive
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const parsed = parseGoogleDocumentLink(link.trim());
+  const importDocument = (documentId: string) =>
+    onImportSource?.({
+      kind: "drive",
+      external_document_id: documentId,
+      connection_id: connection.id,
+    }) ?? Promise.resolve(false);
+
+  const handleImportLink = () => {
+    if (disabled || !parsed) return;
+    void importDocument(parsed.id).then((accepted) => {
+      if (accepted) onLinkChange("");
+    });
+  };
+
+  const handlePick = () => {
+    if (disabled || !onPickDriveFile || !onImportSource) return;
+    void onPickDriveFile(connection.id).then((picked) => {
+      if (picked) void importDocument(picked.id);
+    });
+  };
+
+  return (
+    <div className={styles.driveCard}>
+      <div className={styles.driveAccountRow}>
+        <span data-testid="drive-account">
+          Connected: {connection.account_label ?? "Google Drive"}
+        </span>
+        {onDisconnectDrive && (
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            data-testid="drive-disconnect"
+            disabled={busy}
+            onClick={() => void onDisconnectDrive(connection.id)}
+          >
+            Disconnect
+          </button>
+        )}
+      </div>
+      <div className={styles.urlForm}>
+        <label htmlFor="drive-link-input">Google Docs or Slides link</label>
+        <input
+          id="drive-link-input"
+          type="url"
+          data-testid="drive-link"
+          placeholder="https://docs.google.com/document/d/..."
+          value={link}
+          disabled={disabled}
+          onChange={(e) => {
+            onLinkChange(e.target.value);
+          }}
+        />
+      </div>
+      <div className={styles.driveActions}>
+        <button
+          type="button"
+          data-testid="drive-import"
+          disabled={disabled || !parsed || !onImportSource}
+          onClick={handleImportLink}
+        >
+          Import link
+        </button>
+        {onPickDriveFile && (
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            data-testid="drive-picker"
+            disabled={disabled}
+            onClick={handlePick}
+          >
+            Choose from Google Drive
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AddSourcesDialog(props: AddSourcesDialogProps): ReactNode {
+  const { open, quota, busy, onClose, onSubmitCopiedText, onImportSource } = props;
+  const [mode, setMode] = useState<DialogTab>("upload");
+  const [text, setText] = useState("");
+  const [urlInput, setUrlInput] = useState("");
+  const [driveLink, setDriveLink] = useState("");
+
+  if (!open) return null;
+
+  const atLimit = quota.sources_used >= quota.source_limit;
+  const disabled = atLimit || busy;
 
   const handleInsertText = () => {
     if (disabled || text.trim().length === 0) return;
@@ -91,27 +338,52 @@ export function AddSourcesDialog({
     });
   };
 
-  const handleImportDriveLink = () => {
-    if (disabled || !activeConnection || !parsedDrive || !onImportSource) return;
-    void onImportSource({
-      kind: "drive",
-      external_document_id: parsedDrive.id,
-      connection_id: activeConnection.id,
-    }).then((accepted) => {
-      if (accepted) setDriveLink("");
-    });
-  };
-
-  const handlePickDrive = () => {
-    if (disabled || !activeConnection || !onPickDriveFile || !onImportSource) return;
-    void onPickDriveFile(activeConnection.id).then((picked) => {
-      if (!picked) return;
-      void onImportSource({
-        kind: "drive",
-        external_document_id: picked.id,
-        connection_id: activeConnection.id,
-      });
-    });
+  const panel = () => {
+    switch (mode) {
+      case "upload": {
+        return <UploadPanel quota={quota} busy={busy} onUploadFiles={props.onUploadFiles} />;
+      }
+      case "copied": {
+        return (
+          <CopiedTextPanel
+            disabled={disabled}
+            text={text}
+            onTextChange={setText}
+            onInsert={handleInsertText}
+          />
+        );
+      }
+      case "web":
+      case "video": {
+        return (
+          <UrlImportPanel
+            kind={mode}
+            disabled={disabled}
+            url={urlInput}
+            canImport={onImportSource !== undefined}
+            onUrlChange={setUrlInput}
+            onImport={() => {
+              handleImportUrl(mode);
+            }}
+          />
+        );
+      }
+      case "drive": {
+        return (
+          <DrivePanel
+            busy={busy}
+            disabled={disabled}
+            connection={props.driveConnections?.[0] ?? null}
+            link={driveLink}
+            onLinkChange={setDriveLink}
+            onImportSource={onImportSource}
+            onAuthorizeDrive={props.onAuthorizeDrive}
+            onDisconnectDrive={props.onDisconnectDrive}
+            onPickDriveFile={props.onPickDriveFile}
+          />
+        );
+      }
+    }
   };
 
   return (
@@ -136,234 +408,24 @@ export function AddSourcesDialog({
         </header>
 
         <div className={styles.chipRow}>
-          <button
-            type="button"
-            data-testid="upload-tab"
-            className={mode === "upload" ? styles.chipActive : styles.chip}
-            onClick={() => {
-              setMode("upload");
-            }}
-          >
-            Upload files
-          </button>
-          <button
-            type="button"
-            data-testid="copied-text"
-            className={mode === "copied" ? styles.chipActive : styles.chip}
-            disabled={atLimit}
-            onClick={() => {
-              setMode("copied");
-            }}
-          >
-            Copied text
-          </button>
-          <button
-            type="button"
-            data-testid="add-website"
-            className={mode === "web" ? styles.chipActive : styles.chip}
-            disabled={atLimit}
-            onClick={() => {
-              setMode("web");
-              setUrlInput("");
-            }}
-          >
-            Website
-          </button>
-          <button
-            type="button"
-            data-testid="add-video"
-            className={mode === "video" ? styles.chipActive : styles.chip}
-            disabled={atLimit}
-            onClick={() => {
-              setMode("video");
-              setUrlInput("");
-            }}
-          >
-            YouTube / Video
-          </button>
-          <button
-            type="button"
-            data-testid="add-drive"
-            className={mode === "drive" ? styles.chipActive : styles.chip}
-            disabled={atLimit}
-            onClick={() => {
-              setMode("drive");
-            }}
-          >
-            Google Drive
-          </button>
+          {TABS.map((tab) => (
+            <button
+              key={tab.mode}
+              type="button"
+              data-testid={tab.testId}
+              className={mode === tab.mode ? styles.chipActive : styles.chip}
+              disabled={tab.mode !== "upload" && atLimit}
+              onClick={() => {
+                setMode(tab.mode);
+                if (tab.mode === "web" || tab.mode === "video") setUrlInput("");
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {mode === "upload" && (
-          <div
-            className={dragging ? styles.dropzoneActive : styles.dropzone}
-            data-testid="upload-dropzone"
-            data-disabled={atLimit ? "true" : undefined}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!disabled) setDragging(true);
-            }}
-            onDragLeave={() => {
-              setDragging(false);
-            }}
-            onDrop={handleDrop}
-          >
-            <p className={styles.dropzonePrompt}>
-              Upload files: PDF, .txt, Markdown, Word (.docx), PowerPoint (.pptx), MP3, WAV, M4A
-            </p>
-            <p className={styles.dropzoneHint}>
-              {atLimit
-                ? `${quota.sources_used} / ${quota.source_limit} sources used. Limit reached.`
-                : "Up to 200 MB and 500,000 words per source."}
-            </p>
-            <input
-              type="file"
-              multiple
-              accept={UPLOAD_ACCEPT}
-              data-testid="file-input"
-              disabled={disabled}
-              onChange={handleFileChange}
-            />
-          </div>
-        )}
-
-        {mode === "copied" && (
-          <div className={styles.copiedForm}>
-            <label htmlFor="copied-text-area">Paste text</label>
-            <textarea
-              id="copied-text-area"
-              rows={8}
-              data-testid="paste-text"
-              placeholder="Paste clipboard text here…"
-              value={text}
-              disabled={disabled}
-              onChange={(e) => {
-                setText(e.target.value);
-              }}
-            />
-            <div className={styles.copiedActions}>
-              <button
-                type="button"
-                data-testid="insert-text"
-                disabled={disabled || text.trim().length === 0}
-                onClick={handleInsertText}
-              >
-                Insert
-              </button>
-            </div>
-          </div>
-        )}
-
-        {(mode === "web" || mode === "video") && (
-          <div className={styles.urlForm}>
-            <label htmlFor="source-url-input">
-              {mode === "web" ? "Website URL" : "YouTube or Video URL"}
-            </label>
-            <input
-              id="source-url-input"
-              type="url"
-              data-testid="url-input"
-              placeholder={
-                mode === "web" ? "https://example.com/article" : "https://www.youtube.com/watch?v=..."
-              }
-              value={urlInput}
-              disabled={disabled}
-              onChange={(e) => {
-                setUrlInput(e.target.value);
-              }}
-            />
-            <div className={styles.copiedActions}>
-              <button
-                type="button"
-                data-testid="url-import"
-                disabled={disabled || urlInput.trim().length === 0 || !onImportSource}
-                onClick={() => {
-                  handleImportUrl(mode);
-                }}
-              >
-                Import
-              </button>
-            </div>
-          </div>
-        )}
-
-        {mode === "drive" && (
-          <div className={styles.driveCard}>
-            {!activeConnection ? (
-              <>
-                <p className={styles.dropzoneHint}>
-                  Connect your Google Drive account to import Docs or Slides with your own delegation.
-                </p>
-                <div className={styles.driveActions}>
-                  <button
-                    type="button"
-                    data-testid="drive-connect"
-                    disabled={disabled || !onAuthorizeDrive}
-                    onClick={() => {
-                      if (onAuthorizeDrive) void onAuthorizeDrive();
-                    }}
-                  >
-                    Connect Google Drive
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className={styles.driveAccountRow}>
-                  <span data-testid="drive-account">
-                    Connected: {activeConnection.account_label ?? "Google Drive"}
-                  </span>
-                  {onDisconnectDrive && (
-                    <button
-                      type="button"
-                      className={styles.secondaryBtn}
-                      data-testid="drive-disconnect"
-                      disabled={busy}
-                      onClick={() => void onDisconnectDrive(activeConnection.id)}
-                    >
-                      Disconnect
-                    </button>
-                  )}
-                </div>
-                <div className={styles.urlForm}>
-                  <label htmlFor="drive-link-input">Google Docs or Slides link</label>
-                  <input
-                    id="drive-link-input"
-                    type="url"
-                    data-testid="drive-link"
-                    placeholder="https://docs.google.com/document/d/..."
-                    value={driveLink}
-                    disabled={disabled}
-                    onChange={(e) => {
-                      setDriveLink(e.target.value);
-                    }}
-                  />
-                </div>
-                <div className={styles.driveActions}>
-                  <button
-                    type="button"
-                    data-testid="drive-import"
-                    disabled={disabled || !parsedDrive || !onImportSource}
-                    onClick={handleImportDriveLink}
-                  >
-                    Import link
-                  </button>
-                  {onPickDriveFile && (
-                    <button
-                      type="button"
-                      className={styles.secondaryBtn}
-                      data-testid="drive-picker"
-                      disabled={disabled}
-                      onClick={handlePickDrive}
-                    >
-                      Choose from Google Drive
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        {panel()}
       </div>
     </div>
   );

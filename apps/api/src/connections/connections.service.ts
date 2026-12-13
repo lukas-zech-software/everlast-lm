@@ -221,7 +221,9 @@ export class ConnectionsService {
     };
   }
 
-  async handleWebhook(headers: Record<string, string | string[] | undefined>): Promise<202 | 204 | 404> {
+  async handleWebhook(
+    headers: Record<string, string | string[] | undefined>,
+  ): Promise<202 | 204 | 404> {
     const channelId = String(headers["x-goog-channel-id"] ?? "");
     const token = String(headers["x-goog-channel-token"] ?? "");
     const resourceState = String(headers["x-goog-resource-state"] ?? "");

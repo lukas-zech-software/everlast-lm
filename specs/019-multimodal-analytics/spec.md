@@ -38,6 +38,14 @@ Normative behaviour, numeric limits, error cases and gate checks come from the s
 - **Studio job placement (`D16`, `C-03`, `CC-09`)**: `Mindmap` and `Data Table` `C-03` jobs initiated from the API run in the single API instance (`StudioModule` with `@everlast-lm/studio` registry and inline dispatcher under `D16`), while `apps/worker` retains its durable outbox consumer for the same `@everlast-lm/studio` plugins with zero cross-app imports (`apps/api` ↔ `apps/worker`).
 - **First-party Drive OAuth start ticket (`D11`, `FR-PL-01`)**: `POST /api/connections/google-drive/authorize` issues a short-lived (`5 min`), single-use opaque start ticket stored server-side (`oauth_start_tickets`) and returns a start URL on the API origin; the browser navigates to `GET /api/connections/google-drive/start?ticket=…` without placing any `Authorization` bearer token in the URL, and the API consumes the ticket, sets the `HttpOnly` nonce cookie (`oauth_states`) with PKCE, and redirects to Google.
 
+### Implementation discoveries 2026-12-13 (flow-back, `CC-01`)
+
+- **Studio cancel (`C-03`, `FR-ST-08/18`)**: mindmap and data table jobs keep the v3 cancel action (`POST …/artifacts/:artifactId/cancel`, `409 CancelNotAllowed`); reports have none.
+- **Long corpora (`NFR-PERF-01`, `D24`)**: the API's inline Studio runner must receive the report model's context runtime and streamed scoped reads, else `CachedFullContext` is never used.
+- **Drive delegation (`FR-SI-01`, `D11`)**: the production adapter reads `GOOGLE_OAUTH_CLIENT_ID`, `DELEGATED_OAUTH_CLIENT_SECRET`, `PUBLIC_BASE_URL` and the project ID; consent asks for `drive.readonly` and `drive.file`, and the browser Picker only receives a `drive.file` token.
+- **Web CSP (`FR-PL-01/02`)**: `media-src` allows the backend origin; `frame-src` allows `docs.google.com` for the Picker.
+- **`D27`**: the legacy `v3-scale` runner and `chat-scale` API test only drive the retired private benchmark and are not rebuilt.
+
 ## User Scenarios & Testing *(mandatory)*
 
 Normative behaviour comes from Packages 3.1–3.4 under the [rebuild parity rule](../../spec/requirements/README.md#rebuild-parity-v45). Legacy tests from the `v4.0-legacy` tag are ported before writing code (`CC-02`), changing only paths, field names, status codes, error codes, and the test harness (`DEV-08`). Package-level tests already present on `release/v4.5` (`packages/db`, `packages/studio`, `packages/evals`, `apps/worker`) are kept and rewired as needed.

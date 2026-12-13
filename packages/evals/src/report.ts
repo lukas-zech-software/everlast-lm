@@ -146,7 +146,7 @@ function serializeGateCases(cases: EvalRunResult["cases"]): GateReport["cases"] 
     ...(c.judged ? { judged: c.judged } : {}),
     turns: c.turns.map((t) => ({
       kind: t.result.kind,
-      content: t.result.content.slice(0, 600),
+      content: "content" in t.result ? t.result.content.slice(0, 600) : "",
       history_turns: t.modelInput?.history.length ?? 0,
       retrieved: t.retrieved.length,
     })),

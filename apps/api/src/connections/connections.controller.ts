@@ -30,8 +30,8 @@ const NONCE_COOKIE_NAME = "everlast_oauth_nonce";
 const OAUTH_COOKIE_PATH = "/api/connections/google-drive";
 
 function firstHeader(value: string | string[] | undefined): string | undefined {
-  if (typeof value === "string") return value.split(",")[0]?.trim() || undefined;
-  return value?.[0]?.trim() || undefined;
+  const first = (typeof value === "string" ? value.split(",")[0] : value?.[0])?.trim();
+  return first === "" ? undefined : first;
 }
 
 function isSecureRequest(req: Request): boolean {

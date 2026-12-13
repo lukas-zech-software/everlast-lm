@@ -73,11 +73,12 @@ export async function openDrivePicker(
 ): Promise<{ id: string; name?: string } | null> {
   await loadScript("https://apis.google.com/js/api.js");
   const w = window as unknown as GooglePickerWindow;
-  if (!w.gapi) {
+  const gapi = w.gapi;
+  if (!gapi) {
     throw new Error("Google Picker API is unavailable");
   }
   await new Promise<void>((resolve) => {
-    w.gapi!.load("picker", { callback: resolve });
+    gapi.load("picker", { callback: resolve });
   });
   const pickerApi = w.google?.picker;
   if (!pickerApi) {

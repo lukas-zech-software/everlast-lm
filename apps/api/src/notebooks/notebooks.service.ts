@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { ActiveGenerations } from "../common/active-generations.ts";
 import {
   AppError,
   CurationError,
@@ -68,6 +69,7 @@ export class NotebooksService {
   constructor(
     @Inject(NOTEBOOK_REPOSITORY) private readonly repository: NotebookRepository,
     @Inject(NOTEBOOK_LIMITS) private readonly limits: NotebookLimits,
+    private readonly generations: ActiveGenerations,
   ) {}
 
   list(user: AuthenticatedUser): Promise<EndpointResponse<"listNotebooks">> {
@@ -104,8 +106,14 @@ export class NotebooksService {
     return { notebook: await this.repository.renameNotebook(user.userId, notebookId, title) };
   }
 
-  delete(user: AuthenticatedUser, notebookId: string): Promise<EndpointResponse<"deleteNotebook">> {
-    return this.repository.deleteNotebook(user.userId, notebookId);
+  async delete(
+    user: AuthenticatedUser,
+    notebookId: string,
+  ): Promise<EndpointResponse<"deleteNotebook">> {
+    const deletion = await this.repository.deleteNotebook(user.userId, notebookId);
+    // FR-GC-08: stop running turns and their sandboxes; the database fence already blocks publication.
+    this.generations.abortNotebook(notebookId);
+    return deletion;
   }
 
   quota(

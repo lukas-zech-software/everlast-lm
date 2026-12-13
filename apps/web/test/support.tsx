@@ -65,7 +65,8 @@ export function fakeApi(handlers: Partial<Record<EndpointName, Handler>>) {
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
   });
-  return { api: { call } as unknown as ApiClient, call };
+  const fetchBlob = vi.fn(() => new Promise<Blob>(() => undefined));
+  return { api: { call, fetchBlob } as unknown as ApiClient, call };
 }
 
 export const authClient: AuthClient = {

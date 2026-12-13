@@ -11,16 +11,7 @@ import {
  */
 
 export type SourceKind =
-  | "pdf"
-  | "text"
-  | "markdown"
-  | "pasted"
-  | "note"
-  | "docx"
-  | "pptx"
-  | "audio"
-  | "web"
-  | "video";
+  "pdf" | "text" | "markdown" | "pasted" | "note" | "docx" | "pptx" | "audio" | "web" | "video";
 
 export const UPLOAD_ACCEPT = [
   ".pdf",

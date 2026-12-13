@@ -17,8 +17,10 @@ import {
 } from "@everlast-lm/studio";
 import { AppError } from "@everlast-lm/contracts";
 import { createGroundedModelFromEnv } from "../chat/model.ts";
+import { createSandboxRuntimeFromEnv } from "../chat/execution/provider.ts";
 import { DevStorageController } from "./dev-storage.controller.ts";
 import {
+  CODE_EXECUTION_OPTIONS,
   CODE_EXECUTION_SANDBOX,
   CURATION_LIMITS,
   DATA_TABLE_MODEL,
@@ -34,6 +36,7 @@ import {
   STRUCTURED_MODEL,
   TOPIC_EMOJI_SELECTOR,
   TURN_OBSERVER,
+  type CodeExecutionOptions,
   type CurationLimits,
   type DataTableModelClient,
   type DriveOAuthClient,
@@ -46,6 +49,7 @@ import {
   type TopicEmojiSelector,
   type TurnObserver,
 } from "./tokens.ts";
+import { createGoogleDriveOAuthFromEnv } from "./google-drive-oauth.ts";
 
 /**
  * Cloud & AI port wiring (FR-PL-01, NFR-SEC-01, D3, D23).
@@ -68,6 +72,7 @@ export interface CloudOverrides {
   dataTableModel?: DataTableModelClient | undefined;
   driveOAuthClient?: DriveOAuthClient | null | undefined;
   codeExecutionSandbox?: SandboxRuntimePort | null | undefined;
+  codeExecutionOptions?: CodeExecutionOptions | undefined;
 }
 
 const unconfigured = (what: string) => () =>
@@ -102,7 +107,10 @@ function defaultEnterpriseFlashGenerator() {
   )?.trim();
   if (!project) return null;
   try {
-    return createEnterpriseStructuredGenerator("flash", process.env);
+    return createEnterpriseStructuredGenerator("flash", process.env, {
+      timeoutMs: 120_000,
+      useJsonSchema: true,
+    });
   } catch {
     return null;
   }
@@ -202,11 +210,21 @@ export class CloudModule {
         },
         {
           provide: DRIVE_OAUTH_CLIENT,
-          useValue: overrides.driveOAuthClient ?? null,
+          useFactory: () =>
+            overrides.driveOAuthClient === undefined
+              ? createGoogleDriveOAuthFromEnv(process.env)
+              : overrides.driveOAuthClient,
         },
         {
           provide: CODE_EXECUTION_SANDBOX,
-          useValue: overrides.codeExecutionSandbox ?? null,
+          useFactory: () =>
+            overrides.codeExecutionSandbox === undefined
+              ? createSandboxRuntimeFromEnv(process.env)
+              : overrides.codeExecutionSandbox,
+        },
+        {
+          provide: CODE_EXECUTION_OPTIONS,
+          useValue: overrides.codeExecutionOptions ?? {},
         },
         {
           provide: CURATION_LIMITS,
@@ -230,6 +248,7 @@ export class CloudModule {
         DATA_TABLE_MODEL,
         DRIVE_OAUTH_CLIENT,
         CODE_EXECUTION_SANDBOX,
+        CODE_EXECUTION_OPTIONS,
         CURATION_LIMITS,
       ],
     };

@@ -43,5 +43,7 @@ describe("SC-004: module coverage", () => {
     expect(names.has("CloudModule")).toBe(true);
     expect(names.has("SourcesModule")).toBe(true);
     expect(names.has("ChatModule")).toBe(true);
+    expect(names.has("ConnectionsModule")).toBe(true);
+    expect(names.has("MediaModule")).toBe(true);
   });
 });

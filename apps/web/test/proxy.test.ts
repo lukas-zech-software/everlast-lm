@@ -37,6 +37,15 @@ describe("FR-022: Content-Security-Policy", () => {
     expect(csp).not.toContain("'unsafe-inline'");
   });
 
+  it("lets audio and video load from the backend origin (FR-SI-01)", () => {
+    vi.stubEnv("API_BASE_URL", "https://api.example.test/base");
+    expect(run().csp).toContain("media-src 'self' https://api.example.test;");
+  });
+
+  it("lets the Google Picker open its dialog frame (FR-SI-01)", () => {
+    expect(run().csp).toMatch(/frame-src [^;]*https:\/\/docs\.google\.com/);
+  });
+
   it("passes the nonce to the app on the request (x-nonce)", () => {
     vi.stubEnv("API_BASE_URL", "http://127.0.0.1:8080");
     const { res, nonce } = run();

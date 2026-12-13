@@ -111,7 +111,10 @@ export function SourcesPanel({
             const kind = sourceKind(source);
             const syncEligible = isReady && isSyncEligible(source.link_kind);
             const isSyncing = Boolean(source.sync) || source.progress === "Syncing";
-            const hasMenu = Boolean(onRenameSource || onRemoveSource || (syncEligible && onResyncSource));
+            const hasMenu =
+              onRenameSource !== undefined ||
+              onRemoveSource !== undefined ||
+              (syncEligible && onResyncSource !== undefined);
 
             return (
               <li

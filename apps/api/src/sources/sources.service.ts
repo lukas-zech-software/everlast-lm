@@ -14,6 +14,7 @@ import {
   type InitSourceUploadResult,
 } from "@everlast-lm/contracts";
 import {
+  createDatabase,
   acceptReceivedSource,
   admitLinkedImport,
   deleteSource as deleteSourceRecord,
@@ -37,7 +38,7 @@ import {
 import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
-import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { PG_POOL } from "../database/database.module.ts";
 import { MediaService } from "../media/media.service.ts";
 
 /**
@@ -98,13 +99,16 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
 @Injectable()
 export class SourcesService {
   constructor(
-    @Inject(DATABASE) private readonly database: Database,
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
     private readonly media: MediaService,
-  ) {}
+  ) {
+    this.database = createDatabase(pool);
+  }
+
+  private readonly database: Database;
 
   async list(
     user: AuthenticatedUser,
@@ -384,7 +388,12 @@ export class SourcesService {
       throw new AppError("SourceNotReady", 409, "Source is not ready");
     }
     return {
-      url: this.media.mediaUrlFor(user.userId, source.notebook_id, source.id, source.active_revision),
+      url: this.media.mediaUrlFor(
+        user.userId,
+        source.notebook_id,
+        source.id,
+        source.active_revision,
+      ),
     };
   }
 

@@ -63,6 +63,7 @@ export const AppErrorCodeSchema = z.enum([
   "ChartArtifactGone",
   "ChartArtifactNotFound",
   "StudioDrilldownUnsupported",
+  "CancelNotAllowed",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;
@@ -123,6 +124,7 @@ export const CURATION_ERROR_STATUS = {
   ArtifactNotCompleted: 409,
   InvalidEmoji: 422,
   InvalidPreference: 422,
+  CancelNotAllowed: 409,
 } as const satisfies Partial<Record<AppErrorCode, number>>;
 
 export type CurationErrorCode = keyof typeof CURATION_ERROR_STATUS;

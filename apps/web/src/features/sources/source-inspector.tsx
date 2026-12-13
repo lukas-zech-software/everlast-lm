@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type {
   InspectorContentDto,
   InspectorPageDto,
@@ -88,8 +96,263 @@ function chunkForTranscriptSegment(
   seg: TranscriptSegmentView,
   chunks: readonly UnifiedDocumentChunk[],
 ): UnifiedDocumentChunk | undefined {
-  return chunks.find(
-    (c) => "start_ms" in c.locator && c.locator.start_ms === seg.start_ms,
+  return chunks.find((c) => "start_ms" in c.locator && c.locator.start_ms === seg.start_ms);
+}
+
+function seekElement(element: HTMLMediaElement | null, ms: number): void {
+  if (!element) return;
+  try {
+    element.currentTime = ms / 1000;
+  } catch {
+    // Ignore unready media elements in non-browser test environments.
+  }
+}
+
+function MediaPlayer({
+  mediaRef,
+  type,
+  src,
+  seekMs,
+  externalHref,
+}: {
+  mediaRef: RefObject<HTMLMediaElement | null>;
+  type: "audio" | "video";
+  src: string | null;
+  seekMs: number;
+  externalHref: string | null;
+}): ReactNode {
+  const attach = (element: HTMLMediaElement | null) => {
+    mediaRef.current = element;
+  };
+  const restorePosition = () => {
+    if (seekMs > 0) seekElement(mediaRef.current, seekMs);
+  };
+  const shared = {
+    ref: attach,
+    className: styles.mediaElement,
+    controls: true,
+    crossOrigin: "anonymous" as const,
+    onLoadedMetadata: restorePosition,
+  };
+  return (
+    <div className={styles.mediaBox} data-testid="media-player" data-seek-ms={String(seekMs)}>
+      {src &&
+        (type === "video" ? <video {...shared} src={src} /> : <audio {...shared} src={src} />)}
+      {externalHref && (
+        <a
+          href={externalHref}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.originalLink}
+          data-testid="original-video-link"
+        >
+          Open original video
+        </a>
+      )}
+    </div>
+  );
+}
+
+function TranscriptList({
+  content,
+  highlightId,
+  onSeek,
+}: {
+  content: InspectorContentDto;
+  highlightId: string | null;
+  onSeek: (ms: number) => void;
+}): ReactNode {
+  return (
+    <div className={styles.transcriptList}>
+      {(content.transcript ?? []).map((seg) => {
+        const chunk = chunkForTranscriptSegment(seg, content.chunks);
+        const highlighted =
+          highlightId !== null &&
+          (chunk?.chunk_id === highlightId || content.highlight?.start_ms === seg.start_ms);
+        return (
+          <div
+            key={`${seg.page_number}:${seg.start_ms}`}
+            data-start-ms={seg.start_ms}
+            data-chunk-id={chunk?.chunk_id ?? ""}
+            className={
+              highlighted ? `${styles.transcriptSegment} chunk-highlight` : styles.transcriptSegment
+            }
+          >
+            <button
+              type="button"
+              className={styles.timestampBtn}
+              data-testid="transcript-time"
+              onClick={() => {
+                onSeek(seg.start_ms);
+              }}
+            >
+              {seg.display_time}
+            </button>
+            <span className={styles.pageText}>{seg.text}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PageList({
+  content,
+  highlightId,
+  visiblePages,
+  chunksByPage,
+  hasEarlier,
+  hasLater,
+  loadingMore,
+  onLoadMore,
+  onCenterPage,
+}: {
+  content: InspectorContentDto;
+  highlightId: string | null;
+  visiblePages: readonly InspectorPageDto[];
+  chunksByPage: ReadonlyMap<number, UnifiedDocumentChunk[]>;
+  hasEarlier: boolean;
+  hasLater: boolean;
+  loadingMore: boolean;
+  onLoadMore: ((cursor: string) => void) | undefined;
+  onCenterPage: (page: number) => void;
+}): ReactNode {
+  return (
+    <>
+      {hasEarlier && (
+        <button
+          type="button"
+          className={styles.windowBtn}
+          onClick={() => {
+            const firstVisible = visiblePages[0]?.page_number ?? 1;
+            onCenterPage(Math.max(1, firstVisible - WINDOW_RADIUS));
+          }}
+        >
+          Load earlier pages
+        </button>
+      )}
+
+      {visiblePages.map((page) => (
+        <section key={page.page_number} className={styles.page} data-page={page.page_number}>
+          <div className={styles.pageLabel}>Page {page.physical_page ?? page.page_number}</div>
+          <div className={styles.pageText}>
+            {renderPageSegments(page, chunksByPage.get(page.page_number) ?? [], highlightId)}
+          </div>
+        </section>
+      ))}
+
+      {hasLater && (
+        <button
+          type="button"
+          className={styles.windowBtn}
+          onClick={() => {
+            const lastVisible = visiblePages.at(-1)?.page_number ?? 1;
+            onCenterPage(lastVisible + WINDOW_RADIUS);
+          }}
+        >
+          Load later pages
+        </button>
+      )}
+
+      {!hasLater && content.next_cursor && onLoadMore && (
+        <button
+          type="button"
+          className={styles.windowBtn}
+          disabled={loadingMore}
+          onClick={() => {
+            if (content.next_cursor) onLoadMore(content.next_cursor);
+          }}
+        >
+          {loadingMore ? "Loading…" : "Load more pages"}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The sliding window of rendered pages around the cited one (FR-SI-04). */
+function pageWindow(pages: readonly InspectorPageDto[], centerPage: number) {
+  if (pages.length <= WINDOW_RADIUS * 2 + 1) {
+    return { visiblePages: pages, hasEarlier: false, hasLater: false };
+  }
+  let centerIdx = pages.findIndex((p) => p.page_number >= centerPage);
+  if (centerIdx < 0) centerIdx = pages.length - 1;
+  const start = Math.max(0, centerIdx - WINDOW_RADIUS);
+  const end = Math.min(pages.length, centerIdx + WINDOW_RADIUS + 1);
+  return {
+    visiblePages: pages.slice(start, end),
+    hasEarlier: start > 0,
+    hasLater: end < pages.length,
+  };
+}
+
+function groupChunksByPage(
+  chunks: readonly UnifiedDocumentChunk[],
+  visiblePages: readonly InspectorPageDto[],
+): Map<number, UnifiedDocumentChunk[]> {
+  const map = new Map<number, UnifiedDocumentChunk[]>();
+  const visibleSet = new Set(visiblePages.map((p) => p.page_number));
+  for (const chunk of chunks) {
+    if (!isPageSpan(chunk.locator)) continue;
+    if (!visibleSet.has(chunk.locator.page_number)) continue;
+    const list = map.get(chunk.locator.page_number);
+    if (list) list.push(chunk);
+    else map.set(chunk.locator.page_number, [chunk]);
+  }
+  return map;
+}
+
+/** Timestamped link to the original video (FR-SI-05). */
+function externalVideoLink(source: InspectorContentDto["source"], seekMs: number): string | null {
+  return source.link_kind === "video" && source.external_url
+    ? `${source.external_url}#t=${Math.floor(seekMs / 1000)}`
+    : null;
+}
+
+function InspectorHeader({
+  source,
+  syncing,
+  onResync,
+  onClose,
+}: {
+  source: InspectorContentDto["source"];
+  syncing: boolean;
+  onResync: (() => void) | undefined;
+  onClose: () => void;
+}): ReactNode {
+  return (
+    <header className={styles.header}>
+      <h3 className={styles.title} data-testid="inspector-title">
+        {source.title}
+      </h3>
+      <div className={styles.headerActions}>
+        {syncing && (
+          <span className={styles.syncBadge} data-testid="inspector-syncing">
+            Syncing…
+          </span>
+        )}
+        {isSyncEligible(source.link_kind) && onResync && (
+          <button
+            type="button"
+            className={styles.resyncBtn}
+            data-testid="inspector-resync"
+            disabled={syncing}
+            onClick={onResync}
+          >
+            Re-sync
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.closeBtn}
+          data-testid="inspector-close"
+          aria-label="Close Source Inspector"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      </div>
+    </header>
   );
 }
 
@@ -116,8 +379,7 @@ export function SourceInspector({
   onClose,
 }: SourceInspectorProps): ReactNode {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const mediaRef = useRef<HTMLMediaElement>(null);
   const highlightId = content.highlight?.chunk_id ?? null;
   const targetPage = content.highlight?.page_number ?? content.pages[0]?.page_number ?? 1;
   const initialSeekMs = content.highlight?.start_ms ?? 0;
@@ -126,64 +388,28 @@ export function SourceInspector({
   const [windowCenterPage, setWindowCenterPage] = useState(targetPage);
   const [seekMs, setSeekMs] = useState(initialSeekMs);
 
-  const activeMedia = () => (playerType === "video" ? videoRef.current : audioRef.current);
-
   useEffect(() => {
     setWindowCenterPage(targetPage);
   }, [content.source.id, targetPage]);
 
   useEffect(() => {
     setSeekMs(initialSeekMs);
-    const el = playerType === "video" ? videoRef.current : audioRef.current;
-    if (el) {
-      try {
-        el.currentTime = initialSeekMs / 1000;
-      } catch {
-        // Ignore unready media elements in non-browser test environments.
-      }
-    }
+    seekElement(mediaRef.current, initialSeekMs);
   }, [content.source.id, content.source.revision, initialSeekMs, playerType]);
 
   const seekTo = (ms: number) => {
     setSeekMs(ms);
-    const el = activeMedia();
-    if (el) {
-      try {
-        el.currentTime = ms / 1000;
-      } catch {
-        // Ignore unready media elements.
-      }
-    }
+    seekElement(mediaRef.current, ms);
   };
 
-  const { visiblePages, hasEarlier, hasLater } = useMemo(() => {
-    const pages = content.pages;
-    if (pages.length <= WINDOW_RADIUS * 2 + 1) {
-      return { visiblePages: pages, hasEarlier: false, hasLater: false };
-    }
-    let centerIdx = pages.findIndex((p) => p.page_number >= windowCenterPage);
-    if (centerIdx < 0) centerIdx = pages.length - 1;
-    const start = Math.max(0, centerIdx - WINDOW_RADIUS);
-    const end = Math.min(pages.length, centerIdx + WINDOW_RADIUS + 1);
-    return {
-      visiblePages: pages.slice(start, end),
-      hasEarlier: start > 0,
-      hasLater: end < pages.length,
-    };
-  }, [content.pages, windowCenterPage]);
-
-  const chunksByPage = useMemo(() => {
-    const map = new Map<number, UnifiedDocumentChunk[]>();
-    const visibleSet = new Set(visiblePages.map((p) => p.page_number));
-    for (const chunk of content.chunks) {
-      if (!isPageSpan(chunk.locator)) continue;
-      if (!visibleSet.has(chunk.locator.page_number)) continue;
-      const list = map.get(chunk.locator.page_number);
-      if (list) list.push(chunk);
-      else map.set(chunk.locator.page_number, [chunk]);
-    }
-    return map;
-  }, [content.chunks, visiblePages]);
+  const { visiblePages, hasEarlier, hasLater } = useMemo(
+    () => pageWindow(content.pages, windowCenterPage),
+    [content.pages, windowCenterPage],
+  );
+  const chunksByPage = useMemo(
+    () => groupChunksByPage(content.chunks, visiblePages),
+    [content.chunks, visiblePages],
+  );
 
   useLayoutEffect(() => {
     const container = scrollRef.current;
@@ -203,10 +429,7 @@ export function SourceInspector({
   const playerSrc = resolveMediaSrc(content.player?.url, mediaBaseUrl);
   const showTranscript =
     content.source.viewer_kind === "transcript" && (content.transcript?.length ?? 0) > 0;
-  const externalVideoHref =
-    content.source.link_kind === "video" && content.source.external_url
-      ? `${content.source.external_url}#t=${Math.floor(seekMs / 1000)}`
-      : null;
+  const externalVideoHref = externalVideoLink(content.source, seekMs);
 
   return (
     <div
@@ -215,170 +438,40 @@ export function SourceInspector({
       data-source-id={content.source.id}
       data-highlight={highlightId ?? ""}
     >
-      <header className={styles.header}>
-        <h3 className={styles.title} data-testid="inspector-title">
-          {content.source.title}
-        </h3>
-        <div className={styles.headerActions}>
-          {syncing && (
-            <span className={styles.syncBadge} data-testid="inspector-syncing">
-              Syncing…
-            </span>
-          )}
-          {isSyncEligible(content.source.link_kind) && onResync && (
-            <button
-              type="button"
-              className={styles.resyncBtn}
-              data-testid="inspector-resync"
-              disabled={syncing}
-              onClick={onResync}
-            >
-              Re-sync
-            </button>
-          )}
-          <button
-            type="button"
-            className={styles.closeBtn}
-            data-testid="inspector-close"
-            aria-label="Close Source Inspector"
-            onClick={onClose}
-          >
-            ✕
-          </button>
-        </div>
-      </header>
+      <InspectorHeader
+        source={content.source}
+        syncing={syncing}
+        onResync={onResync}
+        onClose={onClose}
+      />
 
       {guide}
 
       {content.source.viewer_kind === "transcript" && (
-        <div className={styles.mediaBox} data-testid="media-player" data-seek-ms={String(seekMs)}>
-          {playerSrc &&
-            (playerType === "video" ? (
-              <video
-                ref={videoRef}
-                className={styles.mediaElement}
-                controls
-                crossOrigin="anonymous"
-                src={playerSrc}
-                onLoadedMetadata={() => {
-                  if (seekMs > 0 && videoRef.current) {
-                    videoRef.current.currentTime = seekMs / 1000;
-                  }
-                }}
-              />
-            ) : (
-              <audio
-                ref={audioRef}
-                className={styles.mediaElement}
-                controls
-                crossOrigin="anonymous"
-                src={playerSrc}
-                onLoadedMetadata={() => {
-                  if (seekMs > 0 && audioRef.current) {
-                    audioRef.current.currentTime = seekMs / 1000;
-                  }
-                }}
-              />
-            ))}
-          {externalVideoHref && (
-            <a
-              href={externalVideoHref}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.originalLink}
-              data-testid="original-video-link"
-            >
-              Open original video
-            </a>
-          )}
-        </div>
+        <MediaPlayer
+          mediaRef={mediaRef}
+          type={playerType}
+          src={playerSrc}
+          seekMs={seekMs}
+          externalHref={externalVideoHref}
+        />
       )}
 
       <div ref={scrollRef} className={styles.scrollBody} data-testid="inspector-scroll">
         {showTranscript ? (
-          <div className={styles.transcriptList}>
-            {(content.transcript ?? []).map((seg) => {
-              const chunk = chunkForTranscriptSegment(seg, content.chunks);
-              const highlighted =
-                highlightId !== null &&
-                (chunk?.chunk_id === highlightId ||
-                  content.highlight?.start_ms === seg.start_ms);
-              return (
-                <div
-                  key={`${seg.page_number}:${seg.start_ms}`}
-                  data-start-ms={seg.start_ms}
-                  data-chunk-id={chunk?.chunk_id ?? ""}
-                  className={
-                    highlighted ? `${styles.transcriptSegment} chunk-highlight` : styles.transcriptSegment
-                  }
-                >
-                  <button
-                    type="button"
-                    className={styles.timestampBtn}
-                    data-testid="transcript-time"
-                    onClick={() => {
-                      seekTo(seg.start_ms);
-                    }}
-                  >
-                    {seg.display_time}
-                  </button>
-                  <span className={styles.pageText}>{seg.text}</span>
-                </div>
-              );
-            })}
-          </div>
+          <TranscriptList content={content} highlightId={highlightId} onSeek={seekTo} />
         ) : (
-          <>
-            {hasEarlier && (
-              <button
-                type="button"
-                className={styles.windowBtn}
-                onClick={() => {
-                  const firstVisible = visiblePages[0]?.page_number ?? 1;
-                  setWindowCenterPage(Math.max(1, firstVisible - WINDOW_RADIUS));
-                }}
-              >
-                Load earlier pages
-              </button>
-            )}
-
-            {visiblePages.map((page) => (
-              <section key={page.page_number} className={styles.page} data-page={page.page_number}>
-                <div className={styles.pageLabel}>
-                  Page {page.physical_page ?? page.page_number}
-                </div>
-                <div className={styles.pageText}>
-                  {renderPageSegments(page, chunksByPage.get(page.page_number) ?? [], highlightId)}
-                </div>
-              </section>
-            ))}
-
-            {hasLater && (
-              <button
-                type="button"
-                className={styles.windowBtn}
-                onClick={() => {
-                  const lastVisible = visiblePages.at(-1)?.page_number ?? 1;
-                  setWindowCenterPage(lastVisible + WINDOW_RADIUS);
-                }}
-              >
-                Load later pages
-              </button>
-            )}
-
-            {!hasLater && content.next_cursor && onLoadMore && (
-              <button
-                type="button"
-                className={styles.windowBtn}
-                disabled={loadingMore}
-                onClick={() => {
-                  if (content.next_cursor) onLoadMore(content.next_cursor);
-                }}
-              >
-                {loadingMore ? "Loading…" : "Load more pages"}
-              </button>
-            )}
-          </>
+          <PageList
+            content={content}
+            highlightId={highlightId}
+            visiblePages={visiblePages}
+            chunksByPage={chunksByPage}
+            hasEarlier={hasEarlier}
+            hasLater={hasLater}
+            loadingMore={loadingMore}
+            onLoadMore={onLoadMore}
+            onCenterPage={setWindowCenterPage}
+          />
         )}
       </div>
     </div>

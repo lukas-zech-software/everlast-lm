@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { Database } from "@everlast-lm/db";
+import { ActiveGenerationsModule } from "../common/active-generations.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
 import { DATABASE } from "../database/database.module.ts";
 import { DeletionsController } from "./deletions.controller.ts";
@@ -15,6 +16,7 @@ import {
 
 /** Notebook feature module (FR-WM-01, FR-WM-04, FR-WM-07). */
 @Module({
+  imports: [ActiveGenerationsModule],
   controllers: [NotebooksController, DeletionsController],
   providers: [
     NotebooksService,

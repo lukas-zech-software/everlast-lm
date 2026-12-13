@@ -555,6 +555,13 @@ export const ENDPOINTS = {
     successStatus: 200,
     response: DrivePickerTokenResponseSchema,
   },
+  cancelStudioArtifact: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/cancel",
+    public: false,
+    successStatus: 200,
+    response: StudioArtifactResponseSchema,
+  },
   mindmapDrilldown: {
     method: "POST",
     path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/drilldown",

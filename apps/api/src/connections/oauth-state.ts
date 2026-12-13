@@ -48,7 +48,9 @@ export function verifySignedState(
   const actual = Buffer.from(signature);
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as RawStatePayload;
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as RawStatePayload;
     if (
       typeof parsed.u !== "string" ||
       typeof parsed.r !== "string" ||

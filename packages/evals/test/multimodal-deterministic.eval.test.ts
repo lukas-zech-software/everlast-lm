@@ -243,7 +243,12 @@ describe("mixed-modality deterministic evals (NFR-EVAL-02/04)", () => {
         for (const m of final.messages.filter((x) => x.role === "assistant")) {
           for (const c of m.citations) {
             published++;
-            if (retrieved.has(c.chunk_id) && selection.includes(obs.retrieved.find((r) => r.chunk_id === c.chunk_id)?.source_id ?? "")) {
+            if (
+              retrieved.has(c.chunk_id) &&
+              selection.includes(
+                obs.retrieved.find((r) => r.chunk_id === c.chunk_id)?.source_id ?? "",
+              )
+            ) {
               valid++;
             } else {
               failing.push(`${q}:${c.chunk_id}`);

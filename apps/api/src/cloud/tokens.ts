@@ -8,7 +8,11 @@ import type {
   SourceGuideGenerationSchema,
   UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
-import type { ReportModelClient, MindmapModelClient, DataTableModelClient } from "@everlast-lm/studio";
+import type {
+  ReportModelClient,
+  MindmapModelClient,
+  DataTableModelClient,
+} from "@everlast-lm/studio";
 
 /**
  * Dependency injection tokens and port types for cloud/model adapters (FR-PL-01, NFR-SEC-01, D23).
@@ -36,6 +40,17 @@ export const CURATION_LIMITS = Symbol("CURATION_LIMITS");
 export const DRIVE_OAUTH_CLIENT = Symbol("DRIVE_OAUTH_CLIENT");
 /** Isolated Python code execution sandbox runtime port (FR-GC-08, D18–D20). */
 export const CODE_EXECUTION_SANDBOX = Symbol("CODE_EXECUTION_SANDBOX");
+/** Tuning of the code-execution/chat pipeline (deadline, lease, retrieval size); tests shorten them (FR-GC-08). */
+export const CODE_EXECUTION_OPTIONS = Symbol("CODE_EXECUTION_OPTIONS");
+
+export interface CodeExecutionOptions {
+  /** Per-attempt deadline (default 15 s, D18). */
+  deadlineMs?: number | undefined;
+  /** Execution lease (default from the controller). */
+  leaseMs?: number | undefined;
+  /** Chunks retrieved per turn (default of C-02 retrieval). */
+  retrievalLimit?: number | undefined;
+}
 
 /** One authorized `Ready` source revision as the structured model sees it (C-02 scope, chunk text only). */
 export interface StructuredSourceMaterial {
@@ -68,12 +83,7 @@ export interface StructuredModel {
   ) => Promise<Parsed<typeof ReportSuggestionsOutputSchema>>;
 }
 
-export type {
-  DataTableModelClient,
-  MindmapModelClient,
-  ReportModelClient,
-  TopicEmojiSelector,
-};
+export type { DataTableModelClient, MindmapModelClient, ReportModelClient, TopicEmojiSelector };
 
 export interface DrivePickerConfig {
   developerKey: string;
@@ -188,9 +198,24 @@ export interface DraftSentence {
   kind: "claim" | "meta";
 }
 
+/** FR-GC-08: source values the model relies on plus Python that computes over exactly those values. */
+export interface DraftComputation {
+  intent: string;
+  dataset: Array<{
+    label: string;
+    value: string;
+    unit?: string | null | undefined;
+    chunk_id: string;
+  }>;
+  code: string;
+}
 export interface GroundedDraft {
-  status: "answered" | "not_in_sources";
+  status: "answered" | "not_in_sources" | "compute" | "clarify";
   missing_topic?: string | undefined;
+  /** FR-GC-08 FR-014: one focused question when the statistical intent is ambiguous (status `clarify`). */
+  clarification_question?: string | undefined;
+  /** FR-GC-08 FR-001: values + code for the sandbox (status `compute`). */
+  computation?: DraftComputation | undefined;
   sentences: DraftSentence[];
 }
 
@@ -258,7 +283,18 @@ export interface TurnObservation {
     | {
         kind: "refusal";
         content: string;
-        reason: "not_in_sources" | "invalid_citation" | "uncited_claim" | "unverifiable";
+        reason:
+          | "not_in_sources"
+          | "invalid_citation"
+          | "uncited_claim"
+          | "unverifiable"
+          | "insufficient_evidence";
+      }
+    | { kind: "clarification"; content: string }
+    | {
+        kind: "compute";
+        preamble: Array<{ text: string; chunkIds: string[] }>;
+        computation: DraftComputation;
       };
 }
 

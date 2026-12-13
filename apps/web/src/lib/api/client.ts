@@ -57,6 +57,8 @@ export interface ApiClient {
   readonly baseUrl?: string;
   call: <N extends EndpointName>(name: N, options: CallOptions<N>) => Promise<EndpointResponse<N>>;
   uploadFile: (url: string, headers: Record<string, string>, body: Blob) => Promise<void>;
+  /** Authorized binary read of an API path (charts, table exports); a `body` makes it a JSON POST. */
+  fetchBlob: (path: string, body?: unknown) => Promise<Blob>;
   streamChatTurn: (
     notebookId: string,
     body: ChatTurnRequestInput,
@@ -242,6 +244,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         throwFromFailureResponse(response.status, json, options.onUnauthenticated);
       }
       return endpoint.response.parse(json) as EndpointResponse<typeof name>;
+    },
+
+    async fetchBlob(path, body) {
+      // Only API paths: the bearer token never goes to another origin.
+      if (!path.startsWith("/api/")) throw new ApiUnavailableError();
+      const headers = new Headers();
+      const token = await options.getToken();
+      if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+      if (body !== undefined) headers.set("Content-Type", "application/json");
+      let response: Response;
+      try {
+        response = await fetch(`${base}${path}`, {
+          headers,
+          ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        });
+      } catch {
+        throw new ApiUnavailableError();
+      }
+      if (!response.ok) {
+        throwFromFailureResponse(
+          response.status,
+          await readJson(response),
+          options.onUnauthenticated,
+        );
+      }
+      return response.blob();
     },
 
     async uploadFile(url, headers, body) {

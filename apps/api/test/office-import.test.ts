@@ -97,7 +97,7 @@ const broker: DriveOAuthClient = {
       accountLabel: "owner@example.test",
     });
   },
-  mintPickerAccessToken: async () => "picker-access-token",
+  mintPickerAccessToken: () => Promise.resolve("picker-access-token"),
   pickerConfig: null,
 };
 
@@ -389,10 +389,13 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     const challenge = authUrl.searchParams.get("code_challenge")!;
 
     const cb = (st: string, headers: Record<string, string> = {}) =>
-      api.fetch(`/api/connections/google-drive/callback?code=good-code&state=${encodeURIComponent(st)}`, {
-        redirect: "manual",
-        headers,
-      });
+      api.fetch(
+        `/api/connections/google-drive/callback?code=good-code&state=${encodeURIComponent(st)}`,
+        {
+          redirect: "manual",
+          headers,
+        },
+      );
 
     // Tampered state, missing cookie (CSRF / login confusion) and a foreign nonce cookie are all refused.
     expect((await cb(`${state}x`, { cookie })).status).toBe(400);
@@ -484,7 +487,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       as,
     });
     expect(on.status).toBe(200);
-    const body = await readJson<Record<string, unknown>>(on);
+    const body = await readJson(on);
     expect(body).toMatchObject({
       access_token: "picker-access-token",
       api_key: "public-browser-key",

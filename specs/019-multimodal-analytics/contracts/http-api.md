@@ -24,6 +24,7 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 | `ChartArtifactGone` | 410 | Chart invalidated by source deletion, chat clear, or notebook deletion (`FR-GC-08`) | **new** |
 | `ChartArtifactNotFound` | 404 | Unknown chart artifact in notebook/message | **new** |
 | `StudioDrilldownUnsupported` | 409 | Mindmap node/parent supporting sources are outside current `S_aktiv` (`FR-ST-09`) | **new** |
+| `CancelNotAllowed` | 409 | Cancel of a mindmap/data table that is no longer `Queued` or `Running` (`C-03`) | **new** |
 
 ## Manifest Endpoints (`ENDPOINTS` in `packages/contracts/src/endpoints.ts`)
 
@@ -54,8 +55,11 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 | `ENDPOINTS` key | Method & path | Request | Success |
 | :- | :- | :- | :- |
 | `createStudioArtifact` (extended) | `POST /api/notebooks/:notebookId/studio/artifacts` | accepts `plugin_type: "report" \| "mindmap" \| "data_table"` + `active_source_ids` + `params` + `request_id` | `202 { artifact }` |
+| `cancelStudioArtifact` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/cancel` | — | `200 { artifact }` (mindmap/data table only, as in v3.0; `404 ArtifactNotFound` for reports) |
 | `mindmapDrilldown` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/drilldown` | `MindmapDrilldownRequestSchema` (`{ node_id, active_source_ids, request_id?, output_language? }`) | `200 StudioDrilldownResponseSchema` (grounded chat turn persisted + returned; `409 StudioDrilldownUnsupported` if supporting sources outside `S_aktiv`) |
 | `exportMindmap` | `POST /api/notebooks/:notebookId/studio/artifacts/:artifactId/export-mindmap` | `MindmapExportRequestSchema` (`{ format: "svg" \| "png", expanded_node_ids }`) | `200 StudioMindmapExportSceneSchema` (escaped SVG scene + dimensions for `svg` or `2x` Canvas `png`; `Cache-Control: private, no-store`) |
+
+`getStudioArtifact` adds `unavailable: { code: "SourceChanged" | "Unauthorized", message }` and returns a generic title with `payload_json: null` for a mindmap/data table whose captured sources are gone; the list redacts those titles the same way (`FR-WM-04`, `NFR-EVAL-04`).
 
 ## Non-Manifest Redirect, Webhook & Binary Media/Export Endpoints (outside `ENDPOINTS`)
 

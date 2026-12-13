@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/generated/db.ts b/packages/db/src/generated/db.ts
+--- a/packages/db/src/generated/db.ts
++++ b/packages/db/src/generated/db.ts
+@@ -295,7 +295,7 @@
+   created_at: Generated<Timestamp>;
+   expires_at: Timestamp;
+   return_to: string;
+-  ticket_hash: string;
++  token_hash: string;
+   user_id: string;
+ }
+ 
