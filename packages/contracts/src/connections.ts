@@ -6,7 +6,8 @@ import { z } from "zod";
 
 function isSafeRelativePath(value: string): boolean {
   if (!value.startsWith("/") || value.startsWith("//")) return false;
-  if (value.includes("\\") || /[\r\n\0]/.test(value)) return false;
+  // The URL parser drops tab, CR and LF, so "/\t/host" would become the off-origin "//host".
+  if (value.includes("\\") || /[\t\r\n\0]/.test(value)) return false;
   return true;
 }
 
