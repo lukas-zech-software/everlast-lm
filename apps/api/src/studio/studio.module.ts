@@ -1,14 +1,27 @@
 import { Module } from "@nestjs/common";
 import { sweepInterruptedStudioArtifacts, type Database, type Pool } from "@everlast-lm/db";
-import { REPORT_MODEL, type ReportModelClient } from "../cloud/tokens.ts";
+import { ChatModule } from "../chat/chat.module.ts";
+import {
+  DATA_TABLE_MODEL,
+  JOB_NOTIFIER,
+  MINDMAP_MODEL,
+  REPORT_MODEL,
+  type DataTableModelClient,
+  type JobNotifier,
+  type MindmapModelClient,
+  type ReportModelClient,
+} from "../cloud/tokens.ts";
 import { PG_POOL } from "../database/database.module.ts";
 import type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 import { NotebooksModule } from "../notebooks/notebooks.module.ts";
 import { NotesModule } from "../notes/notes.module.ts";
 import { PreferencesModule } from "../preferences/preferences.module.ts";
+import { MindmapService } from "./mindmap.service.ts";
 import { ReportSuggestionsService } from "./report-suggestions.service.ts";
 import { StudioController } from "./studio.controller.ts";
 import { createInlineStudioRuntime, type InlineStudioRuntime } from "./studio-runtime.ts";
+import { TableController } from "./table.controller.ts";
+import { TableService } from "./table.service.ts";
 import { STUDIO_RUNTIME, StudioService } from "./studio.service.ts";
 
 /**
@@ -28,16 +41,24 @@ export const STUDIO_RESTART_SWEEPS: readonly RestartSweep[] = [
 ];
 
 @Module({
-  imports: [NotebooksModule, NotesModule, PreferencesModule],
-  controllers: [StudioController],
+  imports: [ChatModule, NotebooksModule, NotesModule, PreferencesModule],
+  controllers: [StudioController, TableController],
   providers: [
     StudioService,
+    MindmapService,
     ReportSuggestionsService,
+    TableService,
     {
       provide: STUDIO_RUNTIME,
-      inject: [PG_POOL, REPORT_MODEL],
-      useFactory: (pool: Pool, reportModel: ReportModelClient): InlineStudioRuntime =>
-        createInlineStudioRuntime(pool, reportModel),
+      inject: [PG_POOL, REPORT_MODEL, MINDMAP_MODEL, DATA_TABLE_MODEL, JOB_NOTIFIER],
+      useFactory: (
+        pool: Pool,
+        reportModel: ReportModelClient,
+        mindmapModel: MindmapModelClient,
+        dataTableModel: DataTableModelClient,
+        notifyJobs: JobNotifier,
+      ): InlineStudioRuntime =>
+        createInlineStudioRuntime(pool, { reportModel, mindmapModel, dataTableModel }, notifyJobs),
     },
   ],
   exports: [StudioService],

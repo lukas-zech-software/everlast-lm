@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE } from "@everlast-lm/contracts";
+import { UNSUPPORTED_UPLOAD_MESSAGE } from "@everlast-lm/contracts";
 import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
 import { addTextSource, createNotebook, signIn, uniqueEmail, waitReady } from "./helpers.ts";
 
@@ -90,7 +90,7 @@ test("SI-E04: unsupported and empty files never become usable sources", async ({
     .setInputFiles([
       { name: "deck.ppt", mimeType: "application/octet-stream", buffer: Buffer.from("x") },
     ]);
-  await expect(page.getByTestId("toast").last()).toContainText(SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE);
+  await expect(page.getByTestId("toast").last()).toContainText(UNSUPPORTED_UPLOAD_MESSAGE);
   await page.getByTestId("add-source").click();
   await page
     .getByTestId("file-input")

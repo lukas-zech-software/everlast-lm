@@ -147,10 +147,10 @@ describe("FR-ST-10, C-02: scope and request validation", () => {
     expect(await s.listArtifacts(OWNER, nb)).toEqual([]);
   });
 
-  it("rejects non-report plugins, unknown subtypes and custom_prompt on a template with 422", async () => {
+  it("rejects plugins of later packages, unknown subtypes and custom_prompt on a template with 422", async () => {
     const { nb, ids } = await notebookWith(HISTORY_TEXT);
     for (const body of [
-      { plugin_type: "mindmap", subtype: "default", active_source_ids: ids },
+      { plugin_type: "flashcards", subtype: "default", active_source_ids: ids },
       { subtype: "poster", active_source_ids: ids },
       { subtype: "faq", active_source_ids: ids, custom_prompt: "Focus on dates" },
       { subtype: "custom", active_source_ids: ids },

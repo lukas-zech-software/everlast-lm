@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import {
+  createEnterpriseStructuredGenerator,
   createObjectStorage,
   createVertexClient,
   VertexEmbedder,
@@ -9,15 +10,25 @@ import {
   type ObjectStorage,
 } from "@everlast-lm/cloud";
 import { VertexTopicEmojiClient, VertexTopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
-import { createVertexReportModelFromEnv } from "@everlast-lm/studio";
+import {
+  createVertexReportModelFromEnv,
+  VertexDataTableModel,
+  VertexMindmapModel,
+} from "@everlast-lm/studio";
 import { AppError } from "@everlast-lm/contracts";
 import { createGroundedModelFromEnv } from "../chat/model.ts";
+import { createSandboxRuntimeFromEnv } from "../chat/execution/provider.ts";
 import { DevStorageController } from "./dev-storage.controller.ts";
 import {
+  CODE_EXECUTION_OPTIONS,
+  CODE_EXECUTION_SANDBOX,
   CURATION_LIMITS,
+  DATA_TABLE_MODEL,
+  DRIVE_OAUTH_CLIENT,
   EMBEDDER,
   GROUNDED_MODEL,
   JOB_NOTIFIER,
+  MINDMAP_MODEL,
   OBJECT_STORAGE,
   REPORT_MODEL,
   curationLimitsFromEnv,
@@ -25,14 +36,20 @@ import {
   STRUCTURED_MODEL,
   TOPIC_EMOJI_SELECTOR,
   TURN_OBSERVER,
+  type CodeExecutionOptions,
   type CurationLimits,
+  type DataTableModelClient,
+  type DriveOAuthClient,
   type GroundedModel,
   type JobNotifier,
+  type MindmapModelClient,
   type ReportModelClient,
+  type SandboxRuntimePort,
   type StructuredModel,
   type TopicEmojiSelector,
   type TurnObserver,
 } from "./tokens.ts";
+import { createGoogleDriveOAuthFromEnv } from "./google-drive-oauth.ts";
 
 /**
  * Cloud & AI port wiring (FR-PL-01, NFR-SEC-01, D3, D23).
@@ -50,6 +67,12 @@ export interface CloudOverrides {
   topicEmoji?: TopicEmojiSelector | undefined;
   reportModel?: ReportModelClient | undefined;
   curationLimits?: Partial<CurationLimits> | undefined;
+  /** Package 4.5.4 (specs/019 T008): multimodal Drive OAuth, sandbox & structured Studio models. */
+  mindmapModel?: MindmapModelClient | undefined;
+  dataTableModel?: DataTableModelClient | undefined;
+  driveOAuthClient?: DriveOAuthClient | null | undefined;
+  codeExecutionSandbox?: SandboxRuntimePort | null | undefined;
+  codeExecutionOptions?: CodeExecutionOptions | undefined;
 }
 
 const unconfigured = (what: string) => () =>
@@ -73,6 +96,37 @@ function defaultReportModel(): ReportModelClient {
   const model = createVertexReportModelFromEnv();
   if (model) return model;
   const fail = unconfigured("Report model");
+  return { extract: fail, compose: fail };
+}
+
+function defaultEnterpriseFlashGenerator() {
+  const project = (
+    process.env.VERTEX_PROJECT ??
+    process.env.GCP_PROJECT_ID ??
+    process.env.GOOGLE_CLOUD_PROJECT
+  )?.trim();
+  if (!project) return null;
+  try {
+    return createEnterpriseStructuredGenerator("flash", process.env, {
+      timeoutMs: 120_000,
+      useJsonSchema: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function defaultMindmapModel(): MindmapModelClient {
+  const generator = defaultEnterpriseFlashGenerator();
+  if (generator) return new VertexMindmapModel(generator);
+  const fail = unconfigured("Mindmap model");
+  return { extract: fail, compose: fail };
+}
+
+function defaultDataTableModel(): DataTableModelClient {
+  const generator = defaultEnterpriseFlashGenerator();
+  if (generator) return new VertexDataTableModel(generator);
+  const fail = unconfigured("Data table model");
   return { extract: fail, compose: fail };
 }
 
@@ -147,6 +201,32 @@ export class CloudModule {
           useFactory: () => overrides.reportModel ?? defaultReportModel(),
         },
         {
+          provide: MINDMAP_MODEL,
+          useFactory: () => overrides.mindmapModel ?? defaultMindmapModel(),
+        },
+        {
+          provide: DATA_TABLE_MODEL,
+          useFactory: () => overrides.dataTableModel ?? defaultDataTableModel(),
+        },
+        {
+          provide: DRIVE_OAUTH_CLIENT,
+          useFactory: () =>
+            overrides.driveOAuthClient === undefined
+              ? createGoogleDriveOAuthFromEnv(process.env)
+              : overrides.driveOAuthClient,
+        },
+        {
+          provide: CODE_EXECUTION_SANDBOX,
+          useFactory: () =>
+            overrides.codeExecutionSandbox === undefined
+              ? createSandboxRuntimeFromEnv(process.env)
+              : overrides.codeExecutionSandbox,
+        },
+        {
+          provide: CODE_EXECUTION_OPTIONS,
+          useValue: overrides.codeExecutionOptions ?? {},
+        },
+        {
           provide: CURATION_LIMITS,
           useFactory: () =>
             resolveCurationLimits({
@@ -164,6 +244,11 @@ export class CloudModule {
         STRUCTURED_MODEL,
         TOPIC_EMOJI_SELECTOR,
         REPORT_MODEL,
+        MINDMAP_MODEL,
+        DATA_TABLE_MODEL,
+        DRIVE_OAUTH_CLIENT,
+        CODE_EXECUTION_SANDBOX,
+        CODE_EXECUTION_OPTIONS,
         CURATION_LIMITS,
       ],
     };

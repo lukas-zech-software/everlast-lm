@@ -38,7 +38,15 @@ describe("artifact list rows (FR-ST-10)", () => {
       summary("Completed", { title: "Timeline" }),
       summary("Failed", { title: "Study guide" }),
     ];
-    render(<ArtifactList artifacts={rows} canRetry onOpen={vi.fn()} onRetry={vi.fn()} />);
+    render(
+      <ArtifactList
+        artifacts={rows}
+        canRetry
+        onOpen={vi.fn()}
+        onRetry={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
     const items = screen.getAllByTestId("studio-artifact");
     expect(items).toHaveLength(4);
     expect(items[0]!.textContent).toContain("Generating Briefing doc...");

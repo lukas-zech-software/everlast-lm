@@ -16,10 +16,12 @@ export function NotebookOverview({
   notebookId,
   activeSourceIds,
   onPrompt,
+  onGenerateMindmap,
 }: {
   notebookId: string;
   activeSourceIds: readonly string[];
   onPrompt: (prompt: string) => void;
+  onGenerateMindmap?: (() => void) | undefined;
 }): ReactElement {
   const { api } = useSignedInSession();
   const scopeKey = [...activeSourceIds].sort().join(",");
@@ -84,6 +86,16 @@ export function NotebookOverview({
             {prompt}
           </button>
         ))}
+        {onGenerateMindmap ? (
+          <button
+            type="button"
+            className={styles.prompt}
+            data-testid="overview-generate-mindmap"
+            onClick={onGenerateMindmap}
+          >
+            Mind Map
+          </button>
+        ) : null}
       </div>
     </section>
   );

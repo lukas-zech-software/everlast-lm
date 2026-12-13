@@ -3,16 +3,19 @@ import { Gemini, InMemoryRunner, LlmAgent, isFinalResponse } from "@google/adk";
 import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "@everlast-lm/cloud";
 import {
   UnverifiableDraftError,
+  type CodeCorrectionInput,
   type GroundedModel,
   type GroundedModelInput,
   type ResponsePreferences,
 } from "../cloud/tokens.ts";
+import { groundedDraftResponseSchema, GroundedDraftSchema, type GroundedDraft } from "./draft.ts";
 import {
-  GROUNDED_DRAFT_RESPONSE_SCHEMA,
-  GroundedDraftSchema,
-  type GroundedDraft,
-} from "./draft.ts";
-import { buildUserPayload, GROUNDING_INSTRUCTION, lengthInstruction } from "./prompt.ts";
+  buildCorrectionPayload,
+  buildUserPayload,
+  CODE_CORRECTION_INSTRUCTION,
+  groundingInstruction,
+  lengthInstruction,
+} from "./prompt.ts";
 
 /**
  * Grounded reasoning model boundary (FR-GC-01, FR-GC-02, NFR-SEC-01, D23).
@@ -60,7 +63,15 @@ export interface AdkModelConfig {
   httpOptions?: EnterpriseGeminiConfig<"flash">["clientOptions"]["httpOptions"];
   thinkingConfig?: EnterpriseGeminiConfig<"flash">["thinkingConfig"];
   timeoutMs?: number;
+  /** FR-GC-08: offer compute/clarify only when a sandbox runtime is configured (default false). */
+  codeExecution?: boolean;
 }
+
+const CODE_CORRECTION_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: { code: { type: "STRING" } },
+  required: ["code"],
+} as const;
 
 class SingleAttemptGemini extends Gemini {
   private readonly httpOptions: AdkModelConfig["httpOptions"];
@@ -98,6 +109,7 @@ export class AdkGroundedModel implements GroundedModel {
   readonly id: string;
   readonly llm: Gemini;
   private readonly runner: InMemoryRunner;
+  private readonly correctionRunner: InMemoryRunner;
   private readonly timeoutMs: number;
 
   constructor(config: AdkModelConfig) {
@@ -136,24 +148,94 @@ export class AdkGroundedModel implements GroundedModel {
         const length = lengthInstruction(
           context.state.get<ResponsePreferences["response_length"]>("response_length"),
         );
-        return length ? `${GROUNDING_INSTRUCTION}\n${length}` : GROUNDING_INSTRUCTION;
+        const base = groundingInstruction({ codeExecution: config.codeExecution ?? false });
+        return length ? `${base}\n${length}` : base;
       },
-      outputSchema: GROUNDED_DRAFT_RESPONSE_SCHEMA as AdkSchema,
+      outputSchema: groundedDraftResponseSchema({
+        codeExecution: config.codeExecution ?? false,
+      }) as AdkSchema,
       includeContents: "none",
       disallowTransferToParent: true,
       disallowTransferToPeers: true,
       generateContentConfig: { ...generationConfig },
     });
     this.runner = new InMemoryRunner({ agent, appName: "everlast-chat" });
+    // FR-GC-08: separate single-purpose agent for the one code correction; no tools, no transfer, no state.
+    const corrector = new LlmAgent({
+      name: "code_correction",
+      description: "Fixes a failed sandbox program without changing its inputs or task.",
+      model: this.llm,
+      instruction: CODE_CORRECTION_INSTRUCTION,
+      outputSchema: CODE_CORRECTION_RESPONSE_SCHEMA as unknown as AdkSchema,
+      includeContents: "none",
+      disallowTransferToParent: true,
+      disallowTransferToPeers: true,
+      generateContentConfig: { ...generationConfig },
+    });
+    this.correctionRunner = new InMemoryRunner({
+      agent: corrector,
+      appName: "everlast-code-correction",
+    });
+  }
+
+  async correctCode(input: CodeCorrectionInput): Promise<string> {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(new ModelUnavailableError("Model request timed out")),
+      this.timeoutMs,
+    );
+    const onAbort = () => controller.abort(input.signal?.reason);
+    input.signal?.addEventListener("abort", onAbort, { once: true });
+    let sessionId: string | undefined;
+    try {
+      const session = await this.correctionRunner.sessionService.createSession({
+        appName: "everlast-code-correction",
+        userId: "chat",
+        sessionId: randomUUID(),
+      });
+      sessionId = session.id;
+      const text = await this.collectText(
+        this.correctionRunner,
+        sessionId,
+        buildCorrectionPayload(input),
+        controller.signal,
+      );
+      let parsed: { code?: unknown };
+      try {
+        parsed = JSON.parse(text) as { code?: unknown };
+      } catch {
+        throw new UnverifiableDraftError("Correction output was not JSON");
+      }
+      if (
+        typeof parsed.code !== "string" ||
+        parsed.code.length === 0 ||
+        parsed.code.length > 20_000
+      ) {
+        throw new UnverifiableDraftError("Correction did not return code");
+      }
+      return parsed.code;
+    } catch (err) {
+      if (err instanceof UnverifiableDraftError) throw err;
+      return mapAdkError(err, input.signal);
+    } finally {
+      clearTimeout(timer);
+      input.signal?.removeEventListener("abort", onAbort);
+      if (sessionId) {
+        await this.correctionRunner.sessionService
+          .deleteSession({ appName: "everlast-code-correction", userId: "chat", sessionId })
+          .catch(() => undefined);
+      }
+    }
   }
 
   private async collectText(
+    runner: InMemoryRunner,
     sessionId: string,
     payload: string,
     abortSignal: AbortSignal,
   ): Promise<string> {
     let text = "";
-    for await (const event of this.runner.runAsync({
+    for await (const event of runner.runAsync({
       userId: "chat",
       sessionId,
       newMessage: { role: "user", parts: [{ text: payload }] },
@@ -194,7 +276,7 @@ export class AdkGroundedModel implements GroundedModel {
         task: input.task,
         preferences: input.preferences,
       });
-      const text = await this.collectText(sessionId, payload, controller.signal);
+      const text = await this.collectText(this.runner, sessionId, payload, controller.signal);
       return GroundedDraftSchema.parse(JSON.parse(text));
     } catch (err) {
       return mapAdkError(err, input.signal);
@@ -216,5 +298,6 @@ export function createGroundedModelFromEnv(env: NodeJS.ProcessEnv = process.env)
     ...clientOptions,
     model,
     thinkingConfig,
+    codeExecution: env.CODE_EXECUTION_ENABLED === "true",
   });
 }

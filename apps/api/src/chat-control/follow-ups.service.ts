@@ -2,11 +2,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   AppError,
   countCodePoints,
+  CurationError,
   type EndpointResponse,
   type FollowUpChip,
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
+  chartProvenanceAvailable,
   createDatabase,
   filterChunksInScope,
   getMessageFollowUpsRecord,
@@ -52,6 +54,13 @@ export class FollowUpsService {
   ): Promise<EndpointResponse<"getMessageFollowUps">> {
     const current = await captureScopeSnapshot(this.pool, ownerId, notebookId, activeSourceIds);
     const message = await requireOwnAssistantMessage(this.database, ownerId, notebookId, messageId);
+    // FR-SI-05, NFR-EVAL-04: an answer hidden because a source was deleted or revoked has no follow-ups.
+    if (
+      message.provenance.length > 0 &&
+      !(await chartProvenanceAvailable(this.pool, notebookId, message.provenance))
+    ) {
+      throw new CurationError("MessageNotFound", "Message not found");
+    }
     const language = await this.languages.resolve({
       userId: ownerId,
       notebookId,

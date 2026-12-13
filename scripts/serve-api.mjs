@@ -3,7 +3,8 @@
  * TEST-ONLY: serves the built backend harness (`apps/api/dist/testing/index.js`) with an in-process
  * `@everlast-lm/worker` drainer, `LocalObjectStorage`, `HashingTestEmbedder`, deterministic `FixtureModel` and
  * `DeterministicStructuredModel`, `DeterministicReportModel` for the two-server Playwright E2E suite (FR-PL-01,
- * FR-SI-01..04, FR-GC-01..06, FR-ST-10, FR-WM-02, Gate v1.0 #1/#3, Gate v2.0 #1/#3).
+ * FR-SI-01..05, FR-GC-01..06, FR-GC-08, FR-ST-08..10, FR-ST-18, FR-WM-02, Gate v1.0, v2.0 and v3.0 journeys).
+ * Provider doubles of the v3 journeys are in e2e-doubles.mjs.
  * Creates a fresh migrated PostgreSQL database from `TEST_DATABASE_URL` and cleans it up on exit.
  */
 import { existsSync } from "node:fs";
@@ -26,11 +27,17 @@ const [
   { createTestDatabase },
   { HashingTestEmbedder, LocalObjectStorage },
   { createWorkerHandler },
+  { createDurableStudioRunner },
+  { DeterministicMindmapModel, DeterministicDataTableModel },
+  doubles,
 ] = await Promise.all([
   import(pathToFileURL(testingEntry).href),
   import(pathToFileURL(join(ROOT, "packages/db/src/testing.ts")).href),
   import(pathToFileURL(join(ROOT, "packages/cloud/src/index.ts")).href),
   import(pathToFileURL(join(ROOT, "apps/worker/src/index.ts")).href),
+  import(pathToFileURL(join(ROOT, "packages/studio/src/index.ts")).href),
+  import(pathToFileURL(join(ROOT, "packages/studio/src/testing.ts")).href),
+  import(pathToFileURL(join(ROOT, "scripts/e2e-doubles.mjs")).href),
 ]);
 
 const STOP = new Set([
@@ -73,7 +80,13 @@ function matchWord(text, w) {
 class FixtureModel {
   id = "e2e-fixture-model";
 
-  generate({ question, chunks }) {
+  correctCode(input) {
+    return Promise.resolve(doubles.correctedCode(input));
+  }
+
+  generate({ question, chunks, history }) {
+    const statistics = doubles.statisticsDraft({ question, chunks, history });
+    if (statistics) return Promise.resolve(statistics);
     const words = (question.toLowerCase().match(/[\p{L}\p{N}$.]{4,}/gu) ?? [])
       .map((w) => trimTrailingChars(w, ".?"))
       .filter((w) => !STOP.has(w));
@@ -120,12 +133,21 @@ const storage = new LocalObjectStorage({
   publicBaseUrl: `http://127.0.0.1:${String(port)}`,
 });
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+const studioModels = {
+  reportModel: new DeterministicReportModel(),
+  mindmapModel: new DeterministicMindmapModel(),
+  dataTableModel: new DeterministicDataTableModel(),
+};
+const control = doubles.startControlServer(port + 1);
 const worker = createWorkerHandler(
   {
     pool: database.pool,
     storage,
     embedder,
     ocr: { name: "none", recognize: () => Promise.resolve(new Map()) },
+    adapters: doubles.adapters(storage),
+    screener: doubles.screener,
+    studioRunner: createDurableStudioRunner(database.pool, studioModels),
   },
   { NODE_ENV: "test" },
 );
@@ -143,6 +165,7 @@ const testApp = await createTestApp({
     NODE_ENV: "test",
     AUTH_MODE: "local",
     CORS_ORIGIN: corsOrigin,
+    DRIVE_OAUTH_STATE_SECRET: "e2e-drive-oauth-state-secret-0123456789",
   },
   overrides: {
     storage,
@@ -150,8 +173,10 @@ const testApp = await createTestApp({
     groundedModel: new FixtureModel(),
     // Source Guides (FR-SI-02): deterministic structured double; the Ready watcher polls quickly for E2E.
     structuredModel: new DeterministicStructuredModel(),
-    // Studio reports (FR-ST-10): deterministic report double for the inline runner (D16).
-    reportModel: new DeterministicReportModel(),
+    // Studio outputs (FR-ST-08/10/18): deterministic doubles for the inline runner (D16).
+    ...studioModels,
+    driveOAuthClient: doubles.driveOAuthDouble(`http://127.0.0.1:${String(port)}`),
+    codeExecutionSandbox: doubles.sandbox,
     // Topic emoji (FR-WM-02): a fixed suggestion for the first Ready source; never calls Vertex.
     topicEmoji: { suggest: () => Promise.resolve("🧭") },
     curationLimits: { readyWatcherIntervalMs: 250 },
@@ -166,6 +191,7 @@ async function stop(code) {
   if (stopping) return;
   stopping = true;
   clearInterval(timer);
+  control.close();
   await draining.catch(() => undefined);
   await testApp.close().catch(() => undefined);
   await rm(storageDir, { recursive: true, force: true }).catch(() => undefined);

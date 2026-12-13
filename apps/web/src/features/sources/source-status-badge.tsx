@@ -1,22 +1,27 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { assertNever, type SourceMediaType, type SourceStatus } from "@everlast-lm/contracts";
+import {
+  assertNever,
+  type SourceMediaType,
+  type SourceProgress,
+  type SourceStatus,
+} from "@everlast-lm/contracts";
 import styles from "./sources.module.css";
 
 /**
- * Exhaustive typed display for `SourceStatus` and `SourceMediaType` (FR-PL-03 P7, FR-SI-01).
+ * Exhaustive typed display for `SourceStatus` and `SourceMediaType` (FR-PL-03 P7, FR-SI-01/05).
  * Adding a new status or media variant in `@everlast-lm/contracts` fails type-checking here.
  */
 
-export function formatSourceStatus(status: SourceStatus): string {
+export function formatSourceStatus(status: SourceStatus, progress?: SourceProgress | null): string {
   switch (status) {
     case "Uploading":
       return "Uploading";
     case "Processing":
-      return "Processing";
+      return progress ? `${progress}…` : "Processing";
     case "Ready":
-      return "Ready";
+      return progress === "Syncing" ? "Syncing…" : "Ready";
     case "Failed":
       return "Failed";
     default:
@@ -56,11 +61,13 @@ export function formatMediaTypeLabel(mediaType: SourceMediaType): string {
 export function SourceStatusBadge({
   status,
   mediaType,
+  progress,
 }: {
   status: SourceStatus;
   mediaType: SourceMediaType;
+  progress?: SourceProgress | null | undefined;
 }): ReactNode {
-  const statusLabel = formatSourceStatus(status);
+  const statusLabel = formatSourceStatus(status, progress);
   const typeLabel = formatMediaTypeLabel(mediaType);
   return (
     <span className={styles.statusGroup}>

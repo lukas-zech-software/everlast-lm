@@ -6,7 +6,7 @@ import {
   type Citation,
   type StudioGeneratorPlugin,
   type EndpointResponse,
-  type ParsedCreateReportArtifactBody,
+  type ParsedCreateStudioArtifactBody,
   type ParsedRetryStudioArtifactBody,
   type StudioReportPayload,
 } from "@everlast-lm/contracts";
@@ -30,13 +30,20 @@ import { RequestValidationError } from "../common/error-envelope.ts";
 import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import { NoteSourceService } from "../notes/note-source.service.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
+import {
+  genericTitle,
+  redactUnavailableTitles,
+  unavailableReason,
+} from "./artifact-availability.ts";
 import type { InlineStudioRuntime } from "./studio-runtime.ts";
 
 /**
- * Studio report workflows (FR-ST-10, FR-ST-11, FR-NM-03, C-02, C-03, D16; [018-curation-text-studio] T053). Submit
+ * Studio job workflows (FR-ST-08/10/11/18, FR-NM-03, C-02, C-03, D16; [018-curation-text-studio] T053,
+ * [019-multimodal-analytics] T042). Submit
  * and retry capture the explicit `(source_id, revision)` snapshot and the effective output language, create one
  * `Queued` artifact per client `request_id` and hand it to the injected dispatcher (inline runner, D16). Every
- * write advances the notebook's modified time. Only reports are accepted here; other plugins follow in 4.5.4/4.5.5.
+ * write advances the notebook's modified time. Reports, mindmaps and data tables are accepted; the other plugins
+ * follow in 4.5.5.
  */
 
 /** The inline Studio runtime ports (repository, registry, dispatcher, access verifier) wired by `StudioModule`. */
@@ -49,6 +56,23 @@ export interface StudioCaller {
   userId: string;
   notebookId: string;
   acceptLanguage?: string | undefined;
+}
+
+function jobParams(body: ParsedCreateStudioArtifactBody) {
+  switch (body.plugin_type) {
+    case "report": {
+      return { params: { custom_prompt: body.custom_prompt }, field: "custom_prompt" };
+    }
+    case "mindmap": {
+      return { params: {}, field: "subtype" };
+    }
+    case "data_table": {
+      return {
+        params: { focus_prompt: body.focus_prompt, schema_id: body.schema_id },
+        field: "focus_prompt",
+      };
+    }
+  }
 }
 
 @Injectable()
@@ -130,7 +154,7 @@ export class StudioService implements BeforeApplicationShutdown {
 
   async create(
     caller: StudioCaller,
-    body: ParsedCreateReportArtifactBody,
+    body: ParsedCreateStudioArtifactBody,
   ): Promise<EndpointResponse<"createStudioArtifact">> {
     const prior = await this.repo.findByRequestId(
       caller.notebookId,
@@ -148,17 +172,18 @@ export class StudioService implements BeforeApplicationShutdown {
     ).sources;
     const outputLanguage = await this.language(caller, body.output_language);
     let plan: ReturnType<StudioGeneratorPlugin["triggerJob"]>;
+    const { params, field } = jobParams(body);
     try {
       plan = this.registry.get(body.plugin_type).triggerJob({
         notebook_id: caller.notebookId,
         subtype: body.subtype,
-        params: { custom_prompt: body.custom_prompt },
+        params,
         snapshot,
         output_language: outputLanguage,
       });
     } catch (err) {
       if (err instanceof StudioParamsError) {
-        throw new RequestValidationError([{ path: ["custom_prompt"], message: err.message }]);
+        throw new RequestValidationError([{ path: [field], message: err.message }]);
       }
       throw err;
     }
@@ -177,16 +202,47 @@ export class StudioService implements BeforeApplicationShutdown {
     );
   }
 
+  private verifier(caller: StudioCaller) {
+    return (snapshot: StudioArtifactRecord["source_revisions_snapshot"]) =>
+      this.runtime.access.verifySnapshot(caller.userId, caller.notebookId, snapshot);
+  }
+
   async list(caller: StudioCaller): Promise<EndpointResponse<"listStudioArtifacts">> {
     const rows = await this.repo.list(caller.notebookId, caller.userId);
-    return { artifacts: rows.map(toStudioArtifactSummaryDto) };
+    const visible = await redactUnavailableTitles(rows, this.verifier(caller));
+    return { artifacts: visible.map(toStudioArtifactSummaryDto) };
   }
 
   async get(
     caller: StudioCaller,
     artifactId: string,
   ): Promise<EndpointResponse<"getStudioArtifact">> {
-    return { artifact: toStudioArtifactDto(await this.owned(caller, artifactId)) };
+    const row = await this.owned(caller, artifactId);
+    const unavailable =
+      row.plugin_type !== "report" && row.status === "Completed"
+        ? await unavailableReason(row, this.verifier(caller))
+        : undefined;
+    if (!unavailable) return { artifact: toStudioArtifactDto(row) };
+    const redacted = { ...row, title: genericTitle(row.plugin_type), payload_json: null };
+    return { artifact: toStudioArtifactDto(redacted), unavailable };
+  }
+
+  /** Mindmaps and data tables only; reports have no cancel action (FR-ST-10). */
+  async cancel(
+    caller: StudioCaller,
+    artifactId: string,
+  ): Promise<EndpointResponse<"cancelStudioArtifact">> {
+    const row = await this.owned(caller, artifactId);
+    if (row.plugin_type === "report") {
+      throw new CurationError("ArtifactNotFound", "Reports cannot be cancelled");
+    }
+    const active = row.status === "Queued" || row.status === "Running";
+    const cancelled = active ? await this.runtime.cancel(row.id) : row;
+    if (!active || cancelled.status !== "Cancelled") {
+      throw new CurationError("CancelNotAllowed", "Only a queued or running job can be cancelled");
+    }
+    await this.touch(caller.notebookId);
+    return { artifact: toStudioArtifactDto(cancelled) };
   }
 
   async remove(caller: StudioCaller, artifactId: string): Promise<void> {
@@ -196,7 +252,7 @@ export class StudioService implements BeforeApplicationShutdown {
     await this.touch(caller.notebookId);
   }
 
-  /** C-03: a new attempt of a `Failed` artifact with fresh authorization, scope and language. */
+  /** C-03: a new attempt of a `Failed` or `Cancelled` artifact with fresh authorization, scope and language. */
   async retry(
     caller: StudioCaller,
     artifactId: string,
@@ -209,8 +265,8 @@ export class StudioService implements BeforeApplicationShutdown {
     );
     if (prior) return { artifact: toStudioArtifactDto(prior) };
     const previous = await this.owned(caller, artifactId);
-    if (previous.status !== "Failed") {
-      throw new CurationError("RetryNotAllowed", "Only a Failed artifact can be retried");
+    if (previous.status !== "Failed" && previous.status !== "Cancelled") {
+      throw new CurationError("RetryNotAllowed", "Only a failed or cancelled job can be retried");
     }
     const snapshot = (
       await captureScopeSnapshot(

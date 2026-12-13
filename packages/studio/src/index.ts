@@ -22,6 +22,7 @@ export {
   type EvidenceBatchLimits,
 } from "./evidence.ts";
 export { planStudioContext, type StudioContextPlan } from "./context-plan.ts";
+export type { StudioContextRuntime } from "./context-cache.ts";
 export { ReportGeneratorPlugin } from "./reports/plugin.ts";
 export {
   ReportGenerationError,

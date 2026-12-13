@@ -3,6 +3,7 @@
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import type { HydratedCitationDto, VisibleChatMessageDto } from "@everlast-lm/contracts";
 import { CitationBadges } from "./citation-badges.tsx";
+import { CodeExecution, type FetchChart } from "./code-execution.tsx";
 import styles from "./chat-panel.module.css";
 
 /**
@@ -11,12 +12,13 @@ import styles from "./chat-panel.module.css";
  * renders verified `[n]` citations, and highlights search targets without raw `fetch`.
  */
 
-export type StreamingPhase = "retrieving" | "generating" | "verifying" | null;
+export type StreamingPhase = "retrieving" | "generating" | "verifying" | "running_code" | null;
 
 const PHASE_LABEL: Record<Exclude<StreamingPhase, null>, string> = {
   retrieving: "Retrieving",
   generating: "Generating",
   verifying: "Verifying",
+  running_code: "Running code",
 };
 
 export interface ChatPanelProps {
@@ -35,12 +37,15 @@ export interface ChatPanelProps {
   onDraftChange: (value: string) => void;
   onSend: () => void;
   onSelectCitation: (citation: HydratedCitationDto) => void;
+  /** Authorized chart download through the API client (FR-GC-08, FR-PL-01). */
+  fetchChart: FetchChart;
   scrollRef?: ((el: HTMLDivElement | null) => void) | undefined;
 }
 
 function renderMessageBody(
   msg: VisibleChatMessageDto,
   onSelectCitation: (citation: HydratedCitationDto) => void,
+  fetchChart: FetchChart,
 ): ReactElement {
   if (msg.unavailable_reason === "source_deleted" || msg.content === null) {
     return (
@@ -65,7 +70,9 @@ function renderMessageBody(
         content={msg.content}
         citations={msg.citations}
         onSelectCitation={onSelectCitation}
+        computed={msg.code_execution_trace?.state === "Succeeded"}
       />
+      <CodeExecution message={msg} fetchChart={fetchChart} />
     </div>
   );
 }
@@ -84,6 +91,7 @@ export function ChatPanel({
   onDraftChange,
   onSend,
   onSelectCitation,
+  fetchChart,
   scrollRef,
 }: ChatPanelProps): ReactElement {
   const sendDisabled =
@@ -111,6 +119,7 @@ export function ChatPanel({
               const testId = msg.role === "user" ? "message-user" : "message-assistant";
               const cls = [
                 "message",
+                `kind-${msg.kind}`,
                 styles.message,
                 roleClass,
                 highlighted ? `search-highlight ${styles.searchHighlight}` : "",
@@ -123,7 +132,7 @@ export function ChatPanel({
                   <header className={styles.messageRole}>
                     {msg.role === "user" ? "You" : "Assistant"}
                   </header>
-                  {renderMessageBody(msg, onSelectCitation)}
+                  {renderMessageBody(msg, onSelectCitation, fetchChart)}
                   {msg.role === "assistant" && msg.content !== null
                     ? renderResponseActions?.(msg)
                     : null}

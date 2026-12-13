@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Embedder } from "@everlast-lm/cloud";
+import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
 import {
   AppError,
   isTurnProvenanceEligible,
@@ -18,6 +18,7 @@ import {
   type Database,
   findTurnByRequest,
   getOrCreateThread,
+  listSnapshotChunks,
   listThreadMessages,
   loadVisibleChatMessages,
   projectVisibleChatMessages,
@@ -29,22 +30,31 @@ import {
   type StoredMessage,
 } from "@everlast-lm/db";
 import {
-  EMBEDDER,
-  GROUNDED_MODEL,
-  TURN_OBSERVER,
   UnverifiableDraftError,
   type GroundedDraft,
   type GroundedModel,
   type GroundedModelInput,
+  type CodeExecutionOptions,
   type HistoryTurn,
   type ResponsePreferences,
+  type SandboxRuntimePort,
   type TurnObserver,
 } from "../cloud/tokens.ts";
+import { ActiveGenerations } from "../common/active-generations.ts";
 import { PG_POOL } from "../database/database.module.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
+import { ComputeRuntime, TurnModels } from "./chat.dependencies.ts";
 import { planChatContext } from "./context-plan.ts";
+import {
+  executeAndPublish,
+  tryBuildComputeManifest,
+  type ComputeResult,
+} from "./execution/compute-turn.ts";
+import type { ExecutionStatus } from "./execution/controller.ts";
+import { evidencePlan, MAX_COMPUTE_CHUNKS } from "./execution/manifest.ts";
 import { ModelUnavailableError } from "./model.ts";
 import {
+  REFUSAL_TOO_LARGE_FOR_COMPLETE_DATA,
   REFUSAL_UNVERIFIED,
   stripBadges,
   verifyDraft,
@@ -92,6 +102,8 @@ type Thread = Awaited<ReturnType<typeof getOrCreateThread>>;
 
 export type TurnEvent =
   | { type: "status"; phase: "retrieving" | "generating" | "verifying" }
+  /** FR-GC-08 FR-004: truthful progress once code is actually submitted; no numbers, code or output. */
+  | ExecutionStatus
   | { type: "final"; messages: VisibleChatMessageDto[]; replayed: boolean };
 
 function buildScopeHash(sources: readonly SourceRevisionPair[]): string {
@@ -135,21 +147,54 @@ export function selectEligibleHistory(
   return eligible.slice(-limit);
 }
 
+interface GeneratedTurn {
+  modelInput: GroundedModelInput | null;
+  draft: GroundedDraft | null;
+  result: VerificationResult;
+  /** The chunks actually supplied to the model: the only citation universe of this answer. */
+  chunks: UnifiedDocumentChunk[];
+}
+
+type PublishedAnswer = Parameters<typeof publishTurn>[1]["answer"];
+
+function toPublishedAnswer(result: VerificationResult): PublishedAnswer {
+  if (result.kind === "answer") return result;
+  if (result.kind === "clarification") {
+    return { kind: "clarification", content: result.content, citations: [] };
+  }
+  // A compute draft that was never executed (prepared turns) is not publishable.
+  return {
+    kind: "refusal",
+    content: result.kind === "refusal" ? result.content : REFUSAL_UNVERIFIED,
+    citations: [],
+  };
+}
+
 @Injectable()
 export class ChatService {
-  private readonly active = new Map<string, Set<AbortController>>();
+  private readonly database: Database;
+  private readonly embedder: Embedder;
+  private readonly model: GroundedModel;
+  private readonly observer: TurnObserver;
+  private readonly sandbox: SandboxRuntimePort | null;
+  private readonly codeExecution: CodeExecutionOptions;
+  private readonly storage: ObjectStorage;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(EMBEDDER) private readonly embedder: Embedder,
-    @Inject(GROUNDED_MODEL) private readonly model: GroundedModel,
-    @Inject(TURN_OBSERVER) private readonly observer: TurnObserver,
     private readonly languages: EffectiveLanguageService,
+    private readonly generations: ActiveGenerations,
+    models: TurnModels,
+    compute: ComputeRuntime,
   ) {
     this.database = createDatabase(pool);
+    this.embedder = models.embedder;
+    this.model = models.model;
+    this.observer = models.observer;
+    this.sandbox = compute.sandbox;
+    this.codeExecution = compute.options;
+    this.storage = compute.storage;
   }
-
-  private readonly database: Database;
 
   /** FR-GC-07, FR-UI-02: the caller's stored configuration and effective output language for one turn. */
   private async preferencesFor(request: TurnRequest): Promise<ResponsePreferences> {
@@ -170,12 +215,6 @@ export class ChatService {
       response_length: config.response_length,
       output_language: language,
     };
-  }
-
-  abortThread(threadId: string): void {
-    for (const controller of this.active.get(threadId) ?? []) {
-      controller.abort(new AppError("GenerationCancelled", 409, "Chat cleared"));
-    }
   }
 
   async getHistory(
@@ -201,7 +240,7 @@ export class ChatService {
     notebookId: string,
   ): Promise<EndpointResponse<"clearChatHistory">> {
     const thread = await getOrCreateThread(this.pool, ownerId, notebookId);
-    this.abortThread(thread.id);
+    this.generations.abortThread(thread.id);
     return clearNotebookChatThread(this.pool, ownerId, notebookId);
   }
 
@@ -212,29 +251,6 @@ export class ChatService {
   ): Promise<EndpointResponse<"searchChatHistory">> {
     const results = await searchNotebookChatMessages(this.pool, ownerId, notebookId, query);
     return { results };
-  }
-
-  private registerActiveTurn(
-    threadId: string,
-    signal?: AbortSignal,
-  ): { controller: AbortController; cleanup: () => void } {
-    const controller = new AbortController();
-    const onAbort = () => controller.abort(signal?.reason);
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const set = this.active.get(threadId) ?? new Set<AbortController>();
-    set.add(controller);
-    this.active.set(threadId, set);
-
-    return {
-      controller,
-      cleanup: () => {
-        signal?.removeEventListener("abort", onAbort);
-        set.delete(controller);
-        if (set.size === 0) {
-          this.active.delete(threadId);
-        }
-      },
-    };
   }
 
   private async invokeModel(
@@ -270,34 +286,36 @@ export class ChatService {
     }
   }
 
+  private verify(draft: GroundedDraft | null, chunks: UnifiedDocumentChunk[]): VerificationResult {
+    return draft
+      ? verifyDraft(draft, chunks)
+      : { kind: "refusal", content: REFUSAL_UNVERIFIED, reason: "unverifiable" };
+  }
+
   private async *generateVerifiedTurn(params: {
     request: TurnRequest;
-    snapshotSources: SourceRevisionPair[];
+    snapshot: ScopeSnapshot;
     chunks: UnifiedDocumentChunk[];
     history: HistoryTurn[];
     signal: AbortSignal;
+    computable: boolean;
     task?: string | undefined;
     preferences?: ResponsePreferences | undefined;
-  }): AsyncGenerator<
-    TurnEvent,
-    {
-      modelInput: GroundedModelInput | null;
-      draft: GroundedDraft | null;
-      result: VerificationResult;
-    }
-  > {
-    if (params.chunks.length === 0) {
+  }): AsyncGenerator<TurnEvent, GeneratedTurn> {
+    const { chunks } = params;
+    if (chunks.length === 0) {
       return {
         modelInput: null,
         draft: null,
         result: verifyDraft({ status: "not_in_sources", sentences: [] }, []),
+        chunks,
       };
     }
 
     yield { type: "status", phase: "generating" };
     planChatContext({
       requestId: params.request.requestId,
-      scopeManifestHash: buildScopeHash(params.snapshotSources),
+      scopeManifestHash: buildScopeHash(params.snapshot.sources),
       question: params.request.message,
       model: this.model.id,
       modelVersion: "1",
@@ -306,14 +324,14 @@ export class ChatService {
       instructionTokens: 500,
       historyTokens: Math.min(1000, 100 * params.history.length),
       guideTokens: 0,
-      chunkMarkerTokens: 50 * params.chunks.length,
-      evidenceTokens: params.chunks.reduce((acc, c) => acc + c.token_count, 0),
-      detailChunkIds: params.chunks.map((c) => c.chunk_id),
+      chunkMarkerTokens: 50 * chunks.length,
+      evidenceTokens: chunks.reduce((acc, c) => acc + c.token_count, 0),
+      detailChunkIds: chunks.map((c) => c.chunk_id),
     });
 
     const modelInput: GroundedModelInput = {
       question: params.request.message,
-      chunks: params.chunks,
+      chunks,
       history: params.history,
       signal: params.signal,
       ...(params.task === undefined ? {} : { task: params.task }),
@@ -321,13 +339,48 @@ export class ChatService {
     };
     const draft = await this.invokeModel(modelInput, params.signal);
     yield { type: "status", phase: "verifying" };
-    const result = draft
-      ? verifyDraft(draft, params.chunks)
-      : ({ kind: "refusal", content: REFUSAL_UNVERIFIED, reason: "unverifiable" } as const);
-
-    return { modelInput, draft, result };
+    const result = this.verify(draft, chunks);
+    const generated = { modelInput, draft, result, chunks };
+    if (result.kind !== "compute" || !params.computable) return generated;
+    return yield* this.expandComputeEvidence(params.snapshot, generated, params.signal);
   }
 
+  /** FR-GC-08: never pretend a computation; whole-table calculations need the complete scoped snapshot. */
+  private async *expandComputeEvidence(
+    snapshot: ScopeSnapshot,
+    generated: GeneratedTurn & { modelInput: GroundedModelInput },
+    signal: AbortSignal,
+  ): AsyncGenerator<TurnEvent, GeneratedTurn> {
+    if (!this.sandbox) {
+      throw new AppError(
+        "RetryableFailure",
+        503,
+        "Code execution is not available right now. Please try again later.",
+      );
+    }
+    const complete = await listSnapshotChunks(this.pool, snapshot, MAX_COMPUTE_CHUNKS + 1);
+    const supplied = new Set(generated.chunks.map((c) => c.chunk_id));
+    const plan = evidencePlan({
+      retrieved: complete.filter((c) => supplied.has(c.chunk_id)).length,
+      snapshotTotal: complete.length,
+    });
+    if (plan.kind === "insufficient") {
+      return {
+        ...generated,
+        result: {
+          kind: "refusal",
+          content: REFUSAL_TOO_LARGE_FOR_COMPLETE_DATA,
+          reason: "insufficient_evidence",
+        },
+      };
+    }
+    if (plan.kind === "complete") return generated;
+    yield { type: "status", phase: "generating" };
+    const modelInput: GroundedModelInput = { ...generated.modelInput, chunks: complete };
+    const draft = await this.invokeModel(modelInput, signal);
+    yield { type: "status", phase: "verifying" };
+    return { modelInput, draft, result: this.verify(draft, complete), chunks: complete };
+  }
   async *runTurn(request: TurnRequest, signal?: AbortSignal): AsyncGenerator<TurnEvent> {
     if (signal?.aborted) {
       throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
@@ -350,13 +403,18 @@ export class ChatService {
       return;
     }
 
-    const { controller, cleanup } = this.registerActiveTurn(thread.id, signal);
+    const { controller, cleanup } = this.generations.register(
+      request.notebookId,
+      thread.id,
+      signal,
+    );
     try {
       yield { type: "status", phase: "retrieving" };
       const queryEmbedding = await this.embedQuery(request.message, controller.signal);
       const chunks = await retrieveScopedChunks(this.pool, snapshot, {
         queryText: request.message,
         queryEmbedding: queryEmbedding ?? [],
+        ...(this.codeExecution.retrievalLimit ? { limit: this.codeExecution.retrievalLimit } : {}),
       });
       const history = selectEligibleHistory(
         await listThreadMessages(this.pool, thread.id),
@@ -370,6 +428,7 @@ export class ChatService {
         chunks,
         history,
         signal: controller.signal,
+        computable: true,
         preferences: await this.preferencesFor(request),
       });
     } finally {
@@ -392,7 +451,7 @@ export class ChatService {
       };
       return;
     }
-    const { controller, cleanup } = this.registerActiveTurn(thread.id, signal);
+    const { controller, cleanup } = this.generations.register(turn.notebookId, thread.id, signal);
     try {
       yield* this.completeTurn({
         request: {
@@ -407,6 +466,7 @@ export class ChatService {
         chunks: turn.chunks,
         history: [],
         signal: controller.signal,
+        computable: false,
         task: turn.task,
         preferences: turn.preferences,
       });
@@ -423,25 +483,18 @@ export class ChatService {
     chunks: UnifiedDocumentChunk[];
     history: HistoryTurn[];
     signal: AbortSignal;
+    computable: boolean;
     task?: string | undefined;
     preferences?: ResponsePreferences | undefined;
   }): AsyncGenerator<TurnEvent> {
-    const { request, snapshot, chunks } = params;
-    const generated = yield* this.generateVerifiedTurn({
-      request,
-      snapshotSources: snapshot.sources,
-      chunks,
-      history: params.history,
-      signal: params.signal,
-      task: params.task,
-      preferences: params.preferences,
-    });
+    const { request, snapshot } = params;
+    const generated = yield* this.generateVerifiedTurn(params);
 
     this.observer({
       requestId: request.requestId,
       notebookId: request.notebookId,
       snapshot: snapshot.sources,
-      retrieved: chunks.map((c) => ({
+      retrieved: generated.chunks.map((c) => ({
         chunk_id: c.chunk_id,
         source_id: c.source_id,
         revision: c.revision,
@@ -456,17 +509,22 @@ export class ChatService {
       throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
     }
 
-    const answer =
-      generated.result.kind === "answer"
-        ? generated.result
-        : { kind: "refusal" as const, content: generated.result.content, citations: [] };
+    let { result } = generated;
+    if (result.kind === "compute" && params.computable && this.sandbox) {
+      const built = tryBuildComputeManifest(snapshot, generated.chunks, result);
+      if ("manifest" in built) {
+        yield* this.compute(params, this.sandbox, result, built.manifest, generated.chunks);
+        return;
+      }
+      result = built.refusal;
+    }
 
     const stored = await publishTurn(this.pool, {
       thread: params.thread,
       snapshot,
       requestId: request.requestId,
       question: request.message,
-      answer,
+      answer: toPublishedAnswer(result),
     });
 
     yield {
@@ -474,5 +532,38 @@ export class ChatService {
       messages: await projectVisibleChatMessages(this.pool, request.notebookId, stored),
       replayed: false,
     };
+  }
+
+  private compute(
+    params: {
+      request: TurnRequest;
+      thread: Thread;
+      snapshot: ScopeSnapshot;
+      signal: AbortSignal;
+    },
+    runtime: SandboxRuntimePort,
+    compute: ComputeResult,
+    manifest: Parameters<typeof executeAndPublish>[0]["manifest"],
+    chunks: UnifiedDocumentChunk[],
+  ): AsyncGenerator<TurnEvent> {
+    const { deadlineMs, leaseMs } = this.codeExecution;
+    return executeAndPublish({
+      execution: {
+        pool: this.pool,
+        runtime,
+        storage: this.storage,
+        ...(deadlineMs ? { deadlineMs } : {}),
+        ...(leaseMs ? { leaseMs } : {}),
+      },
+      model: this.model,
+      thread: params.thread,
+      snapshot: params.snapshot,
+      requestId: params.request.requestId,
+      question: params.request.message,
+      compute,
+      manifest,
+      chunks,
+      signal: params.signal,
+    });
   }
 }

@@ -145,4 +145,11 @@ export const InspectorContentDtoSchema = z
   .strict();
 export type InspectorContentDto = z.infer<typeof InspectorContentDtoSchema>;
 
+export const SourceMediaUrlResponseSchema = z
+  .object({
+    url: z.string().min(1),
+  })
+  .strict();
+export type SourceMediaUrlResponse = z.infer<typeof SourceMediaUrlResponseSchema>;
+
 export { ChunkLocatorSchema };

@@ -86,3 +86,34 @@ describe("FR-023 / US4-AC2: backend unreachable", () => {
     expect(attempts).toBe(2);
   });
 });
+
+describe("FR-SI-01 / D11: Google Picker entry", () => {
+  const connection = {
+    id: "0b1c7a2e-8d5f-4c3a-9b2e-1f2a3b4c5d6f",
+    provider: "google",
+    account_label: "owner@example.test",
+    scopes: ["https://www.googleapis.com/auth/drive.readonly"],
+    created_at: "2026-12-10T09:00:00.000Z",
+  };
+  const picker = {
+    developer_key: "public-browser-key",
+    app_id: "123456789",
+    client_id: "client.apps.example.test",
+    scope: "https://www.googleapis.com/auth/drive.file",
+  };
+
+  it.each([
+    ["without", null, 0],
+    ["with", picker, 1],
+  ])("offers it only when configured (%s Picker identifiers)", async (_name, config, buttons) => {
+    markPendingAddSources(ID);
+    const { api } = fakeApi({
+      getNotebook: () => ({ notebook: notebook(ID, "Drive"), quota: QUOTA }),
+      listDriveConnections: () => ({ connections: [connection], picker: config }),
+    });
+    renderSignedIn(<WorkspacePage notebookId={ID} />, api);
+    fireEvent.click(await screen.findByTestId("add-drive"));
+    await screen.findByTestId("drive-account");
+    expect(screen.queryAllByTestId("drive-picker")).toHaveLength(buttons);
+  });
+});

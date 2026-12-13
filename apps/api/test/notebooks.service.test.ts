@@ -10,6 +10,7 @@ import {
   NotebooksService,
   type NotebookRepository,
 } from "../src/notebooks/notebooks.service.ts";
+import { ActiveGenerations } from "../src/common/active-generations.ts";
 
 /** specs/016 T063 — the notebook service with an overridden repository port (FR-WM-01, FR-002). */
 
@@ -38,6 +39,7 @@ async function serviceWith(repository: Partial<NotebookRepository>): Promise<Not
   const moduleRef = await Test.createTestingModule({
     providers: [
       NotebooksService,
+      ActiveGenerations,
       { provide: NOTEBOOK_REPOSITORY, useValue: repository },
       { provide: NOTEBOOK_LIMITS, useValue: { notebookLimit: 100, sourceLimit: 120 } },
     ],

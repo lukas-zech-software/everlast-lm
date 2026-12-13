@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import type {
+  DelegatedConnectionDto,
+  DrivePickerConfigDto,
   EndpointResponse,
   HydratedCitationDto,
   NoteAssistantFinalEvent,
@@ -31,7 +33,8 @@ import { FollowUpChips } from "../chat/follow-up-chips.tsx";
 import { ChatConfigControl } from "../chat/chat-config-dialog.tsx";
 import { ChatSearch } from "../chat/chat-search.tsx";
 import { ClearChatDialog } from "../chat/clear-chat-dialog.tsx";
-import { AddSourcesDialog } from "../sources/add-sources-dialog.tsx";
+import { AddSourcesDialog, type ImportSourcePayload } from "../sources/add-sources-dialog.tsx";
+import { openDrivePicker } from "../sources/drive-picker.ts";
 import { SourceGuideCard } from "../sources/source-guide-card.tsx";
 import { SourceInspector } from "../sources/source-inspector.tsx";
 import { SourcesPanel } from "../sources/sources-panel.tsx";
@@ -76,16 +79,35 @@ type PageState =
   | { kind: "failed"; message: string }
   | { kind: "ready"; data: EndpointResponse<"getNotebook"> };
 
+/** No Picker identifiers, no "Choose from Google Drive" button (D11). */
+function drivePickerProps(config: DrivePickerConfigDto | null, toast: (message: string) => void) {
+  if (!config) return {};
+  return {
+    onPickDriveFile: async (): Promise<{ id: string } | null> => {
+      try {
+        return await openDrivePicker(config);
+      } catch (err) {
+        toast(messageOf(err));
+        return null;
+      }
+    },
+  };
+}
+
 export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElement {
   const { api } = useSignedInSession();
+  const fetchChart = useCallback((path: string) => api.fetchBlob(path), [api]);
   const router = useRouter();
   const toast = useToast();
 
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [addSources, setAddSources] = useState(() => hasPendingAddSources(notebookId));
+  const [driveConnections, setDriveConnections] = useState<DelegatedConnectionDto[]>([]);
+  const [drivePicker, setDrivePicker] = useState<DrivePickerConfigDto | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const activeSyncOpsRef = useRef<Map<string, string>>(new Map());
 
   const [layout, setLayout] = useState<LayoutState>(() => initialLayout(globalThis.innerWidth));
   const [sources, setSources] = useState<SourceDto[]>([]);
@@ -108,6 +130,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [streamingPhase, setStreamingPhase] = useState<StreamingPhase>(null);
+  const [mindmapRequest, setMindmapRequest] = useState(0);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -138,6 +161,11 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     };
   }, []);
 
+  const inspectorSourceRef = useRef<{ id: string; revision: number } | null>(null);
+  inspectorSourceRef.current = inspectorContent
+    ? { id: inspectorContent.source.id, revision: inspectorContent.source.revision }
+    : null;
+
   const refreshSourcesAndQuota = useCallback(async () => {
     const [sourceRes, quotaRes] = await Promise.all([
       api.call("listSources", { params: { notebookId } }),
@@ -157,7 +185,49 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     setActiveSourceIds(nextActive);
     setSourcesLoaded(true);
     setSourcesError(null);
-  }, [api, notebookId]);
+
+    // Check completed sync operations (FR-SI-05)
+    for (const [sourceId, operationId] of activeSyncOpsRef.current) {
+      const current = sourceRes.sources.find((s) => s.id === sourceId);
+      if (current?.sync?.operation_id === operationId) continue;
+      activeSyncOpsRef.current.delete(sourceId);
+      api
+        .call("getSourceOperation", { params: { notebookId, sourceId, operationId } })
+        .then((op) => {
+          if (op.state === "Failed") {
+            toast(op.error?.message ? `Sync failed: ${op.error.message}` : "Sync failed");
+          } else if (op.state === "Succeeded") {
+            void api
+              .call("getChatHistory", { params: { notebookId } })
+              .then((res) => {
+                setMessages(res.messages);
+              })
+              .catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    // Refresh open Inspector if its source revision advanced or title changed
+    const open = inspectorSourceRef.current;
+    if (open) {
+      const updated = sourceRes.sources.find((s) => s.id === open.id);
+      if (!updated) {
+        setInspectorContent(null);
+      } else if (updated.revision !== null && updated.revision !== open.revision) {
+        api
+          .call("getSourceContent", { params: { notebookId, sourceId: open.id } })
+          .then((content) => {
+            inspectorCacheRef.current.set(
+              `${content.source.id}:${String(content.source.revision)}`,
+              content,
+            );
+            setInspectorContent(content);
+          })
+          .catch(() => undefined);
+      }
+    }
+  }, [api, notebookId, toast]);
 
   /** First load (and its retry): a failure shows a retry instead of leaving Send disabled forever. */
   const loadSources = useCallback(() => {
@@ -203,7 +273,11 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   }, [api, notebookId, attempt, loadSources]);
 
   const hasPendingSource = sources.some(
-    (s) => s.status === "Uploading" || s.status === "Processing",
+    (s) =>
+      s.status === "Uploading" ||
+      s.status === "Processing" ||
+      Boolean(s.sync) ||
+      s.progress === "Syncing",
   );
   useEffect(() => {
     if (!hasPendingSource) return undefined;
@@ -317,6 +391,115 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     return true;
   };
 
+  useEffect(() => {
+    if (!addSources) return undefined;
+    let cancelled = false;
+    api
+      .call("listDriveConnections", {})
+      .then((res) => {
+        if (cancelled) return;
+        setDriveConnections(res.connections);
+        setDrivePicker(res.picker);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [addSources, api]);
+
+  const handleImportSource = async (input: ImportSourcePayload): Promise<boolean> => {
+    setUploadBusy(true);
+    try {
+      await api.call("importSource", {
+        params: { notebookId },
+        body: { attempt_id: globalThis.crypto.randomUUID(), ...input },
+      });
+    } catch (err) {
+      toast(messageOf(err));
+      return false;
+    } finally {
+      setUploadBusy(false);
+    }
+    setAddSources(false);
+    await refreshSourcesAndQuota().catch(() => undefined);
+    return true;
+  };
+
+  const handleAuthorizeDrive = async () => {
+    try {
+      const returnTo = `/notebook/${notebookId}`;
+      const { start_url } = await api.call("authorizeGoogleDrive", {
+        body: { return_to: returnTo },
+      });
+      globalThis.location.assign(start_url);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleDisconnectDrive = async (connectionId: string) => {
+    try {
+      await api.call("revokeGoogleDrive", { params: { connectionId } });
+      setDriveConnections((prev) => prev.filter((c) => c.id !== connectionId));
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleRenameSource = async (sourceId: string, title: string) => {
+    try {
+      const { source } = await api.call("renameSource", {
+        params: { notebookId, sourceId },
+        body: { title },
+      });
+      setSources((prev) => prev.map((s) => (s.id === sourceId ? source : s)));
+      setInspectorContent((prev) =>
+        prev?.source.id === sourceId
+          ? { ...prev, source: { ...prev.source, title: source.title } }
+          : prev,
+      );
+      void api
+        .call("getChatHistory", { params: { notebookId } })
+        .then((res) => {
+          setMessages(res.messages);
+        })
+        .catch(() => undefined);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleRemoveSource = async (sourceId: string) => {
+    try {
+      await api.call("deleteSource", { params: { notebookId, sourceId } });
+      if (inspectorContent?.source.id === sourceId) {
+        setInspectorContent(null);
+      }
+      await refreshSourcesAndQuota();
+      void api
+        .call("getChatHistory", { params: { notebookId } })
+        .then((res) => {
+          setMessages(res.messages);
+        })
+        .catch(() => undefined);
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
+  const handleResyncSource = async (sourceId: string) => {
+    try {
+      const res = await api.call("syncSource", {
+        params: { notebookId, sourceId },
+        body: { attempt_id: globalThis.crypto.randomUUID() },
+      });
+      activeSyncOpsRef.current.set(sourceId, res.operation_id);
+      await refreshSourcesAndQuota();
+    } catch (err) {
+      toast(messageOf(err));
+    }
+  };
+
   const handleDismissError = async (sourceId: string) => {
     try {
       await api.call("dismissFailedSource", { params: { notebookId, sourceId } });
@@ -408,12 +591,27 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
    * FR-NM-04: the validated Note Assistant turn joins the chat; the note-source was selected for that request only,
    * so the browser selection stays unchanged and only the source list and quota refresh.
    */
+  const appendChatMessages = (added: NoteAssistantFinalEvent["messages"]) => {
+    setMessages((prev) => [...prev.filter((m) => !added.some((a) => a.id === m.id)), ...added]);
+  };
+
   const handleAssistantResult = (result: NoteAssistantFinalEvent) => {
-    setMessages((prev) => [
-      ...prev.filter((m) => !result.messages.some((r) => r.id === m.id)),
-      ...result.messages,
-    ]);
+    appendChatMessages(result.messages);
     void refreshSourcesAndQuota().catch(() => undefined);
+  };
+
+  /** The overview's Mind Map chip: show the Studio and let it start one job (FR-ST-08). */
+  const generateMindmap = () => {
+    setMindmapRequest((n) => n + 1);
+    showStudio();
+  };
+
+  const showStudio = () => {
+    setLayout((current) => ({
+      ...current,
+      rightCollapsed: false,
+      tab: current.mode === "tabs" ? "studio" : current.tab,
+    }));
   };
 
   const sourceTitles = Object.fromEntries(sources.map((s) => [s.id, s.title]));
@@ -452,7 +650,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             if (
               ev.phase === "retrieving" ||
               ev.phase === "generating" ||
-              ev.phase === "verifying"
+              ev.phase === "verifying" ||
+              ev.phase === "running_code"
             ) {
               setStreamingPhase(ev.phase);
             }
@@ -580,11 +779,22 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
               void openInspector(id);
             }}
             onDismissError={handleDismissError}
+            onRenameSource={handleRenameSource}
+            onRemoveSource={handleRemoveSource}
+            onResyncSource={handleResyncSource}
           />
         );
+      const inspectedSource = inspectorContent
+        ? sources.find((s) => s.id === inspectorContent.source.id)
+        : undefined;
       const leftContent = inspectorContent ? (
         <SourceInspector
           content={inspectorContent}
+          mediaBaseUrl={api.baseUrl}
+          syncing={Boolean(inspectedSource?.sync) || inspectedSource?.progress === "Syncing"}
+          onResync={() => {
+            void handleResyncSource(inspectorContent.source.id);
+          }}
           guide={
             <SourceGuideCard
               key={`${inspectorContent.source.id}:${String(inspectorContent.source.revision)}`}
@@ -636,6 +846,8 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                   sourceTitles={sourceTitles}
                   onSelectCitation={handleSelectCitation}
                   onConverted={handleConvertedSource}
+                  onChatMessages={appendChatMessages}
+                  mindmapRequest={mindmapRequest}
                 />
                 <NotesPanel
                   key={notebookId}
@@ -670,6 +882,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                     onPrompt={(prompt) => {
                       sendTurn(prompt, false);
                     }}
+                    onGenerateMindmap={generateMindmap}
                   />
                 }
                 followUps={
@@ -697,11 +910,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                         id,
                         sequence: (previous?.sequence ?? 0) + 1,
                       }));
-                      setLayout((current) => ({
-                        ...current,
-                        rightCollapsed: false,
-                        tab: current.mode === "tabs" ? "studio" : current.tab,
-                      }));
+                      showStudio();
                     }}
                   />
                 )}
@@ -714,6 +923,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                 onDraftChange={setDraft}
                 onSend={handleSend}
                 onSelectCitation={handleSelectCitation}
+                fetchChart={fetchChart}
                 scrollRef={(el) => {
                   chatScrollRef.current = el;
                 }}
@@ -729,6 +939,11 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
             }}
             onUploadFiles={handleUploadFiles}
             onSubmitCopiedText={handleSubmitCopiedText}
+            onImportSource={handleImportSource}
+            driveConnections={driveConnections}
+            onAuthorizeDrive={handleAuthorizeDrive}
+            onDisconnectDrive={handleDisconnectDrive}
+            {...drivePickerProps(drivePicker, toast)}
           />
           {confirmingDelete ? (
             <ConfirmDialog

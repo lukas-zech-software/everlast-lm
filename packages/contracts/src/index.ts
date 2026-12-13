@@ -1,6 +1,7 @@
 export * from "./errors.ts";
 export * from "./assert-never.ts";
 export * from "./auth.ts";
+export * from "./connections.ts";
 export * from "./endpoints.ts";
 export * from "./health.ts";
 export * from "./notebooks.ts";

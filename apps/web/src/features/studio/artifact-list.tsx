@@ -6,7 +6,7 @@ import { formatDateTime } from "../../lib/format/format.ts";
 import { ArtifactStatusBadge } from "./artifact-status-badge.tsx";
 import styles from "./studio.module.css";
 
-/** Polled Studio artifact rows (FR-ST-10, C-03; T055). Reports have no cancel action (card FR-ST-10). */
+/** Polled Studio artifact rows (FR-ST-08/10/18, C-03). Reports have no cancel action (card FR-ST-10). */
 export function isPending(row: Pick<StudioArtifactSummaryDto, "status">): boolean {
   return row.status === "Queued" || row.status === "Running";
 }
@@ -40,17 +40,56 @@ function RowTitle({
   );
 }
 
+function RowActions({
+  artifact,
+  canRetry,
+  onRetry,
+  onCancel,
+}: {
+  artifact: StudioArtifactSummaryDto;
+  canRetry: boolean;
+  onRetry: (artifact: StudioArtifactSummaryDto) => void;
+  onCancel: (artifact: StudioArtifactSummaryDto) => void;
+}): ReactElement | null {
+  const report = artifact.plugin_type === "report";
+  if (isPending(artifact)) {
+    return report ? null : (
+      <button type="button" data-testid="studio-cancel" onClick={() => onCancel(artifact)}>
+        Cancel
+      </button>
+    );
+  }
+  const retryable = artifact.status === "Failed" || (!report && artifact.status === "Cancelled");
+  if (!retryable) return null;
+  return (
+    <>
+      <p className={styles.failure}>{artifact.failure?.message ?? "Generation failed."}</p>
+      <button
+        type="button"
+        data-testid={report ? "report-retry" : "studio-retry"}
+        disabled={!canRetry}
+        title={canRetry ? undefined : "Select at least one source"}
+        onClick={() => onRetry(artifact)}
+      >
+        Retry
+      </button>
+    </>
+  );
+}
+
 export function ArtifactList({
   artifacts,
   canRetry,
   onOpen,
   onRetry,
+  onCancel,
 }: {
   artifacts: readonly StudioArtifactSummaryDto[];
   /** False while the selection is empty: a retry needs an explicit scope (C-02). */
   canRetry: boolean;
   onOpen: (artifact: StudioArtifactSummaryDto) => void;
   onRetry: (artifact: StudioArtifactSummaryDto) => void;
+  onCancel: (artifact: StudioArtifactSummaryDto) => void;
 }): ReactElement | null {
   if (artifacts.length === 0) return null;
   return (
@@ -62,20 +101,7 @@ export function ArtifactList({
           <time className={styles.meta} dateTime={a.updated_at}>
             {formatDateTime(a.updated_at)}
           </time>
-          {a.status === "Failed" ? (
-            <>
-              <p className={styles.failure}>{a.failure?.message ?? "Generation failed."}</p>
-              <button
-                type="button"
-                data-testid="report-retry"
-                disabled={!canRetry}
-                title={canRetry ? undefined : "Select at least one source"}
-                onClick={() => onRetry(a)}
-              >
-                Retry
-              </button>
-            </>
-          ) : null}
+          <RowActions artifact={a} canRetry={canRetry} onRetry={onRetry} onCancel={onCancel} />
         </li>
       ))}
     </ul>

@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { NOTE_SOURCE_MEDIA_TYPE, type HydratedCitationDto } from "@everlast-lm/contracts";
+import { ComputedText } from "./code-execution.tsx";
 import styles from "./chat-panel.module.css";
 
 /**
@@ -150,12 +151,15 @@ export interface CitationBadgesProps {
   content: string;
   citations: readonly HydratedCitationDto[];
   onSelectCitation: (citation: HydratedCitationDto) => void;
+  /** Only answers with a succeeded execution trace show "Computed" labels (FR-GC-08). */
+  computed?: boolean | undefined;
 }
 
 export function CitationBadges({
   content,
   citations,
   onSelectCitation,
+  computed,
 }: CitationBadgesProps): ReactElement {
   const [expandedRuns, setExpandedRuns] = useState<ReadonlySet<number>>(() => new Set());
   const byNumber = useMemo(() => new Map(citations.map((c) => [c.badge_number, c])), [citations]);
@@ -184,7 +188,7 @@ export function CitationBadges({
     <span>
       {segments.map((seg, idx) => {
         if (seg.kind === "text") {
-          return <span key={idx}>{seg.text}</span>;
+          return <span key={idx}>{computed ? <ComputedText text={seg.text} /> : seg.text}</span>;
         }
         const isExpanded = expandedRuns.has(seg.runIndex);
         const visible = isExpanded ? seg.numbers : seg.numbers.slice(0, MAX_COLLAPSED_BADGES);

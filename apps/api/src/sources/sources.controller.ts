@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -16,6 +17,8 @@ import {
   CreateCopiedTextBodySchema,
   InitSourceUploadsBodySchema,
   SourceContentQuerySchema,
+  SourceSyncRequestSchema,
+  type EndpointBody,
   type EndpointResponse,
   type ParsedCompleteSourceUploadBody,
   type ParsedInitSourceUploadsBody,
@@ -90,6 +93,66 @@ export class SourcesController {
       throw new RequestValidationError(toValidationIssues(parsed.error.issues));
     }
     return this.sources.createCopiedText(user, notebookId, parsed.data);
+  }
+
+  @Post("import")
+  @HttpCode(202)
+  importSource(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Body() rawBody: unknown,
+  ): Promise<EndpointResponse<"importSource">> {
+    return this.sources.importLinked(user, notebookId, rawBody);
+  }
+
+  @Patch(":sourceId")
+  rename(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Param("sourceId") sourceId: string,
+    @Body() rawBody: unknown,
+  ): Promise<EndpointResponse<"renameSource">> {
+    return this.sources.rename(user, notebookId, sourceId, rawBody);
+  }
+
+  @Delete(":sourceId")
+  @HttpCode(204)
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Param("sourceId") sourceId: string,
+  ): Promise<EndpointResponse<"deleteSource">> {
+    return this.sources.remove(user, notebookId, sourceId);
+  }
+
+  @Post(":sourceId/sync")
+  @HttpCode(202)
+  sync(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Param("sourceId") sourceId: string,
+    @Body({ schema: SourceSyncRequestSchema }) body: EndpointBody<"syncSource">,
+  ): Promise<EndpointResponse<"syncSource">> {
+    return this.sources.sync(user, notebookId, sourceId, body);
+  }
+
+  @Get(":sourceId/operations/:operationId")
+  getOperation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Param("sourceId") sourceId: string,
+    @Param("operationId") operationId: string,
+  ): Promise<EndpointResponse<"getSourceOperation">> {
+    return this.sources.getOperation(user, notebookId, sourceId, operationId);
+  }
+
+  @Get(":sourceId/media")
+  mediaUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("notebookId") notebookId: string,
+    @Param("sourceId") sourceId: string,
+  ): Promise<EndpointResponse<"getSourceMediaUrl">> {
+    return this.sources.mediaUrl(user, notebookId, sourceId);
   }
 
   @Delete(":sourceId/error")

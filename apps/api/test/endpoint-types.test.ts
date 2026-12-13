@@ -9,6 +9,7 @@ import type { HealthController } from "../src/health/health.controller.ts";
 import type { DeletionsController } from "../src/notebooks/deletions.controller.ts";
 import type { NotebooksController } from "../src/notebooks/notebooks.controller.ts";
 import type { PreferencesController } from "../src/preferences/preferences.controller.ts";
+import type { ConnectionsController } from "../src/connections/connections.controller.ts";
 import type { SourcesController } from "../src/sources/sources.controller.ts";
 import type { StudioController } from "../src/studio/studio.controller.ts";
 
@@ -26,6 +27,14 @@ type Returned<C, M extends keyof C> = C[M] extends (...args: never[]) => infer R
  * keys; [018-curation-text-studio] T088: the union is `never` — every manifest endpoint has a typed controller route.
  */
 export type PendingCurationRoute = never;
+
+/**
+ * Package 4.5.4 manifest entries whose NestJS controller route has not landed yet (specs/019 T008). Each story
+ * removes its keys until US7 verifies `PendingMultimodalRoute = never`.
+ */
+export type PendingMultimodalRoute = never;
+
+type ImplementedEndpointName = Exclude<EndpointName, PendingMultimodalRoute>;
 
 /** One entry per manifest endpoint: a missing route or a different return type fails type-checking. */
 interface ControllerRoutes {
@@ -50,6 +59,9 @@ interface ControllerRoutes {
   getStudioArtifact: Returned<StudioController, "get">;
   deleteStudioArtifact: Returned<StudioController, "remove">;
   retryStudioArtifact: Returned<StudioController, "retry">;
+  cancelStudioArtifact: Returned<StudioController, "cancel">;
+  mindmapDrilldown: Returned<StudioController, "drilldown">;
+  exportMindmap: Returned<StudioController, "exportMindmap">;
   convertArtifactToSource: Returned<StudioController, "convertToSource">;
 
   health: Returned<HealthController, "health">;
@@ -76,6 +88,15 @@ interface ControllerRoutes {
   createCopiedTextSource: Returned<SourcesController, "createText">;
   dismissFailedSource: Returned<SourcesController, "dismissError">;
   getSourceContent: Returned<SourcesController, "inspectContent">;
+  importSource: Returned<SourcesController, "importSource">;
+  renameSource: Returned<SourcesController, "rename">;
+  deleteSource: Returned<SourcesController, "remove">;
+  syncSource: Returned<SourcesController, "sync">;
+  getSourceOperation: Returned<SourcesController, "getOperation">;
+  getSourceMediaUrl: Returned<SourcesController, "mediaUrl">;
+  listDriveConnections: Returned<ConnectionsController, "list">;
+  authorizeGoogleDrive: Returned<ConnectionsController, "authorize">;
+  revokeGoogleDrive: Returned<ConnectionsController, "revoke">;
   getChatHistory: Returned<ChatController, "getHistory">;
   clearChatHistory: Returned<ChatController, "clearHistory">;
   searchChatHistory: Returned<ChatController, "searchHistory">;
@@ -95,6 +116,9 @@ const ROUTES = [
   "getStudioArtifact",
   "deleteStudioArtifact",
   "retryStudioArtifact",
+  "cancelStudioArtifact",
+  "mindmapDrilldown",
+  "exportMindmap",
   "convertArtifactToSource",
   "getSourceGuide",
   "listNotes",
@@ -129,6 +153,15 @@ const ROUTES = [
   "createCopiedTextSource",
   "dismissFailedSource",
   "getSourceContent",
+  "importSource",
+  "renameSource",
+  "deleteSource",
+  "syncSource",
+  "getSourceOperation",
+  "getSourceMediaUrl",
+  "listDriveConnections",
+  "authorizeGoogleDrive",
+  "revokeGoogleDrive",
   "getChatHistory",
   "clearChatHistory",
   "searchChatHistory",
@@ -137,15 +170,24 @@ const ROUTES = [
 describe("FR-029: controller return types come from ENDPOINTS", () => {
   it("every controller route returns EndpointResponse<N> for its manifest entry", () => {
     expectTypeOf<ControllerRoutes>().toEqualTypeOf<{
-      [N in EndpointName]: EndpointResponse<N>;
+      [N in ImplementedEndpointName]: EndpointResponse<N>;
     }>();
   });
 
   it("the route table covers the whole manifest", () => {
-    expect([...ROUTES].sort()).toEqual(Object.keys(ENDPOINTS).sort());
+    const pending = new Set<string>();
+    expect([...ROUTES].sort()).toEqual(
+      Object.keys(ENDPOINTS)
+        .filter((k) => !pending.has(k))
+        .sort(),
+    );
   });
 
   it("T088: no package 4.5.3 route is pending", () => {
     expectTypeOf<PendingCurationRoute>().toEqualTypeOf<never>();
+  });
+
+  it("T070: no package 4.5.4 route is pending", () => {
+    expectTypeOf<PendingMultimodalRoute>().toEqualTypeOf<never>();
   });
 });

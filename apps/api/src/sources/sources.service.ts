@@ -5,23 +5,31 @@ import {
   DEFAULT_COPIED_TEXT_TITLE,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_WORDS,
-  SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE,
+  UNSUPPORTED_UPLOAD_MESSAGE,
   countWords,
-  mediaTypeForFileName,
+  uploadMediaTypeForFileName,
+  type EndpointBody,
   type EndpointResponse,
   type InitSourceUploadItem,
   type InitSourceUploadResult,
 } from "@everlast-lm/contracts";
 import {
+  createDatabase,
   acceptReceivedSource,
+  admitLinkedImport,
+  deleteSource as deleteSourceRecord,
   dismissSourceError,
   failSource,
   getNotebookSource,
   getSource,
+  getSourceOperation as getSourceOperationRecord,
   listNotebookSources,
   readSourceForInspection,
+  renameSource as renameSourceRecord,
+  requestSourceSync,
   reserveSources,
   toSourceDto,
+  touchNotebookContentModified,
   type AdmissionEntry,
   type Database,
   type SourceRecord,
@@ -30,7 +38,8 @@ import {
 import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
-import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { PG_POOL } from "../database/database.module.ts";
+import { MediaService } from "../media/media.service.ts";
 
 /**
  * Source ingestion & quota workflow (FR-SI-01 Subset A, FR-WM-07, C-01).
@@ -59,12 +68,12 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
   const items = new Array<InitSourceUploadResult>(files.length);
   const admissible: Array<{ index: number; entry: AdmissionEntry }> = [];
   for (const [index, file] of files.entries()) {
-    const mediaType = mediaTypeForFileName(file.file_name);
+    const mediaType = uploadMediaTypeForFileName(file.file_name);
     if (!mediaType) {
       items[index] = {
         attempt_id: file.attempt_id,
         admitted: false,
-        error: { code: "UnsupportedMediaType", message: SUBSET_A_UNSUPPORTED_UPLOAD_MESSAGE },
+        error: { code: "UnsupportedMediaType", message: UNSUPPORTED_UPLOAD_MESSAGE },
       };
     } else if (file.declared_bytes > MAX_SOURCE_BYTES) {
       items[index] = {
@@ -90,12 +99,16 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
 @Injectable()
 export class SourcesService {
   constructor(
-    @Inject(DATABASE) private readonly database: Database,
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
-  ) {}
+    private readonly media: MediaService,
+  ) {
+    this.database = createDatabase(pool);
+  }
+
+  private readonly database: Database;
 
   async list(
     user: AuthenticatedUser,
@@ -291,6 +304,99 @@ export class SourcesService {
     }
   }
 
+  async importLinked(
+    user: AuthenticatedUser,
+    notebookId: string,
+    rawBody: unknown,
+  ): Promise<EndpointResponse<"importSource">> {
+    const result = await admitLinkedImport(this.pool, user.userId, notebookId, rawBody, {
+      sourceLimit: this.config.sourceLimit,
+    });
+    if (!result.replayed) {
+      this.notifyJobs();
+      await touchNotebookContentModified(this.database, notebookId);
+    }
+    return {
+      source_id: result.source.id,
+      operation_id: result.operation.operation_id,
+      status: "Processing",
+    };
+  }
+
+  async rename(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+    rawBody: unknown,
+  ): Promise<EndpointResponse<"renameSource">> {
+    await getSource(this.pool, user.userId, notebookId, sourceId);
+    const source = await renameSourceRecord(this.pool, user.userId, notebookId, sourceId, rawBody);
+    await touchNotebookContentModified(this.database, notebookId);
+    return { source: toSourceDto(source) };
+  }
+
+  async remove(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+  ): Promise<EndpointResponse<"deleteSource">> {
+    await deleteSourceRecord(this.pool, user.userId, notebookId, sourceId);
+    this.notifyJobs();
+    return undefined;
+  }
+
+  async sync(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+    input: EndpointBody<"syncSource">,
+  ): Promise<EndpointResponse<"syncSource">> {
+    const source = await getSource(this.pool, user.userId, notebookId, sourceId);
+    const { operation, replayed } = await requestSourceSync(
+      this.pool,
+      user.userId,
+      notebookId,
+      sourceId,
+      { attemptId: input.attempt_id, trigger: "manual" },
+    );
+    if (!replayed) {
+      this.notifyJobs();
+    }
+    return {
+      operation_id: operation.operation_id,
+      source_id: operation.source_id,
+      committed_revision: operation.committed_revision ?? source.active_revision ?? 1,
+    };
+  }
+
+  getOperation(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+    operationId: string,
+  ): Promise<EndpointResponse<"getSourceOperation">> {
+    return getSourceOperationRecord(this.pool, user.userId, notebookId, sourceId, operationId);
+  }
+
+  async mediaUrl(
+    user: AuthenticatedUser,
+    notebookId: string,
+    sourceId: string,
+  ): Promise<EndpointResponse<"getSourceMediaUrl">> {
+    const source = await getSource(this.pool, user.userId, notebookId, sourceId);
+    if (source.status !== "Ready" || source.active_revision === null) {
+      throw new AppError("SourceNotReady", 409, "Source is not ready");
+    }
+    return {
+      url: this.media.mediaUrlFor(
+        user.userId,
+        source.notebook_id,
+        source.id,
+        source.active_revision,
+      ),
+    };
+  }
+
   async dismissError(
     user: AuthenticatedUser,
     notebookId: string,
@@ -306,9 +412,17 @@ export class SourcesService {
     sourceId: string,
     query: { chunk_id?: string | undefined; cursor?: string | undefined },
   ): Promise<EndpointResponse<"getSourceContent">> {
-    return readSourceForInspection(this.pool, user.userId, notebookId, sourceId, {
+    const content = await readSourceForInspection(this.pool, user.userId, notebookId, sourceId, {
       highlightChunkId: query.chunk_id,
       cursor: query.cursor,
     });
+    if (content.player?.type === "audio" || content.player?.type === "video") {
+      content.player = {
+        type: content.player.type,
+        url: this.media.mediaUrlFor(user.userId, notebookId, sourceId, content.source.revision),
+        duration_ms: content.source.media_duration_ms,
+      };
+    }
+    return content;
   }
 }

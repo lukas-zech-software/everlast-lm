@@ -84,6 +84,8 @@ test("the proof table matches contracts/type-proofs.md", () => {
       ["P7", "P7-source-status-variant.patch"],
       ["P8", "P8-note-column-rename.patch"],
       ["P9", "P9-studio-status-variant.patch"],
+      ["P10", "P10-oauth-ticket-column-rename.patch"],
+      ["P11", "P11-mindmap-export-format-variant.patch"],
     ],
   );
 });

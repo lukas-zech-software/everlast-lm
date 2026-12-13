@@ -19,7 +19,25 @@ import {
   MessageFeedbackResponseSchema,
   NotebookOverviewResponseSchema,
 } from "./chat-control.ts";
+import {
+  AuthorizeDriveBodySchema,
+  AuthorizeDriveResponseSchema,
+  DelegatedConnectionListResponseSchema,
+} from "./connections.ts";
 import { SourceGuideQuerySchema, SourceGuideResponseSchema } from "./guides.ts";
+import {
+  SourceImportAcceptedSchema,
+  SourceImportRequestSchema,
+  SourceOperationDtoSchema,
+  SourceRenameInputSchema,
+  SourceSyncAcceptedSchema,
+  SourceSyncRequestSchema,
+} from "./package-v3-1.ts";
+import {
+  MindmapDrilldownRequestSchema,
+  MindmapExportRequestSchema,
+  StudioMindmapExportSceneSchema,
+} from "./package-v3-3.ts";
 import {
   ConvertNotesToSourceBodySchema,
   CreateNoteBodySchema,
@@ -39,11 +57,12 @@ import {
 import {
   ConvertArtifactToSourceBodySchema,
   ConvertArtifactToSourceResponseSchema,
-  CreateReportArtifactBodySchema,
+  CreateStudioArtifactBodySchema,
   ReportSuggestionsResultSchema,
   RetryStudioArtifactBodySchema,
   StudioArtifactListResponseSchema,
   StudioArtifactResponseSchema,
+  StudioDrilldownResponseDtoSchema,
 } from "./studio.ts";
 import { HealthResponseSchema, ReadinessResponseSchema } from "./health.ts";
 import {
@@ -63,6 +82,7 @@ import {
   InspectorContentDtoSchema,
   SourceContentQuerySchema,
   SourceListResponseSchema,
+  SourceMediaUrlResponseSchema,
   SourceResponseSchema,
 } from "./sources.ts";
 
@@ -418,7 +438,7 @@ export const ENDPOINTS = {
     path: "/api/notebooks/:notebookId/studio/artifacts",
     public: false,
     successStatus: 202,
-    body: CreateReportArtifactBodySchema,
+    body: CreateStudioArtifactBodySchema,
     response: StudioArtifactResponseSchema,
   },
   getStudioArtifact: {
@@ -458,6 +478,97 @@ export const ENDPOINTS = {
     successStatus: 200,
     body: ActiveSourceScopeBodySchema,
     response: ReportSuggestionsResultSchema,
+  },
+  // ---- Package 4.5.4 Multimodal Ingestion & Analytics (specs/019 contracts/http-api.md) ----
+  importSource: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/sources/import",
+    public: false,
+    successStatus: 202,
+    body: SourceImportRequestSchema,
+    response: SourceImportAcceptedSchema,
+  },
+  renameSource: {
+    method: "PATCH",
+    path: "/api/notebooks/:notebookId/sources/:sourceId",
+    public: false,
+    successStatus: 200,
+    body: SourceRenameInputSchema,
+    response: SourceResponseSchema,
+  },
+  deleteSource: {
+    method: "DELETE",
+    path: "/api/notebooks/:notebookId/sources/:sourceId",
+    public: false,
+    successStatus: 204,
+    response: EmptyResponseSchema,
+  },
+  syncSource: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/sources/:sourceId/sync",
+    public: false,
+    successStatus: 202,
+    body: SourceSyncRequestSchema,
+    response: SourceSyncAcceptedSchema,
+  },
+  getSourceOperation: {
+    method: "GET",
+    path: "/api/notebooks/:notebookId/sources/:sourceId/operations/:operationId",
+    public: false,
+    successStatus: 200,
+    response: SourceOperationDtoSchema,
+  },
+  getSourceMediaUrl: {
+    method: "GET",
+    path: "/api/notebooks/:notebookId/sources/:sourceId/media",
+    public: false,
+    successStatus: 200,
+    response: SourceMediaUrlResponseSchema,
+  },
+  listDriveConnections: {
+    method: "GET",
+    path: "/api/connections/google-drive",
+    public: false,
+    successStatus: 200,
+    response: DelegatedConnectionListResponseSchema,
+  },
+  authorizeGoogleDrive: {
+    method: "POST",
+    path: "/api/connections/google-drive/authorize",
+    public: false,
+    successStatus: 201,
+    body: AuthorizeDriveBodySchema,
+    response: AuthorizeDriveResponseSchema,
+  },
+  revokeGoogleDrive: {
+    method: "DELETE",
+    path: "/api/connections/google-drive/:connectionId",
+    public: false,
+    successStatus: 204,
+    response: EmptyResponseSchema,
+  },
+  cancelStudioArtifact: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/cancel",
+    public: false,
+    successStatus: 200,
+    response: StudioArtifactResponseSchema,
+  },
+  mindmapDrilldown: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/drilldown",
+    public: false,
+    successStatus: 200,
+    body: MindmapDrilldownRequestSchema,
+    response: StudioDrilldownResponseDtoSchema,
+  },
+  exportMindmap: {
+    method: "POST",
+    path: "/api/notebooks/:notebookId/studio/artifacts/:artifactId/export-mindmap",
+    public: false,
+    successStatus: 200,
+    body: MindmapExportRequestSchema,
+    response: StudioMindmapExportSceneSchema,
   },
 } as const satisfies Record<string, EndpointDefinition>;
 

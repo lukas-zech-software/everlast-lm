@@ -121,7 +121,13 @@ export class ChatController {
             controller.signal,
           )) {
             if (event.type === "status") {
-              send("status", { phase: event.phase });
+              // FR-GC-08 FR-004: running_code carries only its execution identity and attempt ordinal.
+              send(
+                "status",
+                event.phase === "running_code"
+                  ? { phase: event.phase, execution_id: event.execution_id, attempt: event.attempt }
+                  : { phase: event.phase },
+              );
             } else {
               send("final", { messages: event.messages, replayed: event.replayed });
             }
