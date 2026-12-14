@@ -417,7 +417,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-021 (`FR-PL-02`)**: *(Ubiquitous)* The frontend's only workspace production dependency MUST be `@everlast-lm/contracts`; the frontend service holds no database, storage or model credentials, and its identity-provider web configuration contains public client values only.
 - **FR-022 (`FR-PL-02`)**: *(Ubiquitous)* The frontend server MUST set a nonce-based Content-Security-Policy on every page response.
 - **FR-023 (`FR-PL-02`)**: *(Unwanted)* If the backend is unreachable, then the frontend MUST show a visible error state with a retry action, never a blank page.
-- **FR-024 (`FR-PL-02`)**: *(Unwanted)* If the ID token has expired and cannot be refreshed, then the frontend MUST return the user to sign-in.
+- **FR-024 (`FR-PL-02`)**: *(Unwanted)* If the identity provider rejects the session as expired, disabled or revoked, the frontend MUST return the user to sign-in. A transient token refresh failure MUST fail the request while preserving the session.
 - **FR-025 (`FR-PL-02`)**: *(Unwanted)* If the backend returns the shared error envelope, then the UI MUST show its `message`, never raw JSON.
 - **FR-026 (`FR-WM-04`, `NFR-SEC-02`, `D22`)**: *(Ubiquitous)* The sign-in screen MUST offer sign-in for existing accounts only through the sign-in method configured on the backend (email/password, or an OIDC/SAML provider by redirect, `D6`; local sign-in in development and tests), show no sign-up control, and direct users without an account to their administrator.
 
