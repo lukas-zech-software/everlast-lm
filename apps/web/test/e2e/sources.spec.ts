@@ -95,7 +95,9 @@ test("SI-E04: unsupported and empty files never become usable sources", async ({
   await page.getByTestId("add-source").click();
   const input = page.getByTestId("file-input");
   await expect(input).toBeEnabled();
-  await input.setInputFiles([{ name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) }]);
+  await input.setInputFiles([
+    { name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
+  ]);
   await expect(page.getByTestId("source-error")).toHaveText("File is empty", { timeout: 20_000 });
 });
 
