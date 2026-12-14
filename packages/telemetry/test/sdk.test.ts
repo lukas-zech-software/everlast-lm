@@ -55,7 +55,7 @@ describe("startTelemetry", () => {
     span.end();
   });
 
-  it("(b) samples parent-based, always on (FR-002, FR-011)", () => {
+  it("(b) continues remote parents and samples always on, even when the parent says unsampled (FR-002, FR-011)", () => {
     const exporter = new InMemorySpanExporter();
     startTelemetry({ serviceName: "everlast-api", env: {}, spanExporter: exporter });
     const tracer = trace.getTracer("t");
@@ -71,10 +71,13 @@ describe("startTelemetry", () => {
     expect(root.spanContext().traceFlags & TraceFlags.SAMPLED).toBe(TraceFlags.SAMPLED);
     root.end();
 
+    // An untrusted client must not be able to switch tracing off for its requests (security review 2026-12-15).
     const unsampledParent = trace.setSpanContext(ROOT_CONTEXT, remote(TraceFlags.NONE));
-    const skipped = tracer.startSpan("skipped", {}, unsampledParent);
-    expect(skipped.isRecording()).toBe(false);
-    skipped.end();
+    const forced = tracer.startSpan("forced", {}, unsampledParent);
+    expect(forced.spanContext().traceId).toBe("0af7651916cd43dd8448eb211c80319c");
+    expect(forced.isRecording()).toBe(true);
+    expect(forced.spanContext().traceFlags & TraceFlags.SAMPLED).toBe(TraceFlags.SAMPLED);
+    forced.end();
   });
 
   it("(b) propagates W3C trace context", () => {

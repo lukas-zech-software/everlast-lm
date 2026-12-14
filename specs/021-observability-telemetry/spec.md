@@ -184,7 +184,7 @@ After the cut-over deploy, the owner submits one grounded chat turn on `dev` and
 - **FR-008 (`NFR-OBS-01`)**: *(Event-driven)* When the service receives `SIGTERM`, it MUST flush buffered spans and metrics within 5 s, inside Cloud Run's 10 s shutdown window.
 - **FR-009 (`NFR-OBS-01`)**: *(Unwanted)* If the collector is unreachable or export fails, then the service MUST drop telemetry from a bounded queue, keep serving with unchanged responses, and log at most one export-failure warning per minute.
 - **FR-010 (`NFR-OBS-01`)**: *(Optional)* Where telemetry export is not configured (local development, tests), the services MUST start and behave unchanged; tests MAY attach in-memory exporters.
-- **FR-011 (`NFR-OBS-01`)**: *(Ubiquitous)* Trace sampling MUST be parent-based and always on (100 %) while latency metrics are derived from spans; health and readiness probes MUST NOT be traced or counted.
+- **FR-011 (`NFR-OBS-01`)**: *(Ubiquitous)* Trace sampling MUST be parent-based and always on (100 %) while latency metrics are derived from spans; health and readiness probes MUST NOT be traced or counted. *Implementation flow-back (security review 2026-12-15)*: an inbound parent's sampled flag is ignored (remote parents are always sampled), so a client cannot switch tracing off for its own requests; the trace still continues per FR-002. A client can still choose the trace ID its request joins; this is accepted because it exposes no data.
 
 **Google Cloud and GenAI metrics (`NFR-OBS-02`)**
 

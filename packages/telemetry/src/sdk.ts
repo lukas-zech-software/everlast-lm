@@ -323,7 +323,13 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
   const spanExporter = options.spanExporter ?? exporters?.spanExporter;
   const tracerProvider = new NodeTracerProvider({
     resource,
-    sampler: new ParentBasedSampler({ root: new AlwaysOnSampler() }),
+    // Always on (FR-011): an inbound `traceparent` continues the trace (FR-002) but its sampled flag is ignored, so
+    // a client cannot switch tracing off for its own requests (security review 2026-12-15).
+    sampler: new ParentBasedSampler({
+      root: new AlwaysOnSampler(),
+      remoteParentSampled: new AlwaysOnSampler(),
+      remoteParentNotSampled: new AlwaysOnSampler(),
+    }),
     spanProcessors: spanExporter ? [createSpanProcessor(options, env, spanExporter)] : [],
   });
   tracerProvider.register({ propagator: new W3CTraceContextPropagator() });
