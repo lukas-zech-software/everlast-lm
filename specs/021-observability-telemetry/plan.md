@@ -1,0 +1,178 @@
+# Implementation Plan: Observability & Telemetry (Package 4.5.7)
+
+**Branch**: `021-observability-telemetry` | **Date**: 2026-12-14 | **Spec**: [spec.md](spec.md)
+**Package Source**: `spec/requirements/v4.5/package_4_5_7_observability_telemetry.md`
+**SRS IDs in Scope**: `NFR-OBS-01`, `NFR-OBS-02`, `NFR-OBS-03`, `NFR-OBS-04`, `NFR-OBS-05`; cross-cutting `NFR-SEC-01`, `NFR-SEC-02`, `NFR-PERF-01`, `FR-PL-01`, `FR-PL-03`, `FR-WM-04`, `FR-WM-07`, `C-02`, `C-03` (unchanged) | **Release Gate**: `Gate v4.5` (#5)
+**Input**: Feature specification from `specs/021-observability-telemetry/spec.md`
+
+## Summary
+
+Add correlated traces, metrics and logs to `apps/api` and `apps/worker` (structured logs only for `apps/render`) as
+decided in `D28` / ADR-001. A new shared package `@everlast-lm/telemetry` owns the OpenTelemetry bootstrap (preloaded
+with `node --import`), the content-free export filter, the Google Cloud service classifier, the GenAI token recorder,
+notebook usage recording and the structured JSON logger; Weaver generates its names, enums, helpers and attribute
+allowlist from `telemetry/registry/` together with `docs/TELEMETRY_CATALOG.md`. A pinned `otelcol-google:0.166.0`
+sidecar on each Cloud Run service forwards OTLP to the Telemetry API and derives request/error/duration histograms
+with exemplars (`spanmetrics`). OpenTofu adds the sidecars, IAM, APIs, EU trace and log buckets and one dashboard for
+`dev`. CI gains a `telemetry` job (registry check, drift, diff, live-check, collector config validation). Research:
+[research.md](research.md) R1–R15.
+
+## Technical Context
+
+**Language/Version**: TypeScript (strict, ESM) on Node.js 26; `apps/api` compiled with `tsc` (source maps on); workspace
+packages and `apps/worker` run as TypeScript through Node 26 type stripping (`D26`).
+**Primary Dependencies**: existing NestJS 12, `@google/adk` 2.5.0, `@google/genai` 3.6, `pg`/Kysely. New (recorded in
+`D28`): `@opentelemetry/api` 1.10, `sdk-trace-node`/`sdk-metrics`/`resources`/`core` 2.12, OTLP trace/metric
+exporters 0.223 (HTTP for the sidecar, gRPC for the live-check job), `@opentelemetry/instrumentation` with
+`undici`, `http`, `pg`, `express`, `nestjs-core` instrumentations, `semantic-conventions` 1.43 — aligned with the
+versions ADK already installs (R5). Tooling only: OpenTelemetry Weaver v0.29.0 (Docker, pinned digest),
+`otelcol-google:0.166.0` (pinned digest) for config validation.
+**Storage**: No application schema change. Job payloads (`jobs.payload jsonb`, `Record<string, string>`) gain an optional `traceparent` key (R10).
+Telemetry lives in Cloud Trace (`_Trace` observability bucket, `europe-west4`), a new EU log bucket with Log
+Analytics, and Cloud Monitoring (global; approved exception) — R4.
+**Authentication & Residency**: Keyless service accounts; the sidecar uses `googleclientauth`. EU per R4; region-map
+exception for Cloud Monitoring time series (content-free) per `D28`.
+**Testing**: Vitest unit and PostgreSQL integration tests with an in-memory span/metric exporter harness and an OTLP
+JSON receiver for child-process tests (`@everlast-lm/testkit/telemetry`; production imports are blocked by
+`no-production-testkit`); Node test runner for scripts; Weaver live-check in CI; `otelcol-google validate`
+in Docker for both rendered collector configs; OpenTofu `tftest` for the compute, IAM, logging and project-services
+modules. No cloud access in any automated test.
+**Execution Model**: Unchanged. Grounded chat stays an ADK `LlmAgent` loop (its built-in spans are reused, R6);
+ingestion and Studio stay deterministic pipelines. Telemetry is passive and never alters control flow (FR-031).
+**Performance Goals**: No new latency targets. Bounds: shutdown flush ≤ 5 s inside the 10 s `SIGTERM` window; worker
+end-of-task flush ≤ 5 s; metric export interval 60 s (`api`), on flush (`worker`). `pnpm check:kpi-sanity --
+--include-specs`: 0 failures (R15).
+**Constraints**: Content-free telemetry (`NFR-SEC-01`, FR-030); cardinality rules (FR-032; spanmetrics limit 500);
+sampling 100 % parent-based (FR-011); Owner-only (`v4.5`); `dev` only.
+**Within-Release Prerequisites**: Packages 4.5.1–4.5.5 merged into `release/v4.5` (this branch starts from `23a0d15`).
+The 4.5.5 cut-over (deploy, Gate v4.5 live evaluation, merge into `main`) runs after this package merges (`D28`).
+
+## Constitution Check (`CC-01`..`CC-09`)
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Gate ID | Principle | Pre-Research Status | Post-Design Status | Verification Evidence / Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `CC-01` | **I. Traceability** | PASS | PASS | Every spec requirement cites `NFR-OBS-01..05` or `NFR-SEC-01`; scope addition recorded before planning as SRS §4.4/§5.3/§5.4 amendment, `D28`, package card and ADR-001 adoption record. Plan refinements (R2 backend switch, R3 worker flush, R7 token metrics, R8 allowlist, R10 outbox propagation, R12 env-var config) are flowed back to spec, card and `D28` in this plan stage (see "Flow-back" below). |
+| `CC-02` | **II. Test-First** | PASS | PASS | Tasks will order failing tests first for every FR/SC: instrumentation spike test (R5), span-tree, redaction, collector-outage, host-coverage, token, route, usage and governance negative cases; collector `validate` and `tftest` before infra code. |
+| `CC-03` | **III. Scope & Snapshot** | PASS | PASS | No source reads added. Telemetry wraps existing `C-02` calls without changing scope or snapshot logic; usage events are emitted after the owning workflow succeeded. |
+| `CC-04` | **III. Citations & Leakage** | PASS | PASS | No change to citation validation or publication. Telemetry must not become a leakage channel: R8 allowlist + redaction test (SC-002) cover prompts, chunks, answers, titles, file names, URLs. |
+| `CC-05` | **IV. Contracts & Pipelines** | PASS | PASS | `C-01..C-03` untouched. Job payloads (not C-contracts) gain one optional `traceparent` key. No new `LlmAgent`. |
+| `CC-06` | **V. Release & Package Order** | PASS | PASS | Branch from current `release/v4.5` after 4.5.5 merged (PR #237); merges back into `release/v4.5`; the cut-over waits for it (`D28`, README prerequisites row). No deferred items touched. |
+| `CC-07` | **VI. Security, RBAC & Residency** | PASS | PASS | Authorization unchanged; rejected actions are not counted (FR-025). `NFR-SEC-01` extended to telemetry (FR-030, R6, R8). EU: traces `europe-west4`, logs `europe-west4` bucket; Cloud Monitoring global under the owner-approved content-free exception (`D28`, region map). Least privilege: `roles/telemetry.writer` only (R14). |
+| `CC-08` | **Platform & Cost** | PASS | PASS | New runtime libraries, the collector sidecar and Weaver are recorded in `D28`; no new datastore or service; sidecar scales to zero with its service; `worker` stays on request-based billing (R3). New APIs (`telemetry`, `observability`) approved by the owner for `dev` (`D28`). KPI sanity: 0 failures (R15). |
+| `CC-09` | **IV. Architectural Boundaries & Evidence** | PASS (initial) | PASS (design) | Boundary inventory below. New package exposes explicit entries; no shared→app edges; usage events owned by service workflows. Automated checks: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` available and run at tasks/implement/converge; results recorded then. |
+
+## Architecture Boundary Evidence (mandatory; CC-09)
+
+Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owner (single developer).
+
+| SRS / contract | Module path and owner | Responsibility | Public exports / ports | Allowed consumers / dependencies | Composition root | Regression evidence |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `NFR-OBS-01..05` | `packages/telemetry/src/index.ts` (new `@everlast-lm/telemetry`) | Contract + adapter: vendor-neutral API surface (tracer/meter access, `withGenAiSpan`, `runWithTelemetryContext`, `recordUsage`, `writeLogEntry`, Google service classifier, generated names) | `.` entry only; depends on `@opentelemetry/api` and `./generated` | Consumers: `packages/cloud`, `packages/studio`, `packages/db`, `apps/api`, `apps/worker`, `apps/render`. Depends on no workspace package. Browser code (`apps/web`) must not import it | — | `packages/telemetry/test/*.test.ts` (classifier, logger fields, usage helpers, token processor) |
+| `NFR-OBS-01` | `packages/telemetry/src/register.ts` | Adapter/bootstrap: starts SDK, instrumentations, exporters, filter, shutdown/flush hooks; forces GenAI content capture off | `./register` entry (side-effect preload) and `startTelemetry`, `forceFlushTelemetry`, `shutdownTelemetry` from `./sdk` | Loaded only by process entry points via `node --import` (`apps/api` Dockerfile/start script, `scripts/start.mjs` for `worker`); no library imports it | `apps/api/Dockerfile` `CMD`, `scripts/start.mjs` | `apps/api/test/telemetry/*.integration.test.ts`, `apps/worker/test/telemetry.integration.test.ts` (span trees, outage) |
+| `NFR-OBS-05` | `packages/telemetry/src/generated/**` (Weaver output), `telemetry/registry/**`, `telemetry/templates/**` | Contract: signal names, enums, typed record helpers, attribute allowlist | Re-exported through `.`; never hand-edited | Only `packages/telemetry` imports `./generated` directly | — | CI `telemetry` job (check, drift, diff, live-check); `scripts/test/telemetry-literals.test.mjs` |
+| `NFR-OBS-01..05` (tests) | `packages/testkit/src/telemetry.ts` | Harness: in-memory span/metric exporters, log-line capture, OTLP JSON receiver for child-process tests | `./telemetry` entry of `@everlast-lm/testkit` | Test files only; production imports fail `no-production-testkit` | — | `pnpm check:architecture` |
+| `NFR-OBS-01` | `apps/api/src/telemetry/` (`nest-logger.ts`, `route.interceptor.ts`, `telemetry.module.ts`) | Transport: NestJS `LoggerService` adapter, `http.route` on server span, `unmatched` route in error filter | Module-local; `TelemetryModule` registered in `app.module.ts` | Depends on `@everlast-lm/telemetry` | `apps/api/src/bootstrap.ts` (`logger:` option), `app.module.ts` | `apps/api/test/telemetry/http-route.integration.test.ts` |
+| `NFR-OBS-04` | `apps/api/src/{notebooks,sources,chat,notes,studio}/*.service.ts` | Workflow: emit usage after the owning use case succeeded (create/open/delete notebook, add/remove source, chat turn outcome, note saved, Studio requested) | Existing services; call `recordUsage` | Services only — controllers, guards and repositories must not emit usage | Existing modules | `apps/api/test/telemetry/usage.integration.test.ts` (each action + rejected action) |
+| `NFR-OBS-04`, `C-03` | `packages/studio/src/runner.ts` | Workflow: emit Studio finished (completed/failed/cancelled) at the terminal transition | Existing runner | Calls `recordUsage` | `apps/worker/src/server.ts` | `packages/studio/test/runner-usage.integration.test.ts` |
+| `NFR-OBS-02` | `packages/cloud/src/{structured-generation,embeddings,topic-emoji,log}.ts`, `packages/studio/src/reports/vertex-model.ts` | Adapter: wrap direct `@google/genai` calls in `withGenAiSpan` (provider, model, operation, usage attributes); `logFailure` writes through `writeLogEntry` | Existing exports unchanged | Depend on `@everlast-lm/telemetry` | Existing factories | `packages/cloud/test/genai-telemetry.test.ts`; existing `log.test.ts` extended |
+| `NFR-OBS-02` | `apps/api/src/chat/model.ts` | Adapter: ADK runner calls inside `runWithTelemetryContext` — `generate` with feature `chat`, `correctCode` with feature `code_execution`; no wrapper span (ADK spans reused, R6) | Existing | — | `chat.module.ts` | `apps/api/test/telemetry/chat-trace.integration.test.ts` |
+| `NFR-OBS-01` (R10) | `packages/db/src/jobs.ts` (single `INSERT INTO jobs` site); `apps/worker/src/jobs.ts`; `apps/worker/src/ingestion/render-client.ts`; `apps/render/src/main.ts` | Adapter: write `traceparent` into the job payload; worker job span as child; pass `traceparent` to render; render logs carry it | Payload gains optional `traceparent` key | `packages/db` → `packages/telemetry` (new, allowed) | `apps/worker/src/server.ts` | `apps/worker/test/telemetry-propagation.integration.test.ts` |
+| `NFR-OBS-01` (R3) | `apps/worker/src/server.ts` | Transport: server span for `/tasks/drain`; `forceFlushTelemetry()` before response; health probe untraced | Existing `createWorkerHandler` | Depends on `@everlast-lm/telemetry/sdk` flush export | `scripts/start.mjs` | `apps/worker/test/telemetry.integration.test.ts` |
+| `D28`, FR-033 | `infra/modules/compute`, `infra/modules/iam_identity`, `infra/modules/project_services`, new `infra/modules/observability` | IaC: sidecars, env-var config, probes, IAM, APIs, `_Trace` bucket, EU log bucket + sink + exclusion, dashboard | Module variables/outputs | `infra/stacks/v1_foundation` wires modules | `infra/environments/dev/main.tf` | `infra/modules/*/tests/*.tftest.hcl` |
+
+- **Workflow ownership**: Authorization, transactions, quota reservation, dispatch, cancellation, publication and
+  restart sweeps (`D16`) stay with their current owners; telemetry only observes. Usage counters are written by the
+  service that owns the use case, after the transaction committed (so rollbacks and rejected requests never count).
+  Token recording has exactly one owner (`GenAiTokenSpanProcessor`).
+- **Simple CRUD rationale**: none added.
+- **Dependency review**: new edges `packages/{cloud,studio,db}` → `packages/telemetry` and
+  `apps/{api,worker,render}` → `packages/telemetry` (shared→shared and app→shared: allowed). No app→app, no
+  shared→app, no cycle (`packages/telemetry` imports no workspace package). New package manifest declares `.`,
+  `./register`, `./sdk` exports; the test harness is a new `./telemetry` entry of `@everlast-lm/testkit`. To be rechecked with `pnpm check:architecture` on the final diff.
+- **Legacy exceptions**: none used or added.
+- **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
+  available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.
+
+## Flow-back (CC-01)
+
+Plan decisions that refine upstream text, applied in this stage:
+- Spec: FR-003 (outbox propagation), FR-013/FR-019 (bucket set, export cadence per service), FR-015/FR-023 (two token
+  metrics), FR-030 (allowlist), FR-033 (env-var config, startup-only probe on `worker`, backend switch).
+- Package card: plan research items resolved (link to research); duties note the backend switch.
+- `D28`: collector image pinned and verified; metrics backend switch; worker flush; EU buckets; IAM without
+  `serviceUsageConsumer`; env-var config.
+- ADR-001 adoption record: corrections table rows updated from "unverified" to the R1/R2 results.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/021-observability-telemetry/
+├── spec.md
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/
+│   ├── telemetry-signals.md        # signal catalogue contract (names, instruments, attributes, sources)
+│   ├── log-entry.schema.json       # structured log line contract
+│   ├── collector-config.md         # sidecar pipeline contract (both variants)
+│   └── infrastructure.md           # OpenTofu variables, IAM, buckets, dashboard
+├── checklists/requirements.md
+└── tasks.md                        # /speckit-tasks
+```
+
+### Source Code (repository root)
+
+```text
+telemetry/
+├── registry/                       # Weaver registry: manifest + everlast.*.yaml (NFR-OBS-05)
+└── templates/                      # Weaver templates: ts/ (generated code), markdown/ (catalog)
+
+packages/telemetry/                 # NEW @everlast-lm/telemetry
+├── package.json                    # exports: ".", "./register", "./sdk"
+├── src/
+│   ├── index.ts                    # API surface (no SDK)
+│   ├── context.ts                  # runWithTelemetryContext (feature, notebook, user, code location)
+│   ├── genai.ts                    # withGenAiSpan + GenAiTokenSpanProcessor
+│   ├── gcp-services.ts             # host/path → gcp.client.service, everlast.gcp.operation
+│   ├── usage.ts                    # recordUsage → counter + log event
+│   ├── logger.ts                   # writeLogEntry (trace fields, sourceLocation)
+│   ├── filter.ts                   # allowlist span exporter wrapper
+│   ├── sdk.ts                      # startTelemetry / forceFlushTelemetry / shutdownTelemetry
+│   ├── register.ts                 # --import preload (iitm hook + startTelemetry)
+│   └── generated/                  # Weaver output (do not edit)
+└── test/
+
+packages/testkit/src/telemetry.ts   # test harness (in-memory exporters, OTLP JSON receiver)
+apps/api/src/telemetry/             # Nest logger adapter, route interceptor, module
+apps/api/Dockerfile                 # CMD node --enable-source-maps --import @everlast-lm/telemetry/register …
+apps/worker/src/server.ts           # drain span + flush
+scripts/start.mjs                   # worker preload
+apps/render/src/main.ts             # trace from env into log lines
+packages/{cloud,studio,db}          # GenAI wrappers, Studio usage at terminal transitions, job payload traceparent key
+infra/modules/{compute,iam_identity,project_services,observability}   # sidecar, IAM, APIs, buckets, dashboard
+infra/modules/compute/otel/collector.yaml.tftpl
+docs/TELEMETRY_CATALOG.md           # generated
+docs/deploy-v4.5-cutover.md         # sidecar, IAM, API and verification steps
+docs/gemini-model-region-map.md     # telemetry storage section
+.github/workflows/ci.yml            # telemetry job
+```
+
+**Structure & File Ownership Decision**: This package owns `packages/telemetry/**`, `telemetry/**`,
+`apps/api/src/telemetry/**`, `infra/modules/observability/**`, `infra/modules/compute/otel/**`,
+`docs/TELEMETRY_CATALOG.md` and `specs/021-observability-telemetry/**`. It edits, in place and narrowly, the files
+listed in the inventory above plus `pnpm-lock.yaml`, `vitest.config.ts`, the two Dockerfiles, CI workflows, runbook,
+region map and the Gate v4.5 rows of `specs/020-active-learning-cutover/validation.md` (cut-over record). No migration
+files.
+
+## Complexity Tracking
+
+| Gate / Decision | Why Needed | Simpler Alternative Rejected Because |
+| :--- | :--- | :--- |
+| `D28` / `CC-08` (new libraries, sidecar, Weaver) | Owner decision ADR-001; traces need an SDK, exemplars need the collector (`#5147`), governance needs Weaver | Logs-only (no waterfalls, weak histograms); in-process Google exporters (couples code, no exemplars) |
+| R2 metrics backend switch | Telemetry API exemplar support undocumented | Committing to one path would risk an unpassable Gate #5c or a late rewrite |
+| R10 `traceparent` key in job payloads | Outbox batching breaks header propagation | Cloud Tasks headers do not reach jobs; a new column is a schema change for no gain |
