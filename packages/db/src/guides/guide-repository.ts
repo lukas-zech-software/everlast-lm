@@ -1,6 +1,8 @@
-import { sql } from "kysely";
+import { sql, type Selectable } from "kysely";
 import type { SourceGuideStatus } from "@everlast-lm/contracts";
 import type { Database, DatabaseTransaction } from "../kysely.ts";
+import type { Sources } from "../generated/db.ts";
+import type { Queryable } from "../transaction.ts";
 import { isUuid } from "../notebooks.ts";
 import {
   SOURCE_GUIDE_COLUMNS,
@@ -29,6 +31,53 @@ export interface SaveSourceGuideInput {
   ready_at?: string | null | undefined;
   generated_at?: string | null | undefined;
   failure_code?: string | null | undefined;
+}
+
+type GuideSourceMetadata = Pick<Selectable<Sources>, "status" | "active_revision" | "updated_at">;
+
+/** Metadata for the authorized Source Guide request or the trusted publication watcher. */
+export async function getGuideSourceMetadata(
+  db: Executor,
+  notebookId: string,
+  sourceId: string,
+): Promise<GuideSourceMetadata | undefined> {
+  if (!isUuid(sourceId)) return undefined;
+  return db
+    .selectFrom("sources")
+    .select(["status", "active_revision", "updated_at"])
+    .where("id", "=", sourceId)
+    .where("notebook_id", "=", notebookId)
+    .executeTakeFirst();
+}
+
+export async function getDatabaseClock(db: Queryable): Promise<Date> {
+  const { rows } = await db.query<{ now: Date }>("SELECT now() AS now");
+  return rows[0]?.now ?? new Date();
+}
+
+interface ReadyGuideSource {
+  id: string;
+  notebook_id: string;
+  active_revision: number;
+  updated_at: Date;
+  cursor_at: string;
+}
+
+/** Keyset query for the Ready watcher. PostgreSQL's cursor text preserves microseconds. */
+export async function listReadyGuideSources(
+  db: Queryable,
+  cursor: { at: string; id: string },
+  limit: number,
+): Promise<ReadyGuideSource[]> {
+  const { rows } = await db.query<ReadyGuideSource>(
+    `SELECT id, notebook_id, active_revision, updated_at, updated_at::text AS cursor_at
+       FROM sources
+      WHERE status = 'Ready' AND active_revision IS NOT NULL
+        AND (updated_at, id) > ($1::timestamptz, $2::uuid)
+      ORDER BY updated_at, id LIMIT $3`,
+    [cursor.at, cursor.id, limit],
+  );
+  return rows;
 }
 
 /**

@@ -9,7 +9,6 @@ import {
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
-  createDatabase,
   getNoteRecords,
   listAllSnapshotChunks,
   retrieveScopedChunks,
@@ -20,7 +19,7 @@ import {
   type ScopeSnapshot,
 } from "@everlast-lm/db";
 import { EMBEDDER } from "../cloud/tokens.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
 import { ChatService } from "../chat/chat.service.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import { composeNoteMarkdown, NoteSourceService } from "./note-source.service.ts";
@@ -86,16 +85,18 @@ export type NoteAssistantEvent =
 
 @Injectable()
 export class NotesAssistantService {
+  private readonly pool: Pool;
   private readonly database: Database;
 
   constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(EMBEDDER) private readonly embedder: Embedder,
     private readonly noteSources: NoteSourceService,
     private readonly chat: ChatService,
     private readonly languages: EffectiveLanguageService,
   ) {
-    this.database = createDatabase(pool);
+    this.pool = connection.pool;
+    this.database = connection.database;
   }
 
   /** Checks run before the stream starts: notes exist here, the comparison scope is valid (C-02). */

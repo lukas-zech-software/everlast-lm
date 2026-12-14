@@ -42,12 +42,15 @@ export async function readJsonBodyBounded(req: Request, maxBytes: number): Promi
 }
 
 export function jsonBodyMiddleware(): RequestHandler {
-  const parse = bodyParser.json({ limit: JSON_BODY_LIMIT, strict: true });
+  const json = bodyParser.json({ limit: JSON_BODY_LIMIT, strict: true });
+  const form = bodyParser.urlencoded({ extended: false, limit: "1kb", parameterLimit: 4 });
   return (req: Request, res: Response, next: NextFunction) => {
     if (isDeferredJsonBody(req.method, req.path)) {
       next();
       return;
     }
+    const parse =
+      req.method === "POST" && req.path === "/api/connections/google-drive/start" ? form : json;
     parse(req, res, (err?: unknown) => {
       if (err === undefined || err === null) {
         next();

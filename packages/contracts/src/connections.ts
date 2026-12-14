@@ -27,6 +27,7 @@ export type ParsedAuthorizeDriveBody = z.output<typeof AuthorizeDriveBodySchema>
 export const AuthorizeDriveResponseSchema = z
   .object({
     start_url: z.url(),
+    start_ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     expires_at: z.iso.datetime(),
   })
   .strict();

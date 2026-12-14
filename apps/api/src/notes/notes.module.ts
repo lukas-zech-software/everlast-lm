@@ -3,7 +3,7 @@ import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
 import type { Pool } from "@everlast-lm/db";
 import { createPostgresNoteSources } from "@everlast-lm/notes";
 import { PG_POOL } from "../database/database.module.ts";
-import { EMBEDDER, OBJECT_STORAGE } from "../cloud/tokens.ts";
+import { EMBEDDER, JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
 import { ChatModule } from "../chat/chat.module.ts";
 import { NotebooksModule } from "../notebooks/notebooks.module.ts";
@@ -27,9 +27,21 @@ import { NotesService } from "./notes.service.ts";
     NoteSourceService,
     {
       provide: NOTE_SOURCE_STORE,
-      inject: [PG_POOL, API_CONFIG, OBJECT_STORAGE, EMBEDDER],
-      useFactory: (pool: Pool, config: ApiConfig, storage: ObjectStorage, embedder: Embedder) =>
-        createPostgresNoteSources({ pool, storage, embedder, sourceLimit: config.sourceLimit }),
+      inject: [PG_POOL, API_CONFIG, OBJECT_STORAGE, EMBEDDER, JOB_NOTIFIER],
+      useFactory: (
+        pool: Pool,
+        config: ApiConfig,
+        storage: ObjectStorage,
+        embedder: Embedder,
+        notifyJobs: JobNotifier,
+      ) =>
+        createPostgresNoteSources({
+          pool,
+          storage,
+          embedder,
+          notifyJobs,
+          sourceLimit: config.sourceLimit,
+        }),
     },
   ],
   exports: [NotesService, NoteSourceService],

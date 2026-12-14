@@ -50,6 +50,17 @@ describe("FR-035: title editing", () => {
     });
   });
 
+  it("discards edits on Escape without renaming", async () => {
+    const { call } = setup(ok);
+    const title = await screen.findByTestId<HTMLInputElement>("notebook-title");
+    title.focus();
+    fireEvent.change(title, { target: { value: "Cancelled" } });
+    fireEvent.keyDown(title, { key: "Escape" });
+    expect(title.value).toBe("Original");
+    await Promise.resolve();
+    expect(call.mock.calls.some(([name]) => name === "renameNotebook")).toBe(false);
+  });
+
   it("rejects whitespace with a toast and restores the saved title", async () => {
     const { call } = setup(ok);
     const title = await screen.findByTestId<HTMLInputElement>("notebook-title");

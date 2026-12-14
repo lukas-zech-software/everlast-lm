@@ -218,6 +218,22 @@ describe("FR-NM-03 FR-013: saved-response citation markers are provenance only (
 });
 
 describe("FR-NM-03 request idempotency (T033)", () => {
+  it("retries failed ingestion with the same request ID and replays the Ready retry", async () => {
+    const nb = await n.notebook(OWNER);
+    const a = await note(nb, "Retry snapshot", "Snapshot content");
+    const body = { note_ids: [a.id], request_id: randomUUID() };
+    const path = `/api/notebooks/${nb}/notes/convert-to-source`;
+    n.embedder.failDocuments = true;
+    try {
+      expect((await n.call(OWNER, "POST", path, body)).status).toBe(503);
+    } finally {
+      n.embedder.failDocuments = false;
+    }
+    const ready = await n.call(OWNER, "POST", path, body);
+    expect(ready.status).toBe(201);
+    expect(ready.json).toMatchObject({ source: { status: "Ready" } });
+    expect((await n.call(OWNER, "POST", path, body)).json).toEqual(ready.json);
+  });
   it("replays a request without a second source, and rejects an upload's attempt ID", async () => {
     const nb = await n.notebook(OWNER);
     const a = await note(nb, "Snapshot", "Snapshot content");

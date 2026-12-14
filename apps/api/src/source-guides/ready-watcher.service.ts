@@ -8,12 +8,14 @@ import { logFailure } from "@everlast-lm/cloud/log";
 import {
   claimPendingPublicationEvents,
   completePublicationEvent,
-  createDatabase,
+  getDatabaseClock,
+  getGuideSourceMetadata,
+  listReadyGuideSources,
   type Database,
   type Pool,
 } from "@everlast-lm/db";
 import { CURATION_LIMITS, type CurationLimits } from "../cloud/tokens.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
 import { LifecycleService } from "../lifecycle/lifecycle.service.ts";
 import { SourceGuidesService, type ReadySourceEvent } from "./source-guides.service.ts";
 import { TopicIconService } from "./topic-icon.service.ts";
@@ -40,16 +42,18 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   private highWater: Date | null = null;
   private stopped = false;
 
+  private readonly pool: Pool;
   private readonly database: Database;
 
   constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(CURATION_LIMITS) private readonly limits: CurationLimits,
     private readonly lifecycle: LifecycleService,
     private readonly guides: SourceGuidesService,
     private readonly topicIcons: TopicIconService,
   ) {
-    this.database = createDatabase(pool);
+    this.pool = connection.pool;
+    this.database = connection.database;
   }
 
   onApplicationBootstrap(): void {
@@ -121,8 +125,7 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   }
 
   private async pollReadySources(): Promise<number> {
-    this.highWater ??=
-      (await this.pool.query<{ now: Date }>("SELECT now() AS now")).rows[0]?.now ?? new Date();
+    this.highWater ??= await getDatabaseClock(this.pool);
     // The cursor keeps PostgreSQL's microsecond text form: a JS Date would truncate it and re-read rows.
     let cursor = {
       at: new Date(this.highWater.getTime() - READY_LOOKBACK_MS).toISOString(),
@@ -130,20 +133,10 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
     };
     let dispatched = 0;
     for (;;) {
-      const { rows } = await this.pool.query<{
-        id: string;
-        notebook_id: string;
-        active_revision: number;
-        updated_at: Date;
-        cursor_at: string;
-      }>(
-        `SELECT s.id, s.notebook_id, s.active_revision, s.updated_at, s.updated_at::text AS cursor_at
-           FROM sources s
-          WHERE s.status = 'Ready' AND s.active_revision IS NOT NULL
-            AND (s.updated_at, s.id) > ($1::timestamptz, $2::uuid)
-          ORDER BY s.updated_at, s.id
-          LIMIT $3`,
-        [cursor.at, cursor.id, this.limits.readyWatcherBatchSize],
+      const rows = await listReadyGuideSources(
+        this.pool,
+        cursor,
+        this.limits.readyWatcherBatchSize,
       );
       for (const row of rows) {
         cursor = { at: row.cursor_at, id: row.id };
@@ -168,12 +161,11 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   private async drainPublicationEvents(): Promise<number> {
     let dispatched = 0;
     for (const claimed of await claimPendingPublicationEvents(this.pool, 50)) {
-      const source = await this.database
-        .selectFrom("sources")
-        .select(["status", "active_revision", "updated_at"])
-        .where("id", "=", claimed.source_id)
-        .where("notebook_id", "=", claimed.notebook_id)
-        .executeTakeFirst();
+      const source = await getGuideSourceMetadata(
+        this.database,
+        claimed.notebook_id,
+        claimed.source_id,
+      );
       if (source?.status !== "Ready" || source.active_revision !== claimed.revision) {
         await completePublicationEvent(this.pool, claimed.id);
         continue;

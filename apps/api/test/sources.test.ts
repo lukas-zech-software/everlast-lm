@@ -42,11 +42,13 @@ interface SourceContentView {
 
 class LateBoundLocalStorage extends LocalObjectStorage {
   resolvedBaseUrl = "";
+  lastUploadExpiry: Date | null = null;
 
   override async createUploadUrl(
     name: string,
     options: { contentType: string; maxBytes: number; expiresAt: Date },
   ): Promise<UploadCapability> {
+    this.lastUploadExpiry = options.expiresAt;
     const cap = await super.createUploadUrl(name, options);
     return {
       ...cap,
@@ -422,6 +424,36 @@ describe("PR #230 review: copied-text failures, replays and abandoned uploads (F
     expect((await readJson<{ error: { code: string } }>(foreign)).error.code).toBe("InvalidScope");
   });
 
+  it("FR-WM-07: replays an upload only until the stored capability expires", async () => {
+    const as = "replay-upload";
+    const nb = await notebook(as);
+    const attempt = randomUUID();
+    const init = async () =>
+      (
+        await readJson<{ items: UploadItem[] }>(
+          await api.fetch(`/api/notebooks/${nb}/sources/uploads`, {
+            method: "POST",
+            as,
+            json: { files: [{ attempt_id: attempt, file_name: "replay.txt", declared_bytes: 10 }] },
+          }),
+        )
+      ).items[0]!;
+    const item = await init();
+    const expiresAt = new Date(Date.now() + 60_000);
+    await api.db.pool.query("UPDATE sources SET upload_expires_at = $1 WHERE id = $2", [
+      expiresAt,
+      item.source!.id,
+    ]);
+    expect((await init()).upload).toBeDefined();
+    expect(storage.lastUploadExpiry).toEqual(expiresAt);
+    await api.db.pool.query(
+      "UPDATE sources SET upload_expires_at = now() - interval '1 minute' WHERE id = $1",
+      [item.source!.id],
+    );
+    expect(await init()).toMatchObject({ admitted: false, error: { code: "UploadExpired" } });
+    expect((await init()).upload).toBeUndefined();
+  });
+
   it("SRC-11: an upload abandoned past its capability expiry stops occupying a slot", async () => {
     const nb = await notebook("src11");
     await api.db.pool.query(
@@ -435,6 +467,8 @@ describe("PR #230 review: copied-text failures, replays and abandoned uploads (F
        VALUES ($1, $2, gen_random_uuid(), 'abandoned.pdf', 'application/pdf', 'Uploading', 10, now() - interval '2 hours')`,
       [abandoned, nb],
     );
+    const prefix = `notebooks/${nb}/sources/${abandoned}/`;
+    await storage.write(`${prefix}raw`, Buffer.from("Orphaned upload"), "application/pdf");
     // The quota counter (which gates "+ Add source" in the UI) already excludes the abandoned reservation.
     expect((await quota("src11", nb)).sources_used).toBe(49);
     const res = await api.fetch(`/api/notebooks/${nb}/sources/text`, {
@@ -448,6 +482,12 @@ describe("PR #230 review: copied-text failures, replays and abandoned uploads (F
     );
     expect(source.status).toBe("Failed");
     expect(source.error?.code).toBe("UploadExpired");
+    await expect
+      .poll(async () => {
+        await drain();
+        return await storage.listVersions(prefix);
+      })
+      .toEqual([]);
   });
 
   it("SRC-12: copied text above 500,000 words is rejected with 422 SourceOversizedWords before reserving a slot", async () => {

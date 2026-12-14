@@ -362,18 +362,25 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       json: { return_to: "/notebook/office?drive=connected" },
     });
     expect(authRes.status).toBe(201);
-    const { start_url } = await readJson<{ start_url: string; expires_at: string }>(authRes);
+    const { start_url, start_ticket } = await readJson<{ start_url: string; start_ticket: string }>(
+      authRes,
+    );
     const parsedStart = new URL(start_url);
     expect(parsedStart.pathname).toBe("/api/connections/google-drive/start");
-    expect(parsedStart.searchParams.get("ticket")).toBeTruthy();
-
-    const startRes = await fetch(start_url, {
-      redirect: "manual",
-      headers: { "x-forwarded-proto": "https" },
-    });
-    expect(startRes.status).toBe(302);
-    // Start ticket is single-use: replay is rejected
-    expect((await fetch(start_url, { redirect: "manual" })).status).toBe(401);
+    expect(parsedStart.search).toBe("");
+    expect(start_ticket).toBeTruthy();
+    expect((await fetch(start_url, { redirect: "manual" })).headers.get("set-cookie")).toBeNull();
+    const start = (url: string, ticket: string, origin = "https://app.example.test") =>
+      fetch(url, {
+        method: "POST",
+        redirect: "manual",
+        headers: { origin, "x-forwarded-proto": "https" },
+        body: new URLSearchParams({ ticket }),
+      });
+    expect((await start(start_url, start_ticket, "https://other.example.test")).status).toBe(401);
+    const startRes = await start(start_url, start_ticket);
+    expect(startRes.status).toBe(303);
+    expect((await start(start_url, start_ticket)).status).toBe(401);
 
     const setCookie = startRes.headers.get("set-cookie") ?? "";
     expect(setCookie).toMatch(/^everlast_oauth_nonce=[A-Za-z0-9_-]{32,};/);
@@ -413,11 +420,24 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       as: "office-7-attacker",
       json: {},
     });
-    const otherStart = await fetch((await readJson<{ start_url: string }>(otherAuth)).start_url, {
-      redirect: "manual",
-    });
+    const other = await readJson<{ start_url: string; start_ticket: string }>(otherAuth);
+    const otherStart = await start(other.start_url, other.start_ticket);
     const attackerState = new URL(otherStart.headers.get("location")!).searchParams.get("state")!;
     expect((await cb(attackerState, { cookie })).status).toBe(400);
+    const otherCookie = otherStart.headers.get("set-cookie")!.split(";")[0]!;
+    const callback = "/api/connections/google-drive/callback";
+    const query = new URLSearchParams({ error: "access_denied", state: attackerState });
+    const denied = await api.fetch(`${callback}?${query}`, {
+      redirect: "manual",
+      headers: { cookie: otherCookie },
+    });
+    expect(denied.status).toBe(302);
+    expect(denied.headers.get("location")).toBe("https://app.example.test/?drive=cancelled");
+    expect((await cb(attackerState, { cookie: otherCookie })).status).toBe(400);
+
+    const duplicate = new URLSearchParams({ code: "fixture-code", state });
+    duplicate.append("state", state);
+    expect((await api.fetch(`${callback}?${duplicate}`, { headers: { cookie } })).status).toBe(400);
 
     const ok = await cb(state, { cookie, "x-forwarded-proto": "https" });
     expect(ok.status).toBe(302);

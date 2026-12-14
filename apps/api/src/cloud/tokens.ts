@@ -252,7 +252,6 @@ export interface HistoryTurn {
 }
 
 export interface GroundedModelInput {
-  operationalProbe?: boolean | undefined;
   question: string;
   chunks: UnifiedDocumentChunk[];
   history: HistoryTurn[];

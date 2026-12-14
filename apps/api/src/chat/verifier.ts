@@ -106,6 +106,10 @@ export function verifyDraft(
     };
   }
 
+  // FR-GC-02 allows one conversational scope note in a partial answer (D13).
+  if (draft.sentences.length - claims.length > 1) {
+    return { kind: "refusal", content: REFUSAL_UNVERIFIED, reason: "unverifiable" };
+  }
   const badgeOf = new Map<string, number>();
   const citations: StoredCitation[] = [];
   const parts: string[] = [];

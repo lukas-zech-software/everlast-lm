@@ -64,6 +64,17 @@ export function createPool(config: PoolConfig = databaseConfigFromEnv()): Pool {
   return new pg.Pool(config);
 }
 
+/** Checks that a connection can execute a query (FR-014). */
+export async function probeDatabase(pool: Pool): Promise<boolean> {
+  try {
+    const query = { text: "SELECT 1", query_timeout: 2000 };
+    await pool.query(query);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const RETRYABLE_SQLSTATES = new Set(["40001", "40P01"]); // serialization_failure, deadlock_detected
 
 export class RetryableFailureError extends AppError {

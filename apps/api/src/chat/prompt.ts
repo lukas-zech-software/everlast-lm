@@ -1,4 +1,4 @@
-import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
+import type { SourceGuide, UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import type { HistoryTurn, ResponsePreferences } from "../cloud/tokens.ts";
 
 /**
@@ -69,6 +69,7 @@ export function buildCorrectionPayload(input: {
 /** Payload additions: a trusted application task (FR-NM-04) and the response preferences (FR-GC-07, FR-UI-02). */
 export interface PayloadOptions {
   task?: string | undefined;
+  guides?: SourceGuide[] | undefined;
   preferences?: ResponsePreferences | undefined;
 }
 
@@ -129,6 +130,15 @@ export function buildUserPayload(
     "SOURCE CHUNKS:",
     sources || "(none)",
     "",
+    ...(options.guides?.length
+      ? [
+          "SOURCE GUIDES (navigation context only; cite original SOURCE CHUNKS):",
+          JSON.stringify(
+            options.guides.map(({ source_id, summary_md }) => ({ source_id, summary_md })),
+          ),
+          "",
+        ]
+      : []),
     "PREVIOUS ELIGIBLE TURNS (context only, not evidence):",
     turns || "(none)",
     "",

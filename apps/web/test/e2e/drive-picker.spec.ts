@@ -48,7 +48,14 @@ test("PICKER-E01: Choose from Google Drive imports the picked Slides file throug
   await page.goto(`/notebook/${id}`);
   await page.getByTestId("add-source").click();
   await page.getByTestId("add-drive").click();
+  const started = page.waitForRequest((req) =>
+    req.url().endsWith("/api/connections/google-drive/start"),
+  );
   await page.getByTestId("drive-connect").click();
+  const start = await started;
+  expect(start.method()).toBe("POST");
+  expect(new URL(start.url()).search).toBe("");
+  expect(new URLSearchParams(start.postData() ?? "").get("ticket")).toMatch(/^[A-Za-z0-9_-]{43}$/);
   await page.waitForURL(`**/notebook/${id}**`);
   await page.getByTestId("add-source").click();
   await page.getByTestId("add-drive").click();

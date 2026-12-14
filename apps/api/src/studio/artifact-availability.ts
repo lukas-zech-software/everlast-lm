@@ -8,7 +8,7 @@ import {
 /**
  * [019-multimodal-analytics] T042 — mindmaps and data tables carry source-derived titles and payloads, so both are
  * hidden once a captured source is deleted, replaced or no longer accessible (FR-WM-04, C-02, NFR-EVAL-04;
- * v4.0-legacy PR #161 review). Reports keep their title and payload (FR-ST-10).
+ * v4.0-legacy PR #161 review). Reports retain only their title after invalidation (FR-ST-10).
  */
 
 interface ArtifactKind {
@@ -18,6 +18,7 @@ interface ArtifactKind {
 }
 
 const KIND_NAME: Record<string, string> = {
+  report: "Report",
   mindmap: "Mindmap",
   data_table: "Data table",
   flashcards: "Flashcards",

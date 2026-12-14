@@ -3,7 +3,7 @@ import type { GoldenCaseV1 } from "./dataset.ts";
 /**
  * Response-length release metric (FR-GC-07, FR-012; Package 2.2 card). Measured once per release gate on the
  * fixed stratified 50-case sample (Constitution v2.0.0), on cases whose sources support a longer answer:
- * `Shorter` answers average <= 50 % and `Longer` answers >= 150 % of the `Default` answer token count for the
+ * `Shorter` answers average <= 75 % and `Longer` answers >= 125 % of the `Default` answer token count (DEV-07) for the
  * same question. Without the judged runner (Vertex AI model) the metric is UNAVAILABLE, never passed.
  *
  * Eligibility (live Gate v2.0 run, 2026-10-20; spec 006 FR-012): a case whose `Default` answer is a refusal does

@@ -35,11 +35,13 @@ export function NoteAssistantBar({
   noteIds,
   activeSourceIds,
   onResult,
+  beforeRun,
 }: {
   notebookId: string;
   noteIds: readonly string[];
   activeSourceIds: readonly string[];
   onResult: (result: NoteAssistantFinalEvent) => void;
+  beforeRun?: () => Promise<boolean>;
 }): ReactElement {
   const { api } = useSignedInSession();
   const [phase, setPhase] = useState<keyof typeof PHASE_TEXT | null>(null);
@@ -57,6 +59,7 @@ export function NoteAssistantBar({
     setPrompt(false);
     setPhase("converting");
     try {
+      if (beforeRun && !(await beforeRun())) return;
       const result = await api.streamNoteAssistant(
         notebookId,
         {

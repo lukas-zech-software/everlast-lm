@@ -424,7 +424,7 @@ export function SourceInspector({
       return;
     }
     container.scrollTop = 0;
-  }, [content, highlightId, visiblePages]);
+  }, [content.source.id, content.source.revision, targetPage, highlightId, windowCenterPage]);
 
   const playerSrc = resolveMediaSrc(content.player?.url, mediaBaseUrl);
   const showTranscript =

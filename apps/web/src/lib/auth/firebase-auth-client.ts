@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { FirebaseError, initializeApp } from "firebase/app";
 import {
   getAuth,
   getRedirectResult,
@@ -15,7 +15,7 @@ import { createListeners, type AuthClient, type SessionUser } from "./auth-clien
 
 /**
  * Identity Platform adapter (FR-WM-04, D6, D22, NFR-SEC-02): email/password or the v4.0 redirect flow for
- * OIDC/SAML; ID tokens refresh through `getIdToken()`, and a failed refresh signs the user out (FR-024).
+ * OIDC/SAML; ID tokens refresh through `getIdToken()` (FR-024).
  */
 
 type IdentityPlatformMethod = Exclude<SignInMethod, { kind: "local" }>;
@@ -69,7 +69,16 @@ export function createFirebaseAuthClient(method: IdentityPlatformMethod): AuthCl
       if (user === null) return null;
       try {
         return await user.getIdToken();
-      } catch {
+      } catch (err) {
+        const code = err instanceof FirebaseError ? err.code : undefined;
+        if (
+          code !== "auth/user-token-expired" &&
+          code !== "auth/user-disabled" &&
+          code !== "auth/invalid-user-token" &&
+          code !== "auth/user-not-found"
+        )
+          throw err;
+        if (auth.currentUser?.uid !== user.uid) return null;
         await signOut(auth).catch(() => undefined);
         listeners.emit(null);
         return null;

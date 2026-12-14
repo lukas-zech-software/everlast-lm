@@ -108,13 +108,8 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
       });
       const chat = { question: "Who won the FIFA World Cup?", chunks: [], history: [] };
       expect(await model.generate(chat)).toEqual(draft);
-      expect(await model.generate({ ...chat, operationalProbe: true })).toEqual(draft);
-      await expect(model.generate({ ...chat, operationalProbe: true })).rejects.toBeInstanceOf(
-        ModelUnavailableError,
-      );
-      await expect(
-        model.generate({ ...chat, question: "é".repeat(51_000), operationalProbe: true }),
-      ).rejects.toBeInstanceOf(ModelUnavailableError);
+      expect(await model.generate(chat)).toEqual(draft);
+      await expect(model.generate(chat)).rejects.toBeInstanceOf(ModelUnavailableError);
 
       expect(requests).toHaveLength(3);
       for (const request of requests) {
@@ -132,8 +127,8 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
       }
       expect(model.id).toBe("vertex:eu:gemini-3.8-flash");
       expect(requests[0]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
-      expect(requests[1]!.body.generationConfig).toHaveProperty("maxOutputTokens", 512);
-      expect(requests[2]!.body.generationConfig).toHaveProperty("maxOutputTokens", 512);
+      expect(requests[1]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
+      expect(requests[2]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
 
       // Downstream consumers use the same options with their direct SDK client.
       const lite = resolveEnterpriseGeminiConfig("flash-lite", {

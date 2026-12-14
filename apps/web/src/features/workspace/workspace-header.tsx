@@ -44,6 +44,7 @@ export function WorkspaceHeader({
     }
   };
   const persisted = useRef(notebook.title);
+  const cancelBlur = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   const showIfUnchanged = (submitted: string, next: string) => {
@@ -84,10 +85,14 @@ export function WorkspaceHeader({
     if (event.key === "Enter") {
       event.preventDefault();
       submit(event.currentTarget.value);
+      cancelBlur.current = true;
       event.currentTarget.blur();
+      cancelBlur.current = false;
     } else if (event.key === "Escape") {
+      cancelBlur.current = true;
       setDraft(persisted.current);
       event.currentTarget.blur();
+      cancelBlur.current = false;
     }
   };
 
@@ -124,7 +129,7 @@ export function WorkspaceHeader({
         }}
         onKeyDown={onKeyDown}
         onBlur={(event) => {
-          submit(event.currentTarget.value);
+          if (!cancelBlur.current) submit(event.currentTarget.value);
         }}
       />
       <button

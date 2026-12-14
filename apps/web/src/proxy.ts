@@ -44,7 +44,10 @@ export function contentSecurityPolicy(nonce: string, env: CspEnv): string {
     `frame-src 'self' https://*.firebaseapp.com https://docs.google.com ${GOOGLE_TOKEN_CLIENT}`,
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action 'self' ${originOf(env.API_BASE_URL)} https://accounts.google.com`.replace(
+      /\s+/g,
+      " ",
+    ),
     "frame-ancestors 'none'",
   ].join("; ");
 }

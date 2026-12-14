@@ -5,6 +5,7 @@ import {
   type INestApplication,
   type LoggerService,
 } from "@nestjs/common";
+import type { Application, Request, Response, NextFunction } from "express";
 import { NestFactory } from "@nestjs/core";
 import { AppModule, type AppModuleOptions } from "./app.module.ts";
 import { RequestValidationError, toValidationIssues } from "./common/error-envelope.ts";
@@ -25,6 +26,18 @@ export interface HttpOptions {
 
 /** Transport concerns shared by the real app and focused tests; call before `init`/`listen`. */
 export function configureHttpApp(app: INestApplication, options: HttpOptions): void {
+  const express = app.getHttpAdapter().getInstance() as Application;
+  express.disable("x-powered-by");
+  express.disable("etag");
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    });
+    next();
+  });
   app.use(requestIdMiddleware);
   if (options.corsOrigin !== undefined) {
     app.enableCors({

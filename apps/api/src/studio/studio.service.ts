@@ -1,5 +1,6 @@
 import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
 import {
+  InvalidStudioTransitionError,
   CurationError,
   SourceSnapshotInvalidError,
   StudioParamsError,
@@ -157,7 +158,7 @@ export class StudioService implements BeforeApplicationShutdown {
     insert: () => Promise<StudioArtifactRecord>,
   ): Promise<EndpointResponse<"createStudioArtifact">> {
     const prior = await this.repo.findByRequestId(caller.notebookId, caller.userId, requestId);
-    if (prior) return { artifact: toStudioArtifactDto(prior) };
+    if (prior) return this.visibleArtifact(caller, prior);
     let row: StudioArtifactRecord;
     try {
       row = await insert();
@@ -165,7 +166,7 @@ export class StudioService implements BeforeApplicationShutdown {
       if (!(err instanceof StudioRequestConflictError)) throw err;
       const winner = await this.repo.findByRequestId(caller.notebookId, caller.userId, requestId);
       if (!winner) throw err;
-      return { artifact: toStudioArtifactDto(winner) };
+      return this.visibleArtifact(caller, winner);
     }
     await this.dispatcher.enqueue(row.id, caller.userId);
     await this.touch(caller.notebookId);
@@ -181,7 +182,7 @@ export class StudioService implements BeforeApplicationShutdown {
       caller.userId,
       body.request_id,
     );
-    if (prior) return { artifact: toStudioArtifactDto(prior) };
+    if (prior) return this.visibleArtifact(caller, prior);
     const snapshot = (
       await captureScopeSnapshot(
         this.pool,
@@ -237,13 +238,18 @@ export class StudioService implements BeforeApplicationShutdown {
     caller: StudioCaller,
     artifactId: string,
   ): Promise<EndpointResponse<"getStudioArtifact">> {
-    const row = await this.owned(caller, artifactId);
+    return this.visibleArtifact(caller, await this.owned(caller, artifactId));
+  }
+
+  private async visibleArtifact(
+    caller: StudioCaller,
+    row: StudioArtifactRecord,
+  ): Promise<EndpointResponse<"getStudioArtifact">> {
     const unavailable =
-      row.plugin_type !== "report" && row.status === "Completed"
-        ? await unavailableReason(row, this.verifier(caller))
-        : undefined;
+      row.status === "Completed" ? await unavailableReason(row, this.verifier(caller)) : undefined;
     if (!unavailable) return { artifact: toStudioArtifactDto(row) };
-    const redacted = { ...row, title: genericTitle(row.plugin_type), payload_json: null };
+    const title = row.plugin_type === "report" ? row.title : genericTitle(row.plugin_type);
+    const redacted = { ...row, title, payload_json: null };
     return { artifact: toStudioArtifactDto(redacted), unavailable };
   }
 
@@ -257,7 +263,12 @@ export class StudioService implements BeforeApplicationShutdown {
       throw new CurationError("ArtifactNotFound", "Reports cannot be cancelled");
     }
     const active = row.status === "Queued" || row.status === "Running";
-    const cancelled = active ? await this.runtime.cancel(row.id) : row;
+    const cancelled = active
+      ? await this.runtime.cancel(row.id).catch((err: unknown) => {
+          if (!(err instanceof InvalidStudioTransitionError)) throw err;
+          return row;
+        })
+      : row;
     if (!active || cancelled.status !== "Cancelled") {
       throw new CurationError("CancelNotAllowed", "Only a queued or running job can be cancelled");
     }
@@ -283,7 +294,7 @@ export class StudioService implements BeforeApplicationShutdown {
       caller.userId,
       body.request_id,
     );
-    if (prior) return { artifact: toStudioArtifactDto(prior) };
+    if (prior) return this.visibleArtifact(caller, prior);
     const previous = await this.owned(caller, artifactId);
     if (previous.status !== "Failed" && previous.status !== "Cancelled") {
       throw new CurationError("RetryNotAllowed", "Only a failed or cancelled job can be retried");

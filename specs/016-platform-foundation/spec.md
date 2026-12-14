@@ -76,7 +76,7 @@ The owner opens the frontend, signs in with an existing account through the conf
 4. **Given** the identity provider's signing keys, **When** a token carries an unknown key ID, **Then** at most one shared key refresh happens per refresh interval. (`FR-PL-01`)
 5. **Given** two tokens with the same verified subject but different email addresses, **When** they are used, **Then** both resolve to the same owner; identity comes only from the verified subject. (`FR-WM-04`)
 6. **Given** the sign-in screen, **When** it renders, **Then** it offers sign-in for existing accounts only, shows no sign-up control and tells users without an account to contact their administrator. (`FR-WM-04`, `NFR-SEC-02`, `D22`)
-7. **Given** a signed-in owner whose ID token expired and cannot be refreshed, **When** the frontend makes an API call, **Then** the owner is returned to sign-in. (`FR-PL-02`)
+7. **Given** the identity provider rejects a signed-in owner's session as expired, disabled or revoked, **When** the frontend attempts to refresh the ID token, **Then** the owner is returned to sign-in. A transient refresh error fails the request and preserves the browser session. (`FR-PL-02`)
 8. **Given** local sign-in mode, **When** the backend starts in production configuration, **Then** it refuses to start; in development and tests local sign-in issues tokens that verify through the same signature path and honour revocation. (`FR-PL-01`)
 9. **Given** no token, **When** the health, readiness or sign-in configuration endpoints are called, **Then** they answer (they are explicitly public). (`FR-PL-01`)
 
@@ -378,7 +378,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **Idempotent create after delete (`FR-WM-01`)**: Replaying the create key after deletion never recreates the notebook.
 - **Deletion while work is pending (`FR-WM-01`)**: Pending jobs for the notebook are cancelled and late writes cannot recreate deleted data (existing publication fence; no new job type in this package).
 - **Invalid quota configuration (`FR-WM-07`)**: A source limit outside 50–300 or not an integer stops the backend at startup.
-- **Expired session (`FR-PL-02`)**: An unrefreshable ID token returns the owner to sign-in.
+- **Expired session (`FR-PL-02`)**: A permanently invalid session returns the owner to sign-in. A temporary token refresh failure preserves the session.
 - **Backend unreachable (`FR-PL-02`)**: Visible error state with retry, never a blank page.
 - **Cross-origin caller (`FR-PL-01`)**: No CORS permission for origins other than the configured frontend origin. Media and chart responses without valid authorisation are `401`/`403` and never cached.
 - **Error after an SSE stream has started (`FR-PL-01`)**: The stream ends with the chat card's error event; no JSON envelope mid-stream. This package has no SSE endpoint (first one in 4.5.2).
@@ -417,7 +417,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-021 (`FR-PL-02`)**: *(Ubiquitous)* The frontend's only workspace production dependency MUST be `@everlast-lm/contracts`; the frontend service holds no database, storage or model credentials, and its identity-provider web configuration contains public client values only.
 - **FR-022 (`FR-PL-02`)**: *(Ubiquitous)* The frontend server MUST set a nonce-based Content-Security-Policy on every page response.
 - **FR-023 (`FR-PL-02`)**: *(Unwanted)* If the backend is unreachable, then the frontend MUST show a visible error state with a retry action, never a blank page.
-- **FR-024 (`FR-PL-02`)**: *(Unwanted)* If the ID token has expired and cannot be refreshed, then the frontend MUST return the user to sign-in.
+- **FR-024 (`FR-PL-02`)**: *(Unwanted)* If the identity provider rejects the session as expired, disabled or revoked, the frontend MUST return the user to sign-in. A transient token refresh failure MUST fail the request while preserving the session.
 - **FR-025 (`FR-PL-02`)**: *(Unwanted)* If the backend returns the shared error envelope, then the UI MUST show its `message`, never raw JSON.
 - **FR-026 (`FR-WM-04`, `NFR-SEC-02`, `D22`)**: *(Ubiquitous)* The sign-in screen MUST offer sign-in for existing accounts only through the sign-in method configured on the backend (email/password, or an OIDC/SAML provider by redirect, `D6`; local sign-in in development and tests), show no sign-up control, and direct users without an account to their administrator.
 

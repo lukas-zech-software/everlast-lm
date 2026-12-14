@@ -93,6 +93,28 @@ describe("FR-ST-10: submit, list, get, delete", () => {
     expect(list[0]).not.toHaveProperty("payload_json");
   });
 
+  it("withholds a completed report after a source is deleted, including on request replay (C-02)", async () => {
+    s.report.mode = "ok";
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const body = { subtype: "briefing_doc", active_source_ids: ids, request_id: randomUUID() };
+    const created = await s.createReport(OWNER, nb, body);
+    const done = await s.settle(OWNER, nb, created.json.artifact.id);
+    expect(done.status).toBe("Completed");
+    expect(
+      (await s.api.fetch(`/api/notebooks/${nb}/sources/${ids[0]}`, { method: "DELETE", as: OWNER }))
+        .ok,
+    ).toBe(true);
+    const detail = await s.api.fetch(`/api/notebooks/${nb}/studio/artifacts/${done.id}`, {
+      as: OWNER,
+    });
+    expect(await detail.json()).toMatchObject({
+      artifact: { title: done.title, payload_json: null },
+      unavailable: { code: "SourceChanged" },
+    });
+    const replay = await s.createReport(OWNER, nb, body);
+    expect(replay.json).toMatchObject({ artifact: { id: done.id, payload_json: null } });
+  });
+
   it("all four templates complete with their stable section keys (Gate v2.0 #3 shape)", async () => {
     s.report.mode = "ok";
     const { nb, ids } = await notebookWith(HISTORY_TEXT, UNDATED_TEXT);

@@ -17,7 +17,6 @@ import {
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
-  createDatabase,
   extractArtifactLearningItemIds,
   isUuid,
   PostgresLearningProgressRepository,
@@ -29,7 +28,7 @@ import {
 import type { StructuredGenerator } from "@everlast-lm/cloud";
 import { QUIZ_GRADER } from "../cloud/tokens.ts";
 import { RequestValidationError } from "../common/error-envelope.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import { explainPrompt, findLearningItem, itemCitations } from "./explain.ts";
 import { GroundedTurnService } from "./grounded-turn.service.ts";
 import { gradeQuizQuestion } from "./quiz-grader.ts";
@@ -62,16 +61,15 @@ function quizQuestion(row: StudioArtifactRecord, id: string): QuizQuestion | und
 
 @Injectable()
 export class LearningService {
-  private readonly database: Database;
   private readonly progress: PostgresLearningProgressRepository;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE) private readonly database: Database,
     @Inject(STUDIO_RUNTIME) private readonly runtime: InlineStudioRuntime,
     @Inject(QUIZ_GRADER) private readonly grader: StructuredGenerator | null,
     private readonly turns: GroundedTurnService,
   ) {
-    this.database = createDatabase(pool);
     this.progress = new PostgresLearningProgressRepository(pool);
   }
 

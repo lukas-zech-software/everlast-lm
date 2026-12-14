@@ -31,8 +31,8 @@ import { createSignedState, verifySignedState } from "./oauth-state.ts";
 
 /**
  * Delegated Google Drive OAuth & push-webhook sync workflow (D11, FR-SI-01 Subset B, FR-SI-05, NFR-SEC-02).
- * Uses a single-use first-party start ticket (`POST .../authorize` -> `GET .../start?ticket=...`) so browser
- * navigation sets the `HttpOnly` nonce cookie without placing a bearer JWT in the query string.
+ * An authenticated request creates a single-use ticket. A form POST from the frontend origin starts OAuth
+ * and sets the API-origin HttpOnly nonce cookie in a first-party navigation.
  */
 
 const START_TICKET_TTL_SECONDS = 5 * 60;
@@ -99,14 +99,14 @@ export class ConnectionsService {
       ttlSeconds: START_TICKET_TTL_SECONDS,
     });
     const startUrl = new URL("/api/connections/google-drive/start", requestOrigin);
-    startUrl.searchParams.set("ticket", rawTicket);
     return {
       start_url: startUrl.toString(),
+      start_ticket: rawTicket,
       expires_at: expiresAt.toISOString(),
     };
   }
 
-  async startOAuth(ticket: string | undefined): Promise<{
+  async startOAuth(ticket: unknown): Promise<{
     redirectUrl: string;
     nonce: string;
     maxAgeSeconds: number;
@@ -114,7 +114,7 @@ export class ConnectionsService {
     if (!this.driveOAuth) {
       throw new AppError("RetryableFailure", 503, "Google Drive access is not configured");
     }
-    if (!ticket) {
+    if (typeof ticket !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
       throw new AppError("InvalidOAuthTicket", 401, "Invalid or expired OAuth start ticket");
     }
     const consumed = await consumeOAuthStartTicket(this.database, sha256Base64Url(ticket));
@@ -149,8 +149,9 @@ export class ConnectionsService {
   }
 
   async completeCallback(input: {
-    state: string | undefined;
-    code: string | undefined;
+    state: unknown;
+    code: unknown;
+    error: unknown;
     cookieNonce: string | undefined;
   }): Promise<string> {
     if (!this.driveOAuth) {
@@ -159,10 +160,13 @@ export class ConnectionsService {
     const invalidState = () =>
       new AppError("ValidationFailed", 400, "Invalid or expired authorization state");
 
-    const claims = input.state
-      ? verifySignedState(this.config.driveOAuthStateSecret, input.state)
-      : null;
-    if (!claims || !input.code || !input.cookieNonce) {
+    const cancelled = input.error === "access_denied" && input.code === undefined;
+    const code = typeof input.code === "string" && input.error === undefined ? input.code : null;
+    const claims =
+      typeof input.state === "string"
+        ? verifySignedState(this.config.driveOAuthStateSecret, input.state)
+        : null;
+    if (!claims || (!code && !cancelled) || !input.cookieNonce) {
       throw invalidState();
     }
     if (!constantTimeEquals(sha256Base64Url(input.cookieNonce), claims.nonceHash)) {
@@ -173,13 +177,18 @@ export class ConnectionsService {
       throw invalidState();
     }
 
+    const destinationOrigin = this.config.corsOrigin;
+    if (!code) {
+      const destination = new URL(pending.returnTo, destinationOrigin ?? "http://localhost");
+      destination.searchParams.set("drive", "cancelled");
+      return destinationOrigin
+        ? destination.toString()
+        : `${destination.pathname}${destination.search}${destination.hash}`;
+    }
+
     let stored: { secretRef: string; scopes: string[]; accountLabel: string | null };
     try {
-      stored = await this.driveOAuth.exchangeAndStore(
-        claims.userId,
-        input.code,
-        pending.codeVerifier,
-      );
+      stored = await this.driveOAuth.exchangeAndStore(claims.userId, code, pending.codeVerifier);
     } catch {
       throw new AppError("ValidationFailed", 400, "Google Drive access could not be granted");
     }
@@ -191,7 +200,6 @@ export class ConnectionsService {
       accountLabel: stored.accountLabel,
     });
 
-    const destinationOrigin = this.config.corsOrigin ?? "";
     return destinationOrigin
       ? new URL(pending.returnTo, destinationOrigin).toString()
       : pending.returnTo;

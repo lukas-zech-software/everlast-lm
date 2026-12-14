@@ -91,7 +91,7 @@ Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an S
 | `iam_identity` | `google_iam_workload_identity_pool.github`, `google_iam_workload_identity_pool_provider.github_oidc` | Keyless OIDC federation for GitHub Actions CI/CD restricted to `var.github_repository`. | `D3`, `NFR-SEC-01` |
 | `storage_secrets` | `google_storage_bucket.workspace` | Regional (`EUROPE-WEST4`) bucket with uniform bucket-level access, enforced public access prevention, object versioning, CORS for direct browser signed-URL uploads (`200 MB = 200,000,000 bytes`), and `tmp/uploads/` cleanup lifecycle rule. | `D3`, `FR-WM-04`, `FR-SI-01`, `FR-SI-05`, `NFR-SEC-01`, `NFR-SEC-03` |
 | `storage_secrets` | `google_artifact_registry_repository.containers` | Regional (`europe-west4`) Docker repository for the backend, frontend, worker and render images. | `D3` |
-| `storage_secrets` | `google_secret_manager_regional_secret.{app_session_secret,oidc_client_config}` | Regional (`europe-west4`) Secret Manager secrets with least-privilege `secretAccessor` bindings for `everlast-api`. | `D3`, `NFR-SEC-01` |
+| `storage_secrets` | `google_secret_manager_secret.secrets` | Global Secret Manager resources with user-managed replicas in the configured EU region with least-privilege `secretAccessor` bindings for `everlast-api`. | `D3`, `NFR-SEC-01` |
 | `storage_secrets` | `google_document_ai_processor.layout_parser` | EU (`location = "eu"`) Document AI `LAYOUT_PARSER_PROCESSOR` for PDF text, structure, and bounding-box extraction (`C-01`). | `D3`, `FR-SI-01` (Subset A), `FR-SI-08`, `C-01` |
 | `database` | `google_sql_database_instance.postgres`, `google_sql_database.everlast`, `google_sql_user.{api_iam,worker_iam}` | Single Cloud SQL for PostgreSQL 16 (`ENTERPRISE`, `db-custom-1-3840` dedicated-core minimum for `pgvector` HNSW indexes) in `europe-west4` with `cloudsql.iam_authentication = on`, `ENCRYPTED_ONLY` SSL, PITR backups, and IAM Service Account users. | `D1`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-09`, `FR-GC-01..07`, `NFR-PERF-01`, `NFR-SEC-01..03` |
 | `async_tasks` | `google_cloud_tasks_queue.{ingestion,studio}` | Regional (`europe-west4`) Cloud Tasks queues (`everlast-<env>-ingestion-queue` and `everlast-<env>-studio-queue`) with exponential retry backoff and OIDC push task Enqueuer IAM bindings. | `D3`, `FR-SI-07`, `NFR-PERF-03` |
@@ -182,7 +182,6 @@ All `gcloud` commands below have been verified against `gcloud help <leaf_comman
   ```bash
   gcloud storage buckets create gs://everlast-lm-dev-tfstate \
     --project=lukas-gcloud-playground \
-    --location=europe-west4 \
     --default-storage-class=STANDARD \
     --uniform-bucket-level-access \
     --public-access-prevention \
@@ -208,16 +207,15 @@ All `gcloud` commands below have been verified against `gcloud help <leaf_comman
     --quiet
   ```
 
-### 4.4 Populate Regional Secret Manager Versions (Post-Initial `tofu apply`)
+### 4.4 Populate Secret Manager Versions (Post-Initial `tofu apply`)
 
-Because `storage_secrets` creates **regional** secrets (`google_secret_manager_regional_secret` in `europe-west4`), `--location=europe-west4` is mandatory when adding secret versions via `gcloud`.
+The `storage_secrets` module creates global Secret Manager resources with user-managed replicas in the configured EU region. Add versions with the project and secret ID.
 
 - **Step 1: Help & Syntax Discovery**
   Verified via `gcloud help secrets versions add`.
 - **Step 2: Parameter Verification & Dry-Run Check**
   - Secret IDs: `everlast-dev-app-session-secret` and `everlast-dev-oidc-client-config`
   - Project: `--project=lukas-gcloud-playground`
-  - Location: `--location=europe-west4`
   - Payload input: `--data-file=/path/to/secret.txt`
   - Dry-run status: `gcloud secrets versions add` does not support `--dry-run` or `--validate-only`.
 - **Step 3: Dry-Run Execution**
@@ -226,7 +224,6 @@ Because `storage_secrets` creates **regional** secrets (`google_secret_manager_r
   ```bash
   gcloud secrets versions add everlast-dev-app-session-secret \
     --project=lukas-gcloud-playground \
-    --location=europe-west4 \
     --data-file=/path/to/app-session-secret.txt \
     --quiet
   ```

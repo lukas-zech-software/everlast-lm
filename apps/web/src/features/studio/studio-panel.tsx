@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type {
   HydratedCitationDto,
   SourceDto,
@@ -39,6 +39,7 @@ export interface StudioPanelProps {
   onChatMessages?: ((messages: VisibleChatMessageDto[]) => void) | undefined;
   /** Raised by the notebook overview's Mind Map chip; each new value creates one mindmap. */
   mindmapRequest?: number | undefined;
+  claimMindmapRequest?: ((request: number) => boolean) | undefined;
   /** Poll interval while a row is Queued/Running. */
   pollMs?: number;
 }
@@ -148,7 +149,7 @@ function OpenArtifact({
 }
 
 export function StudioPanel(props: StudioPanelProps): ReactElement {
-  const { notebookId, activeSourceIds, mindmapRequest, pollMs = 2000 } = props;
+  const { notebookId, activeSourceIds, mindmapRequest, claimMindmapRequest, pollMs = 2000 } = props;
   const { api } = useSignedInSession();
   const studio = useStudioArtifacts({ notebookId, activeSourceIds, pollMs });
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -157,12 +158,10 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
   const hint = hasScope ? undefined : "Select at least one source";
 
   const { create } = studio;
-  const handled = useRef(0);
   useEffect(() => {
-    if (!mindmapRequest || mindmapRequest === handled.current) return;
-    handled.current = mindmapRequest;
+    if (!mindmapRequest || !claimMindmapRequest?.(mindmapRequest)) return;
     void create({ plugin_type: "mindmap", subtype: "default" });
-  }, [mindmapRequest, create]);
+  }, [mindmapRequest, claimMindmapRequest, create]);
 
   const createReport = (request: ReportRequest) => create({ plugin_type: "report", ...request });
 

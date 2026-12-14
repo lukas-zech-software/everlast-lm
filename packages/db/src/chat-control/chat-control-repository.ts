@@ -303,13 +303,14 @@ export async function listScopeMaterial(
   perSource: number,
 ): Promise<ScopeMaterial[]> {
   const ids = snapshot.sources.map((p) => p.source_id);
+  if (ids.length === 0) return [];
   const [chunks, meta] = await Promise.all([
-    listSnapshotChunks(pool, snapshot, perSource * ids.length),
+    listSnapshotChunks(pool, snapshot, perSource, { perSource: true }),
     createDatabase(pool)
       .selectFrom("sources")
       .select(["id", "title", "word_count"])
       .where("notebook_id", "=", snapshot.notebook_id)
-      .where("id", "in", ids.length > 0 ? ids : [""])
+      .where("id", "in", ids)
       .execute(),
   ]);
   const titles = new Map(meta.map((m) => [m.id, m]));
@@ -320,7 +321,6 @@ export async function listScopeMaterial(
     word_count: titles.get(pair.source_id)?.word_count ?? 0,
     chunks: chunks
       .filter((c) => c.source_id === pair.source_id)
-      .slice(0, perSource)
       .map((c) => ({
         chunk_id: c.chunk_id,
         text: c.text,

@@ -13,6 +13,7 @@ import {
   type QuotaSummary,
   type SourceMediaType,
 } from "@everlast-lm/contracts";
+import { enqueueSourceCleanup } from "./cleanup.ts";
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { isUuid, requireOwnedNotebook } from "./notebooks.ts";
 import { enqueueJob } from "./jobs.ts";
@@ -45,13 +46,20 @@ export const ABANDONED_UPLOAD_SQL = `(status = 'Uploading' AND upload_expires_at
  * Fails abandoned Uploading reservations of one notebook (lazy expiry, FR-WM-07). Idempotent and time-based; callers
  * run it only after authorizing the notebook. Failed rows never occupy a slot and can be dismissed.
  */
-export async function expireAbandonedUploads(db: Queryable, notebookId: string): Promise<number> {
-  const result = await db.query(
+async function expireAbandonedUploads(
+  tx: Queryable,
+  notebookId: string,
+  ownerId: string,
+): Promise<number> {
+  const result = await tx.query<{ id: string; upload_expires_at: Date | null }>(
     `UPDATE sources SET status = 'Failed', failure_code = $2, failure_message = $3, progress = NULL, updated_at = now()
-     WHERE notebook_id = $1 AND ${ABANDONED_UPLOAD_SQL}`,
+     WHERE notebook_id = $1 AND ${ABANDONED_UPLOAD_SQL} RETURNING id, upload_expires_at`,
     [notebookId, UPLOAD_EXPIRED_CODE, UPLOAD_EXPIRED_MESSAGE],
   );
-  return result.rowCount ?? 0;
+  for (const row of result.rows) {
+    await enqueueSourceCleanup(tx, notebookId, ownerId, row.id, row.upload_expires_at);
+  }
+  return result.rows.length;
 }
 
 export class SourceNotFoundError extends AppError {
@@ -133,6 +141,9 @@ export interface ReserveOptions {
   sourceLimit?: number;
   /** Lifetime of the upload capability issued for an admitted file (null for server-side copied text). */
   uploadTtlSeconds?: number | null;
+  /** Trusted note conversions may retry a failed reservation with the same request ID. */
+  retryFailedNoteSource?: boolean;
+  onExpiredUploads?: (() => void) | undefined;
 }
 
 function requireFirstRow<T>(rows: T[], context: string): T {
@@ -177,6 +188,29 @@ function validateEntry(entry: AdmissionEntry): { code: string; message: string }
   return null;
 }
 
+function canRetryNoteSource(
+  record: SourceRecord,
+  notebookId: string,
+  entry: AdmissionEntry,
+): boolean {
+  return (
+    record.notebook_id === notebookId &&
+    record.status === "Failed" &&
+    record.media_type === "note_markdown" &&
+    entry.media_type === "note_markdown"
+  );
+}
+
+function replayAdmission(record: SourceRecord, notebookId: string): AdmissionResult {
+  return record.notebook_id === notebookId
+    ? { attempt_id: record.attempt_id, admitted: record.status !== "Failed", source: record }
+    : {
+        attempt_id: record.attempt_id,
+        admitted: false,
+        error: { code: "InvalidScope", message: "attempt_id belongs to another notebook" },
+      };
+}
+
 /**
  * Ordered batch admission in one notebook-locked transaction: the first entries that fit receive
  * Uploading rows, the rest get a per-entry quota rejection. Replaying an attempt returns its existing row.
@@ -191,9 +225,9 @@ export async function reserveSources(
   const sourceLimit = options.sourceLimit ?? DEFAULT_MAX_SOURCES_PER_NOTEBOOK;
   const ttl = options.uploadTtlSeconds === undefined ? 3600 : options.uploadTtlSeconds;
 
-  return withTransaction(pool, async (tx) => {
+  const reservation = await withTransaction(pool, async (tx) => {
     await requireOwnedNotebook(tx, ownerId, notebookId, "update");
-    await expireAbandonedUploads(tx, notebookId);
+    const expired = await expireAbandonedUploads(tx, notebookId, ownerId);
     let occupied = await countOccupied(tx, notebookId);
     const results: AdmissionResult[] = [];
 
@@ -208,21 +242,11 @@ export async function reserveSources(
         `SELECT ${SOURCE_COLUMNS} FROM sources WHERE attempt_id = $1`,
         [entry.attempt_id],
       );
-      if (prior.rows[0]) {
-        const record = toSourceRecord(prior.rows[0]);
-        if (record.notebook_id === notebookId) {
-          results.push({
-            attempt_id: entry.attempt_id,
-            admitted: record.status !== "Failed",
-            source: record,
-          });
-        } else {
-          results.push({
-            attempt_id: entry.attempt_id,
-            admitted: false,
-            error: { code: "InvalidScope", message: "attempt_id belongs to another notebook" },
-          });
-        }
+      const record = prior.rows[0] ? toSourceRecord(prior.rows[0]) : null;
+      const retryFailed =
+        options.retryFailedNoteSource && record && canRetryNoteSource(record, notebookId, entry);
+      if (record && !retryFailed) {
+        results.push(replayAdmission(record, notebookId));
         continue;
       }
 
@@ -235,6 +259,13 @@ export async function reserveSources(
         continue;
       }
 
+      if (retryFailed) {
+        // Keep the failed object's identity distinct while the new reservation inherits the request ID.
+        await tx.query("UPDATE sources SET attempt_id = $2 WHERE id = $1", [
+          record.id,
+          randomUUID(),
+        ]);
+      }
       const inserted = await tx.query<SourceRow>(
         `INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes, upload_expires_at)
          VALUES ($1, $2, $3, $4, $5, 'Uploading', $6,
@@ -257,8 +288,10 @@ export async function reserveSources(
         source: toSourceRecord(requireFirstRow(inserted.rows, "reserveSources")),
       });
     }
-    return results;
+    return { results, expired };
   });
+  if (reservation.expired > 0) options.onExpiredUploads?.();
+  return reservation.results;
 }
 
 /** Locks notebook (share) then source (update) for a trusted worker transition; returns null when fenced. */
@@ -390,11 +423,20 @@ export async function dismissSourceError(
   await withTransaction(pool, async (tx) => {
     await requireOwnedNotebook(tx, ownerId, notebookId, "update");
     if (!isUuid(sourceId)) throw new SourceNotFoundError();
-    const deleted = await tx.query(
-      "DELETE FROM sources WHERE notebook_id = $1 AND id = $2 AND status = 'Failed'",
+    const deleted = await tx.query<{ upload_expires_at: Date | null }>(
+      "DELETE FROM sources WHERE notebook_id = $1 AND id = $2 AND status = 'Failed' RETURNING upload_expires_at",
       [notebookId, sourceId],
     );
-    if ((deleted.rowCount ?? 0) > 0) return;
+    if (deleted.rows[0]) {
+      await enqueueSourceCleanup(
+        tx,
+        notebookId,
+        ownerId,
+        sourceId,
+        deleted.rows[0].upload_expires_at,
+      );
+      return;
+    }
     const exists = await tx.query("SELECT status FROM sources WHERE notebook_id = $1 AND id = $2", [
       notebookId,
       sourceId,
