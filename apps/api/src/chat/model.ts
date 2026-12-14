@@ -123,24 +123,6 @@ export class AdkGroundedModel implements GroundedModel {
     };
     const agent = new LlmAgent({
       name: "grounded_chat",
-      beforeModelCallback: ({ context, request }) => {
-        if (context.state.get("operational_probe") !== true) return undefined;
-        const calls = Number(context.state.get("operational_model_calls") ?? 0);
-        if (calls >= 1) throw new ModelUnavailableError("Operational model RPC budget exceeded");
-        context.state.set("operational_model_calls", calls + 1);
-        const bytes = Buffer.byteLength(
-          JSON.stringify({ contents: request.contents, config: request.config }),
-        );
-        if (bytes > 100_000) {
-          throw new ModelUnavailableError("Operational complete model byte budget exceeded");
-        }
-        request.config = {
-          ...request.config,
-          maxOutputTokens: 512,
-          httpOptions: { ...request.config?.httpOptions, retryOptions: { attempts: 1 } },
-        };
-        return undefined;
-      },
       description: "Answers strictly from scoped source chunks with chunk-level citations.",
       model: this.llm,
       // FR-GC-07, NFR-SEC-02: only the validated, request-local length enum changes system-level form.
@@ -266,14 +248,13 @@ export class AdkGroundedModel implements GroundedModel {
         userId: "chat",
         sessionId: randomUUID(),
         state: {
-          operational_probe: input.operationalProbe ?? false,
           response_length: input.preferences?.response_length ?? "default",
-          operational_model_calls: 0,
         },
       });
       sessionId = session.id;
       const payload = buildUserPayload(input.question, input.chunks, input.history, {
         task: input.task,
+        guides: input.guides,
         preferences: input.preferences,
       });
       const text = await this.collectText(this.runner, sessionId, payload, controller.signal);

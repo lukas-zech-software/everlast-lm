@@ -20,6 +20,7 @@ import {
   setNotebookIconRecord,
   type Database,
 } from "@everlast-lm/db";
+import { JOB_NOTIFIER, type JobNotifier } from "../cloud/tokens.ts";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
 
 /**
@@ -70,6 +71,7 @@ export class NotebooksService {
     @Inject(NOTEBOOK_REPOSITORY) private readonly repository: NotebookRepository,
     @Inject(NOTEBOOK_LIMITS) private readonly limits: NotebookLimits,
     private readonly generations: ActiveGenerations,
+    @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
   ) {}
 
   list(user: AuthenticatedUser): Promise<EndpointResponse<"listNotebooks">> {
@@ -113,6 +115,7 @@ export class NotebooksService {
     const deletion = await this.repository.deleteNotebook(user.userId, notebookId);
     // FR-GC-08: stop running turns and their sandboxes; the database fence already blocks publication.
     this.generations.abortNotebook(notebookId);
+    this.notifyJobs();
     return deletion;
   }
 

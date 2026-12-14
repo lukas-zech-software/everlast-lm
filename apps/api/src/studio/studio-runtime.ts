@@ -1,6 +1,6 @@
 import { InvalidScopeError, type StudioPluginRegistry } from "@everlast-lm/contracts";
 import {
-  createDatabase,
+  type Database,
   PostgresStudioArtifactRepository,
   requireOwnedNotebook,
   touchNotebookContentModified,
@@ -70,10 +70,10 @@ export function studioAccessVerifier(pool: Pool): StudioAccessVerifier {
 
 export function createInlineStudioRuntime(
   pool: Pool,
+  database: Database,
   models: InlineStudioModels,
   notifyWorker: () => void,
 ): InlineStudioRuntime {
-  const db = createDatabase(pool);
   const repo = new PostgresStudioArtifactRepository(pool);
   const registry = createStudioPluginRegistry(models);
   const access = studioAccessVerifier(pool);
@@ -89,7 +89,7 @@ export function createInlineStudioRuntime(
   const inline = new InlineStudioDispatcher({
     async run(id: string) {
       const row = await runner.run(id);
-      await touchNotebookContentModified(db, row.notebook_id).catch(() => undefined);
+      await touchNotebookContentModified(database, row.notebook_id).catch(() => undefined);
       return row;
     },
   });

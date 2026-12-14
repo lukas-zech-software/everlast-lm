@@ -129,6 +129,7 @@ describe("[018] T023 EffectiveLanguageService (FR-UI-02)", () => {
     const mod = await Test.createTestingModule({
       imports: [
         ConfigModule.register(config),
+        CloudModule.register({ notifyJobs: () => undefined }),
         DatabaseModule.register({ databaseUrl: db.url }),
         PreferencesModule,
       ],

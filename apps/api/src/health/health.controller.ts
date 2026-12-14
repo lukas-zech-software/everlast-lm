@@ -1,5 +1,7 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Inject } from "@nestjs/common";
 import { AppError, type EndpointResponse } from "@everlast-lm/contracts";
+import { probeDatabase, type Pool } from "@everlast-lm/db";
+import { PG_POOL } from "../database/database.module.ts";
 import { Public } from "../common/public.decorator.ts";
 import { LifecycleService } from "../lifecycle/lifecycle.service.ts";
 
@@ -7,7 +9,10 @@ import { LifecycleService } from "../lifecycle/lifecycle.service.ts";
 @Public()
 @Controller()
 export class HealthController {
-  constructor(private readonly lifecycle: LifecycleService) {}
+  constructor(
+    private readonly lifecycle: LifecycleService,
+    @Inject(PG_POOL) private readonly pool: Pool,
+  ) {}
 
   @Get("healthz")
   health(): EndpointResponse<"health"> {
@@ -15,8 +20,12 @@ export class HealthController {
   }
 
   @Get("readyz")
-  readiness(): EndpointResponse<"readiness"> {
-    if (!this.lifecycle.isReady()) {
+  async readiness(): Promise<EndpointResponse<"readiness">> {
+    if (
+      !this.lifecycle.isReady() ||
+      !(await probeDatabase(this.pool)) ||
+      !this.lifecycle.isReady()
+    ) {
       throw new AppError("ServiceUnavailable", 503, "Service is not ready");
     }
     return { status: "ready" };

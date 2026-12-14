@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { TurnObservation } from "@everlast-lm/api/testing";
+import type { GroundedModel, TurnObservation } from "@everlast-lm/api/testing";
 import { HashingTestEmbedder, NoOcrEngine } from "@everlast-lm/cloud";
 import { createDatabase, createNotebook } from "@everlast-lm/db";
 import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
@@ -65,6 +65,57 @@ describe("deterministic evaluation over the production pipeline", () => {
     expect(his.turns).toHaveLength(2);
     expect(his.turns[1]!.modelInput?.history ?? []).toEqual([]);
   }, 120_000);
+
+  it("FR-GC-07 measures all three length settings through the production chat route", async () => {
+    const caseToMeasure = buildGoldenDataset().find(
+      (c) => c.answerable && c.category === "synthesis",
+    )!;
+    const text = {
+      default: "one verified answer with useful details",
+      shorter: "one answer",
+      longer: "one verified answer with all of the useful source details included",
+    };
+    const model: GroundedModel = {
+      id: "response-length-double",
+      generate: async ({ chunks, preferences }) => {
+        await Promise.resolve();
+        return {
+          status: "answered",
+          sentences: [
+            {
+              kind: "claim",
+              text: text[preferences?.response_length ?? "default"],
+              citations: [chunks[0]!.chunk_id],
+            },
+          ],
+        };
+      },
+    };
+    const result = await runEvaluation(
+      {
+        pool: db.pool,
+        databaseUrl: db.url,
+        embedder,
+        ocr: new NoOcrEngine(),
+        judge: null,
+        model,
+        concurrency: 1,
+        measureResponseLength: true,
+      },
+      [caseToMeasure],
+    );
+    expect(result.responseLength).toMatchObject({
+      status: "pass",
+      samples: [
+        {
+          case_id: caseToMeasure.id,
+          default_tokens: 6,
+          shorter_tokens: 2,
+          longer_tokens: 11,
+        },
+      ],
+    });
+  }, 30_000);
 
   it("EVI-02: an adversarial model citing out-of-prompt chunks never gets an answer published", async () => {
     const foreign = (

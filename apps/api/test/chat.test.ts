@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HashingTestEmbedder } from "@everlast-lm/cloud";
+import {
+  createDatabase,
+  listScopeMaterial,
+  captureScopeSnapshot,
+  saveSourceGuide,
+} from "@everlast-lm/db";
 import { seedReadySource } from "@everlast-lm/db/testing";
 import type { GroundedDraft, GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import { AdkGroundedModel, ModelUnavailableError } from "../src/chat/model.ts";
@@ -147,6 +153,44 @@ async function turn(
 }
 
 describe("FR-GC-01 strict grounding", () => {
+  it("reads a per-source sample and supplies only scoped guides to broad questions (FR-SI-02, C-02)", async () => {
+    const as = "scoped-guides";
+    const nb = await notebook(as);
+    const sources = [];
+    for (const [label, language] of [
+      ["alpha", "en-US"],
+      ["beta", "en-US"],
+      ["outside", "en-US"],
+    ]) {
+      const source = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+        pages: [Array.from({ length: 20 }, (_, i) => `${label} paragraph ${i}`).join("\n\n")],
+        embed,
+      });
+      await saveSourceGuide(createDatabase(api.db.pool), {
+        notebook_id: nb.id,
+        source_id: source.sourceId,
+        revision: source.revision,
+        output_language: language!,
+        status: "GuideReady",
+        summary_md: `${label} summary`,
+        key_topics: [label!],
+        supporting_chunk_ids: [source.chunkIds[0]!],
+      });
+      sources.push(source);
+    }
+    const selected = sources.slice(0, 2).map((s) => s.sourceId);
+    const snapshot = await captureScopeSnapshot(api.db.pool, nb.owner, nb.id, selected);
+    const sampled = await listScopeMaterial(api.db.pool, snapshot, 8);
+    expect(sampled.map((s) => s.chunks.length)).toEqual([8, 8]);
+    await turn(as, nb.id, "Summarize all selected sources", selected);
+    const broad = model.calls.at(-1)!;
+    expect(broad.guides?.map((guide) => guide.source_id).sort()).toEqual([...selected].sort());
+    expect(broad.chunks.map((chunk) => chunk.chunk_id)).toEqual(
+      expect.arrayContaining(sources.slice(0, 2).map((s) => s.chunkIds[0])),
+    );
+    await turn(as, nb.id, "What is in alpha paragraph number 2?", selected);
+    expect(model.calls.at(-1)?.guides).toBeUndefined();
+  });
   it("CHAT-01: negative rejection — world-knowledge question gets the explicit refusal and no badges", async () => {
     const nb = await notebook("chat01");
     const guide = await seedReadySource(api.db.pool, nb.owner, nb.id, {

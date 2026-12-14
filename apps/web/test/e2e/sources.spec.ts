@@ -91,7 +91,9 @@ test("SI-E04: unsupported and empty files never become usable sources", async ({
       { name: "deck.ppt", mimeType: "application/octet-stream", buffer: Buffer.from("x") },
     ]);
   await expect(page.getByTestId("toast").last()).toContainText(UNSUPPORTED_UPLOAD_MESSAGE);
+  await expect(page.getByTestId("add-sources-modal")).toBeHidden();
   await page.getByTestId("add-source").click();
+  await expect(page.getByTestId("add-sources-modal")).toBeVisible();
   await page
     .getByTestId("file-input")
     .setInputFiles([{ name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) }]);

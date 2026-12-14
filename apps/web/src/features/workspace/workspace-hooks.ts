@@ -1,3 +1,4 @@
+import { formatDisplayTime, NOTE_SOURCE_MEDIA_TYPE } from "@everlast-lm/contracts";
 import type {
   InitSourceUploadResult,
   InspectorContentDto,
@@ -24,8 +25,46 @@ export function resolveCachedInspectorContent(
   if (!chunkId) return { ...cached, highlight: null };
   const chunk = cached.chunks.find((c) => c.chunk_id === chunkId);
   if (!chunk) return null;
-  const pageNumber = "page_number" in chunk.locator ? chunk.locator.page_number : 1;
-  return { ...cached, highlight: { chunk_id: chunkId, page_number: pageNumber } };
+  const { locator } = chunk;
+  if ("page_number" in locator) {
+    const { page_number, start_offset, end_offset } = locator;
+    return { ...cached, highlight: { chunk_id: chunkId, page_number, start_offset, end_offset } };
+  }
+  if ("start_ms" in locator) {
+    const { start_ms, end_ms } = locator;
+    const page = cached.pages.find(
+      (p) =>
+        p.start_ms !== undefined &&
+        p.end_ms !== undefined &&
+        p.start_ms <= start_ms &&
+        start_ms < p.end_ms,
+    );
+    if (!page) return null;
+    return {
+      ...cached,
+      highlight: {
+        chunk_id: chunkId,
+        page_number: page.page_number,
+        start_ms,
+        end_ms,
+        display_time: formatDisplayTime(start_ms),
+      },
+    };
+  }
+  const { selector, start_offset, end_offset } = locator;
+  const page = cached.pages.find((p) => p.dom_selector === selector);
+  return page
+    ? {
+        ...cached,
+        highlight: {
+          chunk_id: chunkId,
+          page_number: page.page_number,
+          selector,
+          start_offset,
+          end_offset,
+        },
+      }
+    : null;
 }
 
 export function pruneInspectorCache(
@@ -87,7 +126,12 @@ export function reconcileActiveSources(options: {
     const kept = currentActiveIds.filter((id) => readySet.has(id));
     const keptSet = new Set(kept);
     const newlyReady = sources
-      .filter((s) => s.status === "Ready" && knownStatuses.get(s.id) !== "Ready")
+      .filter(
+        (s) =>
+          s.status === "Ready" &&
+          s.media_type !== NOTE_SOURCE_MEDIA_TYPE &&
+          knownStatuses.get(s.id) !== "Ready",
+      )
       .map((s) => s.id)
       .filter((id) => !keptSet.has(id));
     nextActive = [...kept, ...newlyReady];

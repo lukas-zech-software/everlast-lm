@@ -5,8 +5,9 @@ import {
   admitOnDemandGuide,
   claimPrimaryGuideLanguage,
   finishOnDemandGuide,
+  findNotebookOwner,
+  getGuideSourceMetadata,
   getSourceGuide,
-  isUuid,
   saveSourceGuide,
   toSourceGuideDto,
   type Database,
@@ -99,7 +100,7 @@ export class SourceGuidesService {
 
   /** Ready hook (FR-SI-02): the guide in the primary language, once per `(source, revision)`; never charged. */
   async onSourceReady(event: ReadySourceEvent): Promise<void> {
-    const owner = await this.ownerOf(event.notebookId);
+    const owner = await findNotebookOwner(this.database, event.notebookId);
     if (!owner) return; // notebook deleted meanwhile
     const primary = await this.primaryLanguage(
       owner,
@@ -112,7 +113,7 @@ export class SourceGuidesService {
 
   /** Durable-event completion: the primary-language guide of `(source, revision)` is Ready or Failed. */
   async primaryGuideSettled(event: ReadySourceEvent): Promise<boolean> {
-    const owner = await this.ownerOf(event.notebookId);
+    const owner = await findNotebookOwner(this.database, event.notebookId);
     if (!owner) return true;
     const primary = await this.primaryLanguage(
       owner,
@@ -134,27 +135,12 @@ export class SourceGuidesService {
     notebookId: string,
     sourceId: string,
   ): Promise<{ revision: number; readyAt: string }> {
-    if (!isUuid(sourceId)) throw new AppError("SourceNotFound", 404, "Source not found");
-    const row = await this.database
-      .selectFrom("sources")
-      .select(["status", "active_revision", "updated_at"])
-      .where("id", "=", sourceId)
-      .where("notebook_id", "=", notebookId)
-      .executeTakeFirst();
+    const row = await getGuideSourceMetadata(this.database, notebookId, sourceId);
     if (!row) throw new AppError("SourceNotFound", 404, "Source not found");
     if (row.status !== "Ready" || row.active_revision === null) {
       throw new SourceNotReadyError("Requested source revision is not Ready");
     }
     return { revision: row.active_revision, readyAt: row.updated_at.toISOString() };
-  }
-
-  private async ownerOf(notebookId: string): Promise<string | null> {
-    const row = await this.database
-      .selectFrom("notebooks")
-      .select("owner_id")
-      .where("id", "=", notebookId)
-      .executeTakeFirst();
-    return row?.owner_id ?? null;
   }
 
   /**

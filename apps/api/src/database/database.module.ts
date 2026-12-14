@@ -11,6 +11,7 @@ import {
   createPool,
   databaseConfigFromEnv,
   runMigrations,
+  type Database,
   type Pool,
 } from "@everlast-lm/db";
 
@@ -21,6 +22,13 @@ import {
 
 export const PG_POOL = Symbol("PG_POOL");
 export const DATABASE = Symbol("DATABASE");
+export const DATABASE_CONNECTION = Symbol("DATABASE_CONNECTION");
+
+/** A single database connection with both public query interfaces used by the repositories. */
+export interface DatabaseConnection {
+  pool: Pool;
+  database: Database;
+}
 
 export interface DatabaseModuleOptions {
   /** Explicit database (tests and harnesses); otherwise `DATABASE_URL`/`PG*`/Cloud SQL from the environment. */
@@ -63,9 +71,14 @@ export class DatabaseModule {
       providers: [
         { provide: PG_POOL, useFactory: () => openMigratedPool(options) },
         { provide: DATABASE, useFactory: createDatabase, inject: [PG_POOL] },
+        {
+          provide: DATABASE_CONNECTION,
+          useFactory: (pool: Pool, database: Database): DatabaseConnection => ({ pool, database }),
+          inject: [PG_POOL, DATABASE],
+        },
         PoolCloser,
       ],
-      exports: [PG_POOL, DATABASE],
+      exports: [PG_POOL, DATABASE, DATABASE_CONNECTION],
     };
   }
 }

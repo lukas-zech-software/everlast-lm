@@ -47,7 +47,7 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 | `ENDPOINTS` key | Method & path | Request | Success |
 | :- | :- | :- | :- |
 | `listDriveConnections` | `GET /api/connections/google-drive` | — | `200 { connections, picker: { developer_key, app_id, client_id, scope: drive.file } | null }` (public identifiers only; the browser obtains its own token, `D11`) |
-| `authorizeGoogleDrive` | `POST /api/connections/google-drive/authorize` | `{ return_to? }` | `201 { start_url, expires_at }` (first-party API origin URL with opaque ticket; `D11`). `return_to` is a path on the frontend origin: it starts with a single `/` and contains no backslash, tab, CR, LF or NUL (`NFR-SEC-02`) |
+| `authorizeGoogleDrive` | `POST /api/connections/google-drive/authorize` | `{ return_to? }` | `201 { start_url, start_ticket, expires_at }` (API origin URL and separate opaque ticket; `D11`). `return_to` is a path on the frontend origin: it starts with a single `/` and contains no backslash, tab, CR, LF or NUL (`NFR-SEC-02`) |
 | `revokeGoogleDrive` | `DELETE /api/connections/google-drive/:connectionId` | — | `204` |
 
 ### Studio Extensions (`apps/api/src/studio/`)
@@ -65,8 +65,8 @@ Every `:notebookId` route runs `AuthGuard` then `NotebookOwnershipGuard` before 
 
 | Controller & Route | Auth | Behaviour & Required Headers (`FR-PL-01`) |
 | :- | :- | :- |
-| `GET /api/connections/google-drive/start?ticket=…` | `@Public()` (single-use ticket) | Atomically consumes `oauth_start_tickets`, sets `HttpOnly`, `SameSite=Lax` nonce cookie, writes `oauth_states`, `302` redirects to Google OAuth (`drive.readonly`). |
-| `GET /api/connections/google-drive/callback` | `@Public()` (cookie + state) | Validates cookie + `oauth_states`, stores refresh token in Secret Manager, inserts `delegated_connections`, clears nonce cookie, `302` redirects to frontend `return_to`. |
+| `POST /api/connections/google-drive/start` | `@Public()` (configured frontend `Origin` + single-use ticket) | Accepts a URL-encoded form field `ticket`, verifies `Origin` before atomically consuming `oauth_start_tickets`, sets `HttpOnly`, `SameSite=Lax` nonce cookie, writes `oauth_states`, and returns `303` to Google OAuth (`drive.readonly`). |
+| `GET /api/connections/google-drive/callback` | `@Public()` (cookie + state) | Validates cookie + `oauth_states`, stores refresh token in Secret Manager, inserts `delegated_connections`, clears nonce cookie, `302` redirects to frontend `return_to`. A validated `access_denied` callback consumes the state and returns to the frontend with `drive=cancelled`. |
 | `POST /webhooks/google-drive` | `@Public()` (channel + token hash) | Validates `X-Goog-Channel-ID` + `X-Goog-Channel-Token` against `source_sync_channels`, invokes `requestSourceSync(..., trigger: "webhook")` (`202` / `409 SyncAlreadyInProgress`). |
 | `GET /media/:capability` | `@Public()` (signed HMAC capability, `30 min` TTL) | Verifies HMAC signature & expiry, checks notebook ownership + `Ready` + active revision **before and after** storage read, supports `Range` (`206`), sets `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`, `Vary: Origin`. |
 | `GET /api/notebooks/:notebookId/chat/messages/:messageId/charts/:artifactId` | `AuthGuard` + `NotebookOwnershipGuard` | Checks `chart_artifacts.state === 'published'` (`410 ChartArtifactGone` if invalidated) + provenance, reads object bytes, rechecks state, sets `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`, `Vary: Origin`. |

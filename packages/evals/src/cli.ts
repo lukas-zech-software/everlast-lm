@@ -194,7 +194,16 @@ try {
   }
 
   const run = await runEvaluation(
-    { pool: db.pool, embedder, model: chat, ocr, judge, concurrency, log },
+    {
+      pool: db.pool,
+      embedder,
+      model: chat,
+      ocr,
+      judge,
+      concurrency,
+      log,
+      measureResponseLength: !diagnostic,
+    },
     selected,
   );
   const report = buildGateReport({
@@ -222,8 +231,7 @@ try {
       judge: `vertex:${judgeRoute.clientOptions.location}:${judge.model}`,
       ocr: ocr.name,
     },
-    // FR-GC-07: this run has no response-length runner, so the metric is recorded as UNAVAILABLE.
-    responseLength: await runResponseLengthEval(null, selected),
+    responseLength: run.responseLength ?? (await runResponseLengthEval(null, selected)),
     diagnostic,
   });
   await writeGateReport(report, diagnostic ? `${outDir}/diagnostic` : outDir);

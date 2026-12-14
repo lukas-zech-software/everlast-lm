@@ -13,7 +13,7 @@ import {
   type MindmapModelClient,
   type ReportModelClient,
 } from "../cloud/tokens.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import type { RestartSweep } from "../lifecycle/lifecycle.service.ts";
 import { NotebooksModule } from "../notebooks/notebooks.module.ts";
 import { NotesModule } from "../notes/notes.module.ts";
@@ -77,12 +77,13 @@ const INLINE_STUDIO_MODELS = Symbol("INLINE_STUDIO_MODELS");
     },
     {
       provide: STUDIO_RUNTIME,
-      inject: [PG_POOL, INLINE_STUDIO_MODELS, JOB_NOTIFIER],
+      inject: [PG_POOL, DATABASE, INLINE_STUDIO_MODELS, JOB_NOTIFIER],
       useFactory: (
         pool: Pool,
+        database: Database,
         models: InlineStudioModels,
         notifyJobs: JobNotifier,
-      ): InlineStudioRuntime => createInlineStudioRuntime(pool, models, notifyJobs),
+      ): InlineStudioRuntime => createInlineStudioRuntime(pool, database, models, notifyJobs),
     },
   ],
   exports: [StudioService],

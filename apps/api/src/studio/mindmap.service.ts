@@ -10,14 +10,13 @@ import {
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
-  createDatabase,
   isUuid,
   touchNotebookContentModified,
   type Database,
   type Pool,
 } from "@everlast-lm/db";
 import { RequestValidationError } from "../common/error-envelope.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import {
   assertSupportingSourcesSelected,
   drilldownPrompt,
@@ -33,15 +32,12 @@ import { STUDIO_RUNTIME, type StudioCaller } from "./studio.service.ts";
 
 @Injectable()
 export class MindmapService {
-  private readonly database: Database;
-
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE) private readonly database: Database,
     @Inject(STUDIO_RUNTIME) private readonly runtime: InlineStudioRuntime,
     private readonly turns: GroundedTurnService,
-  ) {
-    this.database = createDatabase(pool);
-  }
+  ) {}
 
   /** The stored tree of an owned, `Completed` mindmap whose captured sources are still current. */
   private async completedMindmap(caller: StudioCaller, artifactId: string) {

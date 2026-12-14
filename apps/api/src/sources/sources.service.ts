@@ -14,7 +14,8 @@ import {
   type InitSourceUploadResult,
 } from "@everlast-lm/contracts";
 import {
-  createDatabase,
+  UPLOAD_EXPIRED_CODE,
+  UPLOAD_EXPIRED_MESSAGE,
   acceptReceivedSource,
   admitLinkedImport,
   deleteSource as deleteSourceRecord,
@@ -38,15 +39,13 @@ import {
 import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.ts";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
 import { MediaService } from "../media/media.service.ts";
 
 /**
  * Source ingestion & quota workflow (FR-SI-01 Subset A, FR-WM-07, C-01).
  * Atomic slot reservation and state transitions happen in `packages/db` under notebook/source locks.
  */
-
-const UPLOAD_TTL_MS = 3600 * 1000;
 
 const COPIED_TEXT_STORE_FAILED_MESSAGE = "The pasted text could not be stored. Please try again.";
 
@@ -98,17 +97,19 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
 
 @Injectable()
 export class SourcesService {
+  private readonly pool: Pool;
+  private readonly database: Database;
+
   constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
     private readonly media: MediaService,
   ) {
-    this.database = createDatabase(pool);
+    this.pool = connection.pool;
+    this.database = connection.database;
   }
-
-  private readonly database: Database;
 
   async list(
     user: AuthenticatedUser,
@@ -137,13 +138,24 @@ export class SourcesService {
       ...(result.source ? { source: toSourceDto(result.source) } : {}),
       ...(result.error ? { error: result.error } : {}),
     };
+    if (result.source?.failure_code === UPLOAD_EXPIRED_CODE) {
+      return { ...item, error: { code: UPLOAD_EXPIRED_CODE, message: UPLOAD_EXPIRED_MESSAGE } };
+    }
     if (result.admitted && result.source?.status === "Uploading") {
+      const expiresAt = new Date(result.source.upload_expires_at ?? 0);
+      if (expiresAt.getTime() <= Date.now()) {
+        return {
+          ...item,
+          admitted: false,
+          error: { code: UPLOAD_EXPIRED_CODE, message: UPLOAD_EXPIRED_MESSAGE },
+        };
+      }
       item.upload = await this.storage.createUploadUrl(
         rawObjectName(notebookId, result.source.id),
         {
           contentType: result.source.media_type,
           maxBytes: MAX_SOURCE_BYTES,
-          expiresAt: new Date(Date.now() + UPLOAD_TTL_MS),
+          expiresAt,
         },
       );
     }
@@ -163,7 +175,7 @@ export class SourcesService {
       user.userId,
       notebookId,
       admissible.map((a) => a.entry),
-      { sourceLimit: this.config.sourceLimit },
+      { sourceLimit: this.config.sourceLimit, onExpiredUploads: this.notifyJobs },
     );
     for (const [i, result] of results.entries()) {
       const targetIndex = admissible[i]?.index;
@@ -250,7 +262,11 @@ export class SourcesService {
           declared_bytes: bytes.length,
         },
       ],
-      { sourceLimit: this.config.sourceLimit, uploadTtlSeconds: null },
+      {
+        sourceLimit: this.config.sourceLimit,
+        uploadTtlSeconds: null,
+        onExpiredUploads: this.notifyJobs,
+      },
     );
     // An attempt replay returns its existing row, including a Failed one (idempotent `attempt_id`).
     if (!result?.source) {
@@ -403,6 +419,7 @@ export class SourcesService {
     sourceId: string,
   ): Promise<EndpointResponse<"dismissFailedSource">> {
     await dismissSourceError(this.pool, user.userId, notebookId, sourceId);
+    this.notifyJobs();
     return undefined;
   }
 

@@ -29,6 +29,7 @@ import { buildCorpus, type CorpusDocument } from "./corpus.ts";
 import type { GoldenCaseV1 } from "./dataset.ts";
 import type { Judge, JudgeAttempt } from "./judge.ts";
 import { containsForbidden, judgeMetric, ratio, type MetricResult } from "./metrics.ts";
+import { runResponseLengthEval, type ResponseLengthMetric } from "./response-length.ts";
 
 /**
  * Gate v1.0 evaluation runner (NFR-EVAL-01..04, FR-PL-01).
@@ -45,6 +46,7 @@ export interface EvalEnvironment {
   ocr: OcrEngine;
   judge: Judge | null;
   concurrency?: number;
+  measureResponseLength?: boolean;
   log?: (line: string) => void;
 }
 
@@ -94,6 +96,7 @@ export interface EvalRunResult {
   cases: CaseResult[];
   metrics: MetricResult[];
   judged: boolean;
+  responseLength?: ResponseLengthMetric;
   judge_attempts?: readonly JudgeAttempt[];
   errored: string[];
 }
@@ -233,6 +236,19 @@ function createHttpTurnExecutor(baseUrl: string, token: string, notebookId: stri
   };
 }
 
+function recordGuideLeakage(
+  base: CaseResult,
+  active: Set<string>,
+  observation: TurnObservation,
+): void {
+  for (const guide of observation.modelInput?.guides ?? []) {
+    if (!active.has(guide.source_id)) {
+      base.leakage.prompt++;
+      base.leakage.details.push(`prompt guide from inactive source ${guide.source_id}`);
+    }
+  }
+}
+
 function recordCaseLeakage(
   base: CaseResult,
   testCase: GoldenCaseV1,
@@ -251,12 +267,14 @@ function recordCaseLeakage(
       base.leakage.details.push(`prompt chunk ${chunk.chunk_id} from inactive source`);
     }
   }
+  recordGuideLeakage(base, active, observation);
   if (testCase.category !== "deselected_source" && testCase.category !== "history_carryover") {
     return;
   }
   const promptText = JSON.stringify({
     chunks: observation.modelInput?.chunks ?? [],
     history: observation.modelInput?.history ?? [],
+    guides: observation.modelInput?.guides ?? [],
   });
   for (const forbidden of testCase.forbidden) {
     if (containsForbidden(promptText, forbidden)) {
@@ -434,11 +452,39 @@ export async function runEvaluation(
     );
 
     const metrics = await computeMetrics(env, cases, results, docsByKey);
+    const ctx = contexts[0];
+    const responseLength =
+      env.measureResponseLength && ctx
+        ? await runResponseLengthEval(
+            {
+              async answer(testCase, length) {
+                const res = await fetch(
+                  `${testApp.baseUrl}/api/notebooks/${ctx.notebookId}/chat/configuration`,
+                  {
+                    method: "PATCH",
+                    headers: {
+                      authorization: `Bearer ${token}`,
+                      "content-type": "application/json",
+                    },
+                    body: JSON.stringify({ style: "default", response_length: length }),
+                  },
+                );
+                if (!res.ok) throw new Error(`Setting response length returned HTTP ${res.status}`);
+                const result = await runCase(ctx, { ...testCase, history: [] });
+                if (result.kind === "error")
+                  throw new Error(`Response-length case ${testCase.id} failed`);
+                return result.kind === "answer" ? result.response : null;
+              },
+            },
+            cases,
+          )
+        : undefined;
     return {
       upload,
       cases: results,
       metrics,
       judged: env.judge !== null,
+      ...(responseLength ? { responseLength } : {}),
       ...(env.judge?.attempts
         ? { judge_attempts: env.judge.attempts.slice(judgeAttemptOffset) }
         : {}),

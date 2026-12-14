@@ -80,12 +80,18 @@ describe("T041 Studio mindmaps", () => {
     );
   });
 
-  it("creates a mindmap when the overview asks for one", async () => {
-    const { call } = renderPanel(
-      { createStudioArtifact: () => ({ artifact: detail(mindmap("Running")) }) },
-      { mindmapRequest: 1 },
-    );
+  it("creates a mindmap once for an overview request across Studio remounts", async () => {
+    const props = {
+      mindmapRequest: 1,
+      claimMindmapRequest: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
+    };
+    const handlers = { createStudioArtifact: () => ({ artifact: detail(mindmap("Running")) }) };
+    const { call } = renderPanel(handlers, props);
     await waitFor(() => expect(lastCall(call, "createStudioArtifact")).toBeDefined());
+    cleanup();
+    const remount = renderPanel(handlers, props);
+    await waitFor(() => expect(props.claimMindmapRequest).toHaveBeenCalledTimes(2));
+    expect(lastCall(remount.call, "createStudioArtifact")).toBeUndefined();
   });
 
   it("offers Cancel for an active mindmap, not for a report", async () => {

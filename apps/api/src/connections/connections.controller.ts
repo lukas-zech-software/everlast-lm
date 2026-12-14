@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  Inject,
   Param,
   Post,
   Query,
@@ -12,18 +13,20 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import {
+  AppError,
   AuthorizeDriveBodySchema,
   type EndpointResponse,
   type ParsedAuthorizeDriveBody,
 } from "@everlast-lm/contracts";
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { Public } from "../common/public.decorator.ts";
+import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
 import { ConnectionsService } from "./connections.service.ts";
 
 /**
  * Delegated Google Drive HTTP transport (FR-SI-01 Subset B, D11, FR-PL-01/03).
- * Browser redirects (`start`, `callback`) are `@Public()` because they happen outside bearer-authenticated `fetch`;
- * they are bound to the originating user via single-use start tickets, an `HttpOnly` nonce cookie, and PKCE.
+ * The trusted web origin posts a single-use ticket in the body of a top-level navigation. The API binds the
+ * provider callback to that browser with an HttpOnly nonce and PKCE.
  */
 
 const NONCE_COOKIE_NAME = "everlast_oauth_nonce";
@@ -63,7 +66,10 @@ function requestOriginOf(req: Request): string {
 
 @Controller("api/connections/google-drive")
 export class ConnectionsController {
-  constructor(private readonly connections: ConnectionsService) {}
+  constructor(
+    private readonly connections: ConnectionsService,
+    @Inject(API_CONFIG) private readonly config: ApiConfig,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AuthenticatedUser): Promise<EndpointResponse<"listDriveConnections">> {
@@ -81,29 +87,34 @@ export class ConnectionsController {
   }
 
   @Public()
-  @Get("start")
+  @Post("start")
   async start(
-    @Query("ticket") ticket: string | undefined,
+    @Body("ticket") ticket: unknown,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
+    if (req.get("origin") !== (this.config.corsOrigin ?? requestOriginOf(req))) {
+      throw new AppError("InvalidOAuthTicket", 401, "Invalid or expired OAuth start ticket");
+    }
     const { redirectUrl, nonce, maxAgeSeconds } = await this.connections.startOAuth(ticket);
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Set-Cookie", formatNonceCookie(req, nonce, maxAgeSeconds));
-    res.redirect(302, redirectUrl);
+    res.redirect(303, redirectUrl);
   }
 
   @Public()
   @Get("callback")
   async callback(
-    @Query("state") state: string | undefined,
-    @Query("code") code: string | undefined,
+    @Query("state") state: unknown,
+    @Query("code") code: unknown,
+    @Query("error") error: unknown,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
     const location = await this.connections.completeCallback({
       state,
       code,
+      error,
       cookieNonce: readCookie(req, NONCE_COOKIE_NAME),
     });
     res.setHeader("Cache-Control", "no-store");

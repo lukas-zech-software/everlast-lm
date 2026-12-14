@@ -18,6 +18,7 @@ import {
 import { toIso, withTransaction, type Queryable } from "./transaction.ts";
 import { isUuid, requireOwnedNotebook } from "./notebooks.ts";
 import { enqueueJob } from "./jobs.ts";
+import { enqueueSourceCleanup } from "./cleanup.ts";
 import {
   SOURCE_COLUMNS,
   SourceNotFoundError,
@@ -781,10 +782,6 @@ export async function renameSource(
   });
 }
 
-export function sourceObjectPrefixOf(notebookId: string, sourceId: string): string {
-  return `notebooks/${notebookId}/sources/${sourceId}/`;
-}
-
 /**
  * Authoritative removal: one transaction under notebook (share) → source (update) deletes the source row, which
  * cascades revisions, canonical pages, chunks, operations (fencing any worker), events, channels, guides and
@@ -805,19 +802,13 @@ export async function deleteSource(
       [notebookId, sourceId],
     );
     if (!row.rows[0]) throw new SourceNotFoundError();
-    const deletionId = randomUUID();
-    await tx.query(
-      `INSERT INTO cleanup_operations (id, notebook_id, owner_id, object_prefix, status, quiescent_after)
-       VALUES ($1, $2, $3, $4, 'Pending', greatest(now(), coalesce($5::timestamptz, now())))`,
-      [
-        deletionId,
-        notebookId,
-        ownerId,
-        sourceObjectPrefixOf(notebookId, sourceId),
-        row.rows[0].upload_expires_at,
-      ],
+    const deletionId = await enqueueSourceCleanup(
+      tx,
+      notebookId,
+      ownerId,
+      sourceId,
+      row.rows[0].upload_expires_at,
     );
-    await enqueueJob(tx, "cleanup", { deletion_id: deletionId });
     // FR-GC-08 (specs/010 T039): synchronously invalidate any chart artifacts whose provenance cites the removed source.
     await tx.query(
       `UPDATE chart_artifacts SET state = 'invalidated', updated_at = now()

@@ -14,6 +14,11 @@ on:
       - main
       - "release/v4.5"
   workflow_dispatch:
+    inputs:
+      release_gate:
+        description: Run judged release evaluations against Vertex AI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -129,7 +134,7 @@ jobs:
 
   type-proofs:
     name: Type-chain proofs P0-P7 (FR-032)
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

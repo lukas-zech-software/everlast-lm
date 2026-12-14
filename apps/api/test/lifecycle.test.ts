@@ -1,5 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ErrorEnvelopeSchema, ReadinessResponseSchema } from "@everlast-lm/contracts";
 import { getAvailableMigrations, type Pool } from "@everlast-lm/db";
 import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
@@ -79,6 +79,16 @@ describe("FR-014 / D16: start-up order and readiness", () => {
     expect(ready.status).toBe(200);
     expect(ReadinessResponseSchema.parse(await ready.json())).toEqual({ status: "ready" });
 
+    const databaseQuery = vi
+      .spyOn(pool, "query")
+      .mockRejectedValueOnce(new Error("Database unavailable"));
+    const unavailable = await fetch(`${base}/readyz`);
+    expect(unavailable.status).toBe(503);
+    expect(ErrorEnvelopeSchema.parse(await unavailable.json()).error.code).toBe(
+      "ServiceUnavailable",
+    );
+    databaseQuery.mockRestore();
+
     app.get(LifecycleService).beforeApplicationShutdown();
     const draining = await fetch(`${base}/readyz`);
     expect(draining.status).toBe(503);
@@ -88,6 +98,12 @@ describe("FR-014 / D16: start-up order and readiness", () => {
     const res = await fetch(`${base}/healthz`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("etag")).toBeNull();
+    expect(res.headers.get("x-powered-by")).toBeNull();
   });
 
   it("shutdown closes the pool", async () => {

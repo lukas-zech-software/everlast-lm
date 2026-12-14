@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoteDto } from "@everlast-lm/contracts";
 import { NoteEditor } from "../src/features/notes/note-editor.tsx";
 import { applyMarkdown } from "../src/features/notes/markdown-toolbar.ts";
-import { ApiUnavailableError } from "../src/lib/api/errors.ts";
+import { ApiError, ApiUnavailableError } from "../src/lib/api/errors.ts";
 import { fakeApi, renderSignedIn, type Handler } from "./support.tsx";
 
 /**
@@ -66,23 +66,25 @@ afterEach(() => {
 
 describe("FR-NM-01: note editor auto-save", () => {
   it("focuses the content and saves within 1.0 s after a typing pause", async () => {
-    const times: number[] = [];
-    const { call } = renderEditor((options) => {
-      times.push(Date.now());
-      return saved(options);
-    });
-    expect(document.activeElement).toBe(screen.getByTestId("note-content"));
-    const started = Date.now();
-    fireEvent.change(screen.getByTestId("note-content"), { target: { value: "a" } });
-    fireEvent.change(screen.getByTestId("note-content"), { target: { value: "ab" } });
-    expect(status()).not.toBe("saved");
-    await waitFor(() => expect(status()).toBe("saved"), { timeout: 1500 });
-    expect(call).toHaveBeenCalledTimes(1);
-    expect(call).toHaveBeenCalledWith("updateNote", {
-      params: { notebookId: NB, noteId: NOTE_ID },
-      body: { title: "New note", content_md: "ab", revision: 1 },
-    });
-    expect((times[0] ?? Infinity) - started).toBeLessThanOrEqual(1000);
+    vi.useFakeTimers();
+    try {
+      const { call } = renderEditor(saved);
+      expect(document.activeElement).toBe(screen.getByTestId("note-content"));
+      fireEvent.change(screen.getByTestId("note-content"), { target: { value: "a" } });
+      fireEvent.change(screen.getByTestId("note-content"), { target: { value: "ab" } });
+      expect(status()).not.toBe("saved");
+      await act(() => vi.advanceTimersByTimeAsync(499));
+      expect(call).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(status()).toBe("saved");
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(call).toHaveBeenCalledWith("updateNote", {
+        params: { notebookId: NB, noteId: NOTE_ID },
+        body: { title: "New note", content_md: "ab", revision: 1 },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closing flushes pending edits before reporting success", async () => {
@@ -108,6 +110,25 @@ describe("FR-NM-01: note editor auto-save", () => {
     });
     expect(onClose).not.toHaveBeenCalled();
     expect(localStorage.getItem(`everlast.note-draft.${NOTE_ID}`)).toContain("unsaved");
+  });
+
+  it("submits a recovered draft with the revision on which it was edited (FR-NM-01)", async () => {
+    const key = `everlast.note-draft.${NOTE_ID}`;
+    localStorage.setItem(
+      key,
+      JSON.stringify({ title: "Draft", content_md: "Old local edit", revision: 1 }),
+    );
+    const { call, onClose } = renderEditor(
+      () => {
+        throw new ApiError(409, "RevisionConflict", "The note changed", "r");
+      },
+      manualNote({ revision: 2, content_md: "New server edit" }),
+    );
+    fireEvent.click(screen.getByTestId("note-close"));
+    await waitFor(() => expect(status()).toBe("error"));
+    expect(bodyOf(call)?.revision).toBe(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toContain("Old local edit");
   });
 
   it("offline saves show offline-draft and the draft is recovered and saved on reopening", async () => {

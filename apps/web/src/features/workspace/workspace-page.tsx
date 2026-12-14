@@ -131,6 +131,12 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const [draft, setDraft] = useState("");
   const [streamingPhase, setStreamingPhase] = useState<StreamingPhase>(null);
   const [mindmapRequest, setMindmapRequest] = useState(0);
+  const handledMindmapRequest = useRef(0);
+  const claimMindmapRequest = useCallback((request: number) => {
+    if (request <= handledMindmapRequest.current) return false;
+    handledMindmapRequest.current = request;
+    return true;
+  }, []);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -166,11 +172,15 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     ? { id: inspectorContent.source.id, revision: inspectorContent.source.revision }
     : null;
 
+  const nextSourcesRequest = useRef(0);
+  const appliedSourcesRequest = useRef(0);
   const refreshSourcesAndQuota = useCallback(async () => {
-    const [sourceRes, quotaRes] = await Promise.all([
-      api.call("listSources", { params: { notebookId } }),
-      api.call("getNotebookQuota", { params: { notebookId } }),
-    ]);
+    const request = ++nextSourcesRequest.current;
+    const sourceRes = await api.call("listSources", { params: { notebookId } });
+    // Observe quota after the source list so a terminal row cannot stop polling with stale usage.
+    const quotaRes = await api.call("getNotebookQuota", { params: { notebookId } });
+    if (request <= appliedSourcesRequest.current) return;
+    appliedSourcesRequest.current = request;
     const nextActive = reconcileActiveSources({
       notebookId,
       sources: sourceRes.sources,
@@ -182,6 +192,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
     pruneInspectorCache(inspectorCacheRef.current, sourceRes.sources);
     setSources(sourceRes.sources);
     setQuota(quotaRes);
+    activeIdsRef.current = nextActive;
     setActiveSourceIds(nextActive);
     setSourcesLoaded(true);
     setSourcesError(null);
@@ -281,11 +292,21 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   );
   useEffect(() => {
     if (!hasPendingSource) return undefined;
-    const timer = setInterval(() => {
-      void refreshSourcesAndQuota().catch(() => undefined);
-    }, SOURCE_POLL_MS);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(() => {
+        void refreshSourcesAndQuota()
+          .catch(() => undefined)
+          .finally(() => {
+            if (!stopped) poll();
+          });
+      }, SOURCE_POLL_MS);
+    };
+    poll();
     return () => {
-      clearInterval(timer);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, [hasPendingSource, refreshSourcesAndQuota]);
 
@@ -428,10 +449,23 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
   const handleAuthorizeDrive = async () => {
     try {
       const returnTo = `/notebook/${notebookId}`;
-      const { start_url } = await api.call("authorizeGoogleDrive", {
+      const { start_url, start_ticket } = await api.call("authorizeGoogleDrive", {
         body: { return_to: returnTo },
       });
-      globalThis.location.assign(start_url);
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = start_url;
+      const ticket = document.createElement("input");
+      ticket.type = "hidden";
+      ticket.name = "ticket";
+      ticket.value = start_ticket;
+      form.append(ticket);
+      document.body.append(form);
+      try {
+        form.submit();
+      } finally {
+        form.remove();
+      }
     } catch (err) {
       toast(messageOf(err));
     }
@@ -848,6 +882,7 @@ export function WorkspacePage({ notebookId }: { notebookId: string }): ReactElem
                   onConverted={handleConvertedSource}
                   onChatMessages={appendChatMessages}
                   mindmapRequest={mindmapRequest}
+                  claimMindmapRequest={claimMindmapRequest}
                 />
                 <NotesPanel
                   key={notebookId}

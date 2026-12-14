@@ -10,6 +10,7 @@ import {
   NotebooksService,
   type NotebookRepository,
 } from "../src/notebooks/notebooks.service.ts";
+import { JOB_NOTIFIER, type JobNotifier } from "../src/cloud/tokens.ts";
 import { ActiveGenerations } from "../src/common/active-generations.ts";
 
 /** specs/016 T063 — the notebook service with an overridden repository port (FR-WM-01, FR-002). */
@@ -35,11 +36,15 @@ const QUOTA = {
   max_source_words: 500_000,
 };
 
-async function serviceWith(repository: Partial<NotebookRepository>): Promise<NotebooksService> {
+async function serviceWith(
+  repository: Partial<NotebookRepository>,
+  notifyJobs: JobNotifier = vi.fn(),
+): Promise<NotebooksService> {
   const moduleRef = await Test.createTestingModule({
     providers: [
       NotebooksService,
       ActiveGenerations,
+      { provide: JOB_NOTIFIER, useValue: notifyJobs },
       { provide: NOTEBOOK_REPOSITORY, useValue: repository },
       { provide: NOTEBOOK_LIMITS, useValue: { notebookLimit: 100, sourceLimit: 120 } },
     ],
@@ -48,6 +53,21 @@ async function serviceWith(repository: Partial<NotebookRepository>): Promise<Not
 }
 
 describe("FR-WM-01: NotebooksService", () => {
+  it("notifies the worker after the deletion repository commits (FR-WM-01)", async () => {
+    const notify = vi.fn();
+    const deletion = { deletion_id: randomUUID(), status: "Pending" as const };
+    let complete: () => void = () => undefined;
+    const promise = new Promise<typeof deletion>((resolve) => {
+      complete = () => resolve(deletion);
+    });
+    const service = await serviceWith({ deleteNotebook: () => promise }, notify);
+    const result = service.delete(USER, NOTEBOOK.id);
+    expect(notify).not.toHaveBeenCalled();
+    complete();
+    expect(await result).toEqual(deletion);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it("composes { notebook, quota } with the configured source limit", async () => {
     const readNotebookQuota = vi.fn(() => Promise.resolve(QUOTA));
     const service = await serviceWith({

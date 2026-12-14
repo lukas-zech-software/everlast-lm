@@ -123,6 +123,21 @@ describe("D13 citation verifier", () => {
     });
   });
 
+  it("refuses an answered draft with multiple uncited scope notes (FR-GC-02, D13)", () => {
+    const result = verifyDraft(
+      {
+        status: "answered",
+        sentences: [
+          { text: "Q3 revenue was 15M.", citations: [c3.chunk_id], kind: "claim" },
+          { text: "The selected sources omit the quarter's costs.", citations: [], kind: "meta" },
+          { text: "The selected sources omit the quarter's taxes.", citations: [], kind: "meta" },
+        ],
+      },
+      retrieved,
+    );
+    expect(result).toMatchObject({ kind: "refusal", reason: "unverifiable" });
+  });
+
   it("VER-07: eight supporting chunks map to eight sequential citations (UI shows 3 + '+5')", () => {
     const eight = Array.from({ length: 8 }, (_, i) => chunk(`fact ${i}`));
     const result = verifyDraft(

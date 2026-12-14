@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { enqueueJob } from "./jobs.ts";
 import type { Queryable } from "./transaction.ts";
 import { toIso } from "./transaction.ts";
 import { AppError } from "@everlast-lm/contracts";
@@ -25,6 +27,34 @@ export interface CleanupOperation {
 interface CleanupRow extends Omit<CleanupOperation, "quiescent_after" | "purged_at"> {
   quiescent_after: Date;
   purged_at: Date | null;
+}
+
+export function sourceObjectPrefixOf(notebookId: string, sourceId: string): string {
+  return `notebooks/${notebookId}/sources/${sourceId}/`;
+}
+
+/** Runs under the caller's notebook/source lock in the same transaction as expiry or deletion (FR-WM-07). */
+export async function enqueueSourceCleanup(
+  tx: Queryable,
+  notebookId: string,
+  ownerId: string,
+  sourceId: string,
+  uploadExpiresAt: Date | null,
+): Promise<string> {
+  const prefix = sourceObjectPrefixOf(notebookId, sourceId);
+  const existing = await tx.query<{ id: string }>(
+    "SELECT id FROM cleanup_operations WHERE notebook_id = $1 AND object_prefix = $2 LIMIT 1",
+    [notebookId, prefix],
+  );
+  if (existing.rows[0]) return existing.rows[0].id;
+  const deletionId = randomUUID();
+  await tx.query(
+    `INSERT INTO cleanup_operations (id, notebook_id, owner_id, object_prefix, status, quiescent_after)
+     VALUES ($1, $2, $3, $4, 'Pending', greatest(now(), coalesce($5::timestamptz, now())))`,
+    [deletionId, notebookId, ownerId, prefix, uploadExpiresAt],
+  );
+  await enqueueJob(tx, "cleanup", { deletion_id: deletionId });
+  return deletionId;
 }
 
 const COLUMNS =

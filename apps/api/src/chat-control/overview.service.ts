@@ -3,7 +3,6 @@ import { Inject, Injectable } from "@nestjs/common";
 import { AppError, countCodePoints, type EndpointResponse } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
-  createDatabase,
   getNotebookOverviewRecord,
   listScopeMaterial,
   saveNotebookOverviewRecord,
@@ -12,7 +11,7 @@ import {
   type Pool,
 } from "@everlast-lm/db";
 import { STRUCTURED_MODEL, type StructuredModel } from "../cloud/tokens.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 
 /**
@@ -29,15 +28,12 @@ const sha256 = (value: string) => createHash("sha256").update(value).digest("hex
 
 @Injectable()
 export class OverviewService {
-  private readonly database: Database;
-
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE) private readonly database: Database,
     @Inject(STRUCTURED_MODEL) private readonly model: StructuredModel,
     private readonly languages: EffectiveLanguageService,
-  ) {
-    this.database = createDatabase(pool);
-  }
+  ) {}
 
   async get(
     ownerId: string,

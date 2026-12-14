@@ -174,10 +174,12 @@ function defaultEmbedder(): Embedder {
     const cfg = vertexConfigFromEnv();
     return new VertexEmbedder({ client: createVertexClient(cfg) });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Embedding model is not configured";
+    const failure = new AppError("RetryableFailure", 503, "Embedding model is not configured", {
+      cause: err,
+    });
     return {
       model: "unconfigured",
-      embed: () => Promise.reject(new AppError("RetryableFailure", 503, message)),
+      embed: () => Promise.reject(failure),
     };
   }
 }
@@ -186,10 +188,12 @@ function defaultGroundedModel(): GroundedModel {
   try {
     return createGroundedModelFromEnv();
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Chat model is not configured";
+    const failure = new AppError("RetryableFailure", 503, "Chat model is not configured", {
+      cause: err,
+    });
     return {
       id: "unconfigured",
-      generate: () => Promise.reject(new AppError("RetryableFailure", 503, message)),
+      generate: () => Promise.reject(failure),
     };
   }
 }

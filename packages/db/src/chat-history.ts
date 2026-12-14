@@ -194,7 +194,7 @@ async function publishTurnOnce(pool: Pool, input: PublishTurnInput): Promise<Sto
   return withTransaction(pool, async (tx) => {
     await verifyScopeSnapshot(tx, input.snapshot, { lock: "share" });
     const thread = await tx.query<{ generation_epoch: number }>(
-      "SELECT generation_epoch FROM chat_threads WHERE id = $1 FOR SHARE",
+      "SELECT generation_epoch FROM chat_threads WHERE id = $1 FOR NO KEY UPDATE",
       [input.thread.id],
     );
     if (thread.rows[0]?.generation_epoch !== input.thread.generation_epoch) {

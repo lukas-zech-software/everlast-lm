@@ -109,6 +109,9 @@ export { toNoteDto, toNoteSummaryDto, type NoteRecord } from "./notes/note-mappe
 export {
   deleteSourceGuides,
   getScopedSourceGuides,
+  getDatabaseClock,
+  getGuideSourceMetadata,
+  listReadyGuideSources,
   getSourceGuide,
   saveSourceGuide,
   sweepOrphanedSourceGuides,

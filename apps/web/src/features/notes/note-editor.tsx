@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useRef, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type ReactElement,
+  type Ref,
+} from "react";
 import type { NoteDto } from "@everlast-lm/contracts";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { applyMarkdown, MARKDOWN_ACTIONS, type MarkdownAction } from "./markdown-toolbar.ts";
@@ -20,18 +27,26 @@ const STATUS_TEXT: Record<NoteSaveStatus, string> = {
   "offline-draft": "Offline — draft kept on this device",
 };
 
+export interface NoteEditorHandle {
+  flush: () => Promise<boolean>;
+}
+
 export function NoteEditor({
   notebookId,
   note,
   autoFocus = false,
   onSaved,
   onClose,
+  ref,
+  onContentChange,
 }: {
   notebookId: string;
   note: NoteDto;
   autoFocus?: boolean;
   onSaved: (note: NoteDto) => void;
   onClose: () => void;
+  ref?: Ref<NoteEditorHandle>;
+  onContentChange?: (noteId: string, content: string) => void;
 }): ReactElement {
   const { api } = useSignedInSession();
   const content = useRef<HTMLTextAreaElement>(null);
@@ -46,6 +61,10 @@ export function NoteEditor({
     [api, notebookId, note.id],
   );
   const { fields, status, edit, flush } = useNoteAutosave(note, save, onSaved);
+  useImperativeHandle(ref, () => ({ flush }), [flush]);
+  useEffect(() => {
+    onContentChange?.(note.id, fields.content_md);
+  }, [fields.content_md, note.id, onContentChange]);
 
   function toolbar(action: MarkdownAction) {
     const el = content.current;

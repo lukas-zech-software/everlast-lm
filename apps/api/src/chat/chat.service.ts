@@ -12,7 +12,8 @@ import {
 import {
   captureScopeSnapshot,
   clearNotebookChatThread,
-  createDatabase,
+  getSnapshotChunksByIds,
+  readSnapshotGuides,
   getChatConfigurationRecord,
   listMessageFeedbackSummaries,
   type Database,
@@ -41,10 +42,15 @@ import {
   type TurnObserver,
 } from "../cloud/tokens.ts";
 import { ActiveGenerations } from "../common/active-generations.ts";
-import { PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import { ComputeRuntime, TurnModels } from "./chat.dependencies.ts";
-import { planChatContext } from "./context-plan.ts";
+import {
+  CHUNK_MARKER_TOKENS,
+  classifyQuery,
+  fitGuideContext,
+  planChatContext,
+} from "./context-plan.ts";
 import {
   executeAndPublish,
   tryBuildComputeManifest,
@@ -71,6 +77,7 @@ export const GENERATION_ERROR_MESSAGE =
   "An error occurred while generating the response. Please try again.";
 
 const HISTORY_TURN_LIMIT = 10;
+const CHAT_CAPACITY = { inputLimit: 100_000, outputReserve: 4096, instructionTokens: 500 };
 
 export interface TurnRequest {
   ownerId: string;
@@ -172,7 +179,6 @@ function toPublishedAnswer(result: VerificationResult): PublishedAnswer {
 
 @Injectable()
 export class ChatService {
-  private readonly database: Database;
   private readonly embedder: Embedder;
   private readonly model: GroundedModel;
   private readonly observer: TurnObserver;
@@ -180,14 +186,18 @@ export class ChatService {
   private readonly codeExecution: CodeExecutionOptions;
   private readonly storage: ObjectStorage;
 
+  private readonly pool: Pool;
+  private readonly database: Database;
+
   constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     private readonly languages: EffectiveLanguageService,
     private readonly generations: ActiveGenerations,
     models: TurnModels,
     compute: ComputeRuntime,
   ) {
-    this.database = createDatabase(pool);
+    this.pool = connection.pool;
+    this.database = connection.database;
     this.embedder = models.embedder;
     this.model = models.model;
     this.observer = models.observer;
@@ -302,7 +312,27 @@ export class ChatService {
     task?: string | undefined;
     preferences?: ResponsePreferences | undefined;
   }): AsyncGenerator<TurnEvent, GeneratedTurn> {
-    const { chunks } = params;
+    const language = params.preferences?.output_language;
+    const guideCandidates =
+      params.computable && language && classifyQuery(params.request.message) === "broad"
+        ? await readSnapshotGuides(this.pool, this.database, params.snapshot, language)
+        : [];
+    // Give each guide an original citable chunk without loading its entire source.
+    const guideEvidence = await getSnapshotChunksByIds(
+      this.pool,
+      params.snapshot,
+      guideCandidates.flatMap((guide) => guide.supporting_chunk_ids.slice(0, 1)),
+    );
+    const historyTokens = Math.min(1000, 100 * params.history.length);
+    const { chunks, guides, guideTokens } = fitGuideContext(
+      params.chunks,
+      guideCandidates,
+      guideEvidence,
+      CHAT_CAPACITY.inputLimit -
+        CHAT_CAPACITY.outputReserve -
+        CHAT_CAPACITY.instructionTokens -
+        historyTokens,
+    );
     if (chunks.length === 0) {
       return {
         modelInput: null,
@@ -319,12 +349,11 @@ export class ChatService {
       question: params.request.message,
       model: this.model.id,
       modelVersion: "1",
-      inputLimit: 100_000,
-      outputReserve: 4096,
-      instructionTokens: 500,
-      historyTokens: Math.min(1000, 100 * params.history.length),
-      guideTokens: 0,
-      chunkMarkerTokens: 50 * chunks.length,
+      ...CHAT_CAPACITY,
+      historyTokens,
+      guideTokens,
+      requiredGuideIds: guides.map((guide) => guide.source_id),
+      chunkMarkerTokens: CHUNK_MARKER_TOKENS * chunks.length,
       evidenceTokens: chunks.reduce((acc, c) => acc + c.token_count, 0),
       detailChunkIds: chunks.map((c) => c.chunk_id),
     });
@@ -334,6 +363,7 @@ export class ChatService {
       chunks,
       history: params.history,
       signal: params.signal,
+      ...(guides.length > 0 ? { guides } : {}),
       ...(params.task === undefined ? {} : { task: params.task }),
       ...(params.preferences === undefined ? {} : { preferences: params.preferences }),
     };

@@ -15,7 +15,7 @@ import { messageOf } from "../../lib/errors/messages.ts";
 import { SavedResponseNote } from "./saved-response-note.tsx";
 import { ConvertToSource } from "./convert-to-source.tsx";
 import { NoteAssistantBar } from "./note-assistant-bar.tsx";
-import { NoteEditor } from "./note-editor.tsx";
+import { NoteEditor, type NoteEditorHandle } from "./note-editor.tsx";
 import styles from "./notes.module.css";
 /**
  * Notes host (FR-NM-01..04; T035, T062): add/edit/delete manual notes, saved responses, snapshot conversion and the
@@ -48,6 +48,14 @@ export function NotesPanel({
   const [created, setCreated] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<NoteDto | null>(null);
   const generation = useRef(0);
+  const editor = useRef<NoteEditorHandle>(null);
+  const [draftContent, setDraftContent] = useState<{ id: string; hasContent: boolean } | null>(
+    null,
+  );
+  const onContentChange = useCallback((id: string, content: string) => {
+    setDraftContent({ id, hasContent: content.trim().length > 0 });
+  }, []);
+  const flushOpen = useCallback(async () => (await editor.current?.flush()) ?? true, []);
   const load = useCallback(async () => {
     const seq = ++generation.current;
     try {
@@ -73,18 +81,31 @@ export function NotesPanel({
     };
   }, [load]);
   useEffect(() => {
-    if (openedNote) {
+    if (!openedNote) return;
+    let cancelled = false;
+    void flushOpen().then((saved) => {
+      if (!saved || cancelled) return;
       setCurrent(openedNote.id);
       void load();
-    }
-  }, [openedNote, load]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openedNote, load, flushOpen]);
   const note = notes.find((n) => n.id === current);
   const hasContent = (ids: readonly string[]) =>
-    notes.some((n) => ids.includes(n.id) && n.content_md.trim().length > 0);
+    notes.some(
+      (n) =>
+        ids.includes(n.id) &&
+        (n.id === current && draftContent?.id === n.id
+          ? draftContent.hasContent
+          : n.content_md.trim().length > 0),
+    );
   async function convert(ids: string[] | "all") {
     if (busy) return;
     setBusy(true);
     try {
+      if (!(await flushOpen())) return;
       const request_id = globalThis.crypto.randomUUID();
       const { source } = await api.call("convertNotesToSource", {
         params: { notebookId },
@@ -100,6 +121,7 @@ export function NotesPanel({
   }
   async function addNote() {
     try {
+      if (!(await flushOpen())) return;
       const { note: fresh } = await api.call("createNote", { params: { notebookId }, body: {} });
       setNotes((list) => [...list, fresh]);
       setCreated(fresh.id);
@@ -128,6 +150,7 @@ export function NotesPanel({
   if (assistantNotes.length === 0 && note) assistantNotes = [note.id];
   async function editable(noteId: string) {
     try {
+      if (!(await flushOpen())) return;
       const result = await api.call("convertNoteToEditable", { params: { notebookId, noteId } });
       await load();
       setCurrent(result.note.id);
@@ -165,7 +188,14 @@ export function NotesPanel({
                 )
               }
             />
-            <button type="button" onClick={() => setCurrent(n.id)}>
+            <button
+              type="button"
+              onClick={() =>
+                void flushOpen().then((saved) => {
+                  if (saved) setCurrent(n.id);
+                })
+              }
+            >
               {n.title}
             </button>
             <button
@@ -208,6 +238,8 @@ export function NotesPanel({
           ) : (
             <NoteEditor
               key={note.id}
+              ref={editor}
+              onContentChange={onContentChange}
               notebookId={notebookId}
               note={note}
               autoFocus={created === note.id}
@@ -222,7 +254,7 @@ export function NotesPanel({
           <ConvertToSource
             slots={slots}
             busy={busy}
-            hasContent={note.content_md.trim().length > 0}
+            hasContent={hasContent([note.id])}
             testId="convert-to-source"
             label="Convert to source"
             onConvert={() => void convert([note.id])}
@@ -235,6 +267,7 @@ export function NotesPanel({
           noteIds={assistantNotes}
           activeSourceIds={activeSourceIds}
           onResult={onAssistantResult}
+          beforeRun={flushOpen}
         />
       ) : null}
       {deleting ? (

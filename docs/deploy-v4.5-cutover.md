@@ -66,10 +66,9 @@ tofu -chdir=infra/environments/dev apply tfplan.binary
 
 The plan must show: the `web` service and its service account, the `api` service on the new image, no benchmark
 settings, and, with `enable_v3_ingestion`, the delegated secret and its IAM bindings. It must not destroy the Cloud SQL
-instance or the workspace bucket. Applying also restores the backend's ingress. Then resume the queue:
+instance or the workspace bucket. Applying also restores the backend's ingress. Keep the queue paused until the worker grants pass the check below.
 
 ```bash
-gcloud tasks queues resume everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
 tofu -chdir=infra/environments/dev output web_origin api_origin
 ```
 
@@ -80,13 +79,41 @@ that user (you need `roles/iam.serviceAccountTokenCreator` on the backend's serv
 
 ```bash
 cloud-sql-proxy --auto-iam-authn --impersonate-service-account=$API_SA $PROJECT:$REGION:everlast-dev-pg
-psql "host=127.0.0.1 port=5432 dbname=everlast user=everlast-dev-api-sa@$PROJECT.iam" <<SQL
-GRANT ALL ON ALL TABLES IN SCHEMA public TO "everlast-dev-worker-sa@$PROJECT.iam";
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO "everlast-dev-worker-sa@$PROJECT.iam";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO "everlast-dev-worker-sa@$PROJECT.iam";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO "everlast-dev-worker-sa@$PROJECT.iam";
-SELECT version FROM schema_migrations; -- expected: 0001_baseline.sql only
+psql -v ON_ERROR_STOP=1 -v worker_role="everlast-dev-worker-sa@$PROJECT.iam" \
+  "host=127.0.0.1 port=5432 dbname=everlast user=everlast-dev-api-sa@$PROJECT.iam" <<'SQL'
+BEGIN;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO :"worker_role";
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO :"worker_role";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO :"worker_role";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO :"worker_role";
+SELECT set_config('everlast.worker_role', :'worker_role', true);
+DO $$
+DECLARE worker text := current_setting('everlast.worker_role');
+BEGIN
+  IF NOT has_database_privilege(worker, current_database(), 'CONNECT')
+     OR NOT has_schema_privilege(worker, 'public', 'USAGE')
+     OR (SELECT array_agg(version) FROM schema_migrations) IS DISTINCT FROM ARRAY['0001_baseline.sql']
+     OR EXISTS (
+       SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) privilege
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+         AND NOT has_table_privilege(worker, c.oid, privilege)
+     ) OR EXISTS (
+       SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+         AND CASE WHEN c.relkind = 'S' THEN NOT has_sequence_privilege(worker, c.oid, 'USAGE') ELSE false END
+     ) THEN
+    RAISE EXCEPTION 'Worker access or the v4.5 schema baseline is missing';
+  END IF;
+END $$;
+COMMIT;
 SQL
+```
+
+After the SQL check exits successfully, resume the ingestion queue.
+
+```bash
+gcloud tasks queues resume everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
 ```
 
 ## 4. Manual console settings and delegated Drive

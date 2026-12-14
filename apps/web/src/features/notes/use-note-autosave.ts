@@ -66,13 +66,13 @@ export function useNoteAutosave(
     initialDraft.current ? "offline-draft" : "idle",
   );
   const latest = useRef(fields);
-  const revision = useRef(note.revision);
+  const revision = useRef(initialDraft.current?.revision ?? note.revision);
   const dirty = useRef(initialDraft.current !== null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
 
   const persist = useCallback(async (): Promise<boolean> => {
-    if (inFlight.current) await inFlight.current;
+    while (inFlight.current) await inFlight.current;
     if (!dirty.current) return true;
     const snapshot = latest.current;
     dirty.current = false;
@@ -86,7 +86,10 @@ export function useNoteAutosave(
         );
         revision.current = saved.revision;
         onSaved(saved);
-        if (dirty.current) return false;
+        if (dirty.current) {
+          writeDraft(note.id, { ...latest.current, revision: revision.current });
+          return false;
+        }
         writeDraft(note.id, null);
         setStatus("saved");
         return true;
@@ -137,10 +140,16 @@ export function useNoteAutosave(
 
   useEffect(() => {
     if (initialDraft.current) schedule();
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
   }, [schedule]);
+
+  const flushOnUnmount = useRef(flush);
+  flushOnUnmount.current = flush;
+  useEffect(
+    () => () => {
+      void flushOnUnmount.current();
+    },
+    [],
+  );
 
   return { fields, status, edit, flush };
 }
