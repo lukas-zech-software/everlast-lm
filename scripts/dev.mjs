@@ -56,22 +56,34 @@ for (const name of ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"])
   delete shared[name];
 
 const children = [
-  spawn("node", ["apps/worker/src/server.ts"], {
+  // Telemetry preload as in the images (FR-001); a no-op without OTEL_EXPORTER_OTLP_ENDPOINT (FR-010).
+  spawn("node", ["--import", "./packages/telemetry/src/register.ts", "apps/worker/src/server.ts"], {
     stdio: "inherit",
-    env: { ...shared, PORT: "8081" },
+    env: { ...shared, PORT: "8081", OTEL_SERVICE_NAME: "everlast-worker" },
   }),
   spawn(tsc, ["-p", "apps/api/tsconfig.build.json", "--watch", "--preserveWatchOutput"], {
     stdio: "inherit",
   }),
-  spawn("node", ["--watch-path=apps/api/dist", "apps/api/dist/main.js"], {
-    stdio: "inherit",
-    env: {
-      ...shared,
-      PORT: "8080",
-      AUTH_MODE: "local",
-      CORS_ORIGIN: "http://localhost:3000",
+  spawn(
+    "node",
+    [
+      "--watch-path=apps/api/dist",
+      "--enable-source-maps",
+      "--import",
+      "./packages/telemetry/src/register.ts",
+      "apps/api/dist/main.js",
+    ],
+    {
+      stdio: "inherit",
+      env: {
+        ...shared,
+        OTEL_SERVICE_NAME: "everlast-api",
+        PORT: "8080",
+        AUTH_MODE: "local",
+        CORS_ORIGIN: "http://localhost:3000",
+      },
     },
-  }),
+  ),
   spawn("pnpm", ["--filter", "@everlast-lm/web", "dev", "--port", "3000"], {
     stdio: "inherit",
     // The frontend gets no database, storage or model settings (FR-021).

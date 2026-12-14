@@ -13,6 +13,7 @@
     "@everlast-lm/db": "workspace:*",
     "@everlast-lm/notes": "workspace:*",
     "@everlast-lm/studio": "workspace:*",
+    "@everlast-lm/telemetry": "workspace:*",
     "@google/genai": "^3.6.1",
     "@mozilla/readability": "^0.6.0",
     "google-auth-library": "^11.3.4",

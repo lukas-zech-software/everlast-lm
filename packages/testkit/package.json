@@ -42,7 +42,12 @@
     }
   },
   "dependencies": {
-    "@everlast-lm/contracts": "workspace:*"
+    "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/telemetry": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/sdk-metrics": "2.12.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

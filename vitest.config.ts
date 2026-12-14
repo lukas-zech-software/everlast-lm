@@ -66,8 +66,9 @@ const UNIT = [
   "packages/evals/test/release-v1.test.ts",
   // PR #230 review: embedding truncation policy (FR-GC-01).
   "packages/cloud/test/embeddings.test.ts",
-  // Package 4.5.7 (specs/021 T002): pure telemetry package tests (no database, no child process; NFR-OBS-01..05).
+  // Package 4.5.7 (specs/021 T002, T019): telemetry package and harness tests (no database, no network; NFR-OBS-01..05).
   "packages/telemetry/test/**/*.test.ts",
+  "packages/testkit/test/telemetry-harness.test.ts",
 ];
 
 export default defineConfig({

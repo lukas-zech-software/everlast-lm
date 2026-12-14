@@ -90,7 +90,9 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
 - **Dependency review**: new edges `packages/{cloud,studio,db}` → `packages/telemetry` and
   `apps/{api,worker,render}` → `packages/telemetry` (shared→shared and app→shared: allowed). No app→app, no
   shared→app, no cycle (`packages/telemetry` imports no workspace package). New package manifest declares `.`,
-  `./register`, `./sdk` exports; the test harness is a new `./telemetry` entry of `@everlast-lm/testkit`. To be rechecked with `pnpm check:architecture` on the final diff.
+  `./register`, `./sdk` exports; the test harness is a new `./telemetry` entry of `@everlast-lm/testkit`, which adds the
+  test-only edge `packages/testkit` → `packages/telemetry` (`./sdk`; production code never imports testkit). To be
+  rechecked with `pnpm check:architecture` on the final diff (T002–T021: 0 findings, 2026-12-15).
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.

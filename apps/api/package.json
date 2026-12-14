@@ -6,7 +6,7 @@
   "description": "Everlast LM backend service (NestJS, FR-PL-01, D26). Only ./testing is a public entry, for harnesses.",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "start": "node --enable-source-maps --import ../../packages/telemetry/src/register.ts dist/main.js",
     "typecheck": "tsc --noEmit"
   },
   "exports": {
@@ -23,6 +23,7 @@
     "@everlast-lm/db": "workspace:*",
     "@everlast-lm/notes": "workspace:*",
     "@everlast-lm/studio": "workspace:*",
+    "@everlast-lm/telemetry": "workspace:*",
     "@google/adk": "2.5.0",
     "@google/genai": "^3.6.1",
     "@nestjs/common": "^12.6.3",
@@ -39,10 +40,14 @@
     "@everlast-lm/testkit": "workspace:*",
     "@everlast-lm/worker": "workspace:*",
     "@nestjs/testing": "^12.6.3",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
     "@types/body-parser": "^2.2.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.11.11",
     "pdfjs-dist": "^6.5.438",
+    "pg": "^8.13.3",
     "typescript": "^7.0.2"
   }
 }

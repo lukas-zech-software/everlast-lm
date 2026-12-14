@@ -1,2 +1,37 @@
-# Generates packages/telemetry/src/generated/*.ts (NFR-OBS-05, FR-027). Templates added by [021-observability-telemetry] T014.
-templates: []
+# Weaver templates for packages/telemetry/src/generated (NFR-OBS-05, FR-027; [021-observability-telemetry] T014).
+# Run `pnpm telemetry:generate`; never edit the output by hand.
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: names.ts.j2
+    filter: >
+      {
+        attributes: ([.groups[] | select(.id | startswith("metric.library.") | not) | .attributes[]?.name] | unique),
+        metrics: ([.groups[] | select(.type == "metric") | .metric_name] | unique)
+      }
+    application_mode: single
+  - template: enums.ts.j2
+    filter: >
+      {
+        enums: ([.groups[] | .attributes[]? | select(.name | startswith("everlast."))
+                 | select(.type | type == "object") | {name, values: [.type.members[].value]}] | unique_by(.name)),
+        gcp_services: ([.groups[] | select(.id == "span.everlast.gcp.client") | .attributes[]
+                        | select(.name == "gcp.client.service") | .examples[]])
+      }
+    application_mode: single
+  - template: helpers.ts.j2
+    filter: >
+      [.groups[] | select(.type == "metric" and .annotations.everlast.source == "sdk")
+       | {name: .metric_name, instrument, unit, description: .brief,
+          attributes: [.attributes[] | {name, required: (.requirement_level == "required")}]}]
+      | sort_by(.name)
+    application_mode: single
+  - template: allowlist.ts.j2
+    filter: >
+      {
+        span: ([.groups[] | select(.type == "span") | .attributes[].name] | unique),
+        event: ([.groups[] | select(.type == "event") | .attributes[].name] | unique),
+        resource: ([.groups[] | select(.id == "resource.everlast") | .attributes[].name] | unique)
+      }
+    application_mode: single

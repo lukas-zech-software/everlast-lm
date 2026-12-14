@@ -1,0 +1,395 @@
+import type { IncomingMessage } from "node:http";
+import { createRequire } from "node:module";
+import { context, metrics, propagation, trace } from "@opentelemetry/api";
+import {
+  ExportResultCode,
+  W3CTraceContextPropagator,
+  type ExportResult,
+} from "@opentelemetry/core";
+import { OTLPMetricExporter as GrpcMetricExporter } from "@opentelemetry/exporter-metrics-otlp-grpc";
+import { OTLPMetricExporter as HttpMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
+import { OTLPTraceExporter as GrpcTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
+import { OTLPTraceExporter as HttpTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import { registerInstrumentations, type Instrumentation } from "@opentelemetry/instrumentation";
+import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
+import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
+import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
+import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici";
+import { defaultResource, resourceFromAttributes, type Resource } from "@opentelemetry/resources";
+import {
+  AggregationType,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+  type MetricReader,
+  type PushMetricExporter,
+  type ResourceMetrics,
+  type ViewOptions,
+} from "@opentelemetry/sdk-metrics";
+import {
+  AlwaysOnSampler,
+  BatchSpanProcessor,
+  ParentBasedSampler,
+  SimpleSpanProcessor,
+  type ReadableSpan,
+  type SpanExporter,
+  type SpanProcessor,
+} from "@opentelemetry/sdk-trace-base";
+import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+import {
+  register as registerImportHooks,
+  supportsSyncHooks,
+} from "import-in-the-middle/register-hooks.mjs";
+import { AllowlistSpanExporter } from "./filter.ts";
+import { writeSdkLine } from "./internal-log.ts";
+
+/**
+ * OpenTelemetry bootstrap for `api` and `worker` (FR-001, FR-002, FR-008–FR-011, FR-019, NFR-SEC-01, research R5/R6;
+ * [021-observability-telemetry] T017). `register.ts` calls `startTelemetry` before the application is imported;
+ * tests call it in-process with in-memory exporters.
+ *
+ * Without `OTEL_EXPORTER_OTLP_ENDPOINT` (and without exporter overrides) nothing is registered: the API stays a no-op
+ * and the application runs unchanged (FR-010).
+ */
+
+export const METRIC_EXPORT_INTERVAL_MS = 60_000;
+export const SHUTDOWN_TIMEOUT_MS = 5_000;
+export const SPAN_QUEUE_SIZE = 2_048;
+const EXPORT_WARNING_INTERVAL_MS = 60_000;
+const DEFAULT_BSP_DELAY_MS = 1_000;
+
+/** Untraced inbound paths: Cloud Run probes (FR-011). */
+const UNTRACED_PATHS = new Set(["/healthz", "/readyz"]);
+/** Never traced outbound hosts: the metadata server (token and project lookups; research R9). */
+const UNTRACED_HOSTS = new Set(["metadata.google.internal", "169.254.169.254"]);
+/** Modules the import hooks may wrap; an unrestricted hook breaks ESM re-exports (research R5). */
+const HOOKED_MODULES = ["pg", "pg-pool", "express", "http", "https"];
+/** Instrumentation metrics already covered by spanmetrics M1/M2 (research R12). */
+const DROPPED_METER_SCOPES = [
+  "@opentelemetry/instrumentation-http",
+  "@opentelemetry/instrumentation-undici",
+  "@opentelemetry/instrumentation-pg",
+];
+
+export interface StartTelemetryOptions {
+  readonly serviceName: string;
+  readonly serviceVersion?: string;
+  /** Defaults to `process.env`; GenAI content-capture variables are forced off in this object. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** Test override: export spans here (synchronously unless `batch`). */
+  readonly spanExporter?: SpanExporter;
+  /** Test override: export metrics here through the 60 s periodic reader. */
+  readonly metricExporter?: PushMetricExporter;
+  /** Test override: use this reader instead of the periodic one. */
+  readonly metricReader?: MetricReader;
+  /** Use the batch span processor with an override exporter (as production does). */
+  readonly batch?: boolean;
+}
+
+export interface TelemetryHandle {
+  readonly enabled: boolean;
+}
+
+interface Running {
+  readonly tracerProvider: NodeTracerProvider;
+  readonly meterProvider: MeterProvider;
+  readonly unregisterInstrumentations: () => void;
+}
+
+let running: Running | undefined;
+let lastExportWarningAt = Number.NEGATIVE_INFINITY;
+
+/** Throttled export-failure warning: at most one line per 60 s, never with an address (FR-009). */
+function warnExportFailure(error: unknown): void {
+  const now = Date.now();
+  if (now - lastExportWarningAt < EXPORT_WARNING_INTERVAL_MS) return;
+  lastExportWarningAt = now;
+  writeSdkLine(
+    "WARNING",
+    "telemetry export failed; the application continues and drops the batch",
+    { "error.type": exportErrorType(error) },
+  );
+}
+
+/** A bounded error class (`ECONNREFUSED`, `TimeoutError`); never the message, which may hold the collector address. */
+function exportErrorType(error: unknown): string {
+  const code = (error as { code?: unknown } | undefined)?.code;
+  if (typeof code === "string" && /^[A-Z_]+$/.test(code)) return code;
+  return error instanceof Error ? error.name : "unknown";
+}
+
+class FailureReportingSpanExporter implements SpanExporter {
+  readonly #inner: SpanExporter;
+  constructor(inner: SpanExporter) {
+    this.#inner = inner;
+  }
+  export(spans: ReadableSpan[], done: (result: ExportResult) => void): void {
+    this.#inner.export(spans, (result) => {
+      if (result.code === ExportResultCode.FAILED) warnExportFailure(result.error);
+      done(result);
+    });
+  }
+  shutdown(): Promise<void> {
+    return this.#inner.shutdown();
+  }
+  forceFlush(): Promise<void> {
+    return this.#inner.forceFlush?.() ?? Promise.resolve();
+  }
+}
+
+class FailureReportingMetricExporter implements PushMetricExporter {
+  readonly #inner: PushMetricExporter;
+  readonly selectAggregationTemporality?: NonNullable<
+    PushMetricExporter["selectAggregationTemporality"]
+  >;
+  readonly selectAggregation?: NonNullable<PushMetricExporter["selectAggregation"]>;
+  constructor(inner: PushMetricExporter) {
+    this.#inner = inner;
+    if (inner.selectAggregationTemporality) {
+      this.selectAggregationTemporality = inner.selectAggregationTemporality.bind(inner);
+    }
+    if (inner.selectAggregation) this.selectAggregation = inner.selectAggregation.bind(inner);
+  }
+  export(batch: ResourceMetrics, done: (result: ExportResult) => void): void {
+    this.#inner.export(batch, (result) => {
+      if (result.code === ExportResultCode.FAILED) warnExportFailure(result.error);
+      done(result);
+    });
+  }
+  forceFlush(): Promise<void> {
+    return this.#inner.forceFlush();
+  }
+  shutdown(): Promise<void> {
+    return this.#inner.shutdown();
+  }
+}
+
+/** OTLP exporters for `OTEL_EXPORTER_OTLP_ENDPOINT`: gRPC when the protocol is `grpc`, HTTP otherwise (R13). */
+export function createExporters(env: NodeJS.ProcessEnv = process.env): {
+  spanExporter: SpanExporter;
+  metricExporter: PushMetricExporter;
+} {
+  const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "");
+  if (env.OTEL_EXPORTER_OTLP_PROTOCOL === "grpc") {
+    const options = endpoint === undefined ? {} : { url: endpoint };
+    return {
+      spanExporter: new GrpcTraceExporter(options),
+      metricExporter: new GrpcMetricExporter(options),
+    };
+  }
+  return {
+    spanExporter: new HttpTraceExporter(
+      endpoint === undefined ? {} : { url: `${endpoint}/v1/traces` },
+    ),
+    metricExporter: new HttpMetricExporter(
+      endpoint === undefined ? {} : { url: `${endpoint}/v1/metrics` },
+    ),
+  };
+}
+
+/**
+ * Force GenAI message content capture off (NFR-SEC-01, research R6). ADK reads these variables from the environment;
+ * `ADK_TELEMETRY_IGNORE_RUN_CONFIG` stops a run config from re-enabling capture.
+ */
+function forceContentCaptureOff(env: NodeJS.ProcessEnv): void {
+  const requested = env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT;
+  if (
+    requested !== undefined &&
+    requested !== "" &&
+    requested.toUpperCase() !== "NO_CONTENT" &&
+    requested.toLowerCase() !== "false"
+  ) {
+    writeSdkLine(
+      "WARNING",
+      "GenAI content capture is not allowed; forcing NO_CONTENT (NFR-SEC-01)",
+      {
+        requested: requested.slice(0, 32),
+      },
+    );
+  }
+  env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = "NO_CONTENT";
+  env.ADK_TELEMETRY_IGNORE_RUN_CONFIG = "true";
+}
+
+function requestPath(request: IncomingMessage): string {
+  const url = request.url ?? "/";
+  const end = url.search(/[?#]/);
+  return end === -1 ? url : url.slice(0, end);
+}
+
+function createInstrumentations(): Instrumentation[] {
+  return [
+    new HttpInstrumentation({
+      ignoreIncomingRequestHook: (request) => UNTRACED_PATHS.has(requestPath(request)),
+      ignoreOutgoingRequestHook: (options) =>
+        UNTRACED_HOSTS.has(options.hostname ?? options.host ?? ""),
+    }),
+    new UndiciInstrumentation({
+      ignoreRequestHook: (request) => {
+        try {
+          return UNTRACED_HOSTS.has(new URL(request.origin).hostname);
+        } catch {
+          return false;
+        }
+      },
+    }),
+    // requireParentSpan: background pollers outside a request or job create no root spans (research R5).
+    new PgInstrumentation({ requireParentSpan: true, enhancedDatabaseReporting: false }),
+    // Layer spans are noise; the instrumentation still sets `http.route` on the server span (research R5).
+    new ExpressInstrumentation({
+      ignoreLayersType: ["middleware", "request_handler", "router"] as never,
+    }),
+  ];
+}
+
+let importHooksRegistered = false;
+function registerImportHooksOnce(): void {
+  if (importHooksRegistered || !supportsSyncHooks()) return;
+  importHooksRegistered = true;
+  registerImportHooks({ include: HOOKED_MODULES });
+}
+
+function bspDelay(env: NodeJS.ProcessEnv): number {
+  const parsed = Number(env.OTEL_BSP_SCHEDULE_DELAY);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_BSP_DELAY_MS;
+}
+
+function createResource(options: StartTelemetryOptions, env: NodeJS.ProcessEnv): Resource {
+  const serviceVersion = options.serviceVersion ?? env.SERVICE_VERSION;
+  return defaultResource().merge(
+    resourceFromAttributes({
+      "service.name": options.serviceName,
+      ...(serviceVersion ? { "service.version": serviceVersion } : {}),
+      ...(env.DEPLOYMENT_ENVIRONMENT
+        ? { "deployment.environment.name": env.DEPLOYMENT_ENVIRONMENT }
+        : {}),
+    }),
+  );
+}
+
+/** Filter, then report failures, then export; batched unless a test override asks for synchronous export. */
+function createSpanProcessor(
+  options: StartTelemetryOptions,
+  env: NodeJS.ProcessEnv,
+  exporter: SpanExporter,
+): SpanProcessor {
+  const spanExporter = new FailureReportingSpanExporter(
+    new AllowlistSpanExporter(exporter, { env }),
+  );
+  if (options.spanExporter !== undefined && options.batch !== true) {
+    return new SimpleSpanProcessor(spanExporter);
+  }
+  return new BatchSpanProcessor(spanExporter, {
+    maxQueueSize: SPAN_QUEUE_SIZE,
+    scheduledDelayMillis: bspDelay(env),
+    exportTimeoutMillis: SHUTDOWN_TIMEOUT_MS,
+  });
+}
+
+function createMetricReaders(
+  options: StartTelemetryOptions,
+  exporter: PushMetricExporter | undefined,
+): MetricReader[] {
+  if (options.metricReader) return [options.metricReader];
+  if (!exporter) return [];
+  return [
+    new PeriodicExportingMetricReader({
+      exporter: new FailureReportingMetricExporter(exporter),
+      exportIntervalMillis: METRIC_EXPORT_INTERVAL_MS,
+      exportTimeoutMillis: SHUTDOWN_TIMEOUT_MS,
+    }),
+  ];
+}
+
+function hasOverride(options: StartTelemetryOptions): boolean {
+  return (
+    options.spanExporter !== undefined ||
+    options.metricExporter !== undefined ||
+    options.metricReader !== undefined
+  );
+}
+
+export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle {
+  const env = options.env ?? process.env;
+  forceContentCaptureOff(env);
+  if (running) return { enabled: true };
+  const overridden = hasOverride(options);
+  if (env.OTEL_SDK_DISABLED === "true" || (!overridden && !env.OTEL_EXPORTER_OTLP_ENDPOINT)) {
+    return { enabled: false };
+  }
+
+  registerImportHooksOnce();
+  const exporters = overridden ? undefined : createExporters(env);
+  const resource = createResource(options, env);
+  const spanExporter = options.spanExporter ?? exporters?.spanExporter;
+  const tracerProvider = new NodeTracerProvider({
+    resource,
+    sampler: new ParentBasedSampler({ root: new AlwaysOnSampler() }),
+    spanProcessors: spanExporter ? [createSpanProcessor(options, env, spanExporter)] : [],
+  });
+  tracerProvider.register({ propagator: new W3CTraceContextPropagator() });
+
+  const views: ViewOptions[] = DROPPED_METER_SCOPES.map((meterName) => ({
+    meterName,
+    instrumentName: "*",
+    aggregation: { type: AggregationType.DROP },
+  }));
+  const meterProvider = new MeterProvider({
+    resource,
+    readers: createMetricReaders(options, options.metricExporter ?? exporters?.metricExporter),
+    views,
+  });
+  metrics.setGlobalMeterProvider(meterProvider);
+
+  const unregisterInstrumentations = registerInstrumentations({
+    instrumentations: createInstrumentations(),
+    tracerProvider,
+    meterProvider,
+  });
+  // Builtins loaded before the SDK (an in-process harness, a module imported ahead of the preload) bypass the import
+  // hook; requiring them through the patched loader applies the global `Server.prototype.emit` patch anyway. The
+  // instrumentation guards against patching twice (research R5).
+  const require = createRequire(import.meta.url);
+  require("node:http");
+  require("node:https");
+  running = { tracerProvider, meterProvider, unregisterInstrumentations };
+  return { enabled: true };
+}
+
+function bounded(work: Promise<unknown>, timeoutMs: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+    timer.unref();
+  });
+  return Promise.race([
+    work.then(
+      () => undefined,
+      () => undefined,
+    ),
+    timeout,
+  ]).finally(() => clearTimeout(timer));
+}
+
+/** Export everything buffered; resolves after at most `timeoutMs` (FR-008, FR-019). Never throws. */
+export async function forceFlushTelemetry(timeoutMs: number = SHUTDOWN_TIMEOUT_MS): Promise<void> {
+  if (!running) return;
+  const { tracerProvider, meterProvider } = running;
+  await bounded(Promise.all([tracerProvider.forceFlush(), meterProvider.forceFlush()]), timeoutMs);
+}
+
+/** Flush, stop and unregister everything; bounded by `timeoutMs` (FR-008). A later `startTelemetry` starts afresh. */
+export async function shutdownTelemetry(timeoutMs: number = SHUTDOWN_TIMEOUT_MS): Promise<void> {
+  const current = running;
+  if (!current) return;
+  running = undefined;
+  current.unregisterInstrumentations();
+  await bounded(
+    Promise.all([current.tracerProvider.shutdown(), current.meterProvider.shutdown()]),
+    timeoutMs,
+  );
+  trace.disable();
+  metrics.disable();
+  propagation.disable();
+  context.disable();
+  lastExportWarningAt = Number.NEGATIVE_INFINITY;
+}

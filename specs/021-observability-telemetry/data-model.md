@@ -9,11 +9,11 @@ validation rules and lifecycle.
 
 ### Telemetry context (`NFR-OBS-02`, `NFR-OBS-04`)
 
-In-process only (OpenTelemetry context key; never exported as baggage).
+In-process only (its own `AsyncLocalStorage`, independent of the OpenTelemetry context so it also works with telemetry off; never exported as baggage; implementation flow-back from T016). Nested contexts override the feature and inherit notebook and user.
 
 | Field | Type | Rule |
 | :- | :- | :- |
-| `feature` | enum `everlast.feature` | Required inside GenAI work: `chat`, `source_guide`, `overview`, `follow_ups`, `report`, `report_suggestions`, `mindmap`, `table`, `flashcards`, `quiz`, `quiz_grading`, `learning_overview`, `slides`, `infographic`, `notes_assistant`, `embedding`, `ocr`, `topic_emoji`, `screening`, `code_execution` (final list fixed in the registry) |
+| `feature` | enum `everlast.feature` | Required inside GenAI work: `chat`, `code_execution`, `source_guide`, `topic_emoji`, `overview`, `follow_ups`, `report_suggestions`, `quiz_grading`, `notes_assistant`, `ingestion`, and the Studio artifact types `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `learning_overview`, `slide_deck`, `infographic` (fixed in the registry by T013; OCR, screening and speech are not Gemini calls, and embeddings belong to the feature that embeds) |
 | `notebookId` | UUID | Optional; set when the work belongs to one notebook |
 | `userId` | internal user ID | Optional; the authenticated user, or the notebook owner for background work |
 | `codeLocation` | `{ filePath, lineNumber, functionName }` | Captured at `runWithTelemetryContext` / `withGenAiSpan` call site; repository-relative `.ts` path |
@@ -50,7 +50,7 @@ Cardinality ≤ 500 series per metric (overflow series beyond).
 
 | Metric | Instrument | Unit | Attributes |
 | :- | :- | :- | :- |
-| `gen_ai.client.token.usage` | Histogram | `{token}` | `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.token.type` (`input`/`output`), `everlast.feature` |
+| `gen_ai.client.inference.operation.input_tokens`, `gen_ai.client.inference.operation.output_tokens`, `gen_ai.client.embeddings.operation.input_tokens` (semconv-genai v0.1.0; replaces the deprecated `gen_ai.client.token.usage`/`gen_ai.token.type`) | Histogram | `{token}` | `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.request.model`, `everlast.feature` |
 | `everlast.genai.token.usage` | Counter | `{token}` | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.operation.name`, `everlast.feature`, `everlast.token.kind` (`input`/`output`/`cache_read_input`/`reasoning_output`), optional `everlast.notebook.id`, `user.id` |
 | `everlast.notebook.actions` | Counter | `{action}` | `everlast.notebook.id`, `user.id`, `everlast.action`, `everlast.outcome`, optional `everlast.source.media_type`, `everlast.studio.artifact_type` |
 

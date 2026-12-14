@@ -1,0 +1,115 @@
+{#- [021-observability-telemetry] T014: the signal catalog, generated from telemetry/registry. -#}
+{%- macro brief(text) -%}{{ text | trim | replace("\n", " ") | replace("|", "\\|") }}{%- endmacro -%}
+{%- macro first_sentence(text) -%}{{ brief((text | trim | split(". ") | first) ~ "") | trim(".") }}.{%- endmacro -%}
+{%- macro type_of(a) -%}{% if a.type is mapping %}enum{% else %}{{ a.type }}{% endif %}{%- endmacro -%}
+{%- macro level(a) -%}{% if a.requirement_level is mapping %}{% for k, v in a.requirement_level | items %}{{ k | replace("_", " ") }}: {{ brief(v) }}{% endfor %}{% else %}{{ a.requirement_level | replace("_", " ") }}{% endif %}{%- endmacro -%}
+{%- macro attribute_table(g) -%}
+| Attribute | Type | Requirement | Description |
+| :- | :- | :- | :- |
+{% for a in g.attributes | sort(attribute="name") %}
+| `{{ a.name }}` | {{ type_of(a) }} | {{ level(a) }} | {{ first_sentence(a.brief) }} |
+{% endfor %}
+{%- endmacro -%}
+{%- macro tapi_label(name) -%}"{{ name }}"{%- endmacro -%}
+{%- macro msp_label(name) -%}{{ name | replace(".", "_") }}{%- endmacro -%}
+{%- macro msp_name(m) -%}{{ m.metric_name | replace(".", "_") }}{% if m.unit == "s" %}_seconds{% elif m.unit == "By" %}_bytes{% endif %}{% if m.instrument == "counter" %}_total{% endif %}{%- endmacro -%}
+{%- macro queries(m) -%}
+{% set by = m.annotations.everlast.query_by %}
+{% if m.instrument == "counter" %}
+- Telemetry API (`telemetry_api`, default): `sum by ({% for l in by %}{{ tapi_label(l) }}{% if not loop.last %}, {% endif %}{% endfor %}) (increase({"{{ m.metric_name }}"}[1d]))`
+- Managed Service for Prometheus (`managed_prometheus`): `sum by ({% for l in by %}{{ msp_label(l) }}{% if not loop.last %}, {% endif %}{% endfor %}) (increase({{ msp_name(m) }}[1d]))`
+{% else %}
+- Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le{% for l in by %}, {{ tapi_label(l) }}{% endfor %}) (rate({"{{ m.metric_name }}_bucket"}[5m])))`; totals: `sum by ({% for l in by %}{{ tapi_label(l) }}{% if not loop.last %}, {% endif %}{% endfor %}) (increase({"{{ m.metric_name }}_sum"}[1d]))`
+- Managed Service for Prometheus (`managed_prometheus`): `histogram_quantile(0.95, sum by (le{% for l in by %}, {{ msp_label(l) }}{% endfor %}) (rate({{ msp_name(m) }}_bucket[5m])))`; totals: `sum by ({% for l in by %}{{ msp_label(l) }}{% if not loop.last %}, {% endif %}{% endfor %}) (increase({{ msp_name(m) }}_sum[1d]))`
+{% endif %}
+{%- endmacro -%}
+{%- set groups = ctx.groups | sort(attribute="id") -%}
+<!-- generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`. -->
+
+# Telemetry catalog
+
+Every signal that Everlast LM exports (`NFR-OBS-05`, FR-026, FR-027; `D28`). The registry in `telemetry/registry`
+is the source; `pnpm telemetry:check` validates it, `pnpm telemetry:diff <base-ref>` blocks removals and unit or
+instrument changes, and `pnpm telemetry:live-check` compares emitted telemetry against it. Signals carry identifiers,
+enumerations, counts and durations only, never content (`NFR-SEC-01`, FR-030).
+
+Storage (`D28` region map):
+
+- Spans and span events: Cloud Trace, observability bucket `_Trace` in `europe-west4`.
+- Application log lines (including `everlast.usage`): Cloud Logging bucket `everlast-<env>-logs` in `europe-west4`
+  with Log Analytics.
+- Metrics: Cloud Monitoring (global; content-free, owner-approved exception in `D28`), through the Telemetry API or,
+  with `otel_metrics_backend = "managed_prometheus"`, Managed Service for Prometheus. Both queries are listed per metric.
+
+## Resource
+
+{% for g in groups if g.id == "resource.everlast" %}
+{{ brief(g.brief) }} {{ brief(g.note) }}
+
+{{ attribute_table(g) }}
+{% endfor %}
+
+## Spans
+
+{% for g in groups if g.type == "span" %}
+### `{{ g.id }}` ({{ g.span_kind }})
+
+{{ brief(g.brief) }}
+
+{{ g.note | trim }}
+
+Stored in: Cloud Trace (`_Trace`, `europe-west4`).
+
+{{ attribute_table(g) }}
+
+{% endfor %}
+## Events
+
+{% for g in groups if g.type == "event" %}
+### `{{ g.name }}`
+
+{{ brief(g.brief) }}
+
+{{ g.note | trim }}
+
+Stored in: {% if g.name == "exception" %}Cloud Trace, as a span event{% else %}Cloud Logging `everlast-<env>-logs` (`europe-west4`, Log Analytics){% endif %}.
+
+{{ attribute_table(g) }}
+
+{% endfor %}
+## Metrics
+
+{% for source, title in [["sdk", "Recorded by the SDK"], ["collector", "Derived by the collector (spanmetrics)"], ["library", "Accepted library metrics"]] %}
+### {{ title }}
+
+{% for g in groups if g.type == "metric" and g.annotations.everlast.source == source %}
+#### `{{ g.metric_name }}`
+
+{{ brief(g.brief) }} {{ g.instrument | capitalize }}, unit `{{ g.unit }}`.
+
+{{ g.note | trim }}
+
+Queries:
+
+{{ queries(g) }}
+
+{{ attribute_table(g) }}
+
+{% endfor %}
+{% endfor %}
+## Custom attributes
+
+{% for g in groups if g.id == "registry.everlast" %}
+{% for a in g.attributes | sort(attribute="name") %}
+### `{{ a.name }}`
+
+{{ brief(a.brief) }}{% if a.note %} {{ brief(a.note) }}{% endif %}
+
+{% if a.type is mapping %}
+Values: {% for m in a.type.members %}`{{ m.value }}`{% if not loop.last %}, {% endif %}{% endfor %}.
+{% else %}
+Type: {{ a.type }}.
+{% endif %}
+
+{% endfor %}
+{% endfor %}

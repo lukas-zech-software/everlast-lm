@@ -1,2 +1,9 @@
-# Generates docs/TELEMETRY_CATALOG.md (NFR-OBS-05, FR-027). Templates added by [021-observability-telemetry] T014.
-templates: []
+# Weaver template for docs/TELEMETRY_CATALOG.md (NFR-OBS-05, FR-027; [021-observability-telemetry] T014).
+# PromQL is rendered for both `otel_metrics_backend` values (research R2).
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: TELEMETRY_CATALOG.md.j2
+    filter: "."
+    application_mode: single

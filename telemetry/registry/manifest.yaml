@@ -1,11 +1,14 @@
-# Everlast LM telemetry registry (NFR-OBS-05, D28, research R13). One direct dependency (Weaver definition manifest
-# 2.0 allows one): the GenAI conventions v0.1.0, which themselves depend on semantic-conventions v1.45.0 (`model/`),
-# so `http.*`, `db.*`, `code.*`, `gcp.*`, `user.*` and `error.type` resolve transitively.
+# Everlast LM telemetry registry (NFR-OBS-05, D28, research R13). Two pinned dependencies: core semantic conventions
+# v1.45.0 (`http.*`, `db.*`, `code.*`, `gcp.*`, `user.*`, `error.type`, `exception.*`, `service.*`) and the GenAI
+# conventions v0.1.0 (`gen_ai.*`), which moved out of the core registry. A single dependency on the GenAI registry is
+# not enough: it exposes only the core attributes it references itself (verified 2026-12-15).
 file_format: definition_manifest/2.0
 name: everlast
 description: Custom signals of Everlast LM (api, worker, render). Generates packages/telemetry/src/generated and docs/TELEMETRY_CATALOG.md.
 schema_url: https://everlast-lm.invalid/schemas/0.1.0
 stability: development
 dependencies:
+  - schema_url: https://opentelemetry.io/schemas/1.45.0
+    registry_path: https://github.com/open-telemetry/semantic-conventions.git@v1.45.0[model]
   - schema_url: https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev
     registry_path: https://github.com/open-telemetry/semantic-conventions-genai.git@v0.1.0[model]

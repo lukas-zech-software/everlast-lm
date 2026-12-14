@@ -1,2 +1,909 @@
-# Everlast LM custom attributes, spans, metrics and events (NFR-OBS-05, FR-026). Filled by [021-observability-telemetry] T013.
-groups: []
+# Everlast LM telemetry registry (NFR-OBS-05, FR-026; [021-observability-telemetry] T013).
+# Custom attributes live in the `everlast.*` namespace; upstream conventions (http, db, gen_ai, code, gcp, user, error,
+# exception, service) are referenced from the pinned dependency. Content-free (NFR-SEC-01, FR-030): IDs, enums,
+# counts and durations only. Only attributes referenced by the span, event and resource groups below are exported
+# (the generated allowlist, research R8).
+groups:
+  - id: registry.everlast
+    type: attribute_group
+    brief: Everlast LM custom attributes.
+    attributes:
+      - id: everlast.feature
+        type:
+          members:
+            - {
+                id: chat,
+                value: chat,
+                brief: "Grounded chat turn (ADK agent loop).",
+                stability: development,
+              }
+            - {
+                id: code_execution,
+                value: code_execution,
+                brief: "Code correction for a compute turn.",
+                stability: development,
+              }
+            - {
+                id: source_guide,
+                value: source_guide,
+                brief: "Source Guide generation.",
+                stability: development,
+              }
+            - {
+                id: topic_emoji,
+                value: topic_emoji,
+                brief: "Notebook topic emoji suggestion.",
+                stability: development,
+              }
+            - { id: overview, value: overview, brief: "Notebook overview.", stability: development }
+            - {
+                id: follow_ups,
+                value: follow_ups,
+                brief: "Suggested follow-up questions.",
+                stability: development,
+              }
+            - {
+                id: report_suggestions,
+                value: report_suggestions,
+                brief: "Studio report suggestions.",
+                stability: development,
+              }
+            - {
+                id: quiz_grading,
+                value: quiz_grading,
+                brief: "Semantic grading of a quiz answer.",
+                stability: development,
+              }
+            - {
+                id: notes_assistant,
+                value: notes_assistant,
+                brief: "Notes assistant (summaries and comparisons).",
+                stability: development,
+              }
+            - {
+                id: ingestion,
+                value: ingestion,
+                brief: "Source ingestion and re-sync (chunk embeddings).",
+                stability: development,
+              }
+            - { id: report, value: report, brief: "Studio report.", stability: development }
+            - { id: mindmap, value: mindmap, brief: "Studio mind map.", stability: development }
+            - {
+                id: data_table,
+                value: data_table,
+                brief: "Studio data table.",
+                stability: development,
+              }
+            - {
+                id: flashcards,
+                value: flashcards,
+                brief: "Studio flashcards.",
+                stability: development,
+              }
+            - { id: quiz, value: quiz, brief: "Studio quiz.", stability: development }
+            - {
+                id: learning_overview,
+                value: learning_overview,
+                brief: "Studio learning overview.",
+                stability: development,
+              }
+            - {
+                id: slide_deck,
+                value: slide_deck,
+                brief: "Studio slide deck.",
+                stability: development,
+              }
+            - {
+                id: infographic,
+                value: infographic,
+                brief: "Studio infographic.",
+                stability: development,
+              }
+        stability: development
+        brief: Application feature that made the GenAI call (FR-014).
+        note: Set by `runWithTelemetryContext` at every GenAI call site; Studio features equal the artifact type.
+        examples: [chat]
+      - id: everlast.notebook.id
+        type: string
+        stability: development
+        brief: Internal notebook UUID the work belongs to (NFR-OBS-04, D22).
+        note: The only notebook label; a bare ID that resolves to no content once the notebook is deleted.
+        examples: ["4f9a1c2e-1111-4222-8333-444455556666"]
+      - id: everlast.action
+        type:
+          members:
+            - {
+                id: notebook_created,
+                value: notebook.created,
+                brief: "A notebook was created.",
+                stability: development,
+              }
+            - {
+                id: notebook_opened,
+                value: notebook.opened,
+                brief: "A notebook detail was read.",
+                stability: development,
+              }
+            - {
+                id: notebook_deleted,
+                value: notebook.deleted,
+                brief: "A notebook was deleted.",
+                stability: development,
+              }
+            - {
+                id: source_added,
+                value: source.added,
+                brief: "A source was added (upload, URL, Drive or note).",
+                stability: development,
+              }
+            - {
+                id: source_removed,
+                value: source.removed,
+                brief: "A source was removed.",
+                stability: development,
+              }
+            - {
+                id: chat_turn,
+                value: chat.turn,
+                brief: "A chat turn finished.",
+                stability: development,
+              }
+            - {
+                id: note_saved,
+                value: note.saved,
+                brief: "A note was saved.",
+                stability: development,
+              }
+            - {
+                id: studio_requested,
+                value: studio.requested,
+                brief: "A Studio generation was requested (including retries).",
+                stability: development,
+              }
+            - {
+                id: studio_finished,
+                value: studio.finished,
+                brief: "A Studio generation reached a terminal state.",
+                stability: development,
+              }
+        stability: development
+        brief: Notebook usage action (FR-022).
+        examples: [chat.turn]
+      - id: everlast.outcome
+        type:
+          members:
+            - {
+                id: none,
+                value: none,
+                brief: "The action has no outcome dimension.",
+                stability: development,
+              }
+            - {
+                id: answered,
+                value: answered,
+                brief: "Chat turn answered from the sources.",
+                stability: development,
+              }
+            - {
+                id: refused,
+                value: refused,
+                brief: "Chat turn refused (not in sources or blocked).",
+                stability: development,
+              }
+            - {
+                id: failed,
+                value: failed,
+                brief: "The turn or generation failed.",
+                stability: development,
+              }
+            - {
+                id: completed,
+                value: completed,
+                brief: "Studio generation completed.",
+                stability: development,
+              }
+            - {
+                id: cancelled,
+                value: cancelled,
+                brief: "Studio generation cancelled.",
+                stability: development,
+              }
+        stability: development
+        brief: Outcome of a usage action (FR-022).
+        examples: [answered]
+      - id: everlast.token.kind
+        type:
+          members:
+            - { id: input, value: input, brief: "Prompt tokens.", stability: development }
+            - { id: output, value: output, brief: "Generated tokens.", stability: development }
+            - {
+                id: cache_read_input,
+                value: cache_read_input,
+                brief: "Prompt tokens served from the context cache.",
+                stability: development,
+              }
+            - {
+                id: reasoning_output,
+                value: reasoning_output,
+                brief: "Thinking tokens.",
+                stability: development,
+              }
+        stability: development
+        brief: Token kind of the project token counter (FR-015, FR-023).
+        examples: [input]
+      - id: everlast.job.kind
+        type:
+          members:
+            - { id: ingest, value: ingest, brief: "Source ingestion.", stability: development }
+            - { id: sync, value: sync, brief: "Source re-sync.", stability: development }
+            - { id: cleanup, value: cleanup, brief: "Notebook purge.", stability: development }
+            - {
+                id: studio,
+                value: studio,
+                brief: "Durable Studio generation.",
+                stability: development,
+              }
+        stability: development
+        brief: Kind of the outbox job a worker span processes (FR-003).
+        examples: [ingest]
+      - id: everlast.job.attempt
+        type: int
+        stability: development
+        brief: Delivery attempt of the outbox job, starting at 1.
+        examples: [1]
+      - id: everlast.gcp.operation
+        type:
+          members:
+            - {
+                id: generate_content,
+                value: generate_content,
+                brief: "Vertex AI generateContent / streamGenerateContent.",
+                stability: development,
+              }
+            - {
+                id: count_tokens,
+                value: count_tokens,
+                brief: "Vertex AI countTokens.",
+                stability: development,
+              }
+            - {
+                id: embed_content,
+                value: embed_content,
+                brief: "Vertex AI embedContent / predict (embeddings).",
+                stability: development,
+              }
+            - {
+                id: sandbox_create,
+                value: sandbox_create,
+                brief: "Agent Engine sandbox creation.",
+                stability: development,
+              }
+            - {
+                id: sandbox_execute,
+                value: sandbox_execute,
+                brief: "Agent Engine sandbox code execution.",
+                stability: development,
+              }
+            - {
+                id: sandbox_delete,
+                value: sandbox_delete,
+                brief: "Agent Engine sandbox deletion.",
+                stability: development,
+              }
+            - {
+                id: sanitize_user_prompt,
+                value: sanitize_user_prompt,
+                brief: "Model Armor prompt screening.",
+                stability: development,
+              }
+            - {
+                id: sanitize_model_response,
+                value: sanitize_model_response,
+                brief: "Model Armor response screening.",
+                stability: development,
+              }
+            - {
+                id: process,
+                value: process,
+                brief: "Document AI OCR process.",
+                stability: development,
+              }
+            - {
+                id: recognize,
+                value: recognize,
+                brief: "Speech-to-Text recognize.",
+                stability: development,
+              }
+            - {
+                id: batch_recognize,
+                value: batch_recognize,
+                brief: "Speech-to-Text batchRecognize.",
+                stability: development,
+              }
+            - { id: upload, value: upload, brief: "Cloud Storage upload.", stability: development }
+            - {
+                id: download,
+                value: download,
+                brief: "Cloud Storage download.",
+                stability: development,
+              }
+            - { id: delete, value: delete, brief: "Cloud Storage delete.", stability: development }
+            - {
+                id: get_metadata,
+                value: get_metadata,
+                brief: "Cloud Storage object metadata or listing.",
+                stability: development,
+              }
+            - {
+                id: sign_blob,
+                value: sign_blob,
+                brief: "IAM Credentials signBlob (signed URLs).",
+                stability: development,
+              }
+            - {
+                id: create_task,
+                value: create_task,
+                brief: "Cloud Tasks task creation.",
+                stability: development,
+              }
+            - {
+                id: run_job,
+                value: run_job,
+                brief: "Cloud Run job execution.",
+                stability: development,
+              }
+            - {
+                id: get_operation,
+                value: get_operation,
+                brief: "Long-running operation poll.",
+                stability: development,
+              }
+            - {
+                id: accounts_lookup,
+                value: accounts_lookup,
+                brief: "Identity Platform accounts lookup.",
+                stability: development,
+              }
+            - {
+                id: accounts_update,
+                value: accounts_update,
+                brief: "Identity Platform accounts update.",
+                stability: development,
+              }
+            - {
+                id: config,
+                value: config,
+                brief: "Identity Platform configuration.",
+                stability: development,
+              }
+            - {
+                id: public_keys,
+                value: public_keys,
+                brief: "Secure Token public keys.",
+                stability: development,
+              }
+            - {
+                id: access_version,
+                value: access_version,
+                brief: "Secret Manager access.",
+                stability: development,
+              }
+            - {
+                id: add_version,
+                value: add_version,
+                brief: "Secret Manager add version.",
+                stability: development,
+              }
+            - {
+                id: create_secret,
+                value: create_secret,
+                brief: "Secret Manager secret creation.",
+                stability: development,
+              }
+            - {
+                id: files_get,
+                value: files_get,
+                brief: "Google Drive file metadata or download.",
+                stability: development,
+              }
+            - {
+                id: files_export,
+                value: files_export,
+                brief: "Google Drive export.",
+                stability: development,
+              }
+            - {
+                id: token,
+                value: token,
+                brief: "OAuth 2.0 or metadata-server token.",
+                stability: development,
+              }
+            - { id: query, value: query, brief: "Cloud SQL statement.", stability: development }
+            - {
+                id: other,
+                value: other,
+                brief: "Unclassified operation of a known or unknown Google host.",
+                stability: development,
+              }
+        stability: development
+        brief: Bounded operation of a Google Cloud client call (FR-012, research R9).
+        examples: [generate_content]
+      - id: everlast.source.media_type
+        type: string
+        stability: development
+        brief: Media type of the added or removed source, from the `C-01` source media-type enum.
+        examples: [application/pdf]
+      - id: everlast.studio.artifact_type
+        type:
+          members:
+            - { id: report, value: report, brief: "Report.", stability: development }
+            - { id: mindmap, value: mindmap, brief: "Mind map.", stability: development }
+            - { id: data_table, value: data_table, brief: "Data table.", stability: development }
+            - { id: flashcards, value: flashcards, brief: "Flashcards.", stability: development }
+            - { id: quiz, value: quiz, brief: "Quiz.", stability: development }
+            - {
+                id: learning_overview,
+                value: learning_overview,
+                brief: "Learning overview.",
+                stability: development,
+              }
+            - { id: slide_deck, value: slide_deck, brief: "Slide deck.", stability: development }
+            - { id: infographic, value: infographic, brief: "Infographic.", stability: development }
+        stability: development
+        brief: Studio artifact type of a Studio usage action.
+        examples: [report]
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Resource (exported resource attributes; the collector adds the Cloud Run/GCP resource attributes itself).
+  - id: resource.everlast
+    type: attribute_group
+    brief: Resource attributes the SDK exports (service identity; NFR-OBS-01).
+    note: "Source: sdk. Set by `startTelemetry` from OTEL_SERVICE_NAME, the image tag and DEPLOYMENT_ENVIRONMENT."
+    attributes:
+      - ref: service.name
+        requirement_level: required
+        examples: [everlast-api, everlast-worker]
+      - ref: service.version
+        requirement_level: recommended
+      - ref: deployment.environment.name
+        requirement_level: recommended
+        examples: [dev]
+      - ref: telemetry.sdk.name
+      - ref: telemetry.sdk.language
+      - ref: telemetry.sdk.version
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Spans S1-S6 (contracts/telemetry-signals.md).
+  - id: span.everlast.http.server
+    type: span
+    span_kind: server
+    stability: development
+    brief: "S1: inbound HTTP request of api or worker, named `{method} {route}`."
+    note: |
+      Source: library (`@opentelemetry/instrumentation-http`, `instrumentation-express`) plus the api route interceptor and
+      the worker handler. `http.route` is the route template or `unmatched` (FR-021). Health probes are never traced.
+      Google Cloud: Trace Explorer, filter `service.name` and `http.route`.
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.route
+        requirement_level: required
+        examples: ["/api/notebooks/:id", "unmatched"]
+      - ref: http.response.status_code
+        requirement_level:
+          conditionally_required: If a response was sent.
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the request failed (status 5xx or exception).
+      - ref: server.port
+        requirement_level: recommended
+
+  - id: span.everlast.gcp.client
+    type: span
+    span_kind: client
+    stability: development
+    brief: "S2: outbound call to a Google Cloud API, classified by host and path (FR-012, research R9)."
+    note: |
+      Source: library (`instrumentation-undici`, `instrumentation-http`) plus the classifier in
+      `packages/telemetry/src/gcp-services.ts`. Each retry attempt is its own span. Calls to the metadata server are
+      not traced. Google Cloud: Trace Explorer filter `gcp.client.service`; derived metrics M1/M2.
+    attributes:
+      - ref: gcp.client.service
+        requirement_level: required
+        examples:
+          [
+            aiplatform,
+            cloudsql,
+            cloudtasks,
+            documentai,
+            drive,
+            iamcredentials,
+            identitytoolkit,
+            metadata,
+            modelarmor,
+            oauth2,
+            other,
+            run,
+            secretmanager,
+            securetoken,
+            speech,
+            storage,
+          ]
+      - ref: everlast.gcp.operation
+        requirement_level: required
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level:
+          conditionally_required: If a response was received.
+      - ref: server.address
+        requirement_level: recommended
+        note: Only `*.googleapis.com` hosts; never kept for other destinations (FR-018).
+      - ref: server.port
+        requirement_level: recommended
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the call failed.
+
+  - id: span.everlast.http.client
+    type: span
+    span_kind: client
+    stability: development
+    brief: "S2b: outbound call to a non-Google destination (web sources, the local worker); no host and no URL (FR-018)."
+    note: "Source: library (`instrumentation-undici`, `instrumentation-http`)."
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level:
+          conditionally_required: If a response was received.
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the call failed.
+
+  - id: span.everlast.db.client
+    type: span
+    span_kind: client
+    stability: development
+    brief: "S3: Cloud SQL (PostgreSQL) query inside a request or job; no statement text."
+    note: |
+      Source: library (`instrumentation-pg`, `requireParentSpan`), classified `gcp.client.service = cloudsql`,
+      `everlast.gcp.operation = query`. Background polling outside a request or job creates no span.
+    attributes:
+      - ref: db.system.name
+        requirement_level: required
+      - ref: db.operation.name
+        requirement_level: recommended
+      - ref: gcp.client.service
+        requirement_level: required
+      - ref: everlast.gcp.operation
+        requirement_level: required
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the query failed.
+
+  - id: span.everlast.gen_ai.inference
+    type: span
+    span_kind: client
+    stability: development
+    brief: "S4/S5: Gemini call on Vertex AI (`{operation} {model}`), from `withGenAiSpan` or ADK inference spans."
+    note: |
+      Source: `withGenAiSpan` (`packages/cloud`, `packages/studio`) and ADK 2.5.0 (content capture forced off). The
+      code location is stamped from the telemetry context (FR-005). Token attributes feed M3/M4 exactly once.
+    attributes:
+      - ref: gen_ai.provider.name
+        requirement_level: required
+        examples: [gcp.vertex_ai]
+      - ref: gen_ai.operation.name
+        requirement_level: required
+        examples: [generate_content, embeddings]
+      - ref: gen_ai.request.model
+        requirement_level: required
+      - ref: gen_ai.response.model
+        requirement_level: recommended
+      - ref: gen_ai.response.finish_reasons
+        requirement_level: recommended
+      - ref: gen_ai.usage.input_tokens
+        requirement_level: recommended
+      - ref: gen_ai.usage.output_tokens
+        requirement_level: recommended
+      - ref: gen_ai.usage.cache_read.input_tokens
+        requirement_level: opt_in
+      - ref: gen_ai.usage.reasoning.output_tokens
+        requirement_level: opt_in
+      - ref: gen_ai.conversation.id
+        requirement_level: opt_in
+      - ref: gen_ai.agent.name
+        requirement_level: opt_in
+      - ref: everlast.feature
+        requirement_level: required
+      - ref: code.file.path
+        requirement_level: recommended
+      - ref: code.line.number
+        requirement_level: recommended
+      - ref: code.function.name
+        requirement_level: recommended
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the call failed (HTTP status, error class, `timeout` or `aborted`).
+
+  - id: span.everlast.gen_ai.agent
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "S5: ADK agent run (`invoke_agent …`) and tool call (`execute_tool …`)."
+    note: "Source: library (ADK 2.5.0 built-in telemetry, FR-016); code location stamped from the telemetry context."
+    attributes:
+      - ref: gen_ai.operation.name
+        requirement_level: required
+        examples: [invoke_agent, execute_tool]
+      - ref: gen_ai.provider.name
+        requirement_level: recommended
+      - ref: gen_ai.agent.name
+        requirement_level: recommended
+      - ref: gen_ai.tool.name
+        requirement_level: opt_in
+      - ref: gen_ai.tool.call.id
+        requirement_level: opt_in
+      - ref: gen_ai.tool.type
+        requirement_level: opt_in
+      - ref: gen_ai.conversation.id
+        requirement_level: opt_in
+      - ref: gen_ai.request.model
+        requirement_level: opt_in
+      - ref: everlast.feature
+        requirement_level: recommended
+      - ref: code.file.path
+        requirement_level: recommended
+      - ref: code.line.number
+        requirement_level: recommended
+      - ref: code.function.name
+        requirement_level: recommended
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the run failed.
+
+  - id: span.everlast.job
+    type: span
+    span_kind: consumer
+    stability: development
+    brief: "S6: one outbox job in worker, named `job {kind}`, child of the enqueuing request (FR-003, research R10)."
+    note: "Source: sdk (`apps/worker/src/jobs.ts`); parent = `payload.traceparent` when valid, else a new root."
+    attributes:
+      - ref: everlast.job.kind
+        requirement_level: required
+      - ref: everlast.job.attempt
+        requirement_level: required
+      - ref: everlast.notebook.id
+        requirement_level: recommended
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the job failed.
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Events.
+  - id: event.everlast.exception
+    type: event
+    name: exception
+    stability: development
+    brief: Exception recorded on a span; frame lines only, never the message (FR-030, research R8).
+    note: "Source: library and sdk; `exception.message` is dropped and the stack header removed at export."
+    attributes:
+      - ref: exception.type
+        requirement_level: required
+      - ref: exception.stacktrace
+        requirement_level: recommended
+
+  - id: event.everlast.usage
+    type: event
+    name: everlast.usage
+    stability: development
+    brief: "L1: one structured log line per usage action (FR-024), stored in the EU log bucket."
+    note: |
+      Source: sdk (`recordUsage`), written as JSON to stdout with trace fields. Log Analytics:
+      `SELECT JSON_VALUE(json_payload, '$."everlast.notebook.id"') AS notebook, COUNT(*) FROM
+      `<project>.europe-west4.everlast-<env>-logs._AllLogs` WHERE JSON_VALUE(json_payload, '$.event_name') =
+      'everlast.usage' GROUP BY notebook`.
+    attributes:
+      - ref: everlast.action
+        requirement_level: required
+      - ref: everlast.notebook.id
+        requirement_level: required
+      - ref: user.id
+        requirement_level: required
+      - ref: everlast.outcome
+        requirement_level: required
+      - ref: everlast.source.media_type
+        requirement_level:
+          conditionally_required: For `source.added` and `source.removed`.
+      - ref: everlast.studio.artifact_type
+        requirement_level:
+          conditionally_required: For `studio.requested` and `studio.finished`.
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # SDK metrics M3-M5.
+  - id: metric.everlast.gen_ai.client.inference.operation.input_tokens
+    type: metric
+    annotations:
+      everlast:
+        source: sdk
+        query_by: [gen_ai.request.model, everlast.feature]
+    metric_name: gen_ai.client.inference.operation.input_tokens
+    instrument: histogram
+    unit: "{token}"
+    stability: development
+    brief: "M3a: input tokens per successful Gemini inference operation (semconv-genai v0.1.0)."
+    note: |
+      Source: sdk (`GenAiTokenSpanProcessor`). Recorded once per span with usage metadata; failed calls record no
+      point (FR-017). Query by `gen_ai.request.model` and `everlast.feature`.
+    attributes:
+      - ref: gen_ai.provider.name
+        requirement_level: required
+      - ref: gen_ai.operation.name
+        requirement_level: required
+      - ref: gen_ai.request.model
+        requirement_level: required
+      - ref: everlast.feature
+        requirement_level: required
+
+  - id: metric.everlast.gen_ai.client.inference.operation.output_tokens
+    type: metric
+    annotations:
+      everlast:
+        source: sdk
+        query_by: [gen_ai.request.model, everlast.feature]
+    metric_name: gen_ai.client.inference.operation.output_tokens
+    instrument: histogram
+    unit: "{token}"
+    stability: development
+    brief: "M3b: output tokens per successful Gemini inference operation (semconv-genai v0.1.0)."
+    note: |
+      Source: sdk (`GenAiTokenSpanProcessor`). Query by `gen_ai.request.model` and `everlast.feature`.
+    attributes:
+      - ref: gen_ai.provider.name
+        requirement_level: required
+      - ref: gen_ai.operation.name
+        requirement_level: required
+      - ref: gen_ai.request.model
+        requirement_level: required
+      - ref: everlast.feature
+        requirement_level: required
+
+  - id: metric.everlast.gen_ai.client.embeddings.operation.input_tokens
+    type: metric
+    annotations:
+      everlast:
+        source: sdk
+        query_by: [everlast.feature]
+    metric_name: gen_ai.client.embeddings.operation.input_tokens
+    instrument: histogram
+    unit: "{token}"
+    stability: development
+    brief: "M3c: input tokens per successful embeddings operation (semconv-genai v0.1.0)."
+    note: |
+      Source: sdk (`GenAiTokenSpanProcessor`). Query by `everlast.feature` (ingestion, notes assistant).
+    attributes:
+      - ref: gen_ai.provider.name
+        requirement_level: required
+      - ref: gen_ai.operation.name
+        requirement_level: required
+      - ref: gen_ai.request.model
+        requirement_level: required
+      - ref: everlast.feature
+        requirement_level: required
+
+  - id: metric.everlast.genai.token.usage
+    type: metric
+    annotations:
+      everlast:
+        source: sdk
+        query_by: [everlast.notebook.id, everlast.token.kind]
+    metric_name: everlast.genai.token.usage
+    instrument: counter
+    unit: "{token}"
+    stability: development
+    brief: "M4: Gemini tokens by model, feature, token kind and (for notebook work) notebook and user (FR-015, FR-023)."
+    note: |
+      Source: sdk (`GenAiTokenSpanProcessor`, the single token recorder). Query by `everlast.notebook.id` and
+      `everlast.token.kind`, or by `gen_ai.request.model` and `everlast.feature` (dashboard "Gemini tokens").
+    attributes:
+      - ref: gen_ai.provider.name
+        requirement_level: required
+      - ref: gen_ai.request.model
+        requirement_level: required
+      - ref: gen_ai.operation.name
+        requirement_level: required
+      - ref: everlast.feature
+        requirement_level: required
+      - ref: everlast.token.kind
+        requirement_level: required
+      - ref: everlast.notebook.id
+        requirement_level:
+          conditionally_required: If the call ran for a notebook.
+      - ref: user.id
+        requirement_level:
+          conditionally_required: If the call ran for a notebook (the notebook owner for background work).
+
+  - id: metric.everlast.notebook.actions
+    type: metric
+    annotations:
+      everlast:
+        source: sdk
+        query_by: [everlast.notebook.id, everlast.action]
+    metric_name: everlast.notebook.actions
+    instrument: counter
+    unit: "{action}"
+    stability: development
+    brief: "M5: notebook usage actions per notebook and user (FR-022)."
+    note: |
+      Source: sdk (`recordUsage`, called by the owning service after commit). Query by `everlast.notebook.id` and
+      `everlast.action` (dashboard "Notebook usage").
+    attributes:
+      - ref: everlast.notebook.id
+        requirement_level: required
+      - ref: user.id
+        requirement_level: required
+      - ref: everlast.action
+        requirement_level: required
+      - ref: everlast.outcome
+        requirement_level: required
+      - ref: everlast.source.media_type
+        requirement_level:
+          conditionally_required: For `source.added` and `source.removed`.
+      - ref: everlast.studio.artifact_type
+        requirement_level:
+          conditionally_required: For `studio.requested` and `studio.finished`.
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Collector-derived metrics M1-M2 (spanmetrics connector, research R12). Never emitted by the SDK.
+  - id: metric.collector.spanmetrics.calls
+    type: metric
+    annotations:
+      everlast:
+        source: collector
+        query_by: [http.route, http.response.status_code]
+    metric_name: traces.span.metrics.calls
+    instrument: counter
+    unit: "{call}"
+    stability: development
+    brief: "M1: span count per service, span name, kind, status and the R12 dimensions (FR-013, FR-020)."
+    note: |
+      Source: collector (`spanmetrics`, dimensions also `span.name`, `span.kind`, `status.code`; at most 500 series).
+      Query by `http.route` for server spans, `gcp.client.service` for Google calls (dashboard "HTTP", "Google Cloud").
+    attributes: &spanmetrics_dimensions
+      - ref: http.request.method
+        requirement_level: opt_in
+      - ref: http.route
+        requirement_level: opt_in
+      - ref: http.response.status_code
+        requirement_level: opt_in
+      - ref: gcp.client.service
+        requirement_level: opt_in
+      - ref: everlast.gcp.operation
+        requirement_level: opt_in
+      - ref: gen_ai.provider.name
+        requirement_level: opt_in
+      - ref: gen_ai.request.model
+        requirement_level: opt_in
+      - ref: gen_ai.operation.name
+        requirement_level: opt_in
+      - ref: everlast.feature
+        requirement_level: opt_in
+      - ref: error.type
+        requirement_level: opt_in
+
+  - id: metric.collector.spanmetrics.duration
+    type: metric
+    annotations:
+      everlast:
+        source: collector
+        query_by: [gen_ai.request.model]
+    metric_name: traces.span.metrics.duration
+    instrument: histogram
+    unit: s
+    stability: development
+    brief: "M2: span duration histogram (5 ms … 120 s) with exemplars linking to the span (FR-013, FR-020)."
+    note: |
+      Source: collector (`spanmetrics`). Query the 95th percentile by `gen_ai.request.model` for Gemini spans, by
+      `http.route` for server spans; exemplars open the trace (Gate v4.5 #5c).
+    attributes: *spanmetrics_dimensions

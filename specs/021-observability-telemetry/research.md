@@ -98,6 +98,26 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
 - **Versions**: align with the OpenTelemetry versions ADK 2.5.0 already installs: `@opentelemetry/api` 1.10,
   `sdk-trace-node`/`sdk-metrics`/`resources`/`core` 2.12, OTLP exporters 0.223, `semantic-conventions` 1.43;
   instrumentation packages at the matching contrib release.
+- **Spike outcome (T007, 2026-12-15; flow-back)**: the preload works in both runtimes, so the fallback is not needed.
+  `apps/api/test/telemetry/instrumentation-spike.integration.test.ts` is green against PostgreSQL:
+  - *Specifier*: the repository-relative path `./packages/telemetry/src/register.ts`. The bare
+    `@everlast-lm/telemetry/register` fails with `ERR_MODULE_NOT_FOUND` from the image working directory `/app` (the
+    root manifest does not depend on the package). Image CMDs: `api` `node --enable-source-maps --import
+    ./packages/telemetry/src/register.ts apps/api/dist/main.js`; `worker` `node --import
+    ./packages/telemetry/src/register.ts scripts/start.mjs`; `scripts/dev.mjs` uses the same flags.
+  - *Loader hook*: `import-in-the-middle` 3.7.1 synchronous hooks (`register-hooks.mjs`, `module.registerHooks`), not
+    `module.register`. The hook must be restricted to `pg`, `pg-pool`, `express`, `http`, `https`: unrestricted, it broke
+    ESM named re-exports of the workspace packages (`DEFAULT_NOTEBOOK_TITLE` from `@everlast-lm/contracts`).
+  - *Instrumentations*: `instrumentation-nestjs-core` 0.70 supports Nest `<12` only (the repo runs 12.6), so it is not
+    installed. `instrumentation-express` sets `http.route` on the server span even with every layer type ignored, so
+    the layer spans are off. `instrumentation-pg` runs with `requireParentSpan: true`, otherwise background pollers
+    create root `pg` spans. The HTTP, undici and pg instrumentation metrics are dropped by views (R12 covers them).
+  - *Builtins loaded early*: when `node:http` is imported before the SDK starts, the import hook never sees it.
+    `startTelemetry` therefore `require`s `http`/`https` once after enabling; the instrumentation patches
+    `Server.prototype.emit` globally and guards against double patching.
+  - *Harness mode*: span-tree tests run **in-process** (`createInMemoryTelemetry()` in `@everlast-lm/testkit/telemetry`,
+    real SDK pipeline including the export filter, in-memory exporters), started before the code under test imports
+    `pg`. Child processes with the OTLP JSON receiver are used only for entry-point tests.
 
 ## R6 — ADK 2.5.0 built-in telemetry (`NFR-OBS-01`, `NFR-OBS-02`, `NFR-SEC-01`)
 
@@ -119,7 +139,11 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
 
 - **Decision**:
   - `gen_ai.provider.name = "gcp.vertex_ai"` on every Gemini span (replaces deprecated `gen_ai.system`).
-  - `gen_ai.client.token.usage`: semconv **Histogram**, unit `{token}`, `gen_ai.token.type` ∈ `input | output`.
+  - Token histograms per the pinned semconv-genai v0.1.0 (R13): `gen_ai.client.inference.operation.input_tokens` and
+    `…output_tokens` for `generate_content`, `gen_ai.client.embeddings.operation.input_tokens` for embeddings; each a
+    **Histogram** in `{token}`. *Implementation flow-back (2026-12-15)*: v0.1.0 deprecates `gen_ai.client.token.usage`
+    and excludes `gen_ai.token.type` from dependency resolution, so the registry cannot reference them; ADK 2.5.0 emits
+    neither, so nothing depends on the old name.
   - `everlast.genai.token.usage`: Counter, unit `{token}`, attributes provider, model, operation, `everlast.feature`,
     `everlast.token.kind` ∈ `input | output | cache_read_input | reasoning_output`, and — only when the call ran for a
     notebook — `everlast.notebook.id` and `user.id`. This single counter covers FR-015's cached/thinking detail and
@@ -224,6 +248,18 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
   while the telemetry integration tests export over OTLP gRPC to it, then `POST /stop`, `GET /report`, fail on
   violations. A grep check rejects hand-typed custom names (`everlast.` / `gen_ai.` string literals) outside
   `generated/`.
+- **Implementation flow-back (T004, T013, T014; 2026-12-15)**:
+  - The manifest is `telemetry/registry/manifest.yaml` with `file_format: definition_manifest/2.0`
+    (`registry_manifest.yaml` is legacy in v0.29.0). It needs both direct dependencies: the GenAI registry alone
+    exposes only the core attributes it references itself (`http.route`, `user.id`, `code.*`, `db.*` did not resolve).
+  - Metric groups carry `annotations.everlast.source` (`sdk` / `collector` / `library`) and `query_by`. The
+    TypeScript `METRICS` helper lists only `sdk` metrics; the catalog renders PromQL for both metrics backends (R2)
+    from `query_by`.
+  - `weaver registry diff` does not report unit or instrument changes, so a third template target, `signals`, emits
+    `{metrics: [{name, unit, instrument}]}` for head and base, and `scripts/telemetry.mjs` compares them.
+  - Library metrics: ADK's four default metrics are declared in `telemetry/registry/everlast-library.yaml` as ADK
+    records them (call counts in unit `1`). The HTTP and pg instrumentation metrics are dropped by SDK views because
+    spanmetrics M1/M2 cover them (R12).
 - **Rationale**: live-check listens on OTLP gRPC only, so the tests use the gRPC trace and metric exporters in that job;
   everything runs at `$0` without cloud access.
 - **Evidence**: Weaver docs (Context7: live-check options, admin API, stop conditions, `--fail-on`); release tags via

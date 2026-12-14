@@ -293,7 +293,9 @@ export function runProcess(cmd, args, options = {}) {
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) => resolve({ status: 127, stdout, stderr, error }));
-    child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr }));
+    child.on("close", (code) =>
+      resolve({ status: Number.isInteger(code) ? code : 1, stdout, stderr }),
+    );
     child.stdin.end(options.input ?? "");
   });
 }

@@ -1,6 +1,19 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gunzipSync } from "node:zlib";
+import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
+import {
+  AggregationTemporality,
+  DataPointType,
+  MetricReader,
+  type ResourceMetrics,
+} from "@opentelemetry/sdk-metrics";
+import {
+  InMemorySpanExporter,
+  type ReadableSpan,
+  type SpanExporter,
+} from "@opentelemetry/sdk-trace-base";
+import { createExporters, shutdownTelemetry, startTelemetry } from "@everlast-lm/telemetry/sdk";
 
 /**
  * Telemetry test harness ([021-observability-telemetry] T003, T019; NFR-OBS-01..05, CC-02). Test-only: production
@@ -9,6 +22,10 @@ import { gunzipSync } from "node:zlib";
  * `startOtlpJsonReceiver()` is the child-process half: an OTLP/HTTP JSON endpoint on an ephemeral `127.0.0.1` port.
  * Point a spawned service at it with `OTEL_EXPORTER_OTLP_ENDPOINT=<endpoint>` and
  * `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`; it decodes `/v1/traces` and `/v1/metrics` into plain objects.
+ *
+ * `createInMemoryTelemetry()` is the in-process half (the harness mode T007 chose for span-tree tests): it starts the
+ * real SDK pipeline, export filter included, with in-memory exporters. Start it before the code under test imports
+ * `pg` or `node:http`. `captureLogLines()` captures the structured stdout lines.
  */
 
 export type TelemetryValue = string | number | boolean | null | TelemetryValue[];
@@ -52,15 +69,15 @@ export interface ReceivedMetricPoint {
 export interface OtlpJsonReceiver {
   /** Base URL for `OTEL_EXPORTER_OTLP_ENDPOINT` (the exporters append `/v1/traces`, `/v1/metrics`). */
   readonly endpoint: string;
-  spans(): ReceivedSpan[];
-  metricPoints(): ReceivedMetricPoint[];
+  spans: () => ReceivedSpan[];
+  metricPoints: () => ReceivedMetricPoint[];
   /** Resolves with all spans once `predicate` holds; rejects after `timeoutMs`. */
-  waitForSpans(
+  waitForSpans: (
     predicate: (spans: ReceivedSpan[]) => boolean,
     timeoutMs?: number,
-  ): Promise<ReceivedSpan[]>;
-  reset(): void;
-  close(): Promise<void>;
+  ) => Promise<ReceivedSpan[]>;
+  reset: () => void;
+  close: () => Promise<void>;
 }
 
 type Json = Record<string, unknown>;
@@ -98,82 +115,77 @@ function hexId(value: unknown): string {
   return Buffer.from(text, "base64").toString("hex");
 }
 
+const records = (value: unknown): Json[] => asArray(value).filter(isRecord);
+const resourceOf = (entry: Json): TelemetryAttributes =>
+  attributesOf(isRecord(entry.resource) ? entry.resource.attributes : undefined);
+const scopeOf = (entry: Json): string => (isRecord(entry.scope) ? asString(entry.scope.name) : "");
+
+function decodeSpan(span: Json, resource: TelemetryAttributes, scope: string): ReceivedSpan {
+  const parent = hexId(span.parentSpanId);
+  const status = isRecord(span.status) ? span.status : {};
+  return {
+    traceId: hexId(span.traceId),
+    spanId: hexId(span.spanId),
+    ...(parent ? { parentSpanId: parent } : {}),
+    name: asString(span.name),
+    kind: Number(span.kind ?? 0),
+    attributes: attributesOf(span.attributes),
+    events: records(span.events).map((event) => ({
+      name: asString(event.name),
+      attributes: attributesOf(event.attributes),
+    })),
+    status: {
+      code: Number(status.code ?? 0),
+      ...(typeof status.message === "string" ? { message: status.message } : {}),
+    },
+    resource,
+    scope,
+  };
+}
+
 function decodeSpans(body: Json): ReceivedSpan[] {
-  const spans: ReceivedSpan[] = [];
-  for (const resourceSpans of asArray(body.resourceSpans)) {
-    if (!isRecord(resourceSpans)) continue;
-    const resource = attributesOf(
-      isRecord(resourceSpans.resource) ? resourceSpans.resource.attributes : undefined,
+  return records(body.resourceSpans).flatMap((resourceSpans) => {
+    const resource = resourceOf(resourceSpans);
+    return records(resourceSpans.scopeSpans).flatMap((scopeSpans) =>
+      records(scopeSpans.spans).map((span) => decodeSpan(span, resource, scopeOf(scopeSpans))),
     );
-    for (const scopeSpans of asArray(resourceSpans.scopeSpans)) {
-      if (!isRecord(scopeSpans)) continue;
-      const scope = isRecord(scopeSpans.scope) ? asString(scopeSpans.scope.name) : "";
-      for (const span of asArray(scopeSpans.spans)) {
-        if (!isRecord(span)) continue;
-        const parent = hexId(span.parentSpanId);
-        const status = isRecord(span.status) ? span.status : {};
-        spans.push({
-          traceId: hexId(span.traceId),
-          spanId: hexId(span.spanId),
-          ...(parent ? { parentSpanId: parent } : {}),
-          name: asString(span.name),
-          kind: Number(span.kind ?? 0),
-          attributes: attributesOf(span.attributes),
-          events: asArray(span.events)
-            .filter(isRecord)
-            .map((event) => ({
-              name: asString(event.name),
-              attributes: attributesOf(event.attributes),
-            })),
-          status: {
-            code: Number(status.code ?? 0),
-            ...(typeof status.message === "string" ? { message: status.message } : {}),
-          },
-          resource,
-          scope,
-        });
-      }
-    }
-  }
-  return spans;
+  });
 }
 
 const METRIC_KINDS = ["sum", "gauge", "histogram", "exponentialHistogram", "summary"] as const;
 
+function decodeMetricPoints(
+  metric: Json,
+  resource: TelemetryAttributes,
+  scope: string,
+): ReceivedMetricPoint[] {
+  const kind = METRIC_KINDS.find((k) => isRecord(metric[k]));
+  if (!kind) return [];
+  return records((metric[kind] as Json).dataPoints).map((point) => {
+    const value = point.asInt ?? point.asDouble;
+    return {
+      name: asString(metric.name),
+      unit: asString(metric.unit),
+      kind,
+      attributes: attributesOf(point.attributes),
+      ...(value === undefined ? {} : { value: Number(value) }),
+      ...(point.count === undefined ? {} : { count: Number(point.count) }),
+      ...(point.sum === undefined ? {} : { sum: Number(point.sum) }),
+      resource,
+      scope,
+    };
+  });
+}
+
 function decodeMetrics(body: Json): ReceivedMetricPoint[] {
-  const points: ReceivedMetricPoint[] = [];
-  for (const resourceMetrics of asArray(body.resourceMetrics)) {
-    if (!isRecord(resourceMetrics)) continue;
-    const resource = attributesOf(
-      isRecord(resourceMetrics.resource) ? resourceMetrics.resource.attributes : undefined,
+  return records(body.resourceMetrics).flatMap((resourceMetrics) => {
+    const resource = resourceOf(resourceMetrics);
+    return records(resourceMetrics.scopeMetrics).flatMap((scopeMetrics) =>
+      records(scopeMetrics.metrics).flatMap((metric) =>
+        decodeMetricPoints(metric, resource, scopeOf(scopeMetrics)),
+      ),
     );
-    for (const scopeMetrics of asArray(resourceMetrics.scopeMetrics)) {
-      if (!isRecord(scopeMetrics)) continue;
-      const scope = isRecord(scopeMetrics.scope) ? asString(scopeMetrics.scope.name) : "";
-      for (const metric of asArray(scopeMetrics.metrics)) {
-        if (!isRecord(metric)) continue;
-        const kind = METRIC_KINDS.find((k) => isRecord(metric[k]));
-        if (!kind) continue;
-        const data = metric[kind] as Json;
-        for (const point of asArray(data.dataPoints)) {
-          if (!isRecord(point)) continue;
-          const value = point.asInt ?? point.asDouble;
-          points.push({
-            name: asString(metric.name),
-            unit: asString(metric.unit),
-            kind,
-            attributes: attributesOf(point.attributes),
-            ...(value === undefined ? {} : { value: Number(value) }),
-            ...(point.count === undefined ? {} : { count: Number(point.count) }),
-            ...(point.sum === undefined ? {} : { sum: Number(point.sum) }),
-            resource,
-            scope,
-          });
-        }
-      }
-    }
-  }
-  return points;
+  });
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {
@@ -238,5 +250,189 @@ export async function startOtlpJsonReceiver(): Promise<OtlpJsonReceiver> {
         server.closeAllConnections();
         server.close((err) => (err ? reject(err) : resolve()));
       }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// In-process harness (T019).
+
+const LIVE_CHECK_ENDPOINT = "http://127.0.0.1:4317";
+
+/** Exports to every inner exporter; fails when any of them fails. */
+class TeeSpanExporter implements SpanExporter {
+  readonly #exporters: SpanExporter[];
+  constructor(exporters: SpanExporter[]) {
+    this.#exporters = exporters;
+  }
+  export(spans: ReadableSpan[], done: (result: ExportResult) => void): void {
+    let pending = this.#exporters.length;
+    let failure: ExportResult | undefined;
+    for (const exporter of this.#exporters) {
+      exporter.export(spans, (result) => {
+        if (result.code !== ExportResultCode.SUCCESS) failure = result;
+        pending -= 1;
+        if (pending === 0) done(failure ?? { code: ExportResultCode.SUCCESS });
+      });
+    }
+  }
+  async shutdown(): Promise<void> {
+    await Promise.all(this.#exporters.map((exporter) => exporter.shutdown()));
+  }
+  async forceFlush(): Promise<void> {
+    await Promise.all(
+      this.#exporters.map((exporter) => exporter.forceFlush?.() ?? Promise.resolve()),
+    );
+  }
+}
+
+/** Collects on demand with delta temporality, so every collection holds only what changed since the last one. */
+class PullMetricReader extends MetricReader {
+  constructor() {
+    super({ aggregationTemporalitySelector: () => AggregationTemporality.DELTA });
+  }
+  protected override onForceFlush(): Promise<void> {
+    return Promise.resolve();
+  }
+  protected override onShutdown(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+const DATA_POINT_KINDS: Record<DataPointType, ReceivedMetricPoint["kind"]> = {
+  [DataPointType.HISTOGRAM]: "histogram",
+  [DataPointType.EXPONENTIAL_HISTOGRAM]: "exponentialHistogram",
+  [DataPointType.GAUGE]: "gauge",
+  [DataPointType.SUM]: "sum",
+};
+
+function flattenMetrics(batch: ResourceMetrics): ReceivedMetricPoint[] {
+  const resource = batch.resource.attributes as TelemetryAttributes;
+  return batch.scopeMetrics.flatMap((scope) =>
+    scope.metrics.flatMap((metric) =>
+      metric.dataPoints.map((point): ReceivedMetricPoint => {
+        const base = {
+          name: metric.descriptor.name,
+          unit: metric.descriptor.unit,
+          kind: DATA_POINT_KINDS[metric.dataPointType],
+          attributes: point.attributes as TelemetryAttributes,
+          resource,
+          scope: scope.scope.name,
+        };
+        const value = point.value as number | { count: number; sum?: number };
+        return typeof value === "number"
+          ? { ...base, value }
+          : { ...base, count: value.count, ...(value.sum === undefined ? {} : { sum: value.sum }) };
+      }),
+    ),
+  );
+}
+
+export interface InMemoryTelemetryOptions {
+  readonly serviceName?: string;
+  /** Environment handed to `startTelemetry` (default: empty, so no OTLP endpoint is read). */
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+export interface InMemoryTelemetry {
+  /** Finished spans as exported, i.e. after the attribute allowlist. */
+  spans: () => ReadableSpan[];
+  /** Collects the metrics recorded since the previous collection and returns every point collected so far. */
+  metricPoints: () => Promise<ReceivedMetricPoint[]>;
+  /** Forgets spans and metric points recorded so far. */
+  reset: () => Promise<void>;
+  /** Shuts the SDK down (bounded); a later `createInMemoryTelemetry()` starts afresh. */
+  stop: () => Promise<void>;
+}
+
+/**
+ * Start the SDK in-process with in-memory exporters (NFR-OBS-01..04, CC-02). With `TELEMETRY_LIVE_CHECK=1` (the
+ * live-check CI job, T063) spans and metrics are also exported over OTLP gRPC to `127.0.0.1:4317`.
+ */
+export async function createInMemoryTelemetry(
+  options: InMemoryTelemetryOptions = {},
+): Promise<InMemoryTelemetry> {
+  await shutdownTelemetry();
+  const memory = new InMemorySpanExporter();
+  const reader = new PullMetricReader();
+  const live =
+    process.env.TELEMETRY_LIVE_CHECK === "1"
+      ? createExporters({
+          OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
+          OTEL_EXPORTER_OTLP_ENDPOINT: LIVE_CHECK_ENDPOINT,
+        })
+      : undefined;
+  startTelemetry({
+    serviceName: options.serviceName ?? "everlast-test",
+    env: options.env ?? {},
+    spanExporter: live ? new TeeSpanExporter([memory, live.spanExporter]) : memory,
+    metricReader: reader,
+  });
+  let points: ReceivedMetricPoint[] = [];
+  const collect = async (): Promise<ReceivedMetricPoint[]> => {
+    const { resourceMetrics } = await reader.collect();
+    if (live && resourceMetrics.scopeMetrics.length > 0) {
+      await new Promise<void>((resolve) =>
+        live.metricExporter.export(resourceMetrics, () => resolve()),
+      );
+    }
+    return flattenMetrics(resourceMetrics);
+  };
+  return {
+    spans: () => memory.getFinishedSpans(),
+    metricPoints: async () => {
+      points = [...points, ...(await collect())];
+      return [...points];
+    },
+    reset: async () => {
+      memory.reset();
+      await collect();
+      points = [];
+    },
+    stop: async () => {
+      if (live) await collect();
+      await shutdownTelemetry();
+      if (live) await live.metricExporter.shutdown();
+    },
+  };
+}
+
+export interface CapturedLogLines {
+  /** Complete lines written to stdout since capture started. */
+  lines: () => string[];
+  /** The lines that parse as JSON objects (structured log entries). */
+  entries: () => Array<Record<string, unknown>>;
+  /** Restore `process.stdout.write`. */
+  restore: () => void;
+}
+
+/** Capture (and swallow) stdout lines, e.g. the structured log entries of the logger (NFR-OBS-01, FR-006). */
+export function captureLogLines(): CapturedLogLines {
+  const original = process.stdout.write.bind(process.stdout);
+  const lines: string[] = [];
+  let buffer = "";
+  const write = (chunk: unknown, encoding?: unknown, callback?: unknown): boolean => {
+    buffer += typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("utf8");
+    const parts = buffer.split("\n");
+    buffer = parts.pop() ?? "";
+    lines.push(...parts);
+    const done = typeof encoding === "function" ? encoding : callback;
+    if (typeof done === "function") (done as () => void)();
+    return true;
+  };
+  process.stdout.write = write;
+  return {
+    lines: () => [...lines],
+    entries: () =>
+      lines.flatMap((line) => {
+        try {
+          const parsed: unknown = JSON.parse(line);
+          return isRecord(parsed) ? [parsed] : [];
+        } catch {
+          return [];
+        }
+      }),
+    restore: () => {
+      process.stdout.write = original;
+    },
   };
 }

@@ -53,14 +53,14 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests (write first, observe Red)
 
-- [ ] T007 Write the R5 instrumentation spike test (`NFR-OBS-01`, FR-001, FR-004, research R5) in `apps/api/test/telemetry/instrumentation-spike.integration.test.ts` with fixture `packages/telemetry/test/fixtures/spike-app.ts`:
+- [X] T007 Write the R5 instrumentation spike test (`NFR-OBS-01`, FR-001, FR-004, research R5) in `apps/api/test/telemetry/instrumentation-spike.integration.test.ts` with fixture `packages/telemetry/test/fixtures/spike-app.ts`:
   - **Case A (type-stripped TS, like `worker`)**: spawn `node --import <register specifier> packages/telemetry/test/fixtures/spike-app.ts` (a `node:http` server that runs one `pg` query on `TEST_DATABASE_URL` and one `fetch` to a local double per request), with `OTEL_EXPORTER_OTLP_ENDPOINT` set to the T003 receiver and `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`. Assert one trace with a SERVER span, a `pg` CLIENT span and an `undici` CLIENT span.
   - **Case B (compiled NestJS, like `api`)**: spawn `node --enable-source-maps --import <register specifier> scripts/serve-api.mjs` with the environment `playwright.config.ts` gives the API web server. Assert a SERVER span carrying a NestJS/express route and `pg` CLIENT spans for one public request.
   - **Case C (in-process)**: in a Vitest worker, start telemetry before importing `pg` and `node:http`, and record whether auto-instrumentation produces spans.
   - **Case D (entry-point wiring)**: parse the `CMD` of `apps/api/Dockerfile` and the root `Dockerfile` and assert that `--import <register specifier>` precedes the entry script and that `api` also passes `--enable-source-maps` (Red until T020).
   - Try both specifiers (`@everlast-lm/telemetry/register` and `./packages/telemetry/src/register.ts`).
   - The outcome decides the register specifier and the harness mode for the later span-tree tests (in-process vs child process).
-- [ ] T008 [P] Write the generated-artefact test (`NFR-OBS-05`, FR-026, FR-027, FR-030) in `packages/telemetry/test/generated.test.ts`. It asserts:
+- [X] T008 [P] Write the generated-artefact test (`NFR-OBS-05`, FR-026, FR-027, FR-030) in `packages/telemetry/test/generated.test.ts`. It asserts:
   - Generated enums equal `data-model.md` exactly:
     - `everlast.action`: `notebook.created`, `notebook.opened`, `notebook.deleted`, `source.added`, `source.removed`, `chat.turn`, `note.saved`, `studio.requested`, `studio.finished`.
     - `everlast.outcome`: `none`, `answered`, `refused`, `failed`, `completed`, `cancelled`.
@@ -68,17 +68,17 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
     - `everlast.job.kind`: `ingest`, `sync`, `cleanup`, `studio`.
     - The `gcp.client.service` values of research R9.
     - The `everlast.feature` list fixed in T013.
-  - M3 `gen_ai.client.token.usage` is a Histogram with unit `{token}`.
+  - M3 `gen_ai.client.inference.operation.{input,output}_tokens` and `gen_ai.client.embeddings.operation.input_tokens` are Histograms with unit `{token}` (semconv-genai v0.1.0; flow-back from T013).
   - M4 `everlast.genai.token.usage` is a Counter with unit `{token}`.
   - M5 `everlast.notebook.actions` is a Counter with unit `{action}`.
   - The attribute allowlist contains every span attribute listed in `data-model.md` and none of the "Forbidden content" names in `contracts/telemetry-signals.md`.
-- [ ] T009 [P] Write the export-filter test (`NFR-SEC-01`, FR-018, FR-030, research R8) in `packages/telemetry/test/filter.test.ts`. It asserts:
+- [X] T009 [P] Write the export-filter test (`NFR-SEC-01`, FR-018, FR-030, research R8) in `packages/telemetry/test/filter.test.ts`. It asserts:
   - Undeclared span, event and resource attributes are dropped.
   - `exception.message` is dropped. `exception.stacktrace` keeps frame lines only, with the header line removed.
   - `url.full`, `url.path`, `url.query`, `db.query.text`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result` are removed.
   - `server.address` is kept only for `*.googleapis.com`.
   - `TELEMETRY_ATTRIBUTE_FILTER=off` passes every attribute through.
-- [ ] T010 [P] Write the SDK behaviour test (FR-002, FR-010, FR-011, FR-019, `NFR-SEC-01`) in `packages/telemetry/test/sdk.test.ts`. It asserts:
+- [X] T010 [P] Write the SDK behaviour test (FR-002, FR-010, FR-011, FR-019, `NFR-SEC-01`) in `packages/telemetry/test/sdk.test.ts`. It asserts:
   - (a) Without `OTEL_EXPORTER_OTLP_ENDPOINT` and without overrides, `startTelemetry` returns a no-op handle and registers no global provider.
   - (b) The sampler is parent-based always-on:
     - a sampled remote `traceparent` continues;
@@ -88,11 +88,11 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - (d) Inbound `/healthz` and `/readyz` requests create no span.
   - (e) `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` selects the gRPC exporters.
   - (f) The periodic metric reader exports every 60,000 ms (FR-019).
-- [ ] T011 [P] Write the telemetry-context test (FR-005, research R7) in `packages/telemetry/test/context.test.ts`. It asserts:
+- [X] T011 [P] Write the telemetry-context test (FR-005, research R7) in `packages/telemetry/test/context.test.ts`. It asserts:
   - `runWithTelemetryContext({ feature, notebookId, userId }, fn)` is visible in nested async work and does not leak to sibling work.
   - The captured `codeLocation` is the first stack frame outside `packages/telemetry` and `node_modules`: a repository-relative `.ts` path under `apps/` or `packages/`, plus line number and function name.
   - Under `--enable-source-maps`, a frame in `apps/api/dist` maps back to `apps/api/src/**/*.ts`.
-- [ ] T012 [P] Write the lifecycle test (FR-008, FR-009, FR-019) in `packages/telemetry/test/lifecycle.test.ts`. It asserts:
+- [X] T012 [P] Write the lifecycle test (FR-008, FR-009, FR-019) in `packages/telemetry/test/lifecycle.test.ts`. It asserts:
   - `forceFlushTelemetry()` and `shutdownTelemetry()` resolve within 5 s, even with a hanging exporter.
   - Buffered spans are exported on flush.
   - With a continuously failing exporter, at most one `WARNING` "telemetry export failed" line is written per 60 s (fake timers).
@@ -100,20 +100,20 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Implementation
 
-- [ ] T013 Declare the registry content in `telemetry/registry/everlast.yaml` and `telemetry/registry/everlast-library.yaml` (`NFR-OBS-05`, FR-026), following `data-model.md` and `contracts/telemetry-signals.md`:
+- [X] T013 Declare the registry content in `telemetry/registry/everlast.yaml` and `telemetry/registry/everlast-library.yaml` (`NFR-OBS-05`, FR-026), following `data-model.md` and `contracts/telemetry-signals.md`:
   - `everlast.*` attributes, with the final `everlast.feature` list mapping every GenAI call site found in T047.
   - References to upstream `http.*`, `db.*`, `gen_ai.*`, `code.*`, `gcp.client.service`, `user.id` and `error.type`.
   - Spans S1–S6, metrics M1–M5 and the event `everlast.usage`.
   - Accepted library signals (ADK `gen_ai.invoke_agent.duration`, `gen_ai.execute_tool.duration`, …).
   - For each signal, a `note` giving its source (`sdk`/`collector`/`library`) and a Google Cloud query.
   - Done when `pnpm telemetry:check` passes.
-- [ ] T014 Write Weaver templates under `telemetry/templates/registry/**` (`NFR-OBS-05`, FR-027) that generate:
+- [X] T014 Write Weaver templates under `telemetry/templates/registry/**` (`NFR-OBS-05`, FR-027) that generate:
   - `packages/telemetry/src/generated/{names,enums,helpers,allowlist}.ts`, headed "generated — do not edit";
   - `docs/TELEMETRY_CATALOG.md`: per signal its description, instrument, unit, attributes, source, storage location and queries, rendered for both `metrics_backend` values (research R2).
   - Run `pnpm telemetry:generate`; T008 turns green.
-- [ ] T015 Implement the allowlist span-exporter wrapper (FR-030, research R8) in `packages/telemetry/src/filter.ts` (T009 green)
-- [ ] T016 Implement `runWithTelemetryContext`, `getTelemetryContext` and `currentTraceparent()` on an OpenTelemetry context key; never exported as baggage (FR-005, R10) in `packages/telemetry/src/context.ts` (T011 green)
-- [ ] T017 Implement `startTelemetry(options)`, `forceFlushTelemetry(timeoutMs = 5000)` and `shutdownTelemetry(timeoutMs = 5000)` (FR-001, FR-008–FR-011, FR-019) in `packages/telemetry/src/sdk.ts`. T010 and T012 turn green.
+- [X] T015 Implement the allowlist span-exporter wrapper (FR-030, research R8) in `packages/telemetry/src/filter.ts` (T009 green)
+- [X] T016 Implement `runWithTelemetryContext`, `getTelemetryContext` and `currentTraceparent()` on a dedicated `AsyncLocalStorage` (flow-back: works with telemetry off); never exported as baggage (FR-005, R10) in `packages/telemetry/src/context.ts` (T011 green)
+- [X] T017 Implement `startTelemetry(options)`, `forceFlushTelemetry(timeoutMs = 5000)` and `shutdownTelemetry(timeoutMs = 5000)` (FR-001, FR-008–FR-011, FR-019) in `packages/telemetry/src/sdk.ts`. T010 and T012 turn green.
   - Options: `serviceName`, `serviceVersion`, and optional `spanExporter`/`metricReader` overrides for tests.
   - Resource: `service.name`, `service.version`, `deployment.environment.name`.
   - Sampler: `ParentBased(AlwaysOn)`.
@@ -127,20 +127,20 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
     - `pg`, with no query text;
     - `express` and `nestjs-core`.
   - Export failures produce a throttled warning.
-- [ ] T018 Implement the `--import` preload in `packages/telemetry/src/register.ts` (FR-001, research R5, R6):
+- [X] T018 Implement the `--import` preload in `packages/telemetry/src/register.ts` (FR-001, research R5, R6):
   - First force `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT` and `ADK_TELEMETRY_IGNORE_RUN_CONFIG=true`.
   - Then register the `import-in-the-middle` loader hook.
   - Then call `startTelemetry({ serviceName: process.env.OTEL_SERVICE_NAME })`.
   - T007 turns green. If it cannot, apply the R5 fallback: a Kysely query plugin in `packages/db` and manual server spans. Record the outcome, the specifier and the harness mode in `research.md` R5 (flow-back).
-- [ ] T019 Add `createInMemoryTelemetry()` (in-memory span exporter and metric reader through the `startTelemetry` overrides, with `spans()`, `metricPoints()` and `reset()`) and `captureLogLines()` (`NFR-OBS-01..04`, `CC-02`) in `packages/testkit/src/telemetry.ts`:
+- [X] T019 Add `createInMemoryTelemetry()` (in-memory span exporter and metric reader through the `startTelemetry` overrides, with `spans()`, `metricPoints()` and `reset()`) and `captureLogLines()` (`NFR-OBS-01..04`, `CC-02`) in `packages/testkit/src/telemetry.ts`:
   - Use the harness mode decided by T007.
   - When `TELEMETRY_LIVE_CHECK=1`, also export over OTLP gRPC to `127.0.0.1:4317` (used by T063).
-- [ ] T020 Wire the process entry points (FR-001):
+- [X] T020 Wire the process entry points (FR-001):
   - `apps/api/Dockerfile` CMD: `node --enable-source-maps --import <T007 specifier> apps/api/dist/main.js`.
   - Root `Dockerfile` (worker) CMD: `node --import <T007 specifier> scripts/start.mjs`.
   - Make sure both images contain `packages/telemetry` and its dependencies.
   - Give the local start scripts in `apps/api/package.json` and the root `package.json` the same flags.
-- [ ] T021 Define the public API in `packages/telemetry/src/index.ts` (CC-09):
+- [X] T021 Define the public API in `packages/telemetry/src/index.ts` (CC-09):
   - Re-export the generated names, enums and helpers, plus `runWithTelemetryContext`, `currentTraceparent`, and tracer and meter accessors.
   - `.` must not import the SDK.
   - `packages/telemetry` imports no workspace package.
@@ -249,7 +249,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - A non-Google host gets no service and no host attribute.
 - [ ] T039 [P] [US2] Write the host-coverage test (SC-004, edge case "New Google host") in `packages/telemetry/test/host-coverage.test.ts`. It scans `apps/*/src/**/*.ts` and `packages/*/src/**/*.ts`, excluding `apps/web`, `packages/evals` and tests, for `*.googleapis.com` hostnames, and fails naming each host the classifier maps to `other`.
 - [ ] T040 [P] [US2] Write the token recorder test (US2 scenarios 1 and 3, FR-014–FR-017, research R7) in `packages/telemetry/test/genai-token.test.ts`. It asserts:
-  - 1,200 input and 300 output tokens with finish reason `STOP` yield `gen_ai.client.token.usage` histogram points 1,200 (`gen_ai.token.type=input`) and 300 (`output`) for model M with `everlast.feature=chat`, plus `everlast.genai.token.usage` counter points for `input` and `output`.
+  - 1,200 input and 300 output tokens with finish reason `STOP` yield `gen_ai.client.inference.operation.input_tokens` 1,200 and `…output_tokens` 300 histogram points for model M with `everlast.feature=chat`, plus `everlast.genai.token.usage` counter points for `input` and `output`.
   - `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.reasoning.output_tokens` appear only as counter kinds `cache_read_input` and `reasoning_output`.
   - `everlast.notebook.id` and `user.id` are set only when the context has them.
   - A span without usage attributes records no token points.
