@@ -1,0 +1,2 @@
+# Generates packages/telemetry/src/generated/*.ts (NFR-OBS-05, FR-027). Templates added by [021-observability-telemetry] T014.
+templates: []

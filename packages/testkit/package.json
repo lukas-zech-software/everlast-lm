@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Test-only fixture builders (deterministic PDFs). Never imported by production code.",
+  "description": "Test-only fixture builders (deterministic PDFs) and the telemetry harness. Never imported by production code.",
   "exports": {
     "./pdf-builder": {
       "types": "./src/pdf-builder.ts",
@@ -34,6 +34,11 @@
       "types": "./src/live-fixtures.ts",
       "import": "./src/live-fixtures.ts",
       "default": "./src/live-fixtures.ts"
+    },
+    "./telemetry": {
+      "types": "./src/telemetry.ts",
+      "import": "./src/telemetry.ts",
+      "default": "./src/telemetry.ts"
     }
   },
   "dependencies": {

@@ -1,0 +1,54 @@
+{
+  "name": "@everlast-lm/telemetry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenTelemetry bootstrap, content-free export filter, structured logger and generated signal names (NFR-OBS-01..05, D28). Imports no workspace package.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./register": {
+      "types": "./src/register.ts",
+      "import": "./src/register.ts",
+      "default": "./src/register.ts"
+    },
+    "./sdk": {
+      "types": "./src/sdk.ts",
+      "import": "./src/sdk.ts",
+      "default": "./src/sdk.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "0.223.2",
+    "@opentelemetry/exporter-metrics-otlp-http": "0.223.2",
+    "@opentelemetry/exporter-trace-otlp-grpc": "0.223.2",
+    "@opentelemetry/exporter-trace-otlp-http": "0.223.2",
+    "@opentelemetry/instrumentation": "0.223.2",
+    "@opentelemetry/instrumentation-express": "0.71.1",
+    "@opentelemetry/instrumentation-http": "0.223.2",
+    "@opentelemetry/instrumentation-nestjs-core": "0.70.0",
+    "@opentelemetry/instrumentation-pg": "0.76.0",
+    "@opentelemetry/instrumentation-undici": "0.33.0",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-metrics": "2.12.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
+    "@opentelemetry/sdk-trace-node": "2.12.1",
+    "@opentelemetry/semantic-conventions": "1.43.0",
+    "import-in-the-middle": "3.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
