@@ -210,7 +210,8 @@ Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is 
   (other quotes inside are kept in the value), an unterminated one is masked to the end of the line or of the scanned
   text, a value indented on the next line is masked, and PEM private keys are masked. Fifth review (`e15d16e`): the
   scheme and token rules run before the named-value scan, and an unquoted value that starts with an auth scheme
-  (`Bearer`, `Digest`, `Token`, …) is masked to the end of the line.
+  (`Bearer`, `Digest`, `Token`, …) is masked to the end of the line. Sixth review (`d107be0`): the scan skips a value
+  only when it is just the placeholder, so a value whose first token the token rules already masked is masked whole.
 - `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
   `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
   attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).

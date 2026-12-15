@@ -214,3 +214,7 @@ After the fix: telemetry package 11 files / 116 tests.
 Fifth review of `e15d16e`: in an unquoted named value with an auth scheme (`x-auth-token: Bearer X` mid-line,
 `Authorization=Bearer X`), only the scheme word was masked. The new test failed first (`mid-line-bearer` unmasked)
 and passes after the fix: telemetry package 11 files / 117 tests.
+
+Sixth review of `d107be0` (a regression from that commit): a named value whose first token the token rules had already
+masked was skipped, so the rest of the value stayed (`X-Auth-Token: ya29.… extra`). The new test failed first
+(`extra-secret-part` unmasked) and passes after the fix: telemetry package 11 files / 118 tests.

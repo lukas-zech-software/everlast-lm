@@ -221,6 +221,22 @@ describe("credential masking (FR-038)", () => {
     }
   });
 
+  it("masks the rest of a named value whose first token was already masked (review of d107be0)", () => {
+    const masked = maskCredentialText(
+      [
+        "X-Auth-Token: ya29.first-token extra-secret-part",
+        '{"password":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig trailing-secret"}',
+        "authorization: AIzaSyA1234567890abcdefghijklmnopqrstuv more-key-secret",
+        '{"token":"[masked]","note":"kept-after-mask"}',
+      ].join("\n"),
+    );
+    for (const secret of ["extra-secret-part", "trailing-secret", "more-key-secret"]) {
+      expect(masked).not.toContain(secret);
+    }
+    expect(masked).toContain('"token":"[masked]"');
+    expect(masked).toContain("kept-after-mask");
+  });
+
   it("masks credential-named keys at any depth and keeps everything else", () => {
     const masked = maskCredentials({
       headers: { Authorization: "Bearer abc", Cookie: "sid=1", "x-goog-api-key": "AIza" },

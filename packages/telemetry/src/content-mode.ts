@@ -140,6 +140,11 @@ function valueStart(text: string, at: number): number {
   return FOLDED_VALUE.test(text) ? FOLDED_VALUE.lastIndex : at;
 }
 
+/** A value that is already just the placeholder (`[masked` when `]` ended an unquoted value). */
+function isOnlyMask(value: string): boolean {
+  return value === MASK || value === MASK.slice(0, -1);
+}
+
 function maskNamedValues(text: string, rule: NamedValueRule): string {
   const prefix = new RegExp(rule.prefix.source, rule.prefix.flags);
   let out = "";
@@ -148,7 +153,7 @@ function maskNamedValues(text: string, rule: NamedValueRule): string {
     const name = match[1] ?? "";
     const at = valueStart(text, match.index + match[0].length);
     const span = at >= copied && rule.isCredential(name) ? rule.span(text, at) : null;
-    if (span !== null && !text.startsWith(MASK, span[0])) {
+    if (span !== null && !isOnlyMask(text.slice(span[0], span[1]))) {
       out += text.slice(copied, span[0]) + MASK;
       copied = span[1];
       prefix.lastIndex = Math.max(prefix.lastIndex, span[1]);
