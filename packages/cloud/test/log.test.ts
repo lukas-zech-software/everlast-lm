@@ -1,20 +1,38 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { trace } from "@opentelemetry/api";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
+import { shutdownTelemetry, startTelemetry } from "@everlast-lm/telemetry/sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logFailure } from "../src/log.ts";
 
-/** Grill F5, NFR-SEC-01: one structured, cause-bearing line per failure; IDs only in context. */
+/**
+ * Grill F5, NFR-SEC-01: one structured, cause-bearing line per failure; IDs only in context.
+ * [021-observability-telemetry] T024: lines are written through `writeLogEntry` (FR-006): ERROR to stderr, WARNING
+ * to stdout, with the caller's source location and, inside a span, the trace fields.
+ */
 describe("NFR-SEC-01 logFailure", () => {
-  let spy: MockInstance<typeof console.error>;
+  let written: Array<{ stream: "stdout" | "stderr"; line: string }> = [];
   const line = (call = 0): Record<string, unknown> =>
-    JSON.parse(String(spy.mock.calls[call]?.[0])) as Record<string, unknown>;
+    JSON.parse(String(written[call]?.line)) as Record<string, unknown>;
 
   beforeEach(() => {
-    spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    written = [];
+    for (const stream of ["stdout", "stderr"] as const) {
+      vi.spyOn(process[stream], "write").mockImplementation((chunk) => {
+        for (const raw of String(chunk).split("\n").filter(Boolean))
+          written.push({ stream, line: raw });
+        return true;
+      });
+    }
   });
-  afterEach(() => spy.mockRestore());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    await shutdownTelemetry();
+  });
 
   it("LOG-01 emits one JSON line with scope, context, error name and message", () => {
     logFailure("studio.run", { artifact_id: "a1" }, new TypeError("boom"));
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(written).toHaveLength(1);
     expect(line()).toMatchObject({
       severity: "ERROR",
       message: "studio.run failed",
@@ -98,6 +116,35 @@ describe("NFR-SEC-01 logFailure", () => {
     );
     expect(line()).toMatchObject({ error_name: "Error", error_message: null, upstream_status: 1 });
     expect(JSON.stringify(line())).not.toContain("SECRET");
+  });
+
+  it("LOG-13 writes through writeLogEntry: ERROR to stderr, WARNING to stdout, caller source location", () => {
+    function failingCaller() {
+      logFailure("x", {}, new Error("e"));
+      logFailure("x", {}, new Error("w"), "WARNING");
+    }
+    failingCaller();
+    expect(written.map((w) => w.stream)).toEqual(["stderr", "stdout"]);
+    expect(line()["logging.googleapis.com/sourceLocation"]).toMatchObject({
+      file: "packages/cloud/test/log.test.ts",
+      function: "failingCaller",
+    });
+  });
+
+  it("LOG-14 inside an active span the line carries that span's trace fields", () => {
+    vi.stubEnv("GCP_PROJECT_ID", "everlast-test");
+    startTelemetry({ serviceName: "log", env: {}, spanExporter: new InMemorySpanExporter() });
+    trace.getTracer("t").startActiveSpan("op", (span) => {
+      logFailure("x", { artifact_id: "a1" }, new Error("traced"));
+      span.end();
+      expect(line()).toMatchObject({
+        "logging.googleapis.com/trace": `projects/everlast-test/traces/${span.spanContext().traceId}`,
+        "logging.googleapis.com/spanId": span.spanContext().spanId,
+        "logging.googleapis.com/trace_sampled": true,
+      });
+    });
+    logFailure("x", {}, new Error("untraced"));
+    expect(line(1)).not.toHaveProperty("logging.googleapis.com/trace");
   });
 
   it("LOG-07 context cannot override reserved fields", () => {

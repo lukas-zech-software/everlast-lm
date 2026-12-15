@@ -396,34 +396,61 @@ export async function createInMemoryTelemetry(
   };
 }
 
+const SPAN_KIND_NAMES = ["INTERNAL", "SERVER", "CLIENT", "PRODUCER", "CONSUMER"] as const;
+export type SpanKindName = (typeof SPAN_KIND_NAMES)[number];
+
+/** The kind of an in-memory span by name (`SpanKind` values 0–4), so tests need no enum comparison. */
+export function kindOf(span: Pick<ReadableSpan, "kind">): SpanKindName {
+  return SPAN_KIND_NAMES[span.kind];
+}
+
+export interface CapturedLogLine {
+  readonly stream: "stdout" | "stderr";
+  readonly line: string;
+}
+
 export interface CapturedLogLines {
-  /** Complete lines written to stdout since capture started. */
+  /** Complete lines written to stdout and stderr since capture started, in write order. */
   lines: () => string[];
+  /** The same lines with the stream each was written to. */
+  records: () => CapturedLogLine[];
   /** The lines that parse as JSON objects (structured log entries). */
   entries: () => Array<Record<string, unknown>>;
-  /** Restore `process.stdout.write`. */
+  /** Restore `process.stdout.write` and `process.stderr.write`. */
   restore: () => void;
 }
 
-/** Capture (and swallow) stdout lines, e.g. the structured log entries of the logger (NFR-OBS-01, FR-006). */
+/**
+ * Capture (and swallow) stdout and stderr lines, e.g. the structured log entries of `writeLogEntry`, which writes
+ * ERROR and CRITICAL to stderr and everything else to stdout (NFR-OBS-01, FR-006).
+ */
 export function captureLogLines(): CapturedLogLines {
-  const original = process.stdout.write.bind(process.stdout);
-  const lines: string[] = [];
-  let buffer = "";
-  const write = (chunk: unknown, encoding?: unknown, callback?: unknown): boolean => {
-    buffer += typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("utf8");
-    const parts = buffer.split("\n");
-    buffer = parts.pop() ?? "";
-    lines.push(...parts);
-    const done = typeof encoding === "function" ? encoding : callback;
-    if (typeof done === "function") (done as () => void)();
-    return true;
-  };
-  process.stdout.write = write;
+  const captured: CapturedLogLine[] = [];
+  const restorers = (["stdout", "stderr"] as const).map((stream) => {
+    const target = process[stream];
+    const original = target.write.bind(target);
+    let buffer = "";
+    const write = (chunk: unknown, encoding?: unknown, callback?: unknown): boolean => {
+      buffer +=
+        typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("utf8");
+      const parts = buffer.split("\n");
+      buffer = parts.pop() ?? "";
+      captured.push(...parts.map((line) => ({ stream, line })));
+      const done = typeof encoding === "function" ? encoding : callback;
+      if (typeof done === "function") (done as () => void)();
+      return true;
+    };
+    target.write = write;
+    return () => {
+      target.write = original;
+    };
+  });
+  const lines = () => captured.map((record) => record.line);
   return {
-    lines: () => [...lines],
+    lines,
+    records: () => [...captured],
     entries: () =>
-      lines.flatMap((line) => {
+      lines().flatMap((line) => {
         try {
           const parsed: unknown = JSON.parse(line);
           return isRecord(parsed) ? [parsed] : [];
@@ -432,7 +459,7 @@ export function captureLogLines(): CapturedLogLines {
         }
       }),
     restore: () => {
-      process.stdout.write = original;
+      for (const restore of restorers) restore();
     },
   };
 }

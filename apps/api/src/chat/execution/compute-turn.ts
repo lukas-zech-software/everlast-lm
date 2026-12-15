@@ -9,7 +9,8 @@ import {
 } from "@everlast-lm/db";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
-import type { GroundedModel } from "../../cloud/tokens.ts";
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
+import type { CodeCorrectionInput, GroundedModel } from "../../cloud/tokens.ts";
 import {
   composeComputedAnswer,
   computationFailureMessage,
@@ -75,6 +76,20 @@ function abandonReasonForError(
   return "ScopeChanged";
 }
 
+/** The one code correction (FR-GC-08), attributed to `code_execution` for spans and tokens (FR-004, FR-014). */
+function correctWithTelemetry(
+  model: GroundedModel,
+  thread: ChatThreadRecord,
+): ((input: CodeCorrectionInput) => Promise<string>) | undefined {
+  const correct = model.correctCode?.bind(model);
+  if (!correct) return undefined;
+  return (input) =>
+    runWithTelemetryContext(
+      { feature: "code_execution", notebookId: thread.notebook_id, userId: thread.user_id },
+      () => correct(input),
+    );
+}
+
 export interface ComputeTurnInput {
   execution: CodeExecutionDeps & { pool: Pool; storage: ObjectStorage };
   model: GroundedModel;
@@ -109,7 +124,7 @@ async function* runController(
       code: input.compute.computation.code,
       manifest: input.manifest,
       messageId,
-      correct: input.model.correctCode?.bind(input.model),
+      correct: correctWithTelemetry(input.model, input.thread),
       signal: input.signal,
       onStatus: (status) => {
         queue.push(status);

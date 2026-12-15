@@ -363,6 +363,11 @@ resource "google_cloud_run_v2_job" "render" {
           name  = "NODE_ENV"
           value = var.environment == "prod" ? "production" : "development"
         }
+        # FR-006 (specs/021 T035): log lines reference `projects/<id>/traces/<TRACEPARENT trace>`.
+        env {
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
+        }
       }
     }
   }

@@ -40,7 +40,8 @@ import {
   supportsSyncHooks,
 } from "import-in-the-middle/register-hooks.mjs";
 import { AllowlistSpanExporter } from "./filter.ts";
-import { writeSdkLine } from "./internal-log.ts";
+import { CodeLocationSpanProcessor, GuardedSpanProcessor } from "./genai.ts";
+import { setLogProject, writeLogEntry } from "./logger.ts";
 
 /**
  * OpenTelemetry bootstrap for `api` and `worker` (FR-001, FR-002, FR-008–FR-011, FR-019, NFR-SEC-01, research R5/R6;
@@ -83,6 +84,8 @@ export interface StartTelemetryOptions {
   readonly metricReader?: MetricReader;
   /** Use the batch span processor with an override exporter (as production does). */
   readonly batch?: boolean;
+  /** Test override: extra span processors, run (guarded, FR-031) before the exporting one. */
+  readonly spanProcessors?: readonly SpanProcessor[];
 }
 
 export interface TelemetryHandle {
@@ -103,10 +106,13 @@ function warnExportFailure(error: unknown): void {
   const now = Date.now();
   if (now - lastExportWarningAt < EXPORT_WARNING_INTERVAL_MS) return;
   lastExportWarningAt = now;
-  writeSdkLine(
+  writeLogEntry(
     "WARNING",
     "telemetry export failed; the application continues and drops the batch",
-    { "error.type": exportErrorType(error) },
+    {
+      component: "telemetry",
+      "error.type": exportErrorType(error),
+    },
   );
 }
 
@@ -198,10 +204,11 @@ function forceContentCaptureOff(env: NodeJS.ProcessEnv): void {
     requested.toUpperCase() !== "NO_CONTENT" &&
     requested.toLowerCase() !== "false"
   ) {
-    writeSdkLine(
+    writeLogEntry(
       "WARNING",
       "GenAI content capture is not allowed; forcing NO_CONTENT (NFR-SEC-01)",
       {
+        component: "telemetry",
         requested: requested.slice(0, 32),
       },
     );
@@ -318,6 +325,7 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
   }
 
   registerImportHooksOnce();
+  setLogProject(env.GCP_PROJECT_ID ?? env.GOOGLE_CLOUD_PROJECT);
   const exporters = overridden ? undefined : createExporters(env);
   const resource = createResource(options, env);
   const spanExporter = options.spanExporter ?? exporters?.spanExporter;
@@ -330,7 +338,11 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
       remoteParentSampled: new AlwaysOnSampler(),
       remoteParentNotSampled: new AlwaysOnSampler(),
     }),
-    spanProcessors: spanExporter ? [createSpanProcessor(options, env, spanExporter)] : [],
+    spanProcessors: [
+      new CodeLocationSpanProcessor(),
+      ...(options.spanProcessors ?? []),
+      ...(spanExporter ? [createSpanProcessor(options, env, spanExporter)] : []),
+    ].map((processor) => new GuardedSpanProcessor(processor)),
   });
   tracerProvider.register({ propagator: new W3CTraceContextPropagator() });
 
@@ -397,5 +409,6 @@ export async function shutdownTelemetry(timeoutMs: number = SHUTDOWN_TIMEOUT_MS)
   metrics.disable();
   propagation.disable();
   context.disable();
+  setLogProject(undefined);
   lastExportWarningAt = Number.NEGATIVE_INFINITY;
 }

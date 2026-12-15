@@ -289,6 +289,9 @@ importers:
       '@everlast-lm/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
+      '@everlast-lm/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@napi-rs/canvas@1.0.13)
@@ -296,6 +299,9 @@ importers:
       '@everlast-lm/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       '@types/jsdom':
         specifier: ^30.0.0
         version: 30.0.0
@@ -388,6 +394,12 @@ importers:
       '@google-cloud/storage':
         specifier: ^9.0.0
         version: 9.0.0(supports-color@7.2.0)
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/sdk-trace-base':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -400,6 +412,9 @@ importers:
       '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@everlast-lm/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       '@google-cloud/storage':
         specifier: ^9.0.0
         version: 9.0.0(supports-color@7.2.0)
@@ -413,6 +428,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/sdk-trace-base':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -435,6 +456,9 @@ importers:
       '@everlast-lm/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@everlast-lm/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       google-auth-library:
         specifier: ^11.3.4
         version: 11.3.4(supports-color@7.2.0)
@@ -528,6 +552,9 @@ importers:
       '@everlast-lm/db':
         specifier: workspace:*
         version: link:../db
+      '@everlast-lm/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       '@google/genai':
         specifier: ^3.6.1
         version: 3.6.1(supports-color@7.2.0)
@@ -611,6 +638,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/testkit:
     dependencies:

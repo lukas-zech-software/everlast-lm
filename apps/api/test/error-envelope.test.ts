@@ -2,17 +2,8 @@ import "reflect-metadata";
 import { Body, Controller, Get, Module, Post } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from "vitest";
+import { captureLogLines, type CapturedLogLines } from "@everlast-lm/testkit/telemetry";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   AppError,
   ErrorEnvelopeSchema,
@@ -56,7 +47,8 @@ class ProbeModule {}
 
 let app: INestApplication;
 let base: string;
-let logSpy: MockInstance<typeof console.error>;
+/** [021-observability-telemetry] T032: `logFailure` writes through `writeLogEntry` to stdout/stderr. */
+let logs: CapturedLogLines;
 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
@@ -71,11 +63,11 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  logSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  logs = captureLogLines();
 });
 
 afterEach(() => {
-  logSpy.mockRestore();
+  logs.restore();
 });
 
 async function call(path: string, init: RequestInit = {}) {
@@ -160,8 +152,8 @@ describe("FR-008: validation failures are 422 ValidationFailed with issues", () 
 describe("NFR-SEC-01: failures are logged once without content (HTTP-LOG-01/02)", () => {
   it("HTTP-LOG-01: a 5xx AppError is logged with request_id and cause name, never the cause text", async () => {
     const envelope = expectEnvelope(await call("/probe/app-error"), 503, "RetryableFailure");
-    expect(logSpy).toHaveBeenCalledTimes(1);
-    const line = String(logSpy.mock.calls[0]?.[0]);
+    expect(logs.lines()).toHaveLength(1);
+    const line = logs.lines()[0] ?? "";
     expect(JSON.parse(line)).toMatchObject({
       request_id: envelope.request_id,
       severity: "WARNING",
@@ -174,7 +166,7 @@ describe("NFR-SEC-01: failures are logged once without content (HTTP-LOG-01/02)"
   it("HTTP-LOG-02: a 4xx AppError is not logged", async () => {
     await call("/probe/not-found");
     await call("/missing");
-    expect(logSpy).not.toHaveBeenCalled();
+    expect(logs.lines()).toEqual([]);
   });
 
   it("an unexpected error is 500 InternalError with a fixed message and one sanitized log line", async () => {
@@ -182,8 +174,8 @@ describe("NFR-SEC-01: failures are logged once without content (HTTP-LOG-01/02)"
     const envelope = expectEnvelope(result, 500, "InternalError");
     expect(envelope.error.message).toBe("Internal server error");
     expect(result.text).not.toContain("hunter2");
-    expect(logSpy).toHaveBeenCalledTimes(1);
-    const line = String(logSpy.mock.calls[0]?.[0]);
+    expect(logs.lines()).toHaveLength(1);
+    const line = logs.lines()[0] ?? "";
     expect(JSON.parse(line)).toMatchObject({ request_id: envelope.request_id, severity: "ERROR" });
     expect(line).not.toContain("hunter2");
     expect(line).not.toContain("secret source text");

@@ -55,16 +55,25 @@ describe("createInMemoryTelemetry", () => {
 });
 
 describe("captureLogLines", () => {
-  it("captures complete stdout lines and parses the JSON ones", () => {
+  it("captures complete stdout and stderr lines in order and parses the JSON ones", () => {
     const capture = captureLogLines();
     try {
       process.stdout.write('{"severity":"INFO","mess');
       process.stdout.write('age":"a"}\nplain text\n');
+      process.stderr.write('{"severity":"ERROR","message":"b"}\n');
       process.stdout.write("partial");
     } finally {
       capture.restore();
     }
-    expect(capture.lines()).toEqual(['{"severity":"INFO","message":"a"}', "plain text"]);
-    expect(capture.entries()).toEqual([{ severity: "INFO", message: "a" }]);
+    expect(capture.lines()).toEqual([
+      '{"severity":"INFO","message":"a"}',
+      "plain text",
+      '{"severity":"ERROR","message":"b"}',
+    ]);
+    expect(capture.records().map((r) => r.stream)).toEqual(["stdout", "stdout", "stderr"]);
+    expect(capture.entries()).toEqual([
+      { severity: "INFO", message: "a" },
+      { severity: "ERROR", message: "b" },
+    ]);
   });
 });

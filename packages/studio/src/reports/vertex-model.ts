@@ -1,3 +1,4 @@
+import { writeLogEntry } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   REPORT_FINDING_KINDS,
@@ -185,6 +186,15 @@ interface ReportModelCallOptions<T> {
   cachedContent?: string | undefined;
 }
 
+/** Log fields of a model call phase; log values are primitives, so section keys are joined (FR-006). */
+function phaseLogFields(operation: ReportCallPhase): Record<string, string> {
+  return {
+    phase: operation.phase,
+    subtype: operation.subtype,
+    ...(operation.phase === "compose" && operation.sections ? { sections: operation.sections.join(",") } : {}),
+  };
+}
+
 export class VertexReportModel implements ReportModelClient {
   contextRuntime?: StudioContextRuntime;
   readonly id: string;
@@ -228,17 +238,15 @@ export class VertexReportModel implements ReportModelClient {
         // A quick transient failure can recover, but retrying a full deadline
         // multiplies the existing transport timeout for the same request.
         const retry = upstream?.transient === true && delay !== undefined && ended + delay < deadline;
-        console.warn(JSON.stringify({
-          severity: "WARNING",
-          message: "Studio report model attempt failed",
-          ...operation,
+        writeLogEntry("WARNING", "Studio report model attempt failed", {
+          ...phaseLogFields(operation),
           model: this.id,
           attempt: attempt + 1,
           attempt_elapsed_ms: Math.round(ended - started),
           reason: upstream?.reason ?? "unexpected_failure",
           upstream_status: upstream?.status ?? null,
           retry_scheduled: retry,
-        }));
+        });
         if (retry) {
           await sleep(delay, signal);
           continue;

@@ -69,6 +69,8 @@ const UNIT = [
   // Package 4.5.7 (specs/021 T002, T019): telemetry package and harness tests (no database, no network; NFR-OBS-01..05).
   "packages/telemetry/test/**/*.test.ts",
   "packages/testkit/test/telemetry-harness.test.ts",
+  "apps/api/test/telemetry/nest-logger.test.ts",
+  "apps/render/test/render-trace-log.test.ts",
 ];
 
 export default defineConfig({

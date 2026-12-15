@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import {
   AppError,
   isTurnProvenanceEligible,
@@ -266,9 +267,18 @@ export class ChatService {
   private async invokeModel(
     input: GroundedModelInput,
     signal: AbortSignal,
+    scope: { notebookId: string; ownerId: string },
   ): Promise<GroundedDraft | null> {
     try {
-      return await this.model.generate(input);
+      // FR-014/FR-015: attribute the model's spans and tokens; a trusted task is a Note Assistant action (FR-NM-04).
+      return await runWithTelemetryContext(
+        {
+          feature: input.task === undefined ? "chat" : "notes_assistant",
+          notebookId: scope.notebookId,
+          userId: scope.ownerId,
+        },
+        () => this.model.generate(input),
+      );
     } catch (err) {
       if (signal.aborted) {
         throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
@@ -367,7 +377,7 @@ export class ChatService {
       ...(params.task === undefined ? {} : { task: params.task }),
       ...(params.preferences === undefined ? {} : { preferences: params.preferences }),
     };
-    const draft = await this.invokeModel(modelInput, params.signal);
+    const draft = await this.invokeModel(modelInput, params.signal, params.request);
     yield { type: "status", phase: "verifying" };
     const result = this.verify(draft, chunks);
     const generated = { modelInput, draft, result, chunks };
@@ -407,7 +417,10 @@ export class ChatService {
     if (plan.kind === "complete") return generated;
     yield { type: "status", phase: "generating" };
     const modelInput: GroundedModelInput = { ...generated.modelInput, chunks: complete };
-    const draft = await this.invokeModel(modelInput, signal);
+    const draft = await this.invokeModel(modelInput, signal, {
+      notebookId: snapshot.notebook_id,
+      ownerId: snapshot.owner_id,
+    });
     yield { type: "status", phase: "verifying" };
     return { modelInput, draft, result: this.verify(draft, complete), chunks: complete };
   }

@@ -58,12 +58,15 @@
   },
   "dependencies": {
     "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/telemetry": "workspace:*",
     "@google-cloud/storage": "^9.0.0",
     "@google/genai": "^3.6.1",
     "google-auth-library": "^11.3.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }

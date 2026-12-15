@@ -18,6 +18,7 @@ import {
   type IngestionDeps,
 } from "./pipeline.ts";
 import { logFailure } from "@everlast-lm/cloud/log";
+import { setActiveNotebook } from "@everlast-lm/telemetry";
 
 /**
  * Re-sync executor (FR-SI-05, FR-SI-02, C-01/C-02, D15; specs/009 T041/T042).
@@ -161,6 +162,7 @@ export async function processSyncJob(
   if (claim.status === "busy") return { status: "busy" };
   if (claim.status !== "claimed") return { status: "stale", reason: `operation_${claim.status}` };
   const op = claim.operation;
+  setActiveNotebook(op.notebook_id); // sync payloads carry the operation only (FR-003)
   const token: SyncToken = { operationId: op.id, fencingToken: claim.fencingToken };
   if (op.kind !== "sync" || op.expected_revision === null) {
     return failSyncOperation(deps, token, "InvalidOperation", SYNC_FAILED_MESSAGE);

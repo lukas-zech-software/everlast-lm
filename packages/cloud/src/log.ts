@@ -1,6 +1,10 @@
+import { writeLogEntry } from "@everlast-lm/telemetry";
+
 /**
- * Structured failure log (grill F5, NFR-SEC-01). One JSON line on stderr that Cloud Logging parses by `severity`.
- * Context carries IDs, counts and enums only — never prompt, source, chunk or document content.
+ * Structured failure log (grill F5, NFR-SEC-01). One JSON line that Cloud Logging parses by `severity`, written
+ * through `writeLogEntry` (FR-006; [021-observability-telemetry] T032): ERROR to stderr, WARNING to stdout, with the
+ * caller's source location and, inside a span, the trace fields. Context carries IDs, counts and enums only — never
+ * prompt, source, chunk or document content.
  */
 export type FailureSeverity = "WARNING" | "ERROR";
 export type FailureContext = Readonly<Record<string, string | number | boolean | null | undefined>>;
@@ -88,11 +92,11 @@ export function logFailure(
   const cause = asRecord(e?.cause);
   const errorName = typeof e?.name === "string" ? e.name : "NonError";
   const causeName = typeof cause?.name === "string" ? cause.name : null;
-  console.error(
-    JSON.stringify({
+  writeLogEntry(
+    severity,
+    `${scope} failed`,
+    {
       ...context,
-      severity,
-      message: `${scope} failed`,
       scope,
       error_name: errorName,
       error_message: messageOf(e ? asText(e.message) : asText(err), policy),
@@ -100,6 +104,7 @@ export function logFailure(
       cause_name: causeName,
       cause_message: cause ? messageOf(asText(cause.message), policy) : null,
       stack: framesOf(e, errorName),
-    }),
+    },
+    { boundary: logFailure },
   );
 }

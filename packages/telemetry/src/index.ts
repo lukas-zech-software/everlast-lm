@@ -4,6 +4,7 @@
  * behind `@everlast-lm/telemetry/sdk` (composition roots and tests) and `./register` (the `--import` preload).
  */
 import { metrics, trace, type Meter, type Tracer } from "@opentelemetry/api";
+import { INSTRUMENTATION_SCOPE } from "./scope.ts";
 
 export * from "./generated/names.ts";
 export * from "./generated/enums.ts";
@@ -17,9 +18,21 @@ export {
   type TelemetryContext,
   type TelemetryContextInput,
 } from "./context.ts";
-
-/** Instrumentation scope of the application's own spans and metrics. */
-export const INSTRUMENTATION_SCOPE = "@everlast-lm/telemetry";
+export {
+  setLogProject,
+  setProcessTraceparent,
+  writeLogEntry,
+  type LogContext,
+  type LogSeverity,
+  type WriteLogOptions,
+} from "./logger.ts";
+export {
+  contextFromTraceparent,
+  setActiveNotebook,
+  withJobSpan,
+  type JobSpanInput,
+} from "./jobs.ts";
+export { INSTRUMENTATION_SCOPE } from "./scope.ts";
 
 export function getTracer(): Tracer {
   return trace.getTracer(INSTRUMENTATION_SCOPE);

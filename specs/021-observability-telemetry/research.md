@@ -134,6 +134,16 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
   add `gen_ai.tool.call.arguments`/`result` and inference spans add `gen_ai.input.messages`/`output.messages` only when
   content capture is on. ADK emits OTel logs only through a registered `LoggerProvider`; none is registered.
 - **Defence in depth**: the export-time attribute allowlist (R8) drops content attributes even if capture were enabled.
+- **Implementation flow-back (T025/T034, 2026-12-15, verified with the ADK transport stubbed)**:
+  - ADK labels Gemini spans `gen_ai.provider.name=gcp.gemini` unless `GOOGLE_GENAI_USE_ENTERPRISE` is set, even with
+    `vertexai: true`. Every Everlast Gemini call goes through Vertex AI (`D23`), so `CodeLocationSpanProcessor` rewrites
+    `gcp.gemini` to `gcp.vertex_ai`; the runtime environment is left unchanged.
+  - A run also emits an `invoke_workflow <agent>` span and a `gen_ai.invoke_workflow.duration` metric; the metric is a
+    library signal to declare in `everlast-library.yaml` (US2/US6 registry work).
+  - ADK lowercases finish reasons (`["stop"]`).
+  - The grounded and code-correction agents use no ADK tools (the sandbox runs outside ADK), so no `execute_tool …`
+    span occurs. A corrected compute turn shows a second `invoke_agent code_correction` span with its inference span
+    in the same trace; T025 asserts that instead.
 
 ## R7 — GenAI conventions and token metrics (`NFR-OBS-02`, `NFR-OBS-04`; ADR corrections)
 
@@ -208,6 +218,11 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
   that context, so ingestion and Studio jobs appear in the originating trace. The drain request itself gets its own
   server span. `render` jobs receive the job's `traceparent` as an environment override and write it into their log
   lines (`logging.googleapis.com/trace`); they export no spans. No migration: `payload` is already `jsonb`; job logic ignores the extra key.
+- **Implementation flow-back (T035)**: `withJobSpan` (CONSUMER, `job {kind}`) carries `everlast.job.kind`,
+  `everlast.job.attempt` and, when the payload has `notebook_id`, `everlast.notebook.id`; ingest and sync jobs (whose
+  payloads carry only the source or operation) set the notebook once they load it. A handler error is logged through
+  `logFailure` with `messages: "none"`; the old line logged the raw error message. The render job gets
+  `GCP_PROJECT_ID` (infra) so its trace field can name the project.
 - **Alternatives**: Cloud Tasks header propagation (does not survive the outbox batching); span links only (weaker
   waterfall); a new `trace_context` column (schema change for no benefit).
 
@@ -219,6 +234,17 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
   `apps/api` wraps it in a NestJS `LoggerService` adapter (level mapping FR-007) and passes it to `NestFactory.create`;
   `packages/cloud` `logFailure` writes through it; `worker` and `render` replace their ad-hoc `console.*` JSON lines.
 - **Alternatives**: `pino`/`nestjs-pino` (new dependency and its own serialisation; no gain at hobby scale).
+- **Implementation flow-back (T031–T036)**:
+  - `writeLogEntry(severity, message, context?, { boundary })` resolves the source location with
+    `Error.captureStackTrace(…, boundary)`, so `logFailure` and the Nest adapter report their caller.
+  - Context values are primitives only (contract), so the Studio report diagnostic joins its section keys into one
+    string.
+  - The Nest adapter logs an error that comes with a stack as `Unhandled error` plus frame lines, because the
+    exception message may quote user text.
+  - The remaining ad-hoc `console.*` JSON lines in `apps/api` (code-execution reconcile, job notifier) and
+    `packages/{cloud,studio}` (structured generation, report model) also go through `writeLogEntry`.
+  - `startTelemetry` sets the log project from `GCP_PROJECT_ID`. Every span processor is wrapped in
+    `GuardedSpanProcessor` (FR-031), because the SDK calls processor hooks unguarded.
 
 ## R12 — Collector configuration delivery (`D28`, FR-033)
 

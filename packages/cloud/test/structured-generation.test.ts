@@ -370,7 +370,12 @@ describe("Vertex StructuredGenerationClient (FR-SI-02, FR-GC-04/05, D23, NFR-SEC
   });
 
   it("never puts upstream error text into the thrown error; only a server-side warning carries it (NFR-SEC-01)", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    // [021-observability-telemetry] T032: the warning is written through `writeLogEntry` (WARNING → stdout).
+    const written: string[] = [];
+    const warn = vi.spyOn(process.stdout, "write").mockImplementation((data) => {
+      written.push(String(data));
+      return true;
+    });
     const upstream = () => {
       throw Object.assign(new Error("secret-detail from upstream"), {
         name: "ApiError",
@@ -390,8 +395,8 @@ describe("Vertex StructuredGenerationClient (FR-SI-02, FR-GC-04/05, D23, NFR-SEC
       )) as Error & { reason?: string; status?: number };
     expect(error.message).not.toContain("secret-detail");
     expect(error).toMatchObject({ transient: false, reason: "upstream_rejected", status: 400 });
-    expect(JSON.stringify(warn.mock.calls)).toContain("secret-detail");
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(material.chunks[0]!.text);
+    expect(written.join("")).toContain("secret-detail");
+    expect(written.join("")).not.toContain(material.chunks[0]!.text);
     warn.mockRestore();
   });
 });

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import { createDatabase, patchNotebookPreferences } from "@everlast-lm/db";
 import { seedReadySource } from "@everlast-lm/db/testing";
@@ -149,21 +150,14 @@ describe("[018] T037 guide on Ready (FR-SI-02, D16)", () => {
   it("keeps GuideFailed readable without leaking upstream details (NFR-SEC-01)", async () => {
     const { nb, owner } = await owned("guide-failed");
     const src = await seed(owner, nb, LONG);
-    const logs: string[] = [];
-    const spy = vi
-      .spyOn(console, "warn")
-      .mockImplementation((...args) => void logs.push(args.join(" ")));
-    const spyErr = vi
-      .spyOn(console, "error")
-      .mockImplementation((...args) => void logs.push(args.join(" ")));
+    const logs = captureLogLines();
     failNext = true;
     try {
       await watcher.tick();
       await watcher.idle();
     } finally {
       failNext = false;
-      spy.mockRestore();
-      spyErr.mockRestore();
+      logs.restore();
     }
     const res = await getGuide("guide-failed", nb, src.sourceId);
     const body = await res.text();
@@ -172,9 +166,9 @@ describe("[018] T037 guide on Ready (FR-SI-02, D16)", () => {
       guide: { status: "GuideFailed", language: "en-US", revision: 1 },
     });
     expect(body).not.toContain("SECRET");
-    expect(logs.join("\n")).not.toContain("SECRET-DETAIL");
+    expect(logs.lines().join("\n")).not.toContain("SECRET-DETAIL");
     // A failing guide is logged (names only), never swallowed (LOG-HOOK-01).
-    expect(logs.join("\n")).toContain("source_guide.generate");
+    expect(logs.lines().join("\n")).toContain("source_guide.generate");
     const content = await api.fetch(`/api/notebooks/${nb}/sources/${src.sourceId}/content`, {
       as: "guide-failed",
     });

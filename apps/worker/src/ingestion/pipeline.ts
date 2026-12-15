@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool } from "@everlast-lm/db";
+import { setActiveNotebook } from "@everlast-lm/telemetry";
 import {
   claimSourceOperation,
   failSource,
@@ -392,6 +393,7 @@ export async function processIngestJob(
   const source = await getSourceById(deps.pool, payload.source_id);
   const invalid = validateIngestSource(source, payload.attempt_id);
   if (invalid || !source) return invalid ?? { status: "stale", reason: "source_deleted" };
+  setActiveNotebook(source.notebook_id); // ingest payloads carry the source only (FR-003)
 
   // Linked imports run under their durable operation: a redelivered job resumes it, a live lease is not stolen.
   let operation: ActiveOperation | undefined;

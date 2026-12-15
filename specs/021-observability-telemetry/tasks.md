@@ -157,7 +157,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 1 (write first, observe Red) ⚠️
 
-- [ ] T022 [P] [US1] Write the logger test (FR-006, `NFR-SEC-01`) in `packages/telemetry/test/logger.test.ts`, checked against a Zod mirror of `contracts/log-entry.schema.json`:
+- [X] T022 [P] [US1] Write the logger test (FR-006, `NFR-SEC-01`) in `packages/telemetry/test/logger.test.ts`, checked against a Zod mirror of `contracts/log-entry.schema.json`:
   - Every entry is one JSON object per line.
   - `severity` is one of `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. `message` is at most 500 characters.
   - Inside an active span the entry carries:
@@ -167,15 +167,15 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - `logging.googleapis.com/sourceLocation` is `{file, line, function}`; `file` matches `^(apps|packages|scripts)/[^ ]+\.(ts|mjs)$` and `line` is a digit string.
   - `ERROR` and `CRITICAL` go to stderr, all other severities to stdout.
   - Context values are string, number, boolean or null only; anything else is dropped.
-- [ ] T023 [P] [US1] Write the Nest logger adapter test (FR-007, FR-008) in `apps/api/test/telemetry/nest-logger.test.ts` and add it to the `UNIT` list:
+- [X] T023 [P] [US1] Write the Nest logger adapter test (FR-007, FR-008) in `apps/api/test/telemetry/nest-logger.test.ts` and add it to the `UNIT` list:
   - `verbose` and `debug` map to `DEBUG`, `log` to `INFO`, `warn` to `WARNING`, `error` to `ERROR`, `fatal` to `CRITICAL`.
   - The Nest context string goes into `scope`.
   - `TelemetryModule.onApplicationShutdown` awaits `shutdownTelemetry()` (FR-008).
-- [ ] T024 [P] [US1] Extend `packages/cloud/test/log.test.ts` (FR-006, `NFR-SEC-01`):
+- [X] T024 [P] [US1] Extend `packages/cloud/test/log.test.ts` (FR-006, `NFR-SEC-01`):
   - `logFailure` writes through `writeLogEntry`.
   - It keeps the `messages: "all" | "none"` policy and frame-only stacks.
   - Inside an active span it adds the trace fields.
-- [ ] T025 [P] [US1] Write the chat-trace test (US1 scenarios 1–2, SC-001, FR-004, FR-005) in `apps/api/test/telemetry/chat-trace.integration.test.ts`. Run a chat turn on notebook N with explicit Ready sources and a model double, then assert that one trace holds:
+- [X] T025 [P] [US1] Write the chat-trace test (US1 scenarios 1–2, SC-001, FR-004, FR-005) in `apps/api/test/telemetry/chat-trace.integration.test.ts`. Run a chat turn on notebook N with explicit Ready sources and a model double, then assert that one trace holds:
   - the HTTP server span with a template `http.route`;
   - an `invoke_agent …` span;
   - an inference span with `gen_ai.provider.name=gcp.vertex_ai`;
@@ -183,52 +183,52 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - The agent and inference spans also carry `code.file.path` (under `apps/api/src/chat/`), `code.line.number` and `code.function.name`.
   - A warning logged during the turn has `WARNING` severity, that turn's trace and span IDs, and a `.ts` source location.
   - The turn records `everlast.genai.token.usage` points with feature `chat` (SC-004).
-  - A compute turn (code execution enabled, sandbox double) whose code is corrected once adds an `execute_tool …` span to the trace and records token points with feature `code_execution` for the `correctCode` call (FR-004, SC-004).
-- [ ] T026 [P] [US1] Write the propagation test (US1 scenario 3, FR-003, research R10, SC-001) in `apps/worker/test/telemetry-propagation.integration.test.ts`. It asserts:
+  - A compute turn (code execution enabled, sandbox double) whose code is corrected once adds an `invoke_agent code_correction` span (with `code.*`) to the trace and records token points with feature `code_execution` for the `correctCode` call (FR-004, SC-004). *Flow-back (research R6): the agents use no ADK tools, so ADK emits no `execute_tool …` span.*
+- [X] T026 [P] [US1] Write the propagation test (US1 scenario 3, FR-003, research R10, SC-001) in `apps/worker/test/telemetry-propagation.integration.test.ts`. It asserts:
   - `enqueueJob` inside span T stores `payload.traceparent` matching `^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`. Outside a span it stores no key.
   - A drained ingest job produces a `job ingest` span whose parent is T, with `everlast.job.kind`, `everlast.job.attempt` and `everlast.notebook.id`.
   - An invalid `traceparent` starts a new root trace and the job still succeeds.
   - A Studio job yields `job studio` in the originating trace.
   - The render client passes a `TRACEPARENT` env override.
-- [ ] T027 [P] [US1] Write the render log test (FR-006, edge case "Rendering job") in `apps/render/test/render-trace-log.test.ts` and add it to the `UNIT` list:
+- [X] T027 [P] [US1] Write the render log test (FR-006, edge case "Rendering job") in `apps/render/test/render-trace-log.test.ts` and add it to the `UNIT` list:
   - With `TRACEPARENT` set, every log line carries the matching trace and span fields; without it, none do.
   - `render` registers no exporter.
-- [ ] T028 [P] [US1] Write the worker drain test (FR-002, FR-008, FR-019, FR-034, research R3) in `apps/worker/test/telemetry.integration.test.ts`. It asserts:
+- [X] T028 [P] [US1] Write the worker drain test (FR-002, FR-008, FR-019, FR-034, research R3) in `apps/worker/test/telemetry.integration.test.ts`. It asserts:
   - `POST /tasks/drain` creates a SERVER span.
   - `forceFlushTelemetry()` resolves before the response is written (call order).
   - `/healthz` creates no span.
   - On `SIGTERM`, `shutdownTelemetry()` is awaited, for at most 5 s, before exit.
-- [ ] T029 [P] [US1] Write the outage test (US1 scenario 4, FR-009, FR-031, SC-003) in `apps/api/test/telemetry/collector-outage.integration.test.ts`:
+- [X] T029 [P] [US1] Write the outage test (US1 scenario 4, FR-009, FR-031, SC-003) in `apps/api/test/telemetry/collector-outage.integration.test.ts`:
   - Point the exporter at a closed port, and in a second variant add a span processor that throws.
   - A source upload and a chat turn return the same status and body as with telemetry off.
   - At most 1 export-failure warning is written per minute.
-- [ ] T030 [P] [US1] Write the redaction test (US1 scenario 5, FR-030, SC-002) in `apps/api/test/telemetry/redaction.integration.test.ts`:
+- [X] T030 [P] [US1] Write the redaction test (US1 scenario 5, FR-030, SC-002) in `apps/api/test/telemetry/redaction.integration.test.ts`:
   - Place unique markers in the prompt, source chunks, notebook and source titles, file names, the web-source URL path and query, note text and model output.
   - Run a chat turn, a Studio report, a web-source ingestion and a note save.
   - Scan all exported span names, attributes, events and resources, all metric attribute values and all captured log lines; 0 markers may appear.
 
 ### Implementation for User Story 1
 
-- [ ] T031 [US1] Implement `writeLogEntry(severity, message, context?)` with trace fields from the active span (project from `GCP_PROJECT_ID`) and `sourceLocation` from `context.ts`; export it from `.` (FR-006) in `packages/telemetry/src/logger.ts` (T022 green)
-- [ ] T032 [US1] Route `logFailure` through `writeLogEntry`, keeping the `FailureContext` rules (FR-006, `NFR-SEC-01`) in `packages/cloud/src/log.ts` (T024 green)
-- [ ] T033 [US1] Wire NestJS logging and shutdown (FR-006–FR-008). T023 turns green.
+- [X] T031 [US1] Implement `writeLogEntry(severity, message, context?)` with trace fields from the active span (project from `GCP_PROJECT_ID`) and `sourceLocation` from `context.ts`; export it from `.` (FR-006) in `packages/telemetry/src/logger.ts` (T022 green)
+- [X] T032 [US1] Route `logFailure` through `writeLogEntry`, keeping the `FailureContext` rules (FR-006, `NFR-SEC-01`) in `packages/cloud/src/log.ts` (T024 green)
+- [X] T033 [US1] Wire NestJS logging and shutdown (FR-006–FR-008). T023 turns green.
   - Add `TelemetryNestLogger implements LoggerService` in `apps/api/src/telemetry/nest-logger.ts`.
   - Add `TelemetryModule` with `onApplicationShutdown` → `shutdownTelemetry()` in `apps/api/src/telemetry/telemetry.module.ts`.
   - Register it in `apps/api/src/app.module.ts`.
   - Replace `new ConsoleLogger({ json: true, colors: false })` in `apps/api/src/bootstrap.ts`.
-- [ ] T034 [US1] Stamp code locations onto GenAI and agent spans (FR-004, FR-005, research R6). T025 turns green.
+- [X] T034 [US1] Stamp code locations onto GenAI and agent spans (FR-004, FR-005, research R6). T025 turns green, except its two token-usage cases, which need the token processor (T045).
   - Add `CodeLocationSpanProcessor` in `packages/telemetry/src/genai.ts`: on start, copy `code.*` from the telemetry context onto spans with `gen_ai.operation.name`. Register it in `sdk.ts`.
   - Wrap the ADK runner calls in `apps/api/src/chat/model.ts`: `generate` with `runWithTelemetryContext({ feature: "chat", notebookId, userId })`, `correctCode` with feature `code_execution`.
-- [ ] T035 [US1] Propagate trace context through the job outbox (FR-003, research R10). T026 and T027 turn green.
+- [X] T035 [US1] Propagate trace context through the job outbox (FR-003, research R10). T026 and T027 turn green.
   - `enqueueJob` in `packages/db/src/jobs.ts` sets `payload.traceparent = currentTraceparent()` when a span is active and the key is absent.
   - `apps/worker/src/jobs.ts` starts a `job {kind}` span with the extracted parent (invalid → root) and sets its attributes through the generated helpers.
   - `apps/worker/src/ingestion/render-client.ts` passes `TRACEPARENT` as an env override.
   - `apps/render/src/main.ts` logs through `writeLogEntry` with trace fields from `TRACEPARENT`.
-- [ ] T036 [US1] Flush and shut down telemetry in the worker (FR-008, FR-019, FR-034). T028 turns green.
+- [X] T036 [US1] Flush and shut down telemetry in the worker (FR-008, FR-019, FR-034). T028 turns green.
   - In `apps/worker/src/server.ts`, await `forceFlushTelemetry()` after `drain()` and before responding.
   - In `startWorker`, add a `SIGTERM` handler: stop polling, await `shutdownTelemetry()` (≤ 5 s), then exit 0.
   - Replace the ad-hoc `console.*` JSON lines in `apps/worker/src/**` with `writeLogEntry`.
-- [ ] T037 [US1] Turn T029 and T030 green by fixing leaks in the registry, the allowlist or the call site, never by weakening a test (FR-030, FR-031) in `telemetry/registry/everlast.yaml` and the affected `src` files
+- [X] T037 [US1] Turn T029 and T030 green by fixing leaks in the registry, the allowlist or the call site, never by weakening a test (FR-030, FR-031) in `telemetry/registry/everlast.yaml` and the affected `src` files
 
 **Checkpoint**: US1 green — traces, logs, propagation, outage and redaction proven locally (MVP).
 

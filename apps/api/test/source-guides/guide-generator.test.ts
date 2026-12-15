@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { createVertexStructuredGenerationFromEnv, type GenAiFactory } from "@everlast-lm/cloud";
 import type { SaveSourceGuideInput } from "@everlast-lm/db";
 import type { StructuredModel, StructuredSourceMaterial } from "../../src/cloud/tokens.ts";
@@ -211,8 +212,7 @@ describe("[018] T037 Vertex adapter inside the pipeline (FR-SI-02, D23, NFR-SEC-
         },
       },
     });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logs = captureLogLines();
     try {
       const model = createVertexStructuredGenerationFromEnv({ VERTEX_PROJECT: "p" }, factory)!;
       const saved: SaveSourceGuideInput[] = [];
@@ -233,10 +233,18 @@ describe("[018] T037 Vertex adapter inside the pipeline (FR-SI-02, D23, NFR-SEC-
       });
       expect(JSON.stringify(saved)).not.toContain("secret-detail");
       // The pipeline's own log carries names only; the adapter's server-side warning is its documented exception.
-      expect(JSON.stringify(error.mock.calls)).not.toContain("secret-detail");
+      const adapterWarning = "Vertex AI structured generation failed";
+      const own = logs.entries().filter((e) => e.message !== adapterWarning);
+      expect(own.length).toBeGreaterThan(0);
+      expect(JSON.stringify(own)).not.toContain("secret-detail");
+      expect(
+        logs
+          .lines()
+          .filter((l) => !l.includes(adapterWarning))
+          .join("\n"),
+      ).not.toContain("secret-detail");
     } finally {
-      warn.mockRestore();
-      error.mockRestore();
+      logs.restore();
     }
   });
 });

@@ -1,3 +1,4 @@
+import { writeLogEntry } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   FollowUpGenerationSchema,
@@ -64,16 +65,12 @@ function logUpstreamFailure(model: string, error: unknown, privateCache = false)
     name?: unknown;
     message?: unknown;
   };
-  console.warn(
-    JSON.stringify({
-      severity: "WARNING",
-      message: "Vertex AI structured generation failed",
-      model,
-      upstream_status: typeof status === "number" ? status : null,
-      upstream_error: typeof name === "string" ? name : null,
-      upstream_message: !privateCache && typeof message === "string" ? message.slice(0, 500) : null,
-    }),
-  );
+  writeLogEntry("WARNING", "Vertex AI structured generation failed", {
+    model,
+    upstream_status: typeof status === "number" ? status : null,
+    upstream_error: typeof name === "string" ? name : null,
+    upstream_message: !privateCache && typeof message === "string" ? message.slice(0, 500) : null,
+  });
 }
 
 /** Logs why a model response was rejected; never the response content (NFR-SEC-01). */
@@ -82,15 +79,11 @@ function logRejectedOutput(
   reason: "invalid_json" | "schema_mismatch",
   length: number,
 ): void {
-  console.warn(
-    JSON.stringify({
-      severity: "WARNING",
-      message: "Vertex AI structured output rejected",
-      model,
-      reason,
-      response_length: length,
-    }),
-  );
+  writeLogEntry("WARNING", "Vertex AI structured output rejected", {
+    model,
+    reason,
+    response_length: length,
+  });
 }
 
 function extractErrorStatus(error: unknown): number | undefined {

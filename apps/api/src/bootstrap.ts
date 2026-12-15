@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import {
-  ConsoleLogger,
   StandardSchemaValidationPipe,
   type INestApplication,
   type LoggerService,
@@ -14,6 +13,7 @@ import { jsonBodyMiddleware } from "./common/json-body.ts";
 import { REQUEST_ID_HEADER, requestIdMiddleware } from "./common/request-context.ts";
 import type { ApiConfig } from "./config/api-config.ts";
 import { LifecycleService } from "./lifecycle/lifecycle.service.ts";
+import { TelemetryNestLogger } from "./telemetry/nest-logger.ts";
 
 /**
  * Application factory (FR-001, FR-002, FR-005, FR-014): Express platform, request IDs, 100 KB JSON bodies, CORS for
@@ -70,7 +70,8 @@ export async function createApp(
   const app = await NestFactory.create(AppModule.register(config, options), {
     bodyParser: false,
     abortOnError: false,
-    logger: options.logger ?? new ConsoleLogger({ json: true, colors: false }),
+    // FR-006/FR-007: one Cloud Logging JSON object per line, with trace fields inside a span.
+    logger: options.logger ?? new TelemetryNestLogger(),
   });
   configureHttpApp(app, { corsOrigin: config.corsOrigin });
   app.enableShutdownHooks();

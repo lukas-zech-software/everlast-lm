@@ -10,6 +10,7 @@ import {
 import { seedReadySource } from "@everlast-lm/db/testing";
 import type { GroundedDraft, GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import { AdkGroundedModel, ModelUnavailableError } from "../src/chat/model.ts";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
 
 /**
@@ -412,7 +413,7 @@ describe("FR-GC-02 / D13 verification and transport", () => {
     model.script = () => {
       throw new ModelUnavailableError("Model error 403");
     };
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logs = captureLogLines();
     try {
       const { status, contentType, events, final, error } = await turn(
         "chatlog01",
@@ -427,7 +428,7 @@ describe("FR-GC-02 / D13 verification and transport", () => {
       expect(events.at(-1)!.event).toBe("error");
       expect(error!.error.code).toBe("RetryableFailure");
       expect(typeof error!.request_id).toBe("string");
-      const lines = spy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      const lines = logs.entries();
       expect(lines).toContainEqual(
         expect.objectContaining({
           scope: "chat.turn",
@@ -436,9 +437,9 @@ describe("FR-GC-02 / D13 verification and transport", () => {
         }),
       );
       // NFR-SEC-01: chat errors may quote the question or source chunks, so no message is logged.
-      expect(JSON.stringify(lines)).not.toContain("Model error 403");
+      expect(logs.lines().join("\n")).not.toContain("Model error 403");
     } finally {
-      spy.mockRestore();
+      logs.restore();
     }
   });
 

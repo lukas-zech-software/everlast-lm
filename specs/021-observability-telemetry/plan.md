@@ -92,7 +92,12 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   shared→app, no cycle (`packages/telemetry` imports no workspace package). New package manifest declares `.`,
   `./register`, `./sdk` exports; the test harness is a new `./telemetry` entry of `@everlast-lm/testkit`, which adds the
   test-only edge `packages/testkit` → `packages/telemetry` (`./sdk`; production code never imports testkit). To be
-  rechecked with `pnpm check:architecture` on the final diff (T002–T021: 0 findings, 2026-12-15).
+  rechecked with `pnpm check:architecture` on the final diff (T002–T021: 0 findings, 2026-12-15). US1 (T022–T037)
+  realises the planned edges `packages/{cloud,studio,db}` and `apps/render` → `packages/telemetry` (`.` only);
+  `apps/{api,worker}` also import `./sdk` from their composition roots (`TelemetryModule`, worker `startWorker`) for
+  flush and shutdown. Ad-hoc `console.*` JSON lines in `apps/{api,worker}` and `packages/{cloud,studio}` now go
+  through `writeLogEntry` (FR-006); behaviour evidence: the migrated log tests keep every assertion, including the
+  negative content checks, on the captured stdout/stderr lines.
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.
