@@ -150,6 +150,9 @@ describe("credential masking (FR-038)", () => {
     const started = performance.now();
     const blankLines = maskCredentialText(`a${"\n".repeat(200_000)}`);
     const unterminated = maskCredentialText(`${"k: '".repeat(3)}${"x".repeat(1_000_000)}`);
+    maskCredentialText("token: '".repeat(200_000));
+    maskCredentialText("a-".repeat(500_000));
+    maskCredentialText("x-auth-token:\n ".repeat(100_000));
     expect(performance.now() - started).toBeLessThan(2_000);
     expect(blankLines.length).toBeLessThanOrEqual(FULL_CONTENT_LIMIT + 64);
     expect(unterminated.length).toBeLessThanOrEqual(FULL_CONTENT_LIMIT + 64);
@@ -159,6 +162,44 @@ describe("credential masking (FR-038)", () => {
     );
     expect(straddling).not.toContain("s".repeat(10));
     expect(maskCredentialText("short text")).toBe("short text");
+  });
+
+  it("masks unterminated, mixed-quote, unquoted, next-line and PEM credentials (review of 76ca4bb)", () => {
+    const straddlingJson = maskCredentialText(
+      `${"a".repeat(FULL_CONTENT_LIMIT - 200)} {"password":"${"p".repeat(FULL_CONTENT_LIMIT + 10_000)}`,
+    );
+    expect(straddlingJson).not.toContain("p".repeat(10));
+    const straddlingMember = maskCredentialText(
+      `${"a".repeat(FULL_CONTENT_LIMIT - 200)} { token: '${"q".repeat(FULL_CONTENT_LIMIT + 10_000)}`,
+    );
+    expect(straddlingMember).not.toContain("q".repeat(10));
+    const text = [
+      `{ password: "it's-a-secret", note: 'kept-note' }`,
+      `{ secret: 'say "hi" secret-two' }`,
+      "{ password: hunter3-unquoted, user: kept-user }",
+      "X-Auth-Token:\n  next-line-token",
+      "authorization:\n\tDigest next-line-digest",
+      "cookie:\n  sid=next-line-cookie",
+      "Error:\nX-Auth-Token: after-error-token",
+      "content-type:\n  application/json",
+      "-----BEGIN PRIVATE KEY-----\nMIIEsecretpem\n-----END PRIVATE KEY-----",
+    ].join("\n");
+    const masked = maskCredentialText(text);
+    for (const secret of [
+      "it's-a-secret",
+      "secret-two",
+      "hunter3-unquoted",
+      "next-line-token",
+      "next-line-digest",
+      "next-line-cookie",
+      "after-error-token",
+      "MIIEsecretpem",
+    ]) {
+      expect(masked).not.toContain(secret);
+    }
+    for (const kept of ["kept-note", "kept-user", "application/json", "Error:"]) {
+      expect(masked).toContain(kept);
+    }
   });
 
   it("masks credential-named keys at any depth and keeps everything else", () => {

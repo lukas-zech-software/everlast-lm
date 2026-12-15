@@ -205,3 +205,8 @@ after the fix: `pnpm test:unit` telemetry package 11 files / 114 tests, `pnpm te
 Third review of `4c816c2` (ReDoS, resource bound placement): masking ran over the whole input before the 16 KiB cap,
 and the header-line rule crossed lines. The new test failed first: 200,000 blank lines plus 1 MB took 64.8 s. It now
 takes 1 ms. After the fix: telemetry package 11 files / 115 tests, `pnpm test:unit-full` 5 files / 19 tests.
+
+Fourth review of `76ca4bb`: an unterminated credential value that straddles the cut, a value containing the other
+quote type, and a value indented on the next line all stayed unmasked. The new test failed first (`it's-a-secret`, then
+`pppppppppp` unmasked). It passes with the named-value scanner, and the bounded-work test stays at milliseconds.
+After the fix: telemetry package 11 files / 116 tests.

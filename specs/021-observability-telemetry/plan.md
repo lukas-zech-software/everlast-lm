@@ -204,7 +204,11 @@ Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is 
   any `Name: value` header line and any quoted `key: 'value'` member in object dumps is masked when the name passes
   `isCredentialKey` (`X-Auth-Token`, `clientSecret`). Third review (`4c816c2`, ReDoS): `maskCredentialText` masks and
   caps in one step and scans only the first 16 KiB + 4096 characters; header-line indentation and separators stay on
-  one line, and quoted member values stop at the first quote and at 4096 characters.
+  one line, and quoted member values stop at the first quote and at 4096 characters. Fourth review (`76ca4bb`):
+  named values (credential header lines, well-known headers, `key: 'value'` / `"key": "value"` / `key=value`
+  members) are masked by a linear scanner instead of value regexes: a quoted value ends at its own closing quote
+  (other quotes inside are kept in the value), an unterminated one is masked to the end of the line or of the scanned
+  text, a value indented on the next line is masked, and PEM private keys are masked.
 - `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
   `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
   attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).

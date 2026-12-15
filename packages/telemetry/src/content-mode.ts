@@ -49,31 +49,110 @@ const QUERY_CREDENTIALS =
   "code|access_token|refresh_token|id_token|client_secret|assertion|client_assertion|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential";
 
 const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
-  // Well-known credential headers anywhere in a line: the whole value, whatever the scheme.
-  [
-    /\b((?:proxy-)?authorization|(?:set-)?cookie|x-goog-api-key|x-api-key)([ \t]*:[ \t]*)[^\r\n]+/gi,
-    "$1$2[masked]",
-  ],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [masked]"],
   // Query strings, fragments and form bodies, also at the start of the text or a line.
   [new RegExp(`((?:^|[?&#;\\s])(?:${QUERY_CREDENTIALS})=)[^&#\\s"']+`, "gim"), "$1[masked]"],
-  // Bare tokens: JWTs, Google OAuth access and refresh tokens, Google API keys.
+  // Bare tokens: JWTs, Google OAuth access and refresh tokens, Google API keys, PEM private keys.
   [/\beyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*/g, "[masked]"],
   [/\bya29\.[A-Za-z0-9._-]+/g, "[masked]"],
   [/(^|[^A-Za-z0-9/])1\/\/[A-Za-z0-9._-]{8,}/g, "$1[masked]"],
   [/\bAIza[A-Za-z0-9_-]{35}\b/g, "[masked]"],
+  [
+    /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,32}PRIVATE KEY-----|$)/g,
+    "[masked]",
+  ],
 ];
 
-/** `"key": "value"` in JSON text, masked by the same key rule as objects. */
-const JSON_STRING_MEMBER = /("((?:[^"\\]|\\.){1,128})"\s*:\s*)"(?:[^"\\]|\\.)*"/g;
 /**
- * `key: 'value'` in object dumps (util.inspect, JS literals), masked by the key rule. The value stops at the first
- * quote of any kind and at 4096 characters, so an unterminated quote cannot make later matches rescan the line.
+ * Named values in text: a prefix finds the name, the value is masked from its start to its end. A plain scan, not a
+ * regex over the value, so an unterminated quote masks to the end of the line (or of the scanned text) and the cost
+ * stays linear. Values may sit indented on the next line (folded headers, YAML).
  */
-const QUOTED_MEMBER =
-  /\b([A-Za-z_$][\w$-]{0,63})(['"]?[ \t]*:[ \t]*)(['"`])((?:\\.|[^'"`\\\r\n]){0,4096})\3/g;
-/** `Name: value` header lines (indentation and separator stay on the line), masked when the name is a credential key. */
-const HEADER_LINE = /^([ \t]*)([A-Za-z][A-Za-z0-9_-]{0,63})([ \t]*:[ \t]*)(\S[^\r\n]*)$/gm;
+interface NamedValueRule {
+  /** Global regex; group 1 is the name; the match ends where the value (or its quote) starts. */
+  readonly prefix: RegExp;
+  readonly isCredential: (name: string) => boolean;
+  /** The value's [start, end) from where it starts, or null when there is none. */
+  readonly span: (text: string, at: number) => readonly [number, number] | null;
+}
+
+const QUOTES = "'\"`";
+const UNQUOTED_END = /[\s,;&)}\]"'`]/;
+const FOLDED_VALUE = /\r?\n[ \t]{1,64}(?=\S)/y;
+
+function lineEnd(text: string, from: number): number {
+  for (let i = from; i < text.length; i++) {
+    if (text[i] === "\n" || text[i] === "\r") return i;
+  }
+  return text.length;
+}
+
+/** A quoted value ends at its closing quote (escapes skipped) or at the end of the line; else at a delimiter. */
+function memberSpan(text: string, at: number): readonly [number, number] | null {
+  const quote = text.charAt(at);
+  if (QUOTES.includes(quote) && quote !== "") {
+    let i = at + 1;
+    while (i < text.length && text[i] !== quote && text[i] !== "\n" && text[i] !== "\r") {
+      i += text[i] === "\\" ? 2 : 1;
+    }
+    return [at + 1, Math.min(i, text.length)];
+  }
+  let i = at;
+  while (i < text.length && !UNQUOTED_END.test(text.charAt(i))) i++;
+  return i > at ? [at, i] : null;
+}
+
+function lineSpan(text: string, at: number): readonly [number, number] | null {
+  const end = lineEnd(text, at);
+  return end > at ? [at, end] : null;
+}
+
+const KNOWN_HEADER = /^(?:proxy-)?authorization$|^(?:set-)?cookie$|^x-goog-api-key$|^x-api-key$/i;
+
+const NAMED_VALUES: readonly NamedValueRule[] = [
+  // `Name: value` header lines whose name is a credential key: the whole value.
+  {
+    prefix: /^[ \t]*([A-Za-z][A-Za-z0-9_-]{0,63})[ \t]*:[ \t]*/gm,
+    isCredential: isCredentialKey,
+    span: lineSpan,
+  },
+  // Well-known credential headers anywhere in a line: the whole value, whatever the scheme.
+  {
+    prefix: /\b((?:proxy-)?authorization|(?:set-)?cookie|x-goog-api-key|x-api-key)[ \t]*:[ \t]*/gi,
+    isCredential: (name) => KNOWN_HEADER.test(name),
+    span: lineSpan,
+  },
+  // `key: 'value'`, `"key": "value"`, `key=value` in JSON, object dumps and literals.
+  {
+    prefix: /\b([A-Za-z_$][\w$-]{0,63})['"]?[ \t]*[:=][ \t]*/g,
+    isCredential: isCredentialKey,
+    span: memberSpan,
+  },
+];
+
+/** Where a value starts after its separator: here, or indented on the next line. */
+function valueStart(text: string, at: number): number {
+  if (at < text.length && text[at] !== "\n" && text[at] !== "\r") return at;
+  FOLDED_VALUE.lastIndex = at;
+  return FOLDED_VALUE.test(text) ? FOLDED_VALUE.lastIndex : at;
+}
+
+function maskNamedValues(text: string, rule: NamedValueRule): string {
+  const prefix = new RegExp(rule.prefix.source, rule.prefix.flags);
+  let out = "";
+  let copied = 0;
+  for (let match = prefix.exec(text); match !== null; match = prefix.exec(text)) {
+    const name = match[1] ?? "";
+    const at = valueStart(text, match.index + match[0].length);
+    const span = at >= copied && rule.isCredential(name) ? rule.span(text, at) : null;
+    if (span !== null && !text.startsWith(MASK, span[0])) {
+      out += text.slice(copied, span[0]) + MASK;
+      copied = span[1];
+      prefix.lastIndex = Math.max(prefix.lastIndex, span[1]);
+    }
+  }
+  return out + text.slice(copied);
+}
 
 /** True for keys whose value is a credential (authorization, cookies, tokens, secrets, passwords, API keys). */
 export function isCredentialKey(key: string): boolean {
@@ -82,8 +161,8 @@ export function isCredentialKey(key: string): boolean {
 
 /**
  * Masks credentials in text and caps it at `limit` characters (FR-038, FR-039). Only the first `limit` + 4096
- * characters are scanned, so the cost is bounded whatever the input size and a credential that straddles the cut
- * is still masked.
+ * characters are scanned, so the cost is bounded whatever the input size; a credential that straddles the cut, or
+ * whose value does not end inside the scanned text, is masked to the end of what is scanned.
  */
 export function maskCredentialText(text: string, limit: number = FULL_CONTENT_LIMIT): string {
   const head =
@@ -95,16 +174,8 @@ export function maskCredentialText(text: string, limit: number = FULL_CONTENT_LI
 }
 
 function maskHead(head: string): string {
-  let masked = head
-    .replace(JSON_STRING_MEMBER, (member, prefix: string, key: string) =>
-      isCredentialKey(key) ? `${prefix}"[masked]"` : member,
-    )
-    .replace(QUOTED_MEMBER, (member, key: string, separator: string, quote: string) =>
-      isCredentialKey(key) ? `${key}${separator}${quote}[masked]${quote}` : member,
-    )
-    .replace(HEADER_LINE, (line, indent: string, name: string, separator: string) =>
-      isCredentialKey(name) ? `${indent}${name}${separator}[masked]` : line,
-    );
+  let masked = head;
+  for (const rule of NAMED_VALUES) masked = maskNamedValues(masked, rule);
   for (const [pattern, replacement] of CREDENTIAL_TEXT) {
     masked = masked.replace(pattern, replacement);
   }
