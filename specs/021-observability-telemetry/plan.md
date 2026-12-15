@@ -202,7 +202,9 @@ Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is 
   (R10) serializes objects through `maskCredentials`, which is also cycle-safe. Second review (`db10a9a`):
   well-known credential headers are masked to the end of the line whatever the scheme (`Digest`, `Negotiate`, …);
   any `Name: value` header line and any quoted `key: 'value'` member in object dumps is masked when the name passes
-  `isCredentialKey` (`X-Auth-Token`, `clientSecret`).
+  `isCredentialKey` (`X-Auth-Token`, `clientSecret`). Third review (`4c816c2`, ReDoS): `maskCredentialText` masks and
+  caps in one step and scans only the first 16 KiB + 4096 characters; header-line indentation and separators stay on
+  one line, and quoted member values stop at the first quote and at 4096 characters.
 - `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
   `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
   attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).

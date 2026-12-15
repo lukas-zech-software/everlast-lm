@@ -2,7 +2,7 @@ import type { Attributes } from "@opentelemetry/api";
 import type { ExportResult } from "@opentelemetry/core";
 import { resourceFromAttributes, type Resource } from "@opentelemetry/resources";
 import type { ReadableSpan, SpanExporter, TimedEvent } from "@opentelemetry/sdk-trace-base";
-import { capText, FULL_TELEMETRY_CONTENT, maskCredentialText } from "./content-mode.ts";
+import { FULL_TELEMETRY_CONTENT, maskCredentialText } from "./content-mode.ts";
 import { EVENT_ATTRIBUTES, RESOURCE_ATTRIBUTES, SPAN_ATTRIBUTES } from "./generated/allowlist.ts";
 
 /**
@@ -47,7 +47,7 @@ function filterAttributes(attributes: Attributes, allowed: ReadonlySet<string>):
   return kept;
 }
 
-const maskText = (text: string): string => capText(maskCredentialText(text));
+const maskText = (text: string): string => maskCredentialText(text);
 
 function maskAttributeValue(value: Attributes[string]): Attributes[string] {
   if (typeof value === "string") return maskText(value);
@@ -124,7 +124,7 @@ export class AllowlistSpanExporter implements SpanExporter {
       status:
         span.status.message === undefined
           ? { code: span.status.code }
-          : { code: span.status.code, message: capText(maskCredentialText(span.status.message)) },
+          : { code: span.status.code, message: maskCredentialText(span.status.message) },
       attributes: maskAttributes(span.attributes),
       links: span.links.map((link) => ({
         context: link.context,

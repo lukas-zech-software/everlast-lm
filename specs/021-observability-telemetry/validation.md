@@ -201,3 +201,7 @@ fix. Rerun after the fix: `pnpm lint` PASS, `pnpm typecheck` PASS, `pnpm test:un
 Second review of `db10a9a`: a non-Bearer `Authorization` scheme kept everything after its first word, and custom
 credential headers (`X-Auth-Token`) stayed unmasked. The new test failed first (`digest-secret` unmasked) and passes
 after the fix: `pnpm test:unit` telemetry package 11 files / 114 tests, `pnpm test:unit-full` 5 files / 19 tests.
+
+Third review of `4c816c2` (ReDoS, resource bound placement): masking ran over the whole input before the 16 KiB cap,
+and the header-line rule crossed lines. The new test failed first: 200,000 blank lines plus 1 MB took 64.8 s. It now
+takes 1 ms. After the fix: telemetry package 11 files / 115 tests, `pnpm test:unit-full` 5 files / 19 tests.

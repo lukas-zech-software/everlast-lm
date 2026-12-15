@@ -22,6 +22,8 @@ export const CONTENT_MODE_ENV = "EVERLAST_TELEMETRY_CONTENT";
 export const FULL_CONTENT_LIMIT = 16_384;
 
 const MASK = "[masked]";
+/** Characters scanned past the cap, so a credential that straddles the cut is still masked. */
+const MASK_SCAN_MARGIN = 4_096;
 const MAX_CAUSES = 5;
 const MAX_DEPTH = 8;
 
@@ -49,7 +51,7 @@ const QUERY_CREDENTIALS =
 const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
   // Well-known credential headers anywhere in a line: the whole value, whatever the scheme.
   [
-    /\b((?:proxy-)?authorization|(?:set-)?cookie|x-goog-api-key|x-api-key)(\s*:\s*)[^\r\n]+/gi,
+    /\b((?:proxy-)?authorization|(?:set-)?cookie|x-goog-api-key|x-api-key)([ \t]*:[ \t]*)[^\r\n]+/gi,
     "$1$2[masked]",
   ],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [masked]"],
@@ -64,20 +66,36 @@ const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
 
 /** `"key": "value"` in JSON text, masked by the same key rule as objects. */
 const JSON_STRING_MEMBER = /("((?:[^"\\]|\\.){1,128})"\s*:\s*)"(?:[^"\\]|\\.)*"/g;
-/** `key: 'value'` in object dumps (util.inspect, JS literals), quoted or not, masked by the key rule. */
+/**
+ * `key: 'value'` in object dumps (util.inspect, JS literals), masked by the key rule. The value stops at the first
+ * quote of any kind and at 4096 characters, so an unterminated quote cannot make later matches rescan the line.
+ */
 const QUOTED_MEMBER =
-  /\b([A-Za-z_$][\w$-]{0,63})(['"]?\s*:\s*)(['"`])((?:\\.|(?!\3)[^\\\r\n])*)\3/g;
-/** `Name: value` header lines, masked to the end of the line when the name is a credential key. */
-const HEADER_LINE = /^(\s*)([A-Za-z][A-Za-z0-9_-]{0,63})(\s*:\s*)(\S[^\r\n]*)$/gm;
+  /\b([A-Za-z_$][\w$-]{0,63})(['"]?[ \t]*:[ \t]*)(['"`])((?:\\.|[^'"`\\\r\n]){0,4096})\3/g;
+/** `Name: value` header lines (indentation and separator stay on the line), masked when the name is a credential key. */
+const HEADER_LINE = /^([ \t]*)([A-Za-z][A-Za-z0-9_-]{0,63})([ \t]*:[ \t]*)(\S[^\r\n]*)$/gm;
 
 /** True for keys whose value is a credential (authorization, cookies, tokens, secrets, passwords, API keys). */
 export function isCredentialKey(key: string): boolean {
   return CREDENTIAL_KEY.test(key);
 }
 
-/** Masks bearer tokens, OAuth codes and tokens, client secrets, API keys and signed-URL signatures in text. */
-export function maskCredentialText(text: string): string {
-  let masked = text
+/**
+ * Masks credentials in text and caps it at `limit` characters (FR-038, FR-039). Only the first `limit` + 4096
+ * characters are scanned, so the cost is bounded whatever the input size and a credential that straddles the cut
+ * is still masked.
+ */
+export function maskCredentialText(text: string, limit: number = FULL_CONTENT_LIMIT): string {
+  const head =
+    text.length > limit + MASK_SCAN_MARGIN ? text.slice(0, limit + MASK_SCAN_MARGIN) : text;
+  const masked = maskHead(head);
+  return text.length <= limit
+    ? masked
+    : `${masked.slice(0, limit)}… [truncated ${text.length - limit} characters]`;
+}
+
+function maskHead(head: string): string {
+  let masked = head
     .replace(JSON_STRING_MEMBER, (member, prefix: string, key: string) =>
       isCredentialKey(key) ? `${prefix}"[masked]"` : member,
     )
@@ -87,8 +105,9 @@ export function maskCredentialText(text: string): string {
     .replace(HEADER_LINE, (line, indent: string, name: string, separator: string) =>
       isCredentialKey(name) ? `${indent}${name}${separator}[masked]` : line,
     );
-  for (const [pattern, replacement] of CREDENTIAL_TEXT)
+  for (const [pattern, replacement] of CREDENTIAL_TEXT) {
     masked = masked.replace(pattern, replacement);
+  }
   return masked;
 }
 
@@ -184,7 +203,7 @@ function textOf(value: unknown): string {
   return capJson(value) ?? "";
 }
 
-const masked = (text: string) => capText(maskCredentialText(text));
+const masked = (text: string) => maskCredentialText(text);
 
 function nameOf(e: ErrorLike | null): string {
   return e instanceof Error && typeof e.name === "string" ? e.name : "NonError";

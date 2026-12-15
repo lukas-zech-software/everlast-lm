@@ -43,7 +43,6 @@ import {
   supportsSyncHooks,
 } from "import-in-the-middle/register-hooks.mjs";
 import {
-  capText,
   FULL_CONTENT_LIMIT,
   FULL_TELEMETRY_CONTENT,
   maskCredentialText,
@@ -136,7 +135,7 @@ function warnExportFailure(error: unknown): void {
       "error.type": exportErrorType(error),
       // DEV-10 R16: the message only in the development content mode (D29); remove with the deviation.
       ...(FULL_TELEMETRY_CONTENT && error instanceof Error
-        ? { error_message: capText(maskCredentialText(error.message)) }
+        ? { error_message: maskCredentialText(error.message) }
         : {}),
     },
   );

@@ -131,7 +131,7 @@ function fullFields(context: LogContext, limit: number): Record<string, unknown>
   for (const [key, value] of Object.entries(context)) {
     if (!FULL_KEY.test(key) || value === undefined) continue;
     if (isCredentialKey(key)) fields[key] = "[masked]";
-    else if (typeof value === "string") fields[key] = capText(maskCredentialText(value), limit);
+    else if (typeof value === "string") fields[key] = maskCredentialText(value, limit);
     else if (isPrimitive(value)) fields[key] = value;
     else {
       const json = capJson(value, Number.MAX_SAFE_INTEGER);
@@ -152,7 +152,7 @@ function fullEntry(
   return {
     ...fullFields(context, limit),
     severity,
-    message: capText(maskCredentialText(message), limit),
+    message: maskCredentialText(message, limit),
     ...traceFields(),
     ...sourceLocation(boundary ?? writeLogEntry),
   };

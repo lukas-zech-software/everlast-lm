@@ -144,6 +144,23 @@ describe("credential masking (FR-038)", () => {
     }
   });
 
+  it("bounds its work and output: masks before the cap, scans at most a margin past it (ReDoS review)", () => {
+    // Security review of 4c816c2: header-line indentation crossed lines (quadratic on blank lines), and the
+    // regex scan ran over the whole input before the 16 KiB cap.
+    const started = performance.now();
+    const blankLines = maskCredentialText(`a${"\n".repeat(200_000)}`);
+    const unterminated = maskCredentialText(`${"k: '".repeat(3)}${"x".repeat(1_000_000)}`);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(blankLines.length).toBeLessThanOrEqual(FULL_CONTENT_LIMIT + 64);
+    expect(unterminated.length).toBeLessThanOrEqual(FULL_CONTENT_LIMIT + 64);
+    expect(unterminated).toContain("[truncated ");
+    const straddling = maskCredentialText(
+      `${"a".repeat(FULL_CONTENT_LIMIT - 10)} Bearer ${"s".repeat(100)}`,
+    );
+    expect(straddling).not.toContain("s".repeat(10));
+    expect(maskCredentialText("short text")).toBe("short text");
+  });
+
   it("masks credential-named keys at any depth and keeps everything else", () => {
     const masked = maskCredentials({
       headers: { Authorization: "Bearer abc", Cookie: "sid=1", "x-goog-api-key": "AIza" },
