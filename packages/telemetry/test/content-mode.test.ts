@@ -62,6 +62,52 @@ describe("credential masking (FR-038)", () => {
     expect(masked).toContain("X-Goog-Algorithm=GOOG4");
   });
 
+  it("masks the same keys in JSON text as in objects, form bodies, credential headers and bare tokens", () => {
+    // Security review of 565651a: the text masker must not be narrower than the key masker.
+    const jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl";
+    const text = [
+      '{"cookie":"sid=cookie-json","x-goog-api-key":"api-key-json","accessToken":"camel-json","Authorization":"Basic b2s6b2s="}',
+      "grant_type=authorization_code&code=form-code-start&redirect_uri=https%3A%2F%2Fx",
+      "code=start-of-text-code&state=keep-state",
+      "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=assertion-value",
+      "client_assertion=client-assertion-value&client_id=keep-client",
+      "Cookie: sid=cookie-header; theme=dark",
+      "set-cookie: session=set-cookie-header; Path=/",
+      "x-goog-api-key: header-api-key",
+      `upstream said: token ${jwt} expired`,
+      "refresh failed for ya29.a0bare-access-token and 1//0gbare-refresh-token",
+      "key AIzaSyA1234567890abcdefghijklmnopqrstuv leaked",
+    ].join("\n");
+    const masked = maskCredentialText(text);
+    for (const secret of [
+      "cookie-json",
+      "api-key-json",
+      "camel-json",
+      "b2s6b2s=",
+      "form-code-start",
+      "start-of-text-code",
+      "assertion-value",
+      "client-assertion-value",
+      "cookie-header",
+      "set-cookie-header",
+      "header-api-key",
+      jwt,
+      "c2lnbmF0dXJl",
+      "a0bare-access-token",
+      "0gbare-refresh-token",
+      "AIzaSyA1234567890abcdefghijklmnopqrstuv",
+    ]) {
+      expect(masked).not.toContain(secret);
+    }
+    for (const kept of [
+      "state=keep-state",
+      "client_id=keep-client",
+      "grant_type=authorization_code",
+    ]) {
+      expect(masked).toContain(kept);
+    }
+  });
+
   it("masks credential-named keys at any depth and keeps everything else", () => {
     const masked = maskCredentials({
       headers: { Authorization: "Bearer abc", Cookie: "sid=1", "x-goog-api-key": "AIza" },

@@ -569,6 +569,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 - [X] T099 Update `docs/deploy-v4.5-cutover.md` §2a, the region map, `quickstart.md` and `contracts/log-entry.schema.json` for the content mode and the `DEV-10` release blocker (FR-041)
 - [X] T100 Recheck `CC-09` on the final diff and rerun the regression set of T082 plus `pnpm test:unit-full`, the telemetry checks, `tofu test` and spec integrity; record the results in `validation.md`
+- [X] T100a Security-review follow-up of `565651a` (FR-038): Red tests for JSON-text keys, form bodies, credential headers and bare tokens in `packages/telemetry/test/content-mode.test.ts` and for masked, cycle-safe Nest objects in `apps/api/test/telemetry/content-full.full.test.ts`; then align `maskCredentialText` with `isCredentialKey` and serialize Nest objects through `maskCredentials`
 - [ ] T101 **Release blocker, owner-run before the first `staging`/`prod` deployment or external user (`DEV-10`, SRS §5.4)**: set `infra/environments/dev` to `redacted`, remove every `DEV-10` path, rerun the redaction test (SC-002) without exception, and close `DEV-10` and `D29`
 
 ---

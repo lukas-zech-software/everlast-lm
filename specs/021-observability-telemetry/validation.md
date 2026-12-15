@@ -190,3 +190,10 @@ Manual (by hand, on the diff against `origin/release/v4.5`):
 | Mode is static | PASS | `TELEMETRY_CONTENT_MODE` is read once at module load; no setter, no runtime toggle; OpenTofu sets `EVERLAST_TELEMETRY_CONTENT` per revision |
 | `full` is dev-only | PASS | `lifecycle.precondition` on the `api` service rejects `full` outside `dev` (`staging_rejects_full_content`, `prod_rejects_full_content`) |
 | Release blocker traceable | PASS | every mode-dependent path carries a `DEV-10` marker (56 in `apps/`, `packages/` sources); T101 stays open |
+
+### Security-review follow-up ([021-observability-telemetry] T100a, FR-038)
+
+An automated review of `565651a` found the text masker narrower than the key masker. The new tests failed first
+(`content-mode.test.ts`: `cookie-json` unmasked; `content-full.full.test.ts`: `nest-cookie` unmasked), then passed after the
+fix. Rerun after the fix: `pnpm lint` PASS, `pnpm typecheck` PASS, `pnpm test:unit` 62 files / 360 tests PASS,
+`pnpm test:unit-full` 5 files / 19 tests PASS.

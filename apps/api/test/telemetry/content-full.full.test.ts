@@ -58,6 +58,16 @@ describe("TelemetryNestLogger in content mode full (R10)", () => {
     expect(info!.message).toBe(JSON.stringify({ question: BLUEBIRD }));
     expect(warn).toMatchObject({ message: "w", scope: "Scope", params: [{ extra: BLUEBIRD }] });
   });
+
+  it("masks credential keys of logged objects and survives cycles (FR-038)", () => {
+    const logger = new TelemetryNestLogger();
+    const cyclic: Record<string, unknown> = { cookie: "sid=nest-cookie", question: BLUEBIRD };
+    cyclic.self = cyclic;
+    logger.log(cyclic, "Scope");
+    const [entry] = logged();
+    expect(entry!.message).toContain(BLUEBIRD);
+    expect(entry!.message).not.toContain("nest-cookie");
+  });
 });
 
 describe("resolveError in content mode full (R5, R11)", () => {

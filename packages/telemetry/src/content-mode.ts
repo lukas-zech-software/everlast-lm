@@ -43,17 +43,25 @@ export const FULL_TELEMETRY_CONTENT = TELEMETRY_CONTENT_MODE === "full";
 const CREDENTIAL_KEY =
   /^(?:authorization|proxy[-_]?authorization|cookie|set[-_]?cookie|password|passwd|secret|token|signature|credentials?|private[-_]?key|api[-_]?key|x[-_]goog[-_]api[-_]key|x[-_]api[-_]key)$|(?:[-_.]|(?<=[a-z]))(?:token|secret|password)$/i;
 
+const QUERY_CREDENTIALS =
+  "code|access_token|refresh_token|id_token|client_secret|assertion|client_assertion|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential";
+
 const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
+  // Header lines whose whole value is a credential.
+  [/\b((?:set-)?cookie|x-goog-api-key|x-api-key)(\s*:\s*)[^\r\n]+/gi, "$1$2[masked]"],
+  [/\b((?:proxy-)?authorization\s*:\s*)(?!(?:Bearer|Basic)\s)[^\s,;"']+/gi, "$1[masked]"],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [masked]"],
-  [
-    /([?&#](?:code|access_token|refresh_token|id_token|client_secret|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential)=)[^&#\s"']+/gi,
-    "$1[masked]",
-  ],
-  [
-    /("(?:access_token|refresh_token|id_token|client_secret|password|api_key|apiKey|token|secret|private_key)"\s*:\s*)"(?:[^"\\]|\\.)*"/gi,
-    '$1"[masked]"',
-  ],
+  // Query strings, fragments and form bodies, also at the start of the text or a line.
+  [new RegExp(`((?:^|[?&#;\\s])(?:${QUERY_CREDENTIALS})=)[^&#\\s"']+`, "gim"), "$1[masked]"],
+  // Bare tokens: JWTs, Google OAuth access and refresh tokens, Google API keys.
+  [/\beyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*/g, "[masked]"],
+  [/\bya29\.[A-Za-z0-9._-]+/g, "[masked]"],
+  [/(^|[^A-Za-z0-9/])1\/\/[A-Za-z0-9._-]{8,}/g, "$1[masked]"],
+  [/\bAIza[A-Za-z0-9_-]{35}\b/g, "[masked]"],
 ];
+
+/** `"key": "value"` in JSON text, masked by the same key rule as objects. */
+const JSON_STRING_MEMBER = /("((?:[^"\\]|\\.){1,128})"\s*:\s*)"(?:[^"\\]|\\.)*"/g;
 
 /** True for keys whose value is a credential (authorization, cookies, tokens, secrets, passwords, API keys). */
 export function isCredentialKey(key: string): boolean {
@@ -62,7 +70,9 @@ export function isCredentialKey(key: string): boolean {
 
 /** Masks bearer tokens, OAuth codes and tokens, client secrets, API keys and signed-URL signatures in text. */
 export function maskCredentialText(text: string): string {
-  let masked = text;
+  let masked = text.replace(JSON_STRING_MEMBER, (member, prefix: string, key: string) =>
+    isCredentialKey(key) ? `${prefix}"[masked]"` : member,
+  );
   for (const [pattern, replacement] of CREDENTIAL_TEXT)
     masked = masked.replace(pattern, replacement);
   return masked;

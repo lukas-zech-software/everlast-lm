@@ -1,6 +1,10 @@
 import type { LoggerService } from "@nestjs/common";
-import { inspect } from "node:util";
-import { FULL_TELEMETRY_CONTENT, writeLogEntry, type LogSeverity } from "@everlast-lm/telemetry";
+import {
+  FULL_TELEMETRY_CONTENT,
+  maskCredentials,
+  writeLogEntry,
+  type LogSeverity,
+} from "@everlast-lm/telemetry";
 
 /**
  * NestJS logging through the structured logger (FR-006, FR-007, NFR-OBS-01, NFR-SEC-01;
@@ -20,17 +24,14 @@ function textOf(message: unknown): string {
   return typeof message;
 }
 
-/** DEV-10 R10 (development content mode `full`, D29): Error as `name: message`, anything else as JSON. */
+/** DEV-10 R10 (development content mode `full`, D29): Error as `name: message`, anything else as masked JSON. */
 function fullTextOf(message: unknown): string {
   if (message instanceof Error) return `${message.name}: ${message.message}`;
   if (message === undefined || typeof message === "function" || typeof message === "symbol") {
     return String(message); // JSON.stringify returns undefined for these
   }
-  try {
-    return JSON.stringify(message);
-  } catch {
-    return inspect(message, { depth: 4, breakLength: Infinity }); // cycles, BigInt
-  }
+  // Masked by key and cycle-safe before serialization (FR-038).
+  return JSON.stringify(maskCredentials(message));
 }
 
 /** Frame lines after the `name: message` header, whose line count is known from the message. */

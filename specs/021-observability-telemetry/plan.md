@@ -194,6 +194,12 @@ Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is 
   and value patterns: bearer tokens, OAuth `code`/token parameters, `client_secret`, `key`, signed-URL signatures),
   `describeError` (name, message, code, status, stack, cause chain up to 5 levels, own properties) and the start-up
   warning. Spans get exceptions through `recordFullException`, a no-op in `redacted`.
+- Implementation flow-back (security review of `565651a`, FR-038): the text masker applies the key rule
+  (`isCredentialKey`) to `"key": "value"` members in JSON text, so text and object masking cover the same keys
+  (`cookie`, `x-goog-api-key`, camel-case tokens). It also masks credential header lines (`Cookie`, `Set-Cookie`,
+  `x-goog-api-key`, `x-api-key`, non-Bearer `Authorization`), form parameters at the start of text or a line
+  (`code=`, `assertion=`, `client_assertion=`) and bare JWT, `ya29.`, `1//` and `AIza…` tokens. The Nest logger
+  (R10) serializes objects through `maskCredentials`, which is also cycle-safe.
 - `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
   `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
   attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).
