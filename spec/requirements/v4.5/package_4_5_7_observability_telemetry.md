@@ -393,6 +393,15 @@ Scenario: Breaking rename needs a deprecation entry
 2. `worker` stays on request-based billing and flushes synchronously at the end of each task through a collector pipeline without batching; derived worker series may lag by one task (R3).
 3. Traces and application logs are stored in `europe-west4`; Cloud Monitoring time series stay global under the approved content-free exception (R4).
 
+## Implementation outcome (2026-12-15, [validation](../../../specs/021-observability-telemetry/validation.md))
+
+Code, registry, catalog, infrastructure and runbook are implemented in `specs/021-observability-telemetry`; the details
+are in the `D28` implementation record. Changes against the research items: the collector runs a separate
+`metrics/derived` pipeline so only the derived metrics switch backend (R2); `roles/monitoring.metricWriter` is granted
+only with that fallback; an existing `_Trace` bucket is imported, not replaced (R4); the dashboard is generated from the
+registry, and exemplars are checked in the Metrics Explorer heatmap. Applying to `dev` and checks #5b/#5c stay owner-run
+during the cut-over.
+
 ## Gate
 
 Gate v4.5 #5 (SRS §5.4): (a) Weaver checks pass in CI; (b) on `dev`, one grounded chat turn yields a Cloud Trace waterfall API → ADK agent → Gemini with `code.*` attributes and correlated logs with `severity` and `sourceLocation`; (c) Cloud Monitoring shows the latency histogram with an exemplar link to that trace, token usage, HTTP metrics, Google Cloud service metrics and the notebook usage counters. (b) and (c) are checked once by hand and recorded (`D24`).

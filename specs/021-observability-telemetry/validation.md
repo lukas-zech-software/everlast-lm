@@ -102,3 +102,57 @@ Draft only. Editing PR #239 is outward-facing: the owner confirms before it is p
   - Runbook: `docs/deploy-v4.5-cutover.md` §2a; record in `specs/020-active-learning-cutover/validation.md`.
 ```
 
+## Final regression ([021-observability-telemetry] T082, `Gate v4.5` #1, SC-009, `D24`)
+
+- **Date**: 2026-12-15; branch head `21834f6` plus the T080 documentation flow-back (no code change after the run).
+- Local PostgreSQL (`pnpm db:test:up`); no Google Cloud access, no paid run.
+
+| Command | Result | Notes |
+| :- | :- | :- |
+| `pnpm lint` | PASS | includes `check:architecture-artifacts` and Prettier |
+| `pnpm typecheck` | PASS | |
+| `pnpm --filter @everlast-lm/api build` | PASS | |
+| `pnpm test:unit` | PASS | 61 files, 340 tests (baseline 45 files, 228 tests) |
+| `pnpm test:web` | PASS | 40 files, 190 tests |
+| `pnpm test:scripts` | PASS | 66 tests (baseline 39) |
+| `pnpm test:integration` | PASS | 175 files passed, 3 skipped; 1198 tests passed, 4 skipped (the existing environment-gated skips) |
+| `pnpm eval:deterministic` | PASS | 23 files, 108 tests; thresholds unchanged |
+| `pnpm check:kpi-sanity -- --include-specs` | PASS | 1526 files, 0 failures; 1 pre-existing warning in `specs/018-curation-text-studio/research.md:181`, outside this package |
+
+## Quickstart §1–§3 and spec integrity ([021-observability-telemetry] T083, `Gate v4.5` #5a)
+
+| Step | Result | Notes |
+| :- | :- | :- |
+| §1 unit, integration, scripts | PASS | as in T082 |
+| §2 `pnpm telemetry:check` | PASS | Weaver v0.29.0 registry check |
+| §2 `pnpm telemetry:generate` + drift check | PASS | `git status --porcelain` on generated code, catalog and dashboards is empty |
+| §2 `pnpm telemetry:diff origin/release/v4.5` | N/A | the base has no registry yet (first introduction); the rename and removal rules are proven by T065 case 3 |
+| §2 `pnpm telemetry:live-check` | PASS | 14,239 sample entities, 0 violations |
+| §2 hand-typed names (`scripts/check-telemetry-literals.mjs`) | PASS | 0 findings |
+| §3 `pnpm telemetry:collector-validate` | PASS | 4 variants (batching × metrics backend) valid in `otelcol-google:0.166.0` |
+| §3 `tofu test` (mocked providers) | PASS | compute 13, storage_secrets 5, iam_identity 7, code_execution 4, project_services 2, observability 4, `environments/dev` 24 |
+| §3 `tofu fmt -check -recursive`; `tofu validate` dev, staging, prod | PASS | |
+| `node scripts/check-spec-integrity.mjs` | PASS | recorded below at commit time |
+| §4 live check on `dev` | `UNAVAILABLE` | owner-run during the cut-over (T079, Gate v4.5 #5b/#5c) |
+
+## Architecture boundary recheck ([021-observability-telemetry] T081, `CC-09`)
+
+Automated (final tree):
+
+| Check | Result |
+| :- | :- |
+| `pnpm test:architecture` | PASS (72 tests) |
+| `pnpm check:architecture` | PASS (0 findings, 0 legacy exceptions) |
+| `pnpm check:architecture-artifacts` | PASS (0 findings) |
+
+Manual (by hand, on the diff against `origin/release/v4.5`):
+
+| Rule | Result | Evidence |
+| :- | :- | :- |
+| No shared → app edge | PASS | the only `packages/* → apps/*` imports are the pre-existing `packages/evals` harness (`D25` HARNESS-04); none added |
+| `@everlast-lm/testkit` imported from tests only | PASS | new production files import none; `packages/evals` (harness) is pre-existing; `packages/testkit/src/telemetry.ts` imports `@everlast-lm/telemetry/sdk` through its explicit export |
+| `packages/telemetry` imports no workspace package | PASS | 0 `@everlast-lm/*` imports in `packages/telemetry/src`; no workspace dependency in its manifest |
+| Usage emitted only by owning services and the Studio runner | PASS | `recordUsage` callers: `apps/api/src/{chat,notebooks,sources,studio}/*.service.ts`, `notes/note-source.service.ts`, `notes/note-usage.ts` (used by the notes and studio services), `packages/studio/src/runner.ts` |
+| Token recording has one owner | PASS | the four token instruments are created only in `packages/telemetry/src/genai.ts` (`GenAiTokenSpanProcessor`) |
+| Infrastructure | PASS | US6 changes only `infra/`, root tooling and docs; applications read only the standard `OTEL_*` environment |
+

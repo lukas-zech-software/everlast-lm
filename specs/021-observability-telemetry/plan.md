@@ -132,6 +132,11 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   `otel_enabled = false` removes every sidecar and `OTEL_*` variable; `pnpm telemetry:collector-validate` passes all
   four template variants.
 - **Legacy exceptions**: none used or added.
+- **Final recheck (T081, 2026-12-15)**: automated: `pnpm test:architecture` (72), `pnpm check:architecture` (0 findings,
+  0 legacy exceptions) and `pnpm check:architecture-artifacts` (0 findings) pass on the final tree. Manual: no shared →
+  app edge added (only the pre-existing `packages/evals` harness), testkit stays test-only, `packages/telemetry` imports
+  no workspace package, usage is emitted only by the owning services and the Studio runner, and token recording has one
+  owner. Details: `validation.md` ("Architecture boundary recheck").
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.
 
@@ -144,6 +149,12 @@ Plan decisions that refine upstream text, applied in this stage:
 - `D28`: collector image pinned and verified; metrics backend switch; worker flush; EU buckets; IAM without
   `serviceUsageConsumer`; env-var config.
 - ADR-001 adoption record: corrections table rows updated from "unverified" to the R1/R2 results.
+
+Implementation flow-back (T080, 2026-12-15): `D28` gains an implementation record (start-up preload, token metrics,
+final `everlast.feature` list, classifier additions, governance and harness mode, collector pipelines, IAM and storage
+details, exemplar check); the ADR-001 adoption record lists the departures from its body; the package card records the
+outcome; spec FR-033, US6 scenario 2 and the contracts carry the T071–T075 changes. SRS §4.4 is unchanged (no limit
+changed).
 
 ## Project Structure
 

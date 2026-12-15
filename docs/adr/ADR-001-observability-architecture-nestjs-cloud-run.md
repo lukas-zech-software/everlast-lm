@@ -432,3 +432,15 @@ Gate v4.5 #5, `NFR-SEC-01`, `D3`, `D23`, `D24`, `D26`, Constitution VI and Platf
 | `roles/telemetry.writer`, `roles/serviceusage.serviceUsageConsumer` | Both exist (GA). `roles/telemetry.writer` contains `telemetry.traces.write`, `monitoring.timeSeries.create` and `logging.logEntries.create`. | `gcloud iam roles describe` (2026-12-14) | Grant `roles/telemetry.writer` to the `api` and `worker` service accounts. The plan checks whether `serviceUsageConsumer` and `logging.logWriter` are needed or already covered. |
 | CPU allocation not discussed | `api` keeps CPU allocated (`cpu_idle = false`, `D16`); `worker` and `web` throttle CPU outside requests (`cpu_idle = true`), sidecars included; health-check probes outside requests need instance-based billing. | `infra/modules/compute/main.tf`; Cloud Run container contract and billing docs | `worker` flushes synchronously at the end of each task through a pipeline without batching; its sidecar gets a startup probe only (research R3). |
 | One NestJS service | The repository also runs `apps/worker` (plain Node service), `apps/render` (Cloud Run job on an isolated network with no egress) and `apps/web` (Next.js). | `infra/modules/compute/main.tf`, `D26` | OTel export applies to `api` and `worker`. `render` writes structured logs only. `web` is out of scope beyond Cloud Run's built-in request metrics. |
+
+### Implementation (2026-12-15)
+
+Package 4.5.7 implemented the decision as recorded in
+[`D28`](../solution-architecture.md#d28--observability-architecture-opentelemetry-sidecar-2026-12-14) (see its
+implementation record). Departures from the body: start-up uses `node --import` with
+`packages/telemetry/src/register.ts` instead of an `instrumentation.ts` import; token usage uses the semconv-genai
+v0.1.0 histograms plus an Everlast counter instead of a `gen_ai.client.token.usage` counter; the NestJS
+`TelemetryModule` only flushes telemetry on shutdown and there is no GenAI wrapper layer or route interceptor, because
+the HTTP and ADK instrumentations create the spans and a span processor records the tokens; the collector
+splits SDK and derived metrics into two pipelines. Exemplar delivery is verified at the `dev` cut-over (Gate v4.5 #5c).
+

@@ -25,8 +25,8 @@ export-failure warning per minute; the existing Gate v1.0–v4.0 suites stay gre
 
 ```bash
 pnpm telemetry:check           # weaver registry check (pinned v0.29.0, Docker)
-pnpm telemetry:generate        # regenerate code + docs/TELEMETRY_CATALOG.md; then:
-git diff --exit-code packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md
+pnpm telemetry:generate        # regenerate code, docs/TELEMETRY_CATALOG.md and the dashboards; then (empty = no drift):
+git status --porcelain packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards
 pnpm telemetry:diff            # weaver registry diff against origin/release/v4.5
 pnpm telemetry:live-check      # starts weaver live-check (OTLP gRPC :4317, admin :4320), runs the telemetry
                                # integration tests with TELEMETRY_ATTRIBUTE_FILTER=off, stops, prints the report

@@ -520,8 +520,8 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ## Phase 9: Polish, Flow-back & Gates
 
-- [ ] T080 Flow back (`CC-01`) the R5 spike outcome, the final `everlast.feature` list, the register specifier, the harness mode and any classifier additions into `specs/021-observability-telemetry/{spec,plan,research,data-model}.md`, `spec/requirements/v4.5/package_4_5_7_observability_telemetry.md`, the SRS §4.4 (only if a limit changes), `docs/solution-architecture.md` `D28` and the ADR-001 adoption record in `docs/adr/ADR-001-observability-architecture-nestjs-cloud-run.md`
-- [ ] T081 Recheck `CC-09` on the final diff and record automated and manual evidence separately in `plan.md` (Architecture Boundary Evidence) and `specs/021-observability-telemetry/validation.md`:
+- [X] T080 Flow back (`CC-01`) the R5 spike outcome, the final `everlast.feature` list, the register specifier, the harness mode and any classifier additions into `specs/021-observability-telemetry/{spec,plan,research,data-model}.md`, `spec/requirements/v4.5/package_4_5_7_observability_telemetry.md`, the SRS §4.4 (only if a limit changes), `docs/solution-architecture.md` `D28` and the ADR-001 adoption record in `docs/adr/ADR-001-observability-architecture-nestjs-cloud-run.md`
+- [X] T081 Recheck `CC-09` on the final diff and record automated and manual evidence separately in `plan.md` (Architecture Boundary Evidence) and `specs/021-observability-telemetry/validation.md`:
   - Run `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts`.
   - Confirm by hand:
     - no shared → app edge;
@@ -530,12 +530,12 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
     - usage emitted only by services and the Studio runner;
     - token recording has one owner.
   - Mark any missing checker `UNAVAILABLE`.
-- [ ] T082 Run the regression and proportionality checks (`Gate v4.5` #1, SC-009, `D24`) and record the results in `validation.md`:
+- [X] T082 Run the regression and proportionality checks (`Gate v4.5` #1, SC-009, `D24`) and record the results in `validation.md`:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, `pnpm test:web`, `pnpm test:scripts` and `pnpm test:integration`;
   - `pnpm --filter @everlast-lm/api build`;
   - `pnpm eval:deterministic`, with thresholds unchanged;
   - `pnpm check:kpi-sanity -- --include-specs`, expecting 0 failures.
-- [ ] T083 Run quickstart §1–§3 and `node scripts/check-spec-integrity.mjs`, then record the results in `specs/021-observability-telemetry/validation.md` (`Gate v4.5`)
+- [X] T083 Run quickstart §1–§3 and `node scripts/check-spec-integrity.mjs`, then record the results in `specs/021-observability-telemetry/validation.md` (`Gate v4.5`)
 
 ---
 

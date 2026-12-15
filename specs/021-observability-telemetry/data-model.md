@@ -13,7 +13,7 @@ In-process only (its own `AsyncLocalStorage`, independent of the OpenTelemetry c
 
 | Field | Type | Rule |
 | :- | :- | :- |
-| `feature` | enum `everlast.feature` | Required inside GenAI work: `chat`, `code_execution`, `source_guide`, `topic_emoji`, `overview`, `follow_ups`, `report_suggestions`, `quiz_grading`, `notes_assistant`, `ingestion`, and the Studio artifact types `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `learning_overview`, `slide_deck`, `infographic` (fixed in the registry by T013; OCR, screening and speech are not Gemini calls, and embeddings belong to the feature that embeds) |
+| `feature` | enum `everlast.feature` | Required inside GenAI work: `chat`, `code_execution`, `source_guide`, `topic_emoji`, `overview`, `follow_ups`, `report_suggestions`, `quiz_grading`, `notes_assistant`, `ingestion`, and the Studio artifact types `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `learning_overview`, `slide_deck`, `infographic` (fixed in the registry by T013 and unchanged at T080; OCR, screening and speech are not Gemini calls, and embeddings belong to the feature that embeds) |
 | `notebookId` | UUID | Optional; set when the work belongs to one notebook |
 | `userId` | internal user ID | Optional; the authenticated user, or the notebook owner for background work |
 | `codeLocation` | `{ filePath, lineNumber, functionName }` | Captured at `runWithTelemetryContext` / `withGenAiSpan` call site; repository-relative `.ts` path |

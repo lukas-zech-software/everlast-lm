@@ -641,3 +641,29 @@ the rebuilt platform and is part of Gate v4.5:
 - `worker` keeps request-based billing (`cpu_idle = true`): it flushes telemetry synchronously at the end of each task
   through a collector pipeline without batching; collector-derived worker series may lag by one task.
 - The runbook `docs/deploy-v4.5-cutover.md` gains the sidecar, IAM and API steps.
+
+**Implementation record (package 4.5.7, [specs/021](../specs/021-observability-telemetry/research.md), 2026-12-15).**
+- *Start-up*: both images preload the SDK with `node --import ./packages/telemetry/src/register.ts` (R5 spike, T007:
+  `pg` and `node:http` are patched under Node 26 type stripping; the fallback was not needed).
+- *Tokens*: the semconv-genai v0.1.0 histograms `gen_ai.client.inference.operation.{input,output}_tokens` and
+  `gen_ai.client.embeddings.operation.input_tokens` (replacing the deprecated `gen_ai.client.token.usage`), plus the
+  counter `everlast.genai.token.usage` for notebook and user attribution; one owner (`GenAiTokenSpanProcessor`).
+- *Features*: `everlast.feature` is fixed in the registry to 18 values (`chat`, `code_execution`, `source_guide`,
+  `topic_emoji`, `overview`, `follow_ups`, `report_suggestions`, `quiz_grading`, `notes_assistant`, `ingestion` and the
+  eight Studio artifact types).
+- *Google Cloud classifier*: host table as planned, plus `iamcredentials` (`sign_blob` for signed URLs on Cloud Run),
+  regional `aiplatform`/`documentai` hosts and path-split `www.googleapis.com`; the metadata server is never traced.
+- *Governance*: library attributes the export allowlist removes are declared in `registry.everlast.dropped`, and ADK's
+  `gen_ai.invoke_workflow.duration` is declared as a library metric; CI runs `registry check`, generation drift,
+  `diff` against the base branch, `live-check` (integration tests exporting raw spans to Weaver) and collector validation.
+- *Tests*: span-tree tests run in-process with in-memory exporters (`@everlast-lm/testkit/telemetry`); no test touches
+  Google Cloud.
+- *Collector*: two metrics pipelines (`metrics` for SDK metrics, `metrics/derived` for `spanmetrics`) so only derived
+  metrics switch to Managed Service for Prometheus; buckets are given as durations (`5ms`…`120s`); the worker variant
+  has neither `batch` nor a sending queue.
+- *Infrastructure*: `roles/monitoring.metricWriter` (previously unconditional) is granted only with the fallback;
+  `observability.googleapis.com` is enabled with `telemetry.googleapis.com` (R4); the new `infra/modules/observability`
+  imports an existing `_Trace` bucket instead of replacing it; the dashboard is generated from the registry, one JSON
+  per backend. `otel_enabled = false` is the rollback. Runbook: `docs/deploy-v4.5-cutover.md` §2a.
+- *Exemplars*: still unverified on Google Cloud; the cut-over checks them in the Metrics Explorer heatmap (the dashboard
+  charts PromQL quantile lines) and follows the R2 fallback and `DEV-xx` escalation if they are missing.
