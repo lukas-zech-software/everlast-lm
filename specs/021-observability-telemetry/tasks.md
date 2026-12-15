@@ -645,3 +645,8 @@ Live verification remains T079.
 - **Final verification**: T081 runs the automated checks on the final diff and records manual evidence separately. A missing checker is reported `UNAVAILABLE`.
 - **Legacy exceptions**: none used, added or widened (`scripts/architecture-policy.json` stays `[]`).
 - **Upstream refresh**: T080, followed by a `/speckit-analyze` rerun when the architecture changes.
+
+### PR 239 telemetry parsing review (CC-09, NFR-OBS-01/02, NFR-SEC-01)
+
+- [X] T110 Exercise caller paths with parentheses, invalid frames, aliased methods and loopback OTLP paths in `packages/telemetry/test/{context,sdk}.test.ts`. Check the domain boundary in `apps/api/test/telemetry/gcp-client-spans.integration.test.ts` (NFR-OBS-01/02, NFR-SEC-01).
+- [X] T111 Replace ambiguous frame, alias and trailing separator matching in `packages/telemetry/src/{context,sdk}.ts`, tighten the test host filter and recheck all telemetry tests and CC-09 on the diff (NFR-OBS-01/02, NFR-SEC-01).

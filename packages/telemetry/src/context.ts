@@ -36,11 +36,27 @@ const propagator = new W3CTraceContextPropagator();
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const OWN_SOURCES = fileURLToPath(new URL("./", import.meta.url));
-/** `at fn (path:line:col)`, `at path:line:col`, with an optional `async ` prefix. */
-const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):\d+\)?$/;
 
-function toPath(location: string): string {
-  return location.startsWith("file://") ? fileURLToPath(location) : location;
+/** Peel off the frame delimiters before parsing coordinates, so paths and aliases never backtrack. */
+function parseFrame(line: string) {
+  const frame = line.trimStart();
+  if (!frame.startsWith("at ")) return undefined;
+  const body = frame.slice(3).replace(/^async /, "");
+  const separator = body.endsWith(")") ? body.indexOf(" (") : -1;
+  const location = separator < 0 ? body : body.slice(separator + 2, -1);
+  const position = /:(\d+):\d+$/.exec(location);
+  if (!position) return undefined;
+  const source = location.slice(0, position.index);
+  let name = separator < 0 ? "" : body.slice(0, separator).replace(/^new /, "");
+  const alias = name.indexOf(" [as ");
+  if (alias >= 0 && name.endsWith("]")) name = name.slice(0, alias);
+  try {
+    const path = source.startsWith("file://") ? fileURLToPath(source) : source;
+    return { path, lineNumber: Number(position[1]), functionName: name };
+  } catch {
+    // Invalid file URLs in a stack must never interrupt the caller.
+    return undefined;
+  }
 }
 
 function repoRelative(path: string): string {
@@ -52,19 +68,15 @@ export function captureCodeLocation(
   stack: string | undefined = new Error("telemetry code location").stack,
 ): CodeLocation | undefined {
   for (const line of (stack ?? "").split("\n").slice(1)) {
-    const [, rawName, rawLocation, rawLine] = FRAME.exec(line) ?? [];
-    if (rawLocation === undefined) continue;
-    const path = toPath(rawLocation);
+    const frame = parseFrame(line);
+    if (!frame) continue;
+    const { path, functionName, lineNumber } = frame;
     if (!path.startsWith("/") || path.startsWith(OWN_SOURCES) || path.includes("/node_modules/")) {
       continue;
     }
-    const functionName = rawName
-      ?.replace(/^async /, "")
-      .replace(/ \[as [^\]]+\]$/, "")
-      .replace(/^new /, "");
     return {
       filePath: repoRelative(path),
-      lineNumber: Number(rawLine),
+      lineNumber,
       ...(functionName && functionName !== "<anonymous>" ? { functionName } : {}),
     };
   }
