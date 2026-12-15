@@ -210,3 +210,7 @@ Fourth review of `76ca4bb`: an unterminated credential value that straddles the 
 quote type, and a value indented on the next line all stayed unmasked. The new test failed first (`it's-a-secret`, then
 `pppppppppp` unmasked). It passes with the named-value scanner, and the bounded-work test stays at milliseconds.
 After the fix: telemetry package 11 files / 116 tests.
+
+Fifth review of `e15d16e`: in an unquoted named value with an auth scheme (`x-auth-token: Bearer X` mid-line,
+`Authorization=Bearer X`), only the scheme word was masked. The new test failed first (`mid-line-bearer` unmasked)
+and passes after the fix: telemetry package 11 files / 117 tests.

@@ -202,6 +202,25 @@ describe("credential masking (FR-038)", () => {
     }
   });
 
+  it("masks the credential after an auth scheme in unquoted named values (review of e15d16e)", () => {
+    const masked = maskCredentialText(
+      [
+        "request x-auth-token: Bearer mid-line-bearer now",
+        "Authorization=Bearer eq-bearer-secret",
+        "config apiKey: Token token-scheme-secret, next",
+        "proxy x-refresh-token=Digest username=u, response=digest-eq-secret",
+      ].join("\n"),
+    );
+    for (const secret of [
+      "mid-line-bearer",
+      "eq-bearer-secret",
+      "token-scheme-secret",
+      "digest-eq-secret",
+    ]) {
+      expect(masked).not.toContain(secret);
+    }
+  });
+
   it("masks credential-named keys at any depth and keeps everything else", () => {
     const masked = maskCredentials({
       headers: { Authorization: "Bearer abc", Cookie: "sid=1", "x-goog-api-key": "AIza" },

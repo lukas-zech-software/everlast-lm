@@ -78,6 +78,8 @@ interface NamedValueRule {
 
 const QUOTES = "'\"`";
 const UNQUOTED_END = /[\s,;&)}\]"'`]/;
+/** An unquoted value that starts with an auth scheme carries its credential after it: mask to the end of the line. */
+const AUTH_SCHEME = /^(?:Bearer|Basic|Digest|Token|Negotiate|NTLM|Hawk|AWS4-HMAC-SHA256)[ \t]/i;
 const FOLDED_VALUE = /\r?\n[ \t]{1,64}(?=\S)/y;
 
 function lineEnd(text: string, from: number): number {
@@ -97,6 +99,7 @@ function memberSpan(text: string, at: number): readonly [number, number] | null 
     }
     return [at + 1, Math.min(i, text.length)];
   }
+  if (AUTH_SCHEME.test(text.slice(at, at + 20))) return lineSpan(text, at);
   let i = at;
   while (i < text.length && !UNQUOTED_END.test(text.charAt(i))) i++;
   return i > at ? [at, i] : null;
@@ -175,10 +178,11 @@ export function maskCredentialText(text: string, limit: number = FULL_CONTENT_LI
 
 function maskHead(head: string): string {
   let masked = head;
-  for (const rule of NAMED_VALUES) masked = maskNamedValues(masked, rule);
+  // Scheme and token rules first, so a named value that the scanner cuts short cannot hide a `Bearer <token>`.
   for (const [pattern, replacement] of CREDENTIAL_TEXT) {
     masked = masked.replace(pattern, replacement);
   }
+  for (const rule of NAMED_VALUES) masked = maskNamedValues(masked, rule);
   return masked;
 }
 
