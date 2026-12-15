@@ -453,7 +453,10 @@ export class ChatService {
     );
     try {
       yield { type: "status", phase: "retrieving" };
-      const queryEmbedding = await this.embedQuery(request.message, controller.signal);
+      const queryEmbedding = await runWithTelemetryContext(
+        { feature: "chat", notebookId: snapshot.notebook_id, userId: snapshot.owner_id },
+        () => this.embedQuery(request.message, controller.signal),
+      );
       const chunks = await retrieveScopedChunks(this.pool, snapshot, {
         queryText: request.message,
         queryEmbedding: queryEmbedding ?? [],

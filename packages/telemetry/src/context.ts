@@ -88,6 +88,19 @@ export function runWithTelemetryContext<T>(input: TelemetryContextInput, fn: () 
   return storage.run(value, fn);
 }
 
+/**
+ * Run `fn` attributed to `feature` while keeping the caller's notebook, user and code location (FR-005, FR-014). Shared
+ * clients whose method fixes the feature (a Source Guide, a topic emoji) use it; without an outer context the code
+ * location is this call's caller.
+ */
+export function runWithFeature<T>(feature: EverlastFeature, fn: () => T): T {
+  const outer = storage.getStore();
+  return storage.run(
+    { ...outer, feature, codeLocation: outer ? outer.codeLocation : captureCodeLocation() },
+    fn,
+  );
+}
+
 export function getTelemetryContext(): TelemetryContext | undefined {
   return storage.getStore();
 }

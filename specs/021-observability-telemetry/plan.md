@@ -97,7 +97,16 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   `apps/{api,worker}` also import `./sdk` from their composition roots (`TelemetryModule`, worker `startWorker`) for
   flush and shutdown. Ad-hoc `console.*` JSON lines in `apps/{api,worker}` and `packages/{cloud,studio}` now go
   through `writeLogEntry` (FR-006); behaviour evidence: the migrated log tests keep every assertion, including the
-  negative content checks, on the captured stdout/stderr lines.
+  negative content checks, on the captured stdout/stderr lines. US2 (T038–T048) adds no new production edge:
+  `packages/{cloud,studio}` and `apps/{api,worker}` import more `.` exports of `packages/telemetry`
+  (`withGenAiSpan`, `geminiUsage`, `geminiEmbeddingUsage`, `runWithFeature`, `runWithTelemetryContext`), and the
+  classifier lives inside `packages/telemetry` (`gcp-services.ts`, applied only in the SDK's instrumentation hooks).
+  Test-only additions: `@everlast-lm/testkit` gains the `./google-double` export (an HTTP double for every Google host,
+  with `undici` pinned to Node's bundled major) and `packages/cloud` gains the `@everlast-lm/testkit` dev dependency.
+  `packages/telemetry` still imports no workspace package, so its token test wires in-memory exporters itself.
+  Behaviour evidence: one owner for token metrics (`GenAiTokenSpanProcessor`, counting inference and embedding spans
+  only); the shared clients fix the feature of their own methods (`runWithFeature`) while services and the Studio
+  runner set notebook and user (`runWithTelemetryContext`); no workflow, transaction or authorization moved.
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { geminiEmbeddingUsage, withGenAiSpan } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 
 /**
@@ -93,23 +94,28 @@ export class VertexEmbedder implements Embedder {
   ): Promise<number[][]> {
     options?.signal?.throwIfAborted();
     try {
-      const response = await this.client.models.embedContent({
-        model: this.model,
-        contents: texts,
-        config: {
-          taskType: task,
-          outputDimensionality: EMBEDDING_DIMENSIONS,
-          // Documents are chunked within the input limit and must never be truncated silently; a query up to the
-          // 10,000-code-point chat limit may exceed it, and lexical retrieval still sees the full question.
-          autoTruncate: task === "RETRIEVAL_QUERY",
-          ...(options
-            ? {
-                httpOptions: { retryOptions: { attempts: 1 } },
-                ...(options.signal ? { abortSignal: options.signal } : {}),
-              }
-            : {}),
-        },
-      });
+      const response = await withGenAiSpan(
+        { operation: "embed_content", model: this.model },
+        () =>
+          this.client.models.embedContent({
+            model: this.model,
+            contents: texts,
+            config: {
+              taskType: task,
+              outputDimensionality: EMBEDDING_DIMENSIONS,
+              // Documents are chunked within the input limit and must never be truncated silently; a query up to the
+              // 10,000-code-point chat limit may exceed it, and lexical retrieval still sees the full question.
+              autoTruncate: task === "RETRIEVAL_QUERY",
+              ...(options
+                ? {
+                    httpOptions: { retryOptions: { attempts: 1 } },
+                    ...(options.signal ? { abortSignal: options.signal } : {}),
+                  }
+                : {}),
+            },
+          }),
+        geminiEmbeddingUsage,
+      );
       const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
       if (
         vectors.length !== texts.length ||

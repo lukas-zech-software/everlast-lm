@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import {
@@ -166,11 +167,15 @@ export class LearningService {
     if (!question) throw invalid("question_id", "This artifact has no such question.");
     let graded;
     try {
-      graded = await gradeQuizQuestion({
-        question,
-        answer: body.answer,
-        generator: this.grader ?? undefined,
-      });
+      graded = await runWithTelemetryContext(
+        { feature: "quiz_grading", notebookId: caller.notebookId, userId: caller.userId },
+        () =>
+          gradeQuizQuestion({
+            question,
+            answer: body.answer,
+            generator: this.grader ?? undefined,
+          }),
+      );
     } catch (err) {
       if (!(err instanceof StudioParamsError)) throw err;
       throw invalid("answer", err.message);

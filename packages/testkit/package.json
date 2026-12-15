@@ -39,6 +39,11 @@
       "types": "./src/telemetry.ts",
       "import": "./src/telemetry.ts",
       "default": "./src/telemetry.ts"
+    },
+    "./google-double": {
+      "types": "./src/google-double.ts",
+      "import": "./src/google-double.ts",
+      "default": "./src/google-double.ts"
     }
   },
   "dependencies": {
@@ -47,7 +52,8 @@
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/core": "2.12.1",
     "@opentelemetry/sdk-metrics": "2.12.1",
-    "@opentelemetry/sdk-trace-base": "2.12.1"
+    "@opentelemetry/sdk-trace-base": "2.12.1",
+    "undici": "8.12.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

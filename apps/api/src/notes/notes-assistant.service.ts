@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Embedder } from "@everlast-lm/cloud";
 import {
@@ -182,7 +183,17 @@ export class NotesAssistantService {
     const queryText = composeNoteMarkdown(notes).slice(0, COMPARISON_QUERY_CHARS);
     let queryEmbedding: number[];
     try {
-      queryEmbedding = (await this.embedder.embed([queryText], "RETRIEVAL_QUERY"))[0] ?? [];
+      queryEmbedding =
+        (
+          await runWithTelemetryContext(
+            {
+              feature: "notes_assistant",
+              notebookId: snapshot.notebook_id,
+              userId: snapshot.owner_id,
+            },
+            () => this.embedder.embed([queryText], "RETRIEVAL_QUERY"),
+          )
+        )[0] ?? [];
     } catch (err) {
       throw new AppError("RetryableFailure", 503, "The assistant is temporarily unavailable.", {
         cause: err,

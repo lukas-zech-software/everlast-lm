@@ -71,6 +71,8 @@ const UNIT = [
   "packages/testkit/test/telemetry-harness.test.ts",
   "apps/api/test/telemetry/nest-logger.test.ts",
   "apps/render/test/render-trace-log.test.ts",
+  "packages/cloud/test/genai-telemetry.test.ts",
+  "packages/studio/test/vertex-model-telemetry.test.ts",
 ];
 
 export default defineConfig({

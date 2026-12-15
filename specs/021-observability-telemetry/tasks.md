@@ -242,50 +242,58 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 2 (write first, observe Red) ⚠️
 
-- [ ] T038 [P] [US2] Write the classifier test (FR-012, FR-018) in `packages/telemetry/test/gcp-services.test.ts`:
+- [X] T038 [P] [US2] Write the classifier test (FR-012, FR-018) in `packages/telemetry/test/gcp-services.test.ts`:
   - Every row of the research R9 table (host plus path prefix) maps to its `gcp.client.service` and `everlast.gcp.operation`.
   - An unknown `*.googleapis.com` host maps to `other`/`other`.
   - `metadata.google.internal` maps to `metadata` and is excluded from derived metrics.
   - A non-Google host gets no service and no host attribute.
-- [ ] T039 [P] [US2] Write the host-coverage test (SC-004, edge case "New Google host") in `packages/telemetry/test/host-coverage.test.ts`. It scans `apps/*/src/**/*.ts` and `packages/*/src/**/*.ts`, excluding `apps/web`, `packages/evals` and tests, for `*.googleapis.com` hostnames, and fails naming each host the classifier maps to `other`.
-- [ ] T040 [P] [US2] Write the token recorder test (US2 scenarios 1 and 3, FR-014–FR-017, research R7) in `packages/telemetry/test/genai-token.test.ts`. It asserts:
+  - Implementation note: the metadata server is never traced (`UNTRACED_HOSTS` in `sdk.ts`), so it needs no metric exclusion flag; the classifier still maps it to `metadata`/`token`.
+- [X] T039 [P] [US2] Write the host-coverage test (SC-004, edge case "New Google host") in `packages/telemetry/test/host-coverage.test.ts`. It scans `apps/*/src/**/*.ts` and `packages/*/src/**/*.ts`, excluding `apps/web`, `packages/evals` and tests, for `*.googleapis.com` hostnames, and fails naming each host the classifier maps to `other`.
+- [X] T040 [P] [US2] Write the token recorder test (US2 scenarios 1 and 3, FR-014–FR-017, research R7) in `packages/telemetry/test/genai-token.test.ts`. It asserts:
   - 1,200 input and 300 output tokens with finish reason `STOP` yield `gen_ai.client.inference.operation.input_tokens` 1,200 and `…output_tokens` 300 histogram points for model M with `everlast.feature=chat`, plus `everlast.genai.token.usage` counter points for `input` and `output`.
   - `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.reasoning.output_tokens` appear only as counter kinds `cache_read_input` and `reasoning_output`.
   - `everlast.notebook.id` and `user.id` are set only when the context has them.
+  - Implementation note: output tokens count candidate plus reasoning tokens, as ADK 2.5 does (`TokenUsage`), so the example's output point is 350 when 50 reasoning tokens are reported. `packages/telemetry` imports no workspace package, so this test wires in-memory exporters itself instead of the testkit harness.
   - A span without usage attributes records no token points.
   - A `429` yields span status ERROR, `error.type="429"` and no token points.
   - Each span is recorded exactly once, with no double count between ADK inference spans and `withGenAiSpan`.
-- [ ] T041 [P] [US2] Write the adapter test (FR-014, FR-015) in `packages/cloud/test/genai-telemetry.test.ts` and add it to the `UNIT` list:
+- [X] T041 [P] [US2] Write the adapter test (FR-014, FR-015) in `packages/cloud/test/genai-telemetry.test.ts` and add it to the `UNIT` list:
   - `structured-generation`, `embeddings` and `topic-emoji` each emit one GenAI span with `gen_ai.provider.name=gcp.vertex_ai`, `gen_ai.operation.name` (`generate_content` or `embed_content`), `gen_ai.request.model`, `everlast.feature` from the context, and the caller's `code.*`.
   - A `generate_content` response with finish reason `STOP` sets `gen_ai.response.finish_reasons` to `["STOP"]` (US2 scenario 1).
   - Streaming paths record tokens once, from the final usage metadata.
-- [ ] T042 [P] [US2] Write the Studio model test (FR-014, FR-017) in `packages/studio/test/vertex-model-telemetry.test.ts` and add it to the `UNIT` list:
+  - Implementation note: finish reasons are lowercased (`["stop"]`), matching ADK's inference spans, so both sources agree. No direct streaming `@google/genai` call exists in `packages/cloud` or `packages/studio` (2026-12-15 grep), so the streaming bullet has no code path to test.
+- [X] T042 [P] [US2] Write the Studio model test (FR-014, FR-017) in `packages/studio/test/vertex-model-telemetry.test.ts` and add it to the `UNIT` list:
   - A report generation through `reports/vertex-model.ts` emits a GenAI span with feature `report`.
   - A `429` double behaves as in US2 scenario 3.
-- [ ] T043 [P] [US2] Write the Google client-span test (US2 scenario 2, FR-012, edge case "Retries") in `apps/api/test/telemetry/gcp-client-spans.integration.test.ts`:
+- [X] T043 [P] [US2] Write the Google client-span test (US2 scenario 2, FR-012, edge case "Retries") in `apps/api/test/telemetry/gcp-client-spans.integration.test.ts`:
   - Use HTTP doubles (an undici `MockAgent` as global dispatcher) for Vertex AI, the Agent Engine sandbox, Model Armor, Cloud Storage, Cloud Tasks (`apps/api/src/cloud/job-notifier.ts`), Cloud Run jobs, Identity Platform, Secure Token keys, Secret Manager, Drive and OAuth.
   - Each adapter call yields a CLIENT span with the registry service name (never `other`) and an operation.
   - A retried call yields one span per attempt.
   - `pg` spans carry `gcp.client.service=cloudsql`.
+  - Implementation note: an undici `MockAgent` cannot see gaxios traffic (`google-auth-library`, `@google-cloud/storage` and every `client.request` adapter use node-fetch over `node:https`). `@everlast-lm/testkit/google-double` instead routes `fetch` and the default `node:https`/`node:http` agents for Google hosts to one local server and provides a generated service-account key as ADC; nothing leaves the machine (D24). The worker adapters (Model Armor, Cloud Run jobs, Drive, Speech) are covered in `apps/worker/test/telemetry-gcp-client-spans.integration.test.ts`, because an API test must not import worker code (CC-09). This test was written after T044 landed; T038/T039 had shown the classifier Red first. It passed on its first run, so T048 needed no extra rows.
 
 ### Implementation for User Story 2
 
-- [ ] T044 [US2] Implement the table-driven classifier in `packages/telemetry/src/gcp-services.ts` (FR-012, FR-018). T038 and T039 turn green.
+- [X] T044 [US2] Implement the table-driven classifier in `packages/telemetry/src/gcp-services.ts` (FR-012, FR-018). T038 and T039 turn green.
   - Apply it in the `undici`/`http` request hooks and the `pg` request hook in `sdk.ts`.
   - Strip host and URL attributes for non-Google destinations.
-- [ ] T045 [US2] Implement `withGenAiSpan({ operation, model }, fn, extractUsage)` and `GenAiTokenSpanProcessor` in `packages/telemetry/src/genai.ts` (FR-014–FR-017). T040 turns green.
+  - Implementation note: classification runs in the `startSpanHook` (undici) and `startOutgoingSpanHook` (http) hooks, so the attributes exist at span start. Instrumentations cannot remove attributes, so the export allowlist does the stripping: `server.address` survives only for `*.googleapis.com`, and no `url.*` attribute is allowlisted (FR-018). `pg` query spans get `cloudsql`/`query`; connect spans get `cloudsql` only.
+- [X] T045 [US2] Implement `withGenAiSpan({ operation, model }, fn, extractUsage)` and `GenAiTokenSpanProcessor` in `packages/telemetry/src/genai.ts` (FR-014–FR-017). T040 turns green.
   - `withGenAiSpan` sets `gen_ai.response.finish_reasons` and the `gen_ai.usage.*` attributes from the response.
   - The processor reads `gen_ai.usage.*` on span end and records M3 and M4 through the generated helpers.
   - Register it in `sdk.ts`.
-- [ ] T046 [US2] Wrap the direct `@google/genai` calls with `withGenAiSpan` (FR-014) in `packages/cloud/src/structured-generation.ts`, `packages/cloud/src/embeddings.ts`, `packages/cloud/src/topic-emoji.ts` and `packages/studio/src/reports/vertex-model.ts` (T041, T042 green)
-- [ ] T047 [US2] Set `runWithTelemetryContext` (feature, notebook, user) at every GenAI call site (FR-014, FR-015, edge case "Background work"):
+  - Implementation note: only inference (`generate_content`) and embedding spans are counted, never `invoke_agent`/`invoke_workflow`, so ADK's aggregated agent usage cannot double count. The processor takes the meter provider at construction, so `sdk.ts` now creates the meter provider before the tracer provider. The user comes from the telemetry context at span start and never becomes a span attribute.
+- [X] T046 [US2] Wrap the direct `@google/genai` calls with `withGenAiSpan` (FR-014) in `packages/cloud/src/structured-generation.ts`, `packages/cloud/src/embeddings.ts`, `packages/cloud/src/topic-emoji.ts` and `packages/studio/src/reports/vertex-model.ts` (T041, T042 green)
+  - Implementation note: the Studio context runtime's `countTokens` calls get `count_tokens` spans (no token metrics). Context-cache create and delete stay plain HTTP client spans (`aiplatform`/`other`).
+- [X] T047 [US2] Set `runWithTelemetryContext` (feature, notebook, user) at every GenAI call site (FR-014, FR-015, edge case "Background work"):
   - `apps/api/src/source-guides/guide-generator.ts` and `apps/api/src/source-guides/topic-icon.service.ts`;
   - `apps/api/src/studio/report-suggestions.service.ts`, `apps/api/src/studio/quiz-grader.ts` and `apps/api/src/studio/explain.ts`;
   - `apps/api/src/notes/notes-assistant.service.ts`;
   - `packages/studio/src/runner.ts` (artifact type → feature);
   - `apps/worker/src/ingestion/{pipeline,media,screening}.ts`, where the user is the notebook owner.
   - Each site maps to exactly one `everlast.feature` value from T013.
-- [ ] T048 [US2] Turn T043 green by adding missing classifier rows or operation mappings (FR-012) in `packages/telemetry/src/gcp-services.ts`. Leave adapters unchanged unless one bypasses `fetch`.
+  - Implementation note: the shared Vertex clients fix the feature of their own methods with the new `runWithFeature` (Source Guide, overview, follow-ups, report suggestions, topic emoji, report model), which keeps the caller's notebook, user and code location. Services and the Studio runner set notebook and user with `runWithTelemetryContext`. Also covered beyond the list: `chat-control/{follow-ups,overview}.service.ts`, the chat and grounded-turn (Studio explain, feature `chat`) query embeddings, and the Note Assistant comparison embedding. `media.ts` (Speech) and `screening.ts` (Model Armor) make no GenAI calls, so they need no feature. Ingestion embeddings carry the notebook but not the user: sources do not store an owner, and an extra notebook query per job is not worth an optional attribute.
+- [X] T048 [US2] Turn T043 green by adding missing classifier rows or operation mappings (FR-012) in `packages/telemetry/src/gcp-services.ts`. Leave adapters unchanged unless one bypasses `fetch`.
 
 **Checkpoint**: US2 green — token usage recorded for chat, a Studio generator, embeddings and code execution (SC-004).
 

@@ -28,6 +28,19 @@ import { validateLearningOverviewPayload } from "./learning-overview/validation.
 import { validateSlideDeckPayload } from "./slides/validation.ts";
 import { validateInfographicPayload } from "./infographics/validation.ts";
 import { logFailure } from "@everlast-lm/cloud/log";
+import { runWithTelemetryContext, type EverlastFeature } from "@everlast-lm/telemetry";
+
+/** Studio artifact type → `everlast.feature` of its GenAI calls (FR-014, [021-observability-telemetry] T047). */
+const STUDIO_FEATURE: Readonly<Record<StudioPluginType, EverlastFeature>> = {
+  report: "report",
+  mindmap: "mindmap",
+  data_table: "data_table",
+  flashcards: "flashcards",
+  quiz: "quiz",
+  learning_overview: "learning_overview",
+  slide_deck: "slide_deck",
+  infographic: "infographic",
+};
 
 /** Re-verifies owner access and source revisions (D12); throws InvalidScopeError / SourceSnapshotInvalidError. */
 export interface StudioAccessVerifier {
@@ -413,11 +426,14 @@ export class StudioJobRunner {
     // Heartbeat (PR #161 review, FR-017): renew the lease while the attempt runs; a lost lease stops this run.
     const heartbeat = this.startLeaseHeartbeat(id, claimed.leaseToken, controller);
     try {
-      const failure = await this.execute(
-        claimed.artifact,
-        controller.signal,
-        registry,
-        claimed.leaseToken,
+      const { artifact } = claimed;
+      const failure = await runWithTelemetryContext(
+        {
+          feature: STUDIO_FEATURE[artifact.plugin_type],
+          notebookId: artifact.notebook_id,
+          userId: artifact.owner_id,
+        },
+        () => this.execute(artifact, controller.signal, registry, claimed.leaseToken),
       );
       if (controller.signal.aborted) return await this.requireArtifact(id);
       if (failure) return await this.failAttempt(id, failure, claimed.leaseToken);

@@ -166,6 +166,13 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
 - **Rationale**: semconv compliance for standard dashboards plus one project counter for the extra dimensions; the
   ADR's "SDK Counter" for `gen_ai.client.token.usage` conflicts with semconv and is corrected in the adoption record.
 - **Evidence**: semconv registry (deprecated `gen_ai.system`, histogram definitions); ADK attribute names (R6).
+- **Implementation flow-back (T040–T047)**: token counts follow ADK 2.5's `TokenUsage`: input is prompt plus tool-use
+  prompt tokens (cached tokens included), output is candidate plus reasoning tokens, and finish reasons are lowercased,
+  so ADK spans and `withGenAiSpan` spans agree. `GenAiTokenSpanProcessor` counts only inference and embedding spans
+  (`invoke_agent`/`invoke_workflow` spans may repeat aggregated usage). Embedding tokens come from Vertex AI's
+  `statistics.tokenCount` per embedding. Shared clients fix their own feature with `runWithFeature`, which keeps the
+  caller's notebook, user and code location; the user reaches the counter through the processor, never as a span
+  attribute. Ingestion usage carries the notebook only (sources store no owner).
 
 ## R8 — Content-free enforcement (`NFR-SEC-01`, FR-030, FR-032)
 
@@ -208,6 +215,13 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
 - A contract test greps `apps/` and `packages/` for `googleapis.com` hosts and fails when one lacks a classifier row
   (FR-012, SC-004). The metadata server (`metadata.google.internal`, token refresh) is classified `metadata` and excluded
   from derived metrics to avoid noise.
+- **Implementation flow-back (T043, T044)**: the metadata server is never traced (`UNTRACED_HOSTS`), so no metric
+  exclusion is needed. Storage `sign_url` is `iamcredentials`/`sign_blob` on Cloud Run; Drive operation polls are
+  `get_operation`; `securetoken.googleapis.com/v1/token` is `token`. Regional hosts (`europe-west4-aiplatform`,
+  `eu-documentai`) are matched on the label after the location prefix; `www.googleapis.com` is split by path (Drive,
+  Secure Token keys, Storage). Classification runs in the instrumentations' start hooks; the export allowlist removes the
+  host and URL of non-Google destinations. gaxios (auth library, Cloud Storage, `client.request` adapters) uses
+  node-fetch over `node:https`, so the `http` instrumentation, not `undici`, sees those calls; the T043 double routes both.
 
 ## R10 — Trace propagation through the job outbox (`NFR-OBS-01`, FR-003)
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool } from "@everlast-lm/db";
-import { setActiveNotebook } from "@everlast-lm/telemetry";
+import { runWithTelemetryContext, setActiveNotebook } from "@everlast-lm/telemetry";
 import {
   claimSourceOperation,
   failSource,
@@ -228,9 +228,13 @@ export async function prepareRevision(
       ? chunkTranscript(doc, source.id, revision)
       : chunkDocumentAnchored(doc, source.id, revision, deps.chunker);
   if (anchored.length === 0) throw new IngestionFailure("NoExtractableText", MSG_NO_TEXT);
-  const embeddings = await deps.embedder.embed(
-    anchored.map((c) => c.chunk.text),
-    "RETRIEVAL_DOCUMENT",
+  const embeddings = await runWithTelemetryContext(
+    { feature: "ingestion", notebookId: source.notebook_id },
+    () =>
+      deps.embedder.embed(
+        anchored.map((c) => c.chunk.text),
+        "RETRIEVAL_DOCUMENT",
+      ),
   );
   const chunks: PublishChunk[] = anchored.map((c, i) => {
     const embedding = embeddings[i];

@@ -1,11 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { createInMemoryTelemetry, type InMemoryTelemetry } from "@everlast-lm/testkit/telemetry";
-import {
-  VertexEmbedder,
-  VertexStructuredGenerationClient,
-  VertexTopicEmojiClient,
-} from "../src/index.ts";
+import { VertexEmbedder, VertexStructuredGenerationClient } from "../src/index.ts";
+import { VertexTopicEmojiClient } from "../src/topic-emoji.ts";
 
 /**
  * [021-observability-telemetry] T041 — every direct `@google/genai` call in `packages/cloud` emits one GenAI span with
@@ -28,14 +25,19 @@ const USAGE = { promptTokenCount: 120, candidatesTokenCount: 30 };
 const THIS_FILE = "packages/cloud/test/genai-telemetry.test.ts";
 
 function onlyGenAiSpan() {
-  const spans = telemetry.spans().filter((s) => s.attributes["gen_ai.operation.name"] !== undefined);
+  const spans = telemetry
+    .spans()
+    .filter((s) => s.attributes["gen_ai.operation.name"] !== undefined);
   expect(spans).toHaveLength(1);
   return spans[0]!;
 }
 
 async function tokenKinds(feature: string) {
   return (await telemetry.metricPoints())
-    .filter((p) => p.name === "everlast.genai.token.usage" && p.attributes["everlast.feature"] === feature)
+    .filter(
+      (p) =>
+        p.name === "everlast.genai.token.usage" && p.attributes["everlast.feature"] === feature,
+    )
     .map((p) => [p.attributes["everlast.token.kind"], p.value]);
 }
 
@@ -56,7 +58,11 @@ describe("GenAI spans of the shared Vertex clients (FR-014)", () => {
     });
     const schema = { safeParse: (v: unknown) => ({ success: true as const, data: v }) };
     await runWithTelemetryContext({ feature: "source_guide", notebookId: "nb-1" }, () =>
-      client.generateStructured({ contents: { title: "SECRET-TITLE" }, responseSchema: {}, schema }),
+      client.generateStructured({
+        contents: { title: "SECRET-TITLE" },
+        responseSchema: {},
+        schema,
+      }),
     );
     const span = onlyGenAiSpan();
     expect(span.attributes).toMatchObject({
@@ -85,12 +91,16 @@ describe("GenAI spans of the shared Vertex clients (FR-014)", () => {
         models: {
           embedContent: () =>
             Promise.resolve({
-              embeddings: [{ values: Array.from({ length: 768 }, () => 0.1), statistics: { tokenCount: 7 } }],
+              embeddings: [
+                { values: Array.from({ length: 768 }, () => 0.1), statistics: { tokenCount: 7 } },
+              ],
             }),
         },
       } as never,
     });
-    await runWithTelemetryContext({ feature: "ingestion" }, () => embedder.embed(["hello world"]));
+    await runWithTelemetryContext({ feature: "ingestion" }, () =>
+      embedder.embed(["hello world"], "RETRIEVAL_DOCUMENT"),
+    );
     const span = onlyGenAiSpan();
     expect(span.attributes).toMatchObject({
       "gen_ai.provider.name": "gcp.vertex_ai",
@@ -109,7 +119,11 @@ describe("GenAI spans of the shared Vertex clients (FR-014)", () => {
       genai: {
         models: {
           generateContent: () =>
-            Promise.resolve({ text: "🔬", usageMetadata: USAGE, candidates: [{ finishReason: "STOP" }] }),
+            Promise.resolve({
+              text: "🔬",
+              usageMetadata: USAGE,
+              candidates: [{ finishReason: "STOP" }],
+            }),
         },
       },
     });

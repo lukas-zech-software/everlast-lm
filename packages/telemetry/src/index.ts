@@ -13,6 +13,7 @@ export {
   captureCodeLocation,
   currentTraceparent,
   getTelemetryContext,
+  runWithFeature,
   runWithTelemetryContext,
   type CodeLocation,
   type TelemetryContext,
@@ -33,6 +34,19 @@ export {
   type JobSpanInput,
 } from "./jobs.ts";
 export { INSTRUMENTATION_SCOPE } from "./scope.ts";
+export {
+  geminiEmbeddingUsage,
+  geminiUsage,
+  withGenAiSpan,
+  type GenAiOperation,
+  type GenAiSpanInput,
+  type GenAiUsage,
+} from "./genai.ts";
+export {
+  classifyGoogleRequest,
+  type GoogleClassification,
+  type GoogleRequest,
+} from "./gcp-services.ts";
 
 export function getTracer(): Tracer {
   return trace.getTracer(INSTRUMENTATION_SCOPE);

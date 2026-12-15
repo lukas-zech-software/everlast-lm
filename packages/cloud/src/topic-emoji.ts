@@ -1,3 +1,4 @@
+import { geminiUsage, runWithFeature, withGenAiSpan } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import { NotebookIconSchema } from "@everlast-lm/contracts";
 import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "./gemini-config.ts";
@@ -108,14 +109,18 @@ export class VertexTopicEmojiClient implements TopicEmojiClient {
     this.genai = options.genai;
   }
 
-  async selectEmoji(input: TopicEmojiInput): Promise<string> {
+  selectEmoji(input: TopicEmojiInput): Promise<string> {
+    return runWithFeature("topic_emoji", () => this.generateEmoji(input));
+  }
+
+  private async generateEmoji(input: TopicEmojiInput): Promise<string> {
     const { clientOptions, model, thinkingConfig } = (this.routing ??=
       resolveEnterpriseGeminiConfig("flash-lite", this.env));
-    this.genai ??= new GoogleGenAI({
+    const genai = (this.genai ??= new GoogleGenAI({
       ...clientOptions,
       httpOptions: { ...clientOptions.httpOptions, timeout: TOPIC_EMOJI_TIMEOUT_MS },
-    }) as unknown as NonNullable<VertexTopicEmojiClientOptions["genai"]>;
-    const response = await this.genai.models.generateContent({
+    }) as unknown as NonNullable<VertexTopicEmojiClientOptions["genai"]>);
+    const request: TopicEmojiGenerateRequest = {
       model,
       contents: JSON.stringify({
         instruction:
@@ -124,7 +129,12 @@ export class VertexTopicEmojiClient implements TopicEmojiClient {
         mediaType: input.mediaType,
       }),
       config: { temperature: 0, maxOutputTokens: 16, thinkingConfig },
-    });
+    };
+    const response = await withGenAiSpan(
+      { operation: "generate_content", model },
+      () => genai.models.generateContent(request),
+      geminiUsage,
+    );
     return response.text ?? "";
   }
 }

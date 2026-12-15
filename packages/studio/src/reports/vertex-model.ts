@@ -1,4 +1,4 @@
-import { writeLogEntry } from "@everlast-lm/telemetry";
+import { runWithFeature, withGenAiSpan, writeLogEntry } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   REPORT_FINDING_KINDS,
@@ -215,7 +215,12 @@ export class VertexReportModel implements ReportModelClient {
     );
   }
 
-  private async call<T>(options: ReportModelCallOptions<T>): Promise<T> {
+  /** Every report model call is a `report` GenAI call; notebook, user and code location come from the runner. */
+  private call<T>(options: ReportModelCallOptions<T>): Promise<T> {
+    return runWithFeature("report", () => this.callWithRetries(options));
+  }
+
+  private async callWithRetries<T>(options: ReportModelCallOptions<T>): Promise<T> {
     const { operation, contents, responseSchema, schema, signal, cachedContent } = options;
     const envelope = Buffer.byteLength(JSON.stringify(contents)) + Buffer.byteLength(REPORT_SYSTEM_INSTRUCTION);
     if (envelope + REPORT_GENERATION_CONFIG.maxOutputTokens > REPORT_CONTEXT_LIMIT) {
@@ -377,7 +382,9 @@ function createVertexStudioContext(route: EnterpriseGeminiConfig<"flash">): Stud
       qualification: "enterprise-eu",
       version: `vertex-countTokens:${model}`,
       async count(text) {
-        const { totalTokens } = await client.models.countTokens({ model, contents: text });
+        const { totalTokens } = await withGenAiSpan({ operation: "count_tokens", model }, () =>
+          client.models.countTokens({ model, contents: text }),
+        );
         if (totalTokens === undefined || !Number.isSafeInteger(totalTokens) || totalTokens < 0) {
           throw new Error("Qualified token count unavailable");
         }
@@ -404,7 +411,9 @@ function createVertexStudioContext(route: EnterpriseGeminiConfig<"flash">): Stud
           }
         }
         const contents = [{ role: "user", parts }];
-        const { totalTokens } = await client.models.countTokens({ model, contents });
+        const { totalTokens } = await withGenAiSpan({ operation: "count_tokens", model }, () =>
+          client.models.countTokens({ model, contents }),
+        );
         if (totalTokens === undefined || totalTokens + outputReserve + instructionTokens > REPORT_CONTEXT_LIMIT) {
           throw new Error("Complete cached model envelope exceeds capacity");
         }

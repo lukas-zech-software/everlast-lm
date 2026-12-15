@@ -10,6 +10,7 @@ import { OTLPMetricExporter as GrpcMetricExporter } from "@opentelemetry/exporte
 import { OTLPMetricExporter as HttpMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { OTLPTraceExporter as GrpcTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
 import { OTLPTraceExporter as HttpTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import type { Attributes, Span } from "@opentelemetry/api";
 import { registerInstrumentations, type Instrumentation } from "@opentelemetry/instrumentation";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
@@ -40,7 +41,12 @@ import {
   supportsSyncHooks,
 } from "import-in-the-middle/register-hooks.mjs";
 import { AllowlistSpanExporter } from "./filter.ts";
-import { CodeLocationSpanProcessor, GuardedSpanProcessor } from "./genai.ts";
+import { classifyGoogleRequest, type GoogleRequest } from "./gcp-services.ts";
+import {
+  CodeLocationSpanProcessor,
+  GenAiTokenSpanProcessor,
+  GuardedSpanProcessor,
+} from "./genai.ts";
 import { setLogProject, writeLogEntry } from "./logger.ts";
 
 /**
@@ -223,24 +229,61 @@ function requestPath(request: IncomingMessage): string {
   return end === -1 ? url : url.slice(0, end);
 }
 
+/** `gcp.client.service` and `everlast.gcp.operation` for a Google request; nothing for other hosts (FR-012, R9). */
+function googleAttributes(request: GoogleRequest): Attributes {
+  try {
+    const classified = classifyGoogleRequest(request);
+    return classified
+      ? { "gcp.client.service": classified.service, "everlast.gcp.operation": classified.operation }
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function originHost(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return "";
+  }
+}
+
+/** Cloud SQL: every `pg` span is `cloudsql`; query spans are operation `query` (statement type stays in `db.*`). */
+const markCloudSqlQuery = (span: Span) =>
+  span.setAttributes({ "gcp.client.service": "cloudsql", "everlast.gcp.operation": "query" });
+const markCloudSqlConnect = (span: Span) => span.setAttribute("gcp.client.service", "cloudsql");
+
 function createInstrumentations(): Instrumentation[] {
   return [
     new HttpInstrumentation({
       ignoreIncomingRequestHook: (request) => UNTRACED_PATHS.has(requestPath(request)),
       ignoreOutgoingRequestHook: (options) =>
         UNTRACED_HOSTS.has(options.hostname ?? options.host ?? ""),
+      startOutgoingSpanHook: (options) =>
+        googleAttributes({
+          host: options.hostname ?? options.host ?? "",
+          path: options.path ?? "/",
+          method: options.method ?? "GET",
+        }),
     }),
     new UndiciInstrumentation({
-      ignoreRequestHook: (request) => {
-        try {
-          return UNTRACED_HOSTS.has(new URL(request.origin).hostname);
-        } catch {
-          return false;
-        }
-      },
+      ignoreRequestHook: (request) =>
+        UNTRACED_HOSTS.has(originHost(request.origin).replace(/:\d+$/, "")),
+      startSpanHook: (request) =>
+        googleAttributes({
+          host: originHost(request.origin),
+          path: request.path,
+          method: request.method,
+        }),
     }),
     // requireParentSpan: background pollers outside a request or job create no root spans (research R5).
-    new PgInstrumentation({ requireParentSpan: true, enhancedDatabaseReporting: false }),
+    new PgInstrumentation({
+      requireParentSpan: true,
+      enhancedDatabaseReporting: false,
+      requestHook: markCloudSqlQuery,
+      connectionHook: markCloudSqlConnect,
+    }),
     // Layer spans are noise; the instrumentation still sets `http.route` on the server span (research R5).
     new ExpressInstrumentation({
       ignoreLayersType: ["middleware", "request_handler", "router"] as never,
@@ -329,23 +372,6 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
   const exporters = overridden ? undefined : createExporters(env);
   const resource = createResource(options, env);
   const spanExporter = options.spanExporter ?? exporters?.spanExporter;
-  const tracerProvider = new NodeTracerProvider({
-    resource,
-    // Always on (FR-011): an inbound `traceparent` continues the trace (FR-002) but its sampled flag is ignored, so
-    // a client cannot switch tracing off for its own requests (security review 2026-12-15).
-    sampler: new ParentBasedSampler({
-      root: new AlwaysOnSampler(),
-      remoteParentSampled: new AlwaysOnSampler(),
-      remoteParentNotSampled: new AlwaysOnSampler(),
-    }),
-    spanProcessors: [
-      new CodeLocationSpanProcessor(),
-      ...(options.spanProcessors ?? []),
-      ...(spanExporter ? [createSpanProcessor(options, env, spanExporter)] : []),
-    ].map((processor) => new GuardedSpanProcessor(processor)),
-  });
-  tracerProvider.register({ propagator: new W3CTraceContextPropagator() });
-
   const views: ViewOptions[] = DROPPED_METER_SCOPES.map((meterName) => ({
     meterName,
     instrumentName: "*",
@@ -357,6 +383,24 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
     views,
   });
   metrics.setGlobalMeterProvider(meterProvider);
+
+  const tracerProvider = new NodeTracerProvider({
+    resource,
+    // Always on (FR-011): an inbound `traceparent` continues the trace (FR-002) but its sampled flag is ignored, so
+    // a client cannot switch tracing off for its own requests (security review 2026-12-15).
+    sampler: new ParentBasedSampler({
+      root: new AlwaysOnSampler(),
+      remoteParentSampled: new AlwaysOnSampler(),
+      remoteParentNotSampled: new AlwaysOnSampler(),
+    }),
+    spanProcessors: [
+      new CodeLocationSpanProcessor(),
+      new GenAiTokenSpanProcessor(meterProvider),
+      ...(options.spanProcessors ?? []),
+      ...(spanExporter ? [createSpanProcessor(options, env, spanExporter)] : []),
+    ].map((processor) => new GuardedSpanProcessor(processor)),
+  });
+  tracerProvider.register({ propagator: new W3CTraceContextPropagator() });
 
   const unregisterInstrumentations = registerInstrumentations({
     instrumentations: createInstrumentations(),

@@ -17,8 +17,9 @@ const URL_IN_CODE = /https:\/\/([a-z0-9.${}_-]*googleapis\.com)([A-Za-z0-9_./:${
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === "node_modules" || name === "generated" ? [] : sourceFiles(path);
-    return /\.(?:ts|mjs)$/.test(name) && !/\.test\.ts$/.test(name) ? [path] : [];
+    if (statSync(path).isDirectory())
+      return name === "node_modules" || name === "generated" ? [] : sourceFiles(path);
+    return /\.(?:ts|mjs)$/.test(name) && !name.endsWith(".test.ts") ? [path] : [];
   });
 }
 
@@ -42,9 +43,9 @@ const fill = (template: string) => template.replaceAll(/\$\{[^}]*\}/g, "europe-w
 
 describe("Google host coverage (SC-004)", () => {
   it("finds the Google endpoints in the code", () => {
-    const found = scannedRoots().flatMap(sourceFiles).flatMap((file) => [
-      ...readFileSync(file, "utf8").matchAll(URL_IN_CODE),
-    ]);
+    const found = scannedRoots()
+      .flatMap(sourceFiles)
+      .flatMap((file) => [...readFileSync(file, "utf8").matchAll(URL_IN_CODE)]);
     expect(found.length).toBeGreaterThanOrEqual(10);
   });
 
@@ -52,8 +53,12 @@ describe("Google host coverage (SC-004)", () => {
     const unclassified: string[] = [];
     for (const file of scannedRoots().flatMap(sourceFiles)) {
       for (const [, host, path] of readFileSync(file, "utf8").matchAll(URL_IN_CODE)) {
-        if (/^\/auth\//.test(path ?? "")) continue; // OAuth scope names, not endpoints
-        const result = classifyGoogleRequest({ host: fill(host!), path: fill(path ?? "/"), method: "POST" });
+        if ((path ?? "").startsWith("/auth/")) continue; // OAuth scope names, not endpoints
+        const result = classifyGoogleRequest({
+          host: fill(host!),
+          path: fill(path ?? "/"),
+          method: "POST",
+        });
         if (!result || result.service === "other") {
           unclassified.push(`${relative(ROOT, file)}: https://${host}${path}`);
         }
