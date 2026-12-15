@@ -199,7 +199,10 @@ Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is 
   (`cookie`, `x-goog-api-key`, camel-case tokens). It also masks credential header lines (`Cookie`, `Set-Cookie`,
   `x-goog-api-key`, `x-api-key`, non-Bearer `Authorization`), form parameters at the start of text or a line
   (`code=`, `assertion=`, `client_assertion=`) and bare JWT, `ya29.`, `1//` and `AIza…` tokens. The Nest logger
-  (R10) serializes objects through `maskCredentials`, which is also cycle-safe.
+  (R10) serializes objects through `maskCredentials`, which is also cycle-safe. Second review (`db10a9a`):
+  well-known credential headers are masked to the end of the line whatever the scheme (`Digest`, `Negotiate`, …);
+  any `Name: value` header line and any quoted `key: 'value'` member in object dumps is masked when the name passes
+  `isCredentialKey` (`X-Auth-Token`, `clientSecret`).
 - `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
   `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
   attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).

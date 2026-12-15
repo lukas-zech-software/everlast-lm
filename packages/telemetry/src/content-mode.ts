@@ -47,9 +47,11 @@ const QUERY_CREDENTIALS =
   "code|access_token|refresh_token|id_token|client_secret|assertion|client_assertion|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential";
 
 const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
-  // Header lines whose whole value is a credential.
-  [/\b((?:set-)?cookie|x-goog-api-key|x-api-key)(\s*:\s*)[^\r\n]+/gi, "$1$2[masked]"],
-  [/\b((?:proxy-)?authorization\s*:\s*)(?!(?:Bearer|Basic)\s)[^\s,;"']+/gi, "$1[masked]"],
+  // Well-known credential headers anywhere in a line: the whole value, whatever the scheme.
+  [
+    /\b((?:proxy-)?authorization|(?:set-)?cookie|x-goog-api-key|x-api-key)(\s*:\s*)[^\r\n]+/gi,
+    "$1$2[masked]",
+  ],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [masked]"],
   // Query strings, fragments and form bodies, also at the start of the text or a line.
   [new RegExp(`((?:^|[?&#;\\s])(?:${QUERY_CREDENTIALS})=)[^&#\\s"']+`, "gim"), "$1[masked]"],
@@ -62,6 +64,11 @@ const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
 
 /** `"key": "value"` in JSON text, masked by the same key rule as objects. */
 const JSON_STRING_MEMBER = /("((?:[^"\\]|\\.){1,128})"\s*:\s*)"(?:[^"\\]|\\.)*"/g;
+/** `key: 'value'` in object dumps (util.inspect, JS literals), quoted or not, masked by the key rule. */
+const QUOTED_MEMBER =
+  /\b([A-Za-z_$][\w$-]{0,63})(['"]?\s*:\s*)(['"`])((?:\\.|(?!\3)[^\\\r\n])*)\3/g;
+/** `Name: value` header lines, masked to the end of the line when the name is a credential key. */
+const HEADER_LINE = /^(\s*)([A-Za-z][A-Za-z0-9_-]{0,63})(\s*:\s*)(\S[^\r\n]*)$/gm;
 
 /** True for keys whose value is a credential (authorization, cookies, tokens, secrets, passwords, API keys). */
 export function isCredentialKey(key: string): boolean {
@@ -70,9 +77,16 @@ export function isCredentialKey(key: string): boolean {
 
 /** Masks bearer tokens, OAuth codes and tokens, client secrets, API keys and signed-URL signatures in text. */
 export function maskCredentialText(text: string): string {
-  let masked = text.replace(JSON_STRING_MEMBER, (member, prefix: string, key: string) =>
-    isCredentialKey(key) ? `${prefix}"[masked]"` : member,
-  );
+  let masked = text
+    .replace(JSON_STRING_MEMBER, (member, prefix: string, key: string) =>
+      isCredentialKey(key) ? `${prefix}"[masked]"` : member,
+    )
+    .replace(QUOTED_MEMBER, (member, key: string, separator: string, quote: string) =>
+      isCredentialKey(key) ? `${key}${separator}${quote}[masked]${quote}` : member,
+    )
+    .replace(HEADER_LINE, (line, indent: string, name: string, separator: string) =>
+      isCredentialKey(name) ? `${indent}${name}${separator}[masked]` : line,
+    );
   for (const [pattern, replacement] of CREDENTIAL_TEXT)
     masked = masked.replace(pattern, replacement);
   return masked;

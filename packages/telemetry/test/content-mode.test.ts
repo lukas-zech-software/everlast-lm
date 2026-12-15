@@ -35,6 +35,7 @@ describe("credential masking (FR-038)", () => {
   it("masks bearer tokens, OAuth parameters, secrets, keys and signed-URL signatures in text", () => {
     const text = [
       "Authorization: Bearer ya29.a0AfH6SMB-secret_value",
+      "retrying with Bearer bare-bearer-secret",
       "https://api.example/oauth/callback?code=4/0AX4XfWh-secretcode&state=s-1",
       "?access_token=ya29.tok&refresh_token=1//0gREFRESH&id_token=eyJhbGci.idtok&client_secret=GOCSPX-abc&key=AIzaSyKEY",
       "https://storage.googleapis.com/b/o?X-Goog-Algorithm=GOOG4&X-Goog-Credential=sa%40p&X-Goog-Signature=deadbeef",
@@ -43,6 +44,7 @@ describe("credential masking (FR-038)", () => {
     const masked = maskCredentialText(text);
     for (const secret of [
       "ya29.a0AfH6SMB-secret_value",
+      "bare-bearer-secret",
       "4/0AX4XfWh-secretcode",
       "ya29.tok",
       "1//0gREFRESH",
@@ -103,6 +105,40 @@ describe("credential masking (FR-038)", () => {
       "state=keep-state",
       "client_id=keep-client",
       "grant_type=authorization_code",
+    ]) {
+      expect(masked).toContain(kept);
+    }
+  });
+
+  it("masks whole credential header values, any credential-named header and quoted credential members", () => {
+    // Security review of db10a9a: non-Bearer schemes and custom credential headers.
+    const text = [
+      'Authorization: Digest username="u", response="digest-secret"',
+      "Proxy-Authorization: Negotiate negotiate-secret more-negotiate",
+      "X-Auth-Token: header-token-secret",
+      "x-refresh-token: refresh-line-secret",
+      "{ headers: { 'x-auth-token': 'inline-token-secret', authorization: 'Token tok-inline-secret' } }",
+      "{ clientSecret: `template-secret`, note: 'kept note' }",
+      "Error: visible failure detail",
+      "content-type: application/json",
+    ].join("\n");
+    const masked = maskCredentialText(text);
+    for (const secret of [
+      "digest-secret",
+      "negotiate-secret",
+      "more-negotiate",
+      "header-token-secret",
+      "refresh-line-secret",
+      "inline-token-secret",
+      "tok-inline-secret",
+      "template-secret",
+    ]) {
+      expect(masked).not.toContain(secret);
+    }
+    for (const kept of [
+      "Error: visible failure detail",
+      "content-type: application/json",
+      "kept note",
     ]) {
       expect(masked).toContain(kept);
     }

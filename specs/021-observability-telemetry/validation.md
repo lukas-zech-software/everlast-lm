@@ -197,3 +197,7 @@ An automated review of `565651a` found the text masker narrower than the key mas
 (`content-mode.test.ts`: `cookie-json` unmasked; `content-full.full.test.ts`: `nest-cookie` unmasked), then passed after the
 fix. Rerun after the fix: `pnpm lint` PASS, `pnpm typecheck` PASS, `pnpm test:unit` 62 files / 360 tests PASS,
 `pnpm test:unit-full` 5 files / 19 tests PASS.
+
+Second review of `db10a9a`: a non-Bearer `Authorization` scheme kept everything after its first word, and custom
+credential headers (`X-Auth-Token`) stayed unmasked. The new test failed first (`digest-secret` unmasked) and passes
+after the fix: `pnpm test:unit` telemetry package 11 files / 114 tests, `pnpm test:unit-full` 5 files / 19 tests.
