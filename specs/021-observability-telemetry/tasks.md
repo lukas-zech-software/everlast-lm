@@ -307,25 +307,30 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 3 (write first, observe Red) ⚠️
 
-- [ ] T049 [P] [US3] Write the route test (US3 scenarios 1–2, FR-002, FR-020, FR-021, edge cases "Rejected authentication" and "Streaming chat response") in `apps/api/test/telemetry/http-route.integration.test.ts`. It asserts:
+- [X] T049 [P] [US3] Write the route test (US3 scenarios 1–2, FR-002, FR-020, FR-021, edge cases "Rejected authentication" and "Streaming chat response") in `apps/api/test/telemetry/http-route.integration.test.ts`. It asserts:
   - Notebook-detail requests for two different notebooks both carry `http.route` = the route template.
   - An unknown path yields `http.route="unmatched"` with status `404`.
   - A rejected authentication records `401`/`403` with no identity attributes.
   - An SSE chat server span ends when the stream ends.
   - A request carrying a sampled W3C `traceparent` header produces a server span in that trace (FR-002).
-- [ ] T050 [P] [US3] Write the worker route test (FR-020, FR-021) in `apps/worker/test/telemetry-route.integration.test.ts`: `/tasks/drain` yields `http.route="/tasks/drain"`, and an unknown path yields `unmatched`.
-- [ ] T051 [P] [US3] Write the cardinality test (SC-005, FR-032) in `apps/api/test/telemetry/metric-cardinality.integration.test.ts`. After a chat turn, an ingestion and a usage action, it asserts:
+  - Implementation note: the `traceparent` case sends its request over a raw socket, because the test's instrumented `fetch` replaces the header with its own client span's context. Red was only the `unmatched` case: Express instrumentation already sets matched templates and the `{METHOD} {route}` span name for Nest routes.
+- [X] T050 [P] [US3] Write the worker route test (FR-020, FR-021) in `apps/worker/test/telemetry-route.integration.test.ts`: `/tasks/drain` yields `http.route="/tasks/drain"`, and an unknown path yields `unmatched`.
+- [X] T051 [P] [US3] Write the cardinality test (SC-005, FR-032) in `apps/api/test/telemetry/metric-cardinality.integration.test.ts`. After a chat turn, an ingestion and a usage action, it asserts:
   - No metric attribute value matches a UUID pattern, except under `everlast.notebook.id` and `user.id`.
   - No metric carries `code.*`, `url.*` or a non-Google `server.address`.
+  - Implementation note: passed on its first run. The metrics seen are M3, M4 and ADK's own `gen_ai.invoke_agent.*` and `gen_ai.invoke_workflow.duration` (agent and workflow names only). Usage actions join once US4 lands.
 
 ### Implementation for User Story 3
 
-- [ ] T052 [US3] Set route templates in `apps/api` (FR-020, FR-021). T049 turns green.
+- [X] T052 [US3] Set route templates in `apps/api` (FR-020, FR-021). T049 turns green.
   - Add a global interceptor in `apps/api/src/telemetry/route.interceptor.ts` that sets `http.route` on the active server span from Nest route metadata and renames the span `{METHOD} {route}`.
   - `apps/api/src/common/error-envelope.ts` sets `unmatched` when no route matched.
   - Register the interceptor in `apps/api/src/telemetry/telemetry.module.ts`.
-- [ ] T053 [US3] Set `http.route` for known paths and `unmatched` otherwise (FR-020, FR-021) in `apps/worker/src/server.ts` (T050 green)
-- [ ] T054 [US3] Fix every T051 violation at its source, in the registry or the call site (FR-032)
+  - Implementation note (simpler than planned): no interceptor. Matched templates and span names already come from the Express instrumentation. One `applyCustomAttributesOnSpan` hook in `packages/telemetry/src/sdk.ts` marks any request no router claimed as `http.route=unmatched` for both `api` and `worker`, and its span name stays `{METHOD}`. `error-envelope.ts` stays unchanged.
+- [X] T053 [US3] Set `http.route` for known paths and `unmatched` otherwise (FR-020, FR-021) in `apps/worker/src/server.ts` (T050 green)
+  - Implementation note: the worker names the drain route with `setHttpRoute("/tasks/drain")` (new `./sdk` export, called from its composition root). The HTTP instrumentation applies it at response end, including on the `403` branch.
+- [X] T054 [US3] Fix every T051 violation at its source, in the registry or the call site (FR-032)
+  - Implementation note: no violation found (T051 green on first run); nothing to change.
 
 **Checkpoint**: US3 green.
 

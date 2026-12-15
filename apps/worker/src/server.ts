@@ -27,6 +27,7 @@ import { logFailure } from "@everlast-lm/cloud/log";
 import { writeLogEntry } from "@everlast-lm/telemetry";
 import {
   forceFlushTelemetry,
+  setHttpRoute,
   SHUTDOWN_TIMEOUT_MS,
   shutdownTelemetry,
 } from "@everlast-lm/telemetry/sdk";
@@ -151,6 +152,7 @@ export function createWorkerHandler(
         return;
       }
       if (url.pathname === "/tasks/drain" && req.method === "POST") {
+        setHttpRoute("/tasks/drain");
         if (!env.K_SERVICE && req.headers["x-everlast-dev-worker"] !== "1") {
           res.writeHead(403).end();
           return;

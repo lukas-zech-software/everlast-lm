@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { context, metrics, propagation, trace } from "@opentelemetry/api";
 import {
   ExportResultCode,
+  getRPCMetadata,
+  RPCType,
   W3CTraceContextPropagator,
   type ExportResult,
 } from "@opentelemetry/core";
@@ -229,6 +231,26 @@ function requestPath(request: IncomingMessage): string {
   return end === -1 ? url : url.slice(0, end);
 }
 
+/** Route dimension of a request that matched no route (FR-021): never the raw path. */
+export const UNMATCHED_ROUTE = "unmatched";
+
+/**
+ * Names the route template of the current inbound request (FR-020) for servers without a router instrumentation (the
+ * worker's plain `http` server). The HTTP instrumentation sets `http.route` and renames the span `{METHOD} {route}` when
+ * the response finishes. A no-op outside an instrumented request.
+ */
+export function setHttpRoute(route: string): void {
+  const metadata = getRPCMetadata(context.active());
+  if (metadata?.type === RPCType.HTTP) metadata.route = route;
+}
+
+/** At response end: a request no router claimed gets `http.route=unmatched` (FR-021); its span name stays `{METHOD}`. */
+function markUnmatchedRoute(span: Span): void {
+  if (getRPCMetadata(context.active())?.route === undefined) {
+    span.setAttribute("http.route", UNMATCHED_ROUTE);
+  }
+}
+
 /** `gcp.client.service` and `everlast.gcp.operation` for a Google request; nothing for other hosts (FR-012, R9). */
 function googleAttributes(request: GoogleRequest): Attributes {
   try {
@@ -258,6 +280,7 @@ function createInstrumentations(): Instrumentation[] {
   return [
     new HttpInstrumentation({
       ignoreIncomingRequestHook: (request) => UNTRACED_PATHS.has(requestPath(request)),
+      applyCustomAttributesOnSpan: markUnmatchedRoute,
       ignoreOutgoingRequestHook: (options) =>
         UNTRACED_HOSTS.has(options.hostname ?? options.host ?? ""),
       startOutgoingSpanHook: (options) =>
