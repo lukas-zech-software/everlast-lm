@@ -35,6 +35,13 @@ const COLLECTOR_TEMPLATE = "infra/modules/compute/otel/collector.yaml.tftpl";
 const GENERATE_TARGETS = [
   ["typescript", "/work/packages/telemetry/src/generated", []],
   ["markdown", "/work/docs", []],
+  // One Cloud Monitoring dashboard per `otel_metrics_backend` (T074, research R2).
+  ["dashboard", "/work/infra/modules/observability/dashboards", ["-D", "backend=telemetry_api"]],
+  [
+    "dashboard",
+    "/work/infra/modules/observability/dashboards",
+    ["-D", "backend=managed_prometheus"],
+  ],
 ];
 
 const USAGE =
@@ -104,10 +111,11 @@ async function generate(deps) {
     prettier,
     "--write",
     join(deps.root, "packages/telemetry/src/generated"),
+    join(deps.root, "infra/modules/observability/dashboards"),
   ]);
   if (formatted.status !== 0) return reportFailure(deps, "prettier --write (generated)", formatted);
   deps.log(
-    "telemetry generate: PASS (packages/telemetry/src/generated, docs/TELEMETRY_CATALOG.md)",
+    "telemetry generate: PASS (packages/telemetry/src/generated, docs/TELEMETRY_CATALOG.md, infra/modules/observability/dashboards)",
   );
   return 0;
 }

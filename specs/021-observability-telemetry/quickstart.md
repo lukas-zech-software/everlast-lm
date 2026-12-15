@@ -43,6 +43,8 @@ pnpm telemetry:collector-validate   # renders both template variants and runs ot
 tofu -chdir=infra/modules/compute test
 tofu -chdir=infra/modules/iam_identity test
 tofu -chdir=infra/modules/observability test
+tofu -chdir=infra/modules/project_services test
+tofu -chdir=infra/environments/dev test
 tofu -chdir=infra/environments/dev validate
 ```
 
@@ -51,9 +53,9 @@ Expected: both collector variants valid; `tftest` asserts probes, `depends_on`, 
 
 ## 4. Live check on `dev` (Gate v4.5 #5b/#5c, SC-008) — owner-run during the cut-over
 
-Follow `docs/deploy-v4.5-cutover.md` (sidecar, IAM, API steps added by this package). Before the first deploy with
-sidecars, confirm the trace bucket location: `gcloud observability buckets list --location=europe-west4` shows `_Trace`
-(else record the exception).
+Follow `docs/deploy-v4.5-cutover.md` §2a (APIs, `_Trace` check and import, plan, rollback). Before the first deploy
+with sidecars, confirm the trace bucket location: `gcloud observability buckets list --location=- --project=$PROJECT`
+lists `_Trace` in `europe-west4`, or nothing yet (else import it and record the exception).
 
 1. Sign in on the `dev` web origin, open a notebook with Ready sources and submit one grounded chat turn. Note the
    `X-Request-Id` and time.
@@ -61,13 +63,16 @@ sidecars, confirm the trace bucket location: `gcloud observability buckets list 
    shows HTTP server → `invoke_agent …` → inference/`generate_content` (provider `gcp.vertex_ai`) → Cloud SQL spans;
    the GenAI spans carry `code.file.path`, `code.line.number`, `code.function.name`. No prompt or answer text appears.
 3. Click **View logs**: entries for that trace with `severity` and `sourceLocation` pointing at `.ts` files.
-4. **Cloud Monitoring** → dashboard `everlast-dev-observability`: the GenAI latency heatmap shows an exemplar dot that
-   opens the same trace; token usage (M3/M4), HTTP route metrics (M1/M2 server), Google Cloud service metrics (M1/M2
-   client) and notebook actions (M5) show a point for that notebook.
+4. **Cloud Monitoring** → dashboard `everlast-dev-observability`: the GenAI latency P50/P95, token usage (M3/M4), HTTP
+   route metrics (M1/M2 server), Google Cloud service metrics (M1/M2 client) and notebook actions (M5) show a point
+   for that notebook. **Exemplar**: in Metrics Explorer (menu-driven, not PromQL) chart `traces.span.metrics.duration`
+   as a heatmap; an exemplar dot opens the same trace. (Implementation flow-back T074: the dashboard charts PromQL
+   quantile lines; Cloud Monitoring offers heatmaps for distributions only in the menu-driven editor.)
 5. Check storage: `_Trace` in `europe-west4`; app logs in `everlast-dev-logs` (`europe-west4`, Log Analytics enabled);
    Cloud Monitoring global = approved exception in the region map.
 6. Record trace ID, screenshots or links and the results in the validation record (`specs/020-active-learning-cutover/validation.md`
    Gate v4.5 section), and tick #5 in the release PR checklist.
 
-If step 4 shows no exemplars: set `otel_metrics_backend = "managed_prometheus"`, regenerate the catalog/dashboard with
-the same parameter, re-apply, retry once. If still none: stop and propose the `DEV-xx` recalibration (research R2).
+If step 4 shows no exemplars: set `otel_metrics_backend = "managed_prometheus"`, re-apply (both dashboard variants are
+already generated) and retry once; in Metrics Explorer the series is then `traces_span_metrics_duration_seconds`. If
+still none: stop and propose the `DEV-xx` recalibration (research R2).

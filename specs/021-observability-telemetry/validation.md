@@ -86,3 +86,19 @@ evaluator read `report.registry`, while Weaver v0.29.0 reports under `report.cha
 
 Clean tree after the fixes: `telemetry check: PASS`, `telemetry live-check: PASS (15612 sample entities, 0 violations)`,
 `Telemetry literals: 0 finding(s)`.
+
+## Release PR #239 checklist draft ([021-observability-telemetry] T078, `Gate v4.5` #5, SC-008)
+
+Draft only. Editing PR #239 is outward-facing: the owner confirms before it is posted.
+
+```markdown
+- [ ] Gate v4.5 #5 — Observability & Telemetry (package 4.5.7, `NFR-OBS-01..05`, `D28`)
+  - [ ] 5a. CI `telemetry` job green on the merged `release/v4.5` (registry check, generation drift, registry diff,
+        live-check, collector validation)
+  - [ ] 5b. `dev`: one grounded chat turn shows API → agent → Gemini with code locations; "View logs" shows the
+        correlated entries (trace ID: …)
+  - [ ] 5c. `dev`: the latency exemplar opens that trace; token, HTTP, Google Cloud service and notebook usage series
+        present; `_Trace` and `everlast-dev-logs` in `europe-west4` (links: …)
+  - Runbook: `docs/deploy-v4.5-cutover.md` §2a; record in `specs/020-active-learning-cutover/validation.md`.
+```
+

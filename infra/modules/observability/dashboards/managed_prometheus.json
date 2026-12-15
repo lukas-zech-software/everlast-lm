@@ -1,0 +1,236 @@
+{
+  "displayName": "everlast-observability",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GenAI latency P50 by model (exemplars link to traces)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.5, sum by (le, gen_ai_request_model) (rate(traces_span_metrics_duration_seconds_bucket{gen_ai_request_model!=\"\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GenAI latency P95 by model (exemplars link to traces)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(traces_span_metrics_duration_seconds_bucket{gen_ai_request_model!=\"\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gemini input tokens by model and feature (per hour)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.input_tokens_sum\"}[1h]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gemini output tokens by model and feature (per hour)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.output_tokens_sum\"}[1h]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Google Cloud calls by service",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (gcp_client_service) (rate(traces_span_metrics_calls_total{gcp_client_service!=\"\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Google Cloud errors by service",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (gcp_client_service) (rate(traces_span_metrics_calls_total{gcp_client_service!=\"\", status_code=\"STATUS_CODE_ERROR\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Google Cloud latency P95 by service",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, gcp_client_service) (rate(traces_span_metrics_duration_seconds_bucket{gcp_client_service!=\"\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP requests by route",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP 5xx by route",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP latency P95 by route",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, http_route) (rate(traces_span_metrics_duration_seconds_bucket{span_kind=\"SPAN_KIND_SERVER\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Notebook actions by notebook (per day)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.action\") (increase({\"everlast.notebook.actions\"}[1d]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gemini tokens by notebook (per day)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.token.kind\") (increase({\"everlast.genai.token.usage\"}[1d]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -92,6 +92,18 @@ test("generate renders the TypeScript names and the catalog from the registry (F
   );
 });
 
+test("generate renders one dashboard per metrics backend into the observability module (T074, R2)", async () => {
+  const { deps, calls } = harness();
+  assert.equal(await runTelemetryCli(["generate"], deps), 0);
+  const dashboards = dockerRuns(calls)
+    .filter((c) => c.args.includes("generate") && c.args.at(-2) === "dashboard")
+    .map((c) => [c.args[c.args.indexOf("-D") + 1], c.args.at(-1)]);
+  assert.deepEqual(dashboards, [
+    ["backend=telemetry_api", "/work/infra/modules/observability/dashboards"],
+    ["backend=managed_prometheus", "/work/infra/modules/observability/dashboards"],
+  ]);
+});
+
 test("diff compares the registry with the base ref (FR-029)", async () => {
   const report = JSON.stringify({ changes: { metrics: [] } });
   const { deps, calls } = harness(

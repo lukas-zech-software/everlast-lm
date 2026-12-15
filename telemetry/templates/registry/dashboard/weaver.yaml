@@ -1,0 +1,15 @@
+# Weaver template for the Cloud Monitoring dashboard (FR-033, NFR-OBS-02..04; [021-observability-telemetry] T074).
+# `pnpm telemetry:generate` renders it twice, with `-D backend=telemetry_api` and `-D backend=managed_prometheus`,
+# into infra/modules/observability/dashboards/<backend>.json. Only the collector-derived metrics change their
+# series names with the backend (research R2); SDK metrics always arrive through the Telemetry API.
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: dashboard.json.j2
+    filter: >
+      [.groups[] | select(.type == "metric")
+       | {key: .metric_name, value: {name: .metric_name, instrument, unit, source: .annotations.everlast.source}}]
+      | from_entries
+    application_mode: single
+    file_name: "{{ params.backend }}.json"

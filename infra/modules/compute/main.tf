@@ -36,7 +36,7 @@ locals {
     GOOGLE_OAUTH_CLIENT_ID = var.google_oauth_client_id
     GOOGLE_PICKER_API_KEY  = var.google_picker_api_key
     GOOGLE_PICKER_APP_ID   = var.google_picker_app_id
-  } : {}, var.code_execution_env_vars) # Package 3.2 (FR-GC-08, specs/010): public sandbox identifiers only
+  } : {}, var.code_execution_env_vars, local.otel_env.api) # Package 3.2 (FR-GC-08, specs/010): public sandbox identifiers only
 
   # FR-SI-01: both services exchange delegated Drive tokens with the OAuth client secret.
   delegated_secret_env = var.delegated_oauth_secret_id == "" ? {} : {
@@ -57,7 +57,25 @@ locals {
     GOOGLE_OAUTH_CLIENT_ID      = var.google_oauth_client_id
     DELEGATED_SECRET_PROJECT_ID = var.project_id
     DRIVE_WEBHOOK_ADDRESS       = var.drive_webhook_address
-  } : {})
+  } : {}, local.otel_env.worker)
+
+  # [021-observability-telemetry] T072 (FR-033, FR-034, D28): the SDK exports OTLP/HTTP to the collector sidecar on
+  # IPv4 loopback; without the sidecar no OTEL_* variable is set and the SDK stays a no-op (FR-010).
+  otel_env = {
+    for service in ["api", "worker"] : service => var.otel_enabled ? {
+      OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+      OTEL_SERVICE_NAME           = "everlast-${service}"
+    } : {}
+  }
+
+  # Rendered collector configuration (contracts/collector-config.md): api batches, worker exports synchronously (R3).
+  otel_config = {
+    for service, batching in { api = true, worker = false } : service => templatefile("${path.module}/otel/collector.yaml.tftpl", {
+      project_id      = var.project_id
+      batching        = batching
+      metrics_backend = var.otel_metrics_backend
+    })
+  }
 }
 
 # 1. everlast-worker: Internal-only Cloud Run Service (Cloud Tasks Target, §3.3 & §5.1)
@@ -87,8 +105,9 @@ resource "google_cloud_run_v2_service" "worker" {
     }
 
     containers {
-      name  = "worker"
-      image = var.worker_image
+      name       = "worker"
+      image      = var.worker_image
+      depends_on = var.otel_enabled ? ["otel-collector"] : null
 
       ports {
         container_port = 8080
@@ -139,6 +158,38 @@ resource "google_cloud_run_v2_service" "worker" {
             }
           }
         }
+      }
+    }
+    # Collector sidecar ([021-observability-telemetry] T072; FR-033, contracts/infrastructure.md).
+    dynamic "containers" {
+      for_each = var.otel_enabled ? ["otel-collector"] : []
+      content {
+        name  = containers.value
+        image = var.otel_collector_image
+        args  = ["--config=env:OTELCOL_CONFIG"]
+
+        resources {
+          limits = {
+            cpu    = var.otel_collector_cpu
+            memory = var.otel_collector_memory
+          }
+          cpu_idle = true
+        }
+
+        env {
+          name  = "OTELCOL_CONFIG"
+          value = local.otel_config.worker
+        }
+
+        startup_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 2
+          failure_threshold = 30
+        }
+        # No liveness probe: request-based billing (research R3).
       }
     }
   }
@@ -195,8 +246,9 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     containers {
-      name  = "api"
-      image = var.api_image
+      name       = "api"
+      image      = var.api_image
+      depends_on = var.otel_enabled ? ["otel-collector"] : null
 
       ports {
         container_port = 8080
@@ -247,6 +299,45 @@ resource "google_cloud_run_v2_service" "api" {
               version = "latest"
             }
           }
+        }
+      }
+    }
+    # Collector sidecar ([021-observability-telemetry] T072; FR-033, contracts/infrastructure.md).
+    dynamic "containers" {
+      for_each = var.otel_enabled ? ["otel-collector"] : []
+      content {
+        name  = containers.value
+        image = var.otel_collector_image
+        args  = ["--config=env:OTELCOL_CONFIG"]
+
+        resources {
+          limits = {
+            cpu    = var.otel_collector_cpu
+            memory = var.otel_collector_memory
+          }
+          cpu_idle = false
+        }
+
+        env {
+          name  = "OTELCOL_CONFIG"
+          value = local.otel_config.api
+        }
+
+        startup_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 2
+          failure_threshold = 30
+        }
+        liveness_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 30
+          failure_threshold = 3
         }
       }
     }

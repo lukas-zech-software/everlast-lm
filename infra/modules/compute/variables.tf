@@ -246,3 +246,46 @@ variable "delegated_oauth_secret_id" {
   type        = string
   default     = ""
 }
+
+# --- Telemetry collector sidecar ([021-observability-telemetry] T072; FR-033, FR-034, D28, research R1–R3) ---------
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker. false removes the sidecars and the OTEL_* environment, so the SDK stays a no-op (rollback, FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "otel_collector_image" {
+  description = "Google-Built OpenTelemetry Collector image, pinned by digest (research R1). Upgrades change this value and rerun `pnpm telemetry:collector-validate`."
+  type        = string
+  default     = "us-docker.pkg.dev/cloud-ops-agents-artifacts/google-cloud-opentelemetry-collector/otelcol-google:0.166.0@sha256:0636f9e9b777de1ac52107ee3d527ba01ac58667b609638cccaa80d7e9c916f8"
+
+  validation {
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.otel_collector_image))
+    error_message = "The collector image must be pinned by digest."
+  }
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend for the spanmetrics-derived metrics: telemetry_api (default) or managed_prometheus (exemplar fallback, research R2)."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
+  }
+}
+
+variable "otel_collector_cpu" {
+  description = "CPU limit of each collector sidecar (plan default; tune after the cut-over if Cloud Run rejects the instance total)."
+  type        = string
+  default     = "0.5"
+}
+
+variable "otel_collector_memory" {
+  description = "Memory limit of each collector sidecar; memory_limiter caps the collector at 128 MiB."
+  type        = string
+  default     = "256Mi"
+}
+

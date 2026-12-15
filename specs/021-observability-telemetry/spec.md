@@ -145,7 +145,7 @@ After the cut-over deploy, the owner submits one grounded chat turn on `dev` and
 **Acceptance Scenarios**:
 
 1. **Given** the `dev` deployment with collector sidecars, **When** the owner submits one grounded chat turn, **Then** Cloud Trace shows API → agent → Gemini with code locations, and "View logs" shows the correlated entries with severity and source location (`Gate v4.5` #5b).
-2. **Given** the same turn, **When** the owner opens the dashboard, **Then** the latency histogram has an exemplar linking to that trace, and token usage, HTTP, Google Cloud service and notebook usage series for that notebook are present (`Gate v4.5` #5c).
+2. **Given** the same turn, **When** the owner opens the dashboard, **Then** the latency histogram (dashboard P50/P95; the exemplar in the Metrics Explorer heatmap, flow-back T074) has an exemplar linking to that trace, and token usage, HTTP, Google Cloud service and notebook usage series for that notebook are present (`Gate v4.5` #5c).
 3. **Given** the deployed configuration, **When** the owner inspects telemetry storage locations, **Then** each is in the EU or listed as an approved exception in the region map (`D3`, `D28`).
 
 ### Edge Cases *(mandatory)*

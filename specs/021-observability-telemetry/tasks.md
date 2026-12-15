@@ -447,7 +447,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 6 (write first, observe Red) ⚠️
 
-- [ ] T067 [P] [US6] Write the sidecar test (FR-013, FR-033, FR-034, `D16`) in `infra/modules/compute/tests/otel_sidecar.tftest.hcl` with a mocked provider, following `contracts/infrastructure.md` and `contracts/collector-config.md`. It asserts:
+- [X] T067 [P] [US6] Write the sidecar test (FR-013, FR-033, FR-034, `D16`) in `infra/modules/compute/tests/otel_sidecar.tftest.hcl` with a mocked provider, following `contracts/infrastructure.md` and `contracts/collector-config.md`. It asserts:
   - `api` and `worker` each have an `otel-collector` sidecar with the image-digest variable, args `--config=env:OTELCOL_CONFIG`, `cpu = "0.5"` and `memory = "256Mi"`.
   - Both have a startup probe on HTTP `13133`; only `api` has a liveness probe.
   - The ingress container has `depends_on` and the `OTEL_*` environment.
@@ -459,27 +459,34 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
     - `spanmetrics` explicit buckets are exactly `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 60, 120]` with `histogram.unit: s`, `aggregation_cardinality_limit: 500`, `exemplars.enabled: true` and `max_per_data_point: 5` (FR-013);
     - `metrics_backend = "managed_prometheus"` routes the derived pipeline to `googlemanagedprometheus`.
   - `api` keeps `cpu_idle = false` and `worker` keeps `cpu_idle = true`.
-- [ ] T068 [P] [US6] Write the IAM test (FR-033, `CC-07`) in `infra/modules/iam_identity/tests/telemetry_writer.tftest.hcl`:
+  - Implementation note: Red observed (undeclared variables, no `otel-collector` container); green after T071/T072 (13/13 in `infra/modules/compute`, including `split_services` and `d16`). List-typed attributes are compared with `tolist([...])`.
+- [X] T068 [P] [US6] Write the IAM test (FR-033, `CC-07`) in `infra/modules/iam_identity/tests/telemetry_writer.tftest.hcl`:
   - The `api` and `worker` service accounts get `roles/telemetry.writer`.
   - They get `roles/monitoring.metricWriter` only with `managed_prometheus`.
   - No `roles/serviceusage.serviceUsageConsumer` is granted.
-- [ ] T069 [P] [US6] Write the storage test (FR-033, FR-035, `D3`) in `infra/modules/observability/tests/storage.tftest.hcl`. It asserts:
+  - Implementation note: Red observed (2 failing runs); green after T073 (7/7).
+- [X] T069 [P] [US6] Write the storage test (FR-033, FR-035, `D3`) in `infra/modules/observability/tests/storage.tftest.hcl`. It asserts:
   - Project settings `default_storage_location = "eu"`.
   - The `_Trace` bucket is in `europe-west4`.
   - Log bucket `everlast-dev-logs`: `europe-west4`, `enable_analytics = true`, `retention_days = 30`.
   - The sink filter covers the `api`, `worker` and `web` services and the `render` job, and a `_Default` exclusion uses the same filter.
   - The dashboard is created from the selected backend's JSON.
-- [ ] T070 [P] [US6] Write the API-enablement test (FR-033) in `infra/modules/project_services/tests/telemetry_apis.tftest.hcl`: `telemetry.googleapis.com` and `observability.googleapis.com` are enabled. Add `modules/observability` and `modules/project_services` to the offline `tofu test` loop in `.github/workflows/opentofu.yml`.
+  - Implementation note: Red by absence of the module; green after T074 (4/4). The dashboard is named `everlast-<env>-observability`; the test compares `mosaicLayout` with the generated JSON.
+- [X] T070 [P] [US6] Write the API-enablement test (FR-033) in `infra/modules/project_services/tests/telemetry_apis.tftest.hcl`: `telemetry.googleapis.com` and `observability.googleapis.com` are enabled. Add `modules/observability` and `modules/project_services` to the offline `tofu test` loop in `.github/workflows/opentofu.yml`.
+  - Implementation note: Red observed; green after T073 (2/2). `modules/project_services` and `modules/observability` joined the offline loop in `.github/workflows/opentofu.yml`.
 
 ### Implementation for User Story 6
 
-- [ ] T071 [US6] Write the collector template per `contracts/collector-config.md` (FR-033, research R12) in `infra/modules/compute/otel/collector.yaml.tftpl` (T067 config assertions green; `pnpm telemetry:collector-validate` passes both variants, rendered through `tofu console` `templatefile()`)
-- [ ] T072 [US6] Add the sidecar containers, probes, `depends_on` and environment, plus three variables (FR-033, FR-034), in `infra/modules/compute/main.tf` and `infra/modules/compute/variables.tf`. T067 turns green.
+- [X] T071 [US6] Write the collector template per `contracts/collector-config.md` (FR-033, research R12) in `infra/modules/compute/otel/collector.yaml.tftpl` (T067 config assertions green; `pnpm telemetry:collector-validate` passes both variants, rendered through `tofu console` `templatefile()`)
+  - Implementation note: Done: the spanmetrics buckets are durations (`5ms`…`120s`), and metrics run in two pipelines (`metrics`, `metrics/derived`) so only the derived ones switch backend; `pnpm telemetry:collector-validate` passes all four variants (batching × backend). Flowed back into `contracts/collector-config.md`.
+- [X] T072 [US6] Add the sidecar containers, probes, `depends_on` and environment, plus three variables (FR-033, FR-034), in `infra/modules/compute/main.tf` and `infra/modules/compute/variables.tf`. T067 turns green.
   - `otel_collector_image`: default is the R1 digest.
   - `otel_metrics_backend`: default `telemetry_api`, validated against `telemetry_api` and `managed_prometheus`.
   - `otel_enabled`: default `true`.
-- [ ] T073 [US6] Add the telemetry roles in `infra/modules/iam_identity` (T068 green) and the two APIs in `infra/modules/project_services` (T070 green) (FR-033, `D28`)
-- [ ] T074 [US6] Create `infra/modules/observability/{main.tf,variables.tf,outputs.tf,versions.tf}` (FR-033, FR-035). T069 turns green.
+  - Implementation note: Done, plus `otel_collector_cpu`/`otel_collector_memory` (defaults `0.5`/`256Mi`) for post-cut-over tuning and the outputs `otel_sidecars`/`otel_collector_config`.
+- [X] T073 [US6] Add the telemetry roles in `infra/modules/iam_identity` (T068 green) and the two APIs in `infra/modules/project_services` (T070 green) (FR-033, `D28`)
+  - Implementation note: Done: `roles/telemetry.writer` always; `roles/monitoring.metricWriter` moved behind `otel_metrics_backend = "managed_prometheus"` (it was unconditional before, CC-07).
+- [X] T074 [US6] Create `infra/modules/observability/{main.tf,variables.tf,outputs.tf,versions.tf}` (FR-033, FR-035). T069 turns green.
   - Resources: observability project settings, the `_Trace` bucket, the EU log bucket, the sink, the `_Default` exclusion and the dashboard.
   - Generate `infra/modules/observability/dashboards/{telemetry_api,managed_prometheus}.json` from a Weaver template in `telemetry/templates/registry/dashboard/`.
   - Dashboard widgets:
@@ -488,18 +495,23 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
     - Google Cloud service calls, errors and latency;
     - HTTP rate, errors and latency by route;
     - notebook actions and tokens by notebook.
-- [ ] T075 [US6] Wire the modules into `infra/stacks/v1_foundation` and `infra/environments/dev` as pass-through variables with defaults, so no new required tfvars appear. Run `tofu fmt -recursive`, `tofu -chdir=infra/environments/dev validate` and the offline `tofu test` loop (FR-033).
-- [ ] T076 [US6] Add a pre-deploy telemetry section to the runbook in `docs/deploy-v4.5-cutover.md` (FR-035, `Gate v4.5` #5):
+  - Implementation note: Done: dashboards generated by two `pnpm telemetry:generate` targets (`-D backend=…`, tooling test added); PromQL line charts without legend templates (Cloud Monitoring uses `${labels.…}`); P50 and P95 are separate tiles. `_Trace` uses `ignore_changes = [location]` so an imported bucket outside the EU is not replaced. Exemplars are checked in the Metrics Explorer heatmap (quickstart §4, spec US6 scenario 2 flow-back).
+- [X] T075 [US6] Wire the modules into `infra/stacks/v1_foundation` and `infra/environments/dev` as pass-through variables with defaults, so no new required tfvars appear. Run `tofu fmt -recursive`, `tofu -chdir=infra/environments/dev validate` and the offline `tofu test` loop (FR-033).
+  - Implementation note: Done: `otel_enabled`/`otel_metrics_backend` pass through dev, staging and prod and the stack; `compute` depends on `module.observability` (R4 ordering). New output `telemetry` plus `infra/environments/dev/tests/telemetry_wiring.tftest.hcl` (Red, then green; dev 24/24). `tofu fmt -check -recursive` and `validate` (dev, staging, prod) pass.
+- [X] T076 [US6] Add a pre-deploy telemetry section to the runbook in `docs/deploy-v4.5-cutover.md` (FR-035, `Gate v4.5` #5):
   - Enable the two APIs (owner-approved, `D28`).
   - Before the first span, check the `_Trace` bucket location with `gcloud observability buckets list`. If it exists, import it; if it sits outside the EU, record the exception.
   - Run `tofu plan` only with `~/.config/everlast-lm/dev.auto.tfvars`, then apply.
   - Verify with quickstart §4.
   - If exemplars are missing, set `otel_metrics_backend = "managed_prometheus"`. If they are still missing, follow the `DEV-xx` escalation (research R2).
   - Rollback: `otel_enabled = false`.
-- [ ] T077 [P] [US6] Add the "Telemetry storage" section per `contracts/infrastructure.md` (FR-035, `D3`, `D28`) in `docs/gemini-model-region-map.md`
-- [ ] T078 [US6] Prepare the gate record (`Gate v4.5` #5, SC-008):
+  - Implementation note: Done: `docs/deploy-v4.5-cutover.md` §2a.
+- [X] T077 [P] [US6] Add the "Telemetry storage" section per `contracts/infrastructure.md` (FR-035, `D3`, `D28`) in `docs/gemini-model-region-map.md`
+  - Implementation note: Done.
+- [X] T078 [US6] Prepare the gate record (`Gate v4.5` #5, SC-008):
   - Add pending Gate v4.5 #5a/#5b/#5c rows to `specs/020-active-learning-cutover/validation.md`.
   - Draft the release-PR #239 checklist text in `specs/021-observability-telemetry/validation.md`. Editing PR #239 is outward-facing and needs the owner's confirmation.
+  - Implementation note: Done: rows 5a/5b/5c in `specs/020-active-learning-cutover/validation.md`; the PR #239 checklist draft is in `validation.md` and has not been posted (owner confirmation needed).
 - [ ] T079 [US6] **Owner-run during the 4.5.5 cut-over, not part of this PR**: apply to `dev`, run quickstart §4 once, and record the trace ID, links and results in `specs/020-active-learning-cutover/validation.md` (SC-008, `Gate v4.5` #5b/#5c). On an exemplar failure, follow the research R2 fallback and escalation.
 
 **Checkpoint**: US6 code and docs complete; live check scheduled with the cut-over.

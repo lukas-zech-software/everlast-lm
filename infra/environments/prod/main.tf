@@ -26,4 +26,8 @@ module "v1_foundation" {
   max_sources_per_notebook = var.max_sources_per_notebook
   max_notebooks_per_user   = var.max_notebooks_per_user
   deletion_protection      = var.deletion_protection
+
+  # Package 4.5.7 (FR-033, D28, specs/021): collector sidecars on by default; false is the rollback.
+  otel_enabled         = var.otel_enabled
+  otel_metrics_backend = var.otel_metrics_backend
 }

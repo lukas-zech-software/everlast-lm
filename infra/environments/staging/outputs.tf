@@ -56,3 +56,8 @@ output "workload_identity_provider_name" {
 output "web_service_uri" {
   value = module.v1_foundation.web_service_uri
 }
+
+output "telemetry" {
+  description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend (specs/021)."
+  value       = module.v1_foundation.telemetry
+}

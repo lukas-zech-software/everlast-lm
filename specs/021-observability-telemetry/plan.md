@@ -122,6 +122,15 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   testkit uses, so live-check receives raw spans while its in-memory copy stays filtered; the production pipeline is
   unchanged. Behaviour evidence: the literal check and the live-check run pass on the actual tree (15,612 sample
   entities, 0 violations), and the three negative cases fail by name (`validation.md`); no runtime behaviour changed.
+  US6 (T067–T078) changes no application or package source: the collector sidecar, IAM roles, APIs and the new
+  `infra/modules/observability` are OpenTofu, wired as defaulted pass-through variables (`otel_enabled`,
+  `otel_metrics_backend`) from `infra/environments/*` through `infra/stacks/v1_foundation`; the applications only read
+  the standard `OTEL_*` environment the module sets. The root-owned `scripts/telemetry.mjs` gains two Weaver dashboard
+  targets (template `telemetry/templates/registry/dashboard`). Behaviour evidence: the mocked `tofu test` suites
+  (compute 13, iam_identity 7, project_services 2, observability 4, dev 24) assert the ingress container stays first,
+  `D16` CPU allocation is unchanged, the worker exports synchronously, only the derived metrics switch backend, and
+  `otel_enabled = false` removes every sidecar and `OTEL_*` variable; `pnpm telemetry:collector-validate` passes all
+  four template variants.
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.

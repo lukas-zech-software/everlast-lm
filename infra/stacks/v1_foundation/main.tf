@@ -52,6 +52,7 @@ module "iam_identity" {
   enable_v3_ingestion      = var.enable_v3_ingestion
 
   enable_email_password_sign_in = var.enable_email_password_sign_in
+  otel_metrics_backend          = var.otel_metrics_backend
 
   depends_on = [module.project_services]
 }
@@ -181,4 +182,22 @@ module "compute" {
   api_origin                          = local.api_origin
   web_origin                          = local.web_origin
   delegated_oauth_secret_id           = var.mount_delegated_oauth_secret ? module.storage_secrets.delegated_oauth_secret_id : ""
+  otel_enabled                        = var.otel_enabled
+  otel_metrics_backend                = var.otel_metrics_backend
+
+  # R4: the EU _Trace bucket exists before the first span is written.
+  depends_on = [module.observability]
+}
+
+# [021-observability-telemetry] T075 (FR-033, FR-035, D3, D28): EU trace and log storage and the dashboard. Independent
+# of otel_enabled, so a rollback keeps the stored telemetry.
+module "observability" {
+  source = "../../modules/observability"
+
+  project_id      = var.project_id
+  environment     = var.environment
+  region          = var.region
+  metrics_backend = var.otel_metrics_backend
+
+  depends_on = [module.project_services]
 }

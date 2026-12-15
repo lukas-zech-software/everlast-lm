@@ -60,3 +60,14 @@ variable "project_number" {
   type        = string
   default     = ""
 }
+
+variable "otel_metrics_backend" {
+  description = "Backend of the collector's derived metrics ([021-observability-telemetry] T073, research R2): managed_prometheus also grants roles/monitoring.metricWriter."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
+  }
+}
