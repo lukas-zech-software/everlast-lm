@@ -174,11 +174,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Setup OpenTofu (collector config rendering)
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: "1.10.0"
-          tofu_wrapper: false
+      # The repository's Actions policy admits only GitHub-owned, verified and own actions, so
+      # opentofu/setup-opentofu would fail the whole workflow at startup. Install the official
+      # release binary instead, pinned by version and SHA-256 (tofu_1.10.0_SHA256SUMS).
+      - name: Install OpenTofu 1.10.0 (collector config rendering)
+        env:
+          TOFU_VERSION: "1.10.0"
+          TOFU_SHA256: ff8aebfd069f15f3f9ba7814444c8cae05428314c2ded0faedb9d040f6936cdb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tofu.zip" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+          echo "${TOFU_SHA256}  $RUNNER_TEMP/tofu.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/tofu.zip" tofu -d "$RUNNER_TEMP/tofu"
+          echo "$RUNNER_TEMP/tofu" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tofu/tofu" version
 
       - name: Build backend harness entry (@everlast-lm/api/testing)
         run: pnpm --filter @everlast-lm/api build

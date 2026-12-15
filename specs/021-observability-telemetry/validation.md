@@ -218,3 +218,10 @@ and passes after the fix: telemetry package 11 files / 117 tests.
 Sixth review of `d107be0` (a regression from that commit): a named value whose first token the token rules had already
 masked was skipped, so the rest of the value stayed (`X-Auth-Token: ya29.… extra`). The new test failed first
 (`extra-secret-part` unmasked) and passes after the fix: telemetry package 11 files / 118 tests.
+
+### CI startup fix ([021-observability-telemetry] T064, `Gate v4.5` #5a)
+
+Every CI run on this branch ended in `startup_failure` because the `telemetry` job used `opentofu/setup-opentofu`.
+The repository's Actions policy admits only GitHub-owned, verified and own actions (SHA pinning required), so
+GitHub rejected the whole workflow before any job started. The job now installs the official OpenTofu 1.10.0
+release binary, pinned by version and its SHA-256 from `tofu_1.10.0_SHA256SUMS`; the policy is unchanged.
