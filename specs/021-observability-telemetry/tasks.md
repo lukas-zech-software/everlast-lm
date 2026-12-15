@@ -574,6 +574,19 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ---
 
+## Release CI follow-up (NFR-OBS-05, FR-029, CC-09)
+
+- [X] T102 [US5] Reproduce the private baseline access failure in `scripts/test/telemetry-tooling.test.mjs` by checking the Docker process identity and read-only mounts (NFR-OBS-05).
+- [X] T103 [US5] Correct the Weaver process identity in `scripts/telemetry.mjs`, verify the real registry comparison and recheck the final tooling-only diff and CC-09 boundaries (NFR-OBS-05).
+
+**Analysis and convergence (Codex, 2026-12-15, base `31adece`, NFR-OBS-05).** FR-029 already requires the comparison.
+Manual CC-09 PASS for the CLI and its script test. No public API, package edge, runtime workflow, exception or permission
+change. The read-only mounts stay read-only. The regression test failed before the fix. In the pinned Weaver container a
+Linux tmpfs at `/baseline` with mode 0700 and the caller's UID/GID reproduced the CI permission error (exit 1) with the
+image user and passed (exit 0) as the caller. Registry comparison against `origin/release/v4.5`, registry check,
+67 script tests, 72 architecture fixtures, both architecture checks, spec integrity, KPI sanity and scoped ESLint and
+Prettier passed locally. The GitHub rerun is still pending.
+
 ## Dependencies & Execution Order
 
 - **Setup (T001–T006)** → **Foundational (T007–T021)** → user stories.

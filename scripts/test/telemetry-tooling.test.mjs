@@ -124,6 +124,14 @@ test("diff compares the registry with the base ref (FR-029)", async () => {
   assert.ok(calls.some((c) => c.cmd === "git" && c.args[0] === "archive"));
   const diff = weaverRun(calls, "registry", "diff");
   assert.ok(diff, "weaver registry diff was not run");
+  // The host creates the temporary baseline with mode 0700, even when mounted read-only.
+  assert.ok(diff.args.includes(`${ROOT}:/work:ro`));
+  assert.ok(diff.args.includes("/tmp/telemetry-test:/baseline:ro"));
+  if (typeof process.getuid === "function") {
+    const user = diff.args.indexOf("-u");
+    assert.ok(user >= 0, "the Weaver diff must run as the owner of the private baseline");
+    assert.equal(diff.args[user + 1], `${process.getuid()}:${process.getgid()}`);
+  }
   assert.ok(diff.args.includes("--baseline-registry"));
   assert.deepEqual(
     diff.args.slice(diff.args.indexOf("--format"), diff.args.indexOf("--format") + 2),
