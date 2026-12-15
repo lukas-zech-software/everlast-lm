@@ -166,8 +166,8 @@ def scan_project_for_export_tables(
     return Scan([], True, f"Project '{project}' has no datasets.")
   if announce and len(dataset_ids) >= LARGE_PROJECT_DATASET_COUNT:
     print(
-        f"[BILLING DISCOVERY] Listing {len(dataset_ids)} datasets in"
-        f" '{project}' to find the billing export. Passing --billing-table"
+        "[BILLING DISCOVERY] Listing datasets to find the billing export."
+        " Passing --billing-table"
         " skips this search (~2s); --billing-mode=none skips it too."
     )
 
@@ -190,8 +190,7 @@ def scan_project_for_export_tables(
   elapsed = time.monotonic() - started
   if announce and elapsed >= SLOW_SCAN_ADVISORY_SECONDS:
     print(
-        "[FINOPS ADVISORY - BILLING SYNC] Searching"
-        f" {len(dataset_ids)} datasets in '{project}' took {elapsed:.0f}s"
+        "[FINOPS ADVISORY - BILLING SYNC] The dataset search is slow"
         " because the export's location is unknown. Pass --billing-table next"
         " time, or --billing-mode=none if there is no export."
     )
@@ -411,11 +410,8 @@ def _record(
   if table:
     step["table"] = table
   chain.append(step)
-  print(
-      f"[BILLING DISCOVERY] {tier}: {status}"
-      + (f" ({table})" if table else "")
-      + f" - {detail}"
-  )
+  # Keep table names and service error details in the report only.
+  print(f"[BILLING DISCOVERY] {tier}: {status}")
 
 
 def resolve_billing_source(

@@ -21,6 +21,7 @@ Usage: python3 gather_agent_info.py --project-id {PROJECT_ID} --agent-name
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -95,20 +96,20 @@ def find_agent_via_cais(
         asset_type = asset.get("assetType")
 
         if asset_type == "aiplatform.googleapis.com/ReasoningEngine":
+          resource = asset.get("name", "").removeprefix("//aiplatform.googleapis.com/")
+          match = re.fullmatch(
+              r"projects/[a-zA-Z0-9-]+/locations/([a-z0-9-]+)/reasoningEngines/([0-9]+)",
+              resource,
+          )
+          if not match or match[1] != location:
+            continue
           print(f"FOUND via CAIS: Reasoning Engine in {location}")
-          full_name = asset.get("name", "")
-          engine_id = full_name.split("/")[-1] if full_name else agent_name
-
           return {
               "runtime": "Vertex AI Reasoning Engine",
-              "id": engine_id,
+              "id": match[2],
               "display_name": agent_name,
               "location": location,
-              "resource_name": (
-                  full_name.split("//aiplatform.googleapis.com/")[-1]
-                  if "//aiplatform.googleapis.com/" in full_name
-                  else full_name
-              ),
+              "resource_name": resource,
           }
         elif asset_type == "run.googleapis.com/Service":
           print(f"FOUND via CAIS: Cloud Run service in {location}")

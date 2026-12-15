@@ -266,6 +266,25 @@ class GatherAgentInfoTest(unittest.TestCase):
     )
 
   @mock.patch("gather_agent_info.run_command")
+  def test_cais_rejects_noncanonical_engine_names(self, command):
+    """NFR-SEC-01 / Gate v4.5: match the whole CAIS resource name."""
+    for name in [
+        "//other.invalid/projects/123/locations/us-central1/reasoningEngines/5",
+        "//aiplatform.googleapis.com/projects/123",
+        "projects/123/locations/us-central1/reasoningEngines/",
+    ]:
+      with self.subTest(name=name):
+        command.return_value = json.dumps([{
+            "assetType": "aiplatform.googleapis.com/ReasoningEngine",
+            "displayName": self.agent_name,
+            "location": "us-central1",
+            "name": name,
+        }])
+        self.assertIsNone(gather_agent_info.find_agent_via_cais(
+            self.project_id, self.agent_name
+        ))
+
+  @mock.patch("gather_agent_info.run_command")
   def test_find_agent_via_cais_cloud_run(self, mock_run_command):
     mock_assets = [{
         "assetType": "run.googleapis.com/Service",
