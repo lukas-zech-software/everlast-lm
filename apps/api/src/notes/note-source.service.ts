@@ -1,3 +1,4 @@
+import { recordUsage } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AppError,
@@ -128,7 +129,15 @@ export class NoteSourceService {
         origin_citations: notes.flatMap((n) => n.citations),
         attempt_id: requestId,
       });
-      return await getNotebookSource(this.database, ownerId, notebookId, created.id);
+      const source = await getNotebookSource(this.database, ownerId, notebookId, created.id);
+      recordUsage({
+        action: "source.added",
+        notebookId,
+        userId: ownerId,
+        outcome: "none",
+        mediaType: source.media_type,
+      });
+      return source;
     } catch (err) {
       if (err instanceof NoteSourceIngestionError) {
         throw new AppError("RetryableFailure", 503, err.message);

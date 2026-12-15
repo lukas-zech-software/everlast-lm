@@ -1,83 +1,18 @@
-import type { Attributes } from "@opentelemetry/api";
-import { DataPointType, MetricReader } from "@opentelemetry/sdk-metrics";
-import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getTracer, runWithTelemetryContext } from "../src/index.ts";
 import { geminiEmbeddingUsage, geminiUsage, withGenAiSpan } from "../src/genai.ts";
-import { shutdownTelemetry, startTelemetry } from "../src/sdk.ts";
+import { memorySdk } from "./support/memory-sdk.ts";
 
 /**
  * [021-observability-telemetry] T040 — token metrics are recorded once per GenAI span, at span end, from the
- * `gen_ai.usage.*` attributes (US2 scenarios 1 and 3, FR-014–FR-017, research R7, NFR-OBS-02). `packages/telemetry`
- * imports no workspace package, so this test wires in-memory exporters itself instead of using the testkit harness.
+ * `gen_ai.usage.*` attributes (US2 scenarios 1 and 3, FR-014–FR-017, research R7, NFR-OBS-02).
  */
 
-class PullReader extends MetricReader {
-  protected onForceFlush(): Promise<void> {
-    return Promise.resolve();
-  }
-  protected onShutdown(): Promise<void> {
-    return Promise.resolve();
-  }
-}
-
-interface Point {
-  name: string;
-  attributes: Attributes;
-  value?: number;
-  sum?: number | undefined;
-  count?: number;
-}
-
-let spans: InMemorySpanExporter;
-let reader: PullReader;
-let collected: Point[] = [];
-
-async function collect(): Promise<Point[]> {
-  const { resourceMetrics } = await reader.collect();
-  for (const scope of resourceMetrics.scopeMetrics) {
-    for (const metric of scope.metrics) {
-      for (const point of metric.dataPoints) {
-        const value = point.value as number | { sum?: number; count: number };
-        collected.push(
-          metric.dataPointType === DataPointType.HISTOGRAM && typeof value === "object"
-            ? {
-                name: metric.descriptor.name,
-                attributes: point.attributes,
-                sum: value.sum,
-                count: value.count,
-              }
-            : {
-                name: metric.descriptor.name,
-                attributes: point.attributes,
-                value: value as number,
-              },
-        );
-      }
-    }
-  }
-  return collected;
-}
-
-const telemetry = {
-  spans: () => spans.getFinishedSpans(),
-  metricPoints: async () => {
-    // Cumulative temporality: the latest collection holds the totals.
-    collected = [];
-    return collect();
-  },
-};
-
-/** A fresh SDK (shutdown stops the exporter), so cumulative metrics start from zero. */
-async function restart(): Promise<void> {
-  await shutdownTelemetry();
-  spans = new InMemorySpanExporter();
-  reader = new PullReader();
-  startTelemetry({ serviceName: "token-test", env: {}, spanExporter: spans, metricReader: reader });
-}
+const telemetry = memorySdk("token-test");
+const restart = telemetry.restart;
 
 afterAll(async () => {
-  await shutdownTelemetry();
+  await telemetry.stop();
 });
 beforeEach(restart);
 

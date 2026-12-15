@@ -9,13 +9,13 @@ registry diff rules (FR-029). Attribute details: [data-model.md](../data-model.m
 - Custom namespace: `everlast.*`. Upstream conventions keep their names (`http.*`, `db.*`, `gen_ai.*`, `code.*`,
   `gcp.client.service`, `user.id`, `error.type`).
 - Upstream registries: `semantic-conventions` `v1.45.0` (`model/`), `semantic-conventions-genai` `v0.1.0`.
-- Instrumentation scopes: `everlast.telemetry` (helpers), `everlast.genai` (token recorder), `everlast.usage`.
+- Instrumentation scope: the single `@everlast-lm/telemetry` scope (`INSTRUMENTATION_SCOPE`) for helpers, the token recorder and usage (implementation flow-back, T045/T058).
 
 ## Signals
 
 | ID | Kind | Name | Instrument / unit | Source | Required attributes | Google Cloud query (Telemetry API naming) |
 | :- | :- | :- | :- | :- | :- | :- |
-| S1 | span | HTTP server `{method} {route}` | — | library (`http`, `express`, `nestjs-core`) + `apps/api` route interceptor, `apps/worker` handler | `http.request.method`, `http.route`, `http.response.status_code` | Trace Explorer: `service.name`, `http.route` |
+| S1 | span | HTTP server `{method} {route}` | — | library (`http`, `express`, `nestjs-core`); the SDK names unmatched requests `unmatched`, and `apps/worker` sets its drain route with `setHttpRoute` (no API route interceptor; flow-back T052/T053) | `http.request.method`, `http.route`, `http.response.status_code` | Trace Explorer: `service.name`, `http.route` |
 | S2 | span | HTTP client (Google) | — | library (`undici`, `http`) + classifier | `gcp.client.service`, `everlast.gcp.operation`, `http.response.status_code` | Trace Explorer filter `gcp.client.service` |
 | S3 | span | Cloud SQL query | — | library (`pg`) | `db.system.name`, `db.operation.name`, `gcp.client.service = cloudsql` | — |
 | S4 | span | GenAI call `{operation} {model}` | — | `withGenAiSpan` (`packages/cloud`, `packages/studio`) | `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.request.model`, `everlast.feature`, `code.*` | — |

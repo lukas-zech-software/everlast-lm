@@ -31,6 +31,7 @@ import {
 } from "@everlast-lm/db";
 import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import { NoteSourceService } from "./note-source.service.ts";
+import { recordNoteSaved } from "./note-usage.ts";
 
 /**
  * Notes workflows (FR-NM-01..03, FR-GC-09, FR-WM-02; [018-curation-text-studio] T034). Every note write advances
@@ -100,6 +101,7 @@ export class NotesService {
   ): Promise<EndpointResponse<"createNote">> {
     const note = await createNoteRecord(this.database, ownerId, notebookId, body);
     await this.touch(notebookId);
+    recordNoteSaved(ownerId, notebookId);
     return { note: await hydrateNoteDto(this.database, note) };
   }
 
@@ -111,6 +113,7 @@ export class NotesService {
   ): Promise<EndpointResponse<"updateNote">> {
     const note = await updateNoteRecord(this.database, ownerId, notebookId, noteId, body);
     await this.touch(notebookId);
+    recordNoteSaved(ownerId, notebookId);
     return { note: await hydrateNoteDto(this.database, note) };
   }
 
@@ -127,6 +130,7 @@ export class NotesService {
   ): Promise<EndpointResponse<"convertNoteToEditable">> {
     const copy = await copyNoteAsEditable(this.database, ownerId, notebookId, noteId);
     await this.touch(notebookId);
+    recordNoteSaved(ownerId, notebookId);
     return { note: await hydrateNoteDto(this.database, copy) };
   }
 
@@ -176,7 +180,10 @@ export class NotesService {
       citations: message.citations.map(toSavedCitation).filter((c) => c !== null),
       title: clampCodePoints(question, NOTE_TITLE_MAX_CODE_POINTS),
     });
-    if (saved.created) await this.touch(notebookId);
+    if (saved.created) {
+      await this.touch(notebookId);
+      recordNoteSaved(ownerId, notebookId);
+    }
     return { note: toSavedResponseNote(saved.note), created: saved.created };
   }
 }

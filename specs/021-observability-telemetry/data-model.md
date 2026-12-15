@@ -59,7 +59,7 @@ Cardinality ≤ 500 series per metric (overflow series beyond).
 | `everlast.action` | Emitted by (owner) | `everlast.outcome` | Extra attribute |
 | :- | :- | :- | :- |
 | `notebook.created` | `NotebooksService` create | `none` | — |
-| `notebook.opened` | `NotebooksService` get detail | `none` | — |
+| `notebook.opened` | `NotebooksService.opened` (`POST …/opened`, sent once per open) | `none` | — |
 | `notebook.deleted` | notebook deletion service | `none` | — |
 | `source.added` | `SourcesService` (upload, URL, Drive), `NoteSourceService` (note→source) | `none` | `everlast.source.media_type` |
 | `source.removed` | `SourcesService` delete | `none` | `everlast.source.media_type` |

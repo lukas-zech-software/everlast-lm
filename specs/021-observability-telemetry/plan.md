@@ -109,6 +109,12 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   runner set notebook and user (`runWithTelemetryContext`); no workflow, transaction or authorization moved. US3
   (T049–T054) adds `setHttpRoute` to the `./sdk` export, called only by the worker's composition root
   (`apps/worker/src/server.ts`); the `unmatched` rule is one SDK hook, and no route, guard or error envelope changed.
+  US4 (T055–T060) adds `recordUsage` to the `.` export and calls it only from the owning services
+  (`apps/api/src/{notebooks,sources,chat,notes,studio}/*.service.ts`, plus `notes/note-usage.ts`) and the Studio
+  runner, after the use case committed; controllers, guards and repositories emit nothing. The only adapter change is
+  that `deleteSource` (`packages/db/src/source-sync.ts`) returns the locked row's `media_type` in its result; the
+  transaction, lock and deletion outbox are unchanged. Behaviour evidence: T056 asserts exactly one event per action
+  and zero for a rejected, replayed or failed admission; T057 asserts one `studio.finished` per runner transition.
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.

@@ -73,6 +73,7 @@ const UNIT = [
   "apps/render/test/render-trace-log.test.ts",
   "packages/cloud/test/genai-telemetry.test.ts",
   "packages/studio/test/vertex-model-telemetry.test.ts",
+  "packages/studio/test/runner-usage.test.ts",
 ];
 
 export default defineConfig({

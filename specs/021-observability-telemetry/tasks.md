@@ -344,34 +344,43 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 4 (write first, observe Red) ⚠️
 
-- [ ] T055 [P] [US4] Write the usage helper test (FR-022, FR-024, FR-025) in `packages/telemetry/test/usage.test.ts`. It asserts that `recordUsage({ action, notebookId, userId, outcome, mediaType?, artifactType? })`:
+- [X] T055 [P] [US4] Write the usage helper test (FR-022, FR-024, FR-025) in `packages/telemetry/test/usage.test.ts`. It asserts that `recordUsage({ action, notebookId, userId, outcome, mediaType?, artifactType? })`:
   - adds 1 to `everlast.notebook.actions` with exactly those attributes;
   - writes one `everlast.usage` log line with `everlast.action`, `everlast.notebook.id`, `user.id` and `everlast.outcome` (schema-valid), plus the trace fields when a span is active;
   - is a type error for an action or outcome outside its enum;
   - swallows errors from a throwing meter or logger.
-- [ ] T056 [P] [US4] Write the usage integration test (US4 scenarios 1 and 3, SC-006, FR-022–FR-025, `FR-WM-04`) in `apps/api/test/telemetry/usage.integration.test.ts`. Each action, performed once, produces exactly 1 increment and 1 log event with notebook N and user U:
+- [X] T056 [P] [US4] Write the usage integration test (US4 scenarios 1 and 3, SC-006, FR-022–FR-025, `FR-WM-04`) in `apps/api/test/telemetry/usage.integration.test.ts`. Each action, performed once, produces exactly 1 increment and 1 log event with notebook N and user U:
   - `notebook.created`, `notebook.opened`, `notebook.deleted`;
   - `source.added` (upload, URL, Drive, note → source) and `source.removed`, each with `everlast.source.media_type`;
   - `chat.turn` with outcomes `answered`, `refused` and `failed`;
   - `note.saved`;
   - `studio.requested` with `everlast.studio.artifact_type`; a retry produces a new event.
   - A non-owner opening N is rejected and produces 0 increments. A rolled-back transaction also produces 0.
-- [ ] T057 [P] [US4] Write the Studio usage test (US4 scenario 2, FR-023, edge case "Studio retry", `C-03`) in `packages/studio/test/runner-usage.integration.test.ts`:
+  - Implementation note: Drive shares the `importLinked` path the test exercises with a web URL, so it emits the same `source.added`; media types are the stored `C-01` values (`copied_text`, `application/pdf`, `text/html`, `note_markdown`). A completed-upload replay, a notebook-create replay and a failed blank-text admission add 0.
+- [X] T057 [P] [US4] Write the Studio usage test (US4 scenario 2, FR-023, edge case "Studio retry", `C-03`) in `packages/studio/test/runner-usage.integration.test.ts`:
   - A report on N whose model doubles report 5,000 input and 800 output tokens adds 5,000 `input` and 800 `output` to `everlast.genai.token.usage` for N, with feature `report`.
   - Terminal transitions emit `studio.finished` with `completed`, `failed` or `cancelled`.
   - A failed attempt keeps its failed event when it is retried.
+  - Implementation note: written as the unit test `packages/studio/test/runner-usage.test.ts` (the in-memory repository and fixtures need no database), listed in the `unit` project of `vitest.config.ts`.
 
 ### Implementation for User Story 4
 
-- [ ] T058 [US4] Implement `recordUsage` (counter + `everlast.usage` log event, errors swallowed) (FR-022, FR-024, FR-025) in `packages/telemetry/src/usage.ts` (T055 green)
-- [ ] T059 [US4] Emit usage after commit in the owning services only, never in controllers, guards or repositories (CC-09) (FR-022, FR-025). T056 turns green.
+- [X] T058 [US4] Implement `recordUsage` (counter + `everlast.usage` log event, errors swallowed) (FR-022, FR-024, FR-025) in `packages/telemetry/src/usage.ts` (T055 green)
+  - Implementation note: the counter is resolved against `metrics.getMeterProvider()` at call time and cached per provider (the JS metrics API has no proxy meter), under the single `@everlast-lm/telemetry` scope.
+- [X] T059 [US4] Emit usage after commit in the owning services only, never in controllers, guards or repositories (CC-09) (FR-022, FR-025). T056 turns green.
   - `apps/api/src/notebooks/notebooks.service.ts`: created, opened (detail read), deleted.
   - `apps/api/src/sources/sources.service.ts`: added, removed.
   - `apps/api/src/notes/note-source.service.ts`: `source.added`.
   - `apps/api/src/chat/chat.service.ts`: `chat.turn` with its outcome.
   - `apps/api/src/notes/notes.service.ts`: `note.saved`.
   - `apps/api/src/studio/studio.service.ts`: `studio.requested`, including retries.
-- [ ] T060 [US4] Emit `studio.finished` at the terminal transition, with the notebook owner as user (FR-022, `C-03`) in `packages/studio/src/runner.ts` (T057 green)
+  - Implementation notes:
+    - `notebook.opened` is emitted by `NotebooksService.opened` (the `POST /api/notebooks/:notebookId/opened` signal the web app sends once per open), not by the detail read, which the web app also calls on refresh and after mutations. `notebook.created` skips idempotent replays.
+    - `source.removed` needs the media type, so the `deleteSource` adapter (`packages/db/src/source-sync.ts`) now also returns the locked row's `media_type`; no SQL behaviour changed.
+    - `note.saved` covers create, update, convert-to-editable and a first save-from-message (also the Studio report → note step); the helper is `apps/api/src/notes/note-usage.ts`.
+    - `chat.turn` wraps the admitted turn (`withTurnUsage` in `chat.service.ts`): `refused` for a published refusal, `answered` otherwise (clarifications included), `failed` for any error after admission except a cancelled generation; replays and rejected requests add 0.
+- [X] T060 [US4] Emit `studio.finished` at the terminal transition, with the notebook owner as user (FR-022, `C-03`) in `packages/studio/src/runner.ts` (T057 green)
+  - Implementation note: emitted only when the runner's own transition succeeded (`publishCompleted`, `failAttempt` when the fenced or unfenced fail returned the row, `cancel` when the row became `Cancelled`); a lost lease emits nothing.
 
 **Checkpoint**: US4 green.
 

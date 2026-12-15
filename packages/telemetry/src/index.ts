@@ -34,6 +34,7 @@ export {
   type JobSpanInput,
 } from "./jobs.ts";
 export { INSTRUMENTATION_SCOPE } from "./scope.ts";
+export { recordUsage, type UsageInput } from "./usage.ts";
 export {
   geminiEmbeddingUsage,
   geminiUsage,

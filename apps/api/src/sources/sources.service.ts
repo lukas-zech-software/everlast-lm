@@ -1,3 +1,4 @@
+import { recordUsage } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
@@ -54,6 +55,20 @@ function admissionErrorStatus(code: string): number {
   if (code === "SourceQuotaExceeded") return 409;
   if (code === "InvalidScope") return 403;
   return 422;
+}
+
+/** `source.added` after the source was admitted and committed (FR-022); rejected uploads never reach it. */
+function recordSourceAdded(
+  user: AuthenticatedUser,
+  source: { notebook_id: string; media_type: string },
+): void {
+  recordUsage({
+    action: "source.added",
+    notebookId: source.notebook_id,
+    userId: user.userId,
+    outcome: "none",
+    mediaType: source.media_type,
+  });
 }
 
 export function rawObjectName(notebookId: string, sourceId: string): string {
@@ -227,6 +242,7 @@ export class SourcesService {
       }
     } else {
       this.notifyJobs();
+      recordSourceAdded(user, outcome.source);
     }
     return { source: toSourceDto(outcome.source) };
   }
@@ -282,7 +298,7 @@ export class SourcesService {
     }
     let source = result.source;
     if (source.status === "Uploading") {
-      source = await this.storeCopiedText(source, bytes);
+      source = await this.storeCopiedText(user, source, bytes);
     }
     return { source: toSourceDto(source) };
   }
@@ -291,7 +307,11 @@ export class SourcesService {
    * Writes the reserved copied text and hands it to ingestion. Any failure releases the reserved slot (the row
    * becomes a dismissible Failed row) so a storage or database outage cannot leak quota (FR-WM-07).
    */
-  private async storeCopiedText(source: SourceRecord, bytes: Buffer): Promise<SourceRecord> {
+  private async storeCopiedText(
+    user: AuthenticatedUser,
+    source: SourceRecord,
+    bytes: Buffer,
+  ): Promise<SourceRecord> {
     const objectName = rawObjectName(source.notebook_id, source.id);
     try {
       const written = await this.storage.write(objectName, bytes, "text/plain; charset=utf-8");
@@ -304,6 +324,7 @@ export class SourcesService {
       });
       if (outcome.outcome === "processing") {
         this.notifyJobs();
+        recordSourceAdded(user, outcome.source);
         return outcome.source;
       }
       return outcome.outcome === "failed" ? outcome.source : source;
@@ -331,6 +352,7 @@ export class SourcesService {
     if (!result.replayed) {
       this.notifyJobs();
       await touchNotebookContentModified(this.database, notebookId);
+      recordSourceAdded(user, result.source);
     }
     return {
       source_id: result.source.id,
@@ -356,8 +378,20 @@ export class SourcesService {
     notebookId: string,
     sourceId: string,
   ): Promise<EndpointResponse<"deleteSource">> {
-    await deleteSourceRecord(this.pool, user.userId, notebookId, sourceId);
+    const { media_type: mediaType } = await deleteSourceRecord(
+      this.pool,
+      user.userId,
+      notebookId,
+      sourceId,
+    );
     this.notifyJobs();
+    recordUsage({
+      action: "source.removed",
+      notebookId,
+      userId: user.userId,
+      outcome: "none",
+      mediaType,
+    });
     return undefined;
   }
 
