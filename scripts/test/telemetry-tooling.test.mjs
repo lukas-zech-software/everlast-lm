@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   COLLECTOR_IMAGE,
+  evaluateLiveCheckReport,
   evaluateRegistryDiff,
+  LIVE_CHECK_TESTS,
   runTelemetryCli,
   WEAVER_IMAGE,
 } from "../telemetry.mjs";
@@ -30,6 +32,12 @@ function harness(responder = () => ({ status: 0, stdout: "", stderr: "" }), file
       return files[key];
     },
     makeTempDir: async () => "/tmp/telemetry-test",
+    http: async (method, url) => {
+      calls.push({ cmd: "http", args: [method, url] });
+      return responder("http", [method, url]);
+    },
+    sleep: async () => undefined,
+    env: { PATH: "/usr/bin" },
     log: (line) => out.push(line),
     error: (line) => err.push(line),
   };
@@ -261,8 +269,226 @@ test("diff without a baseline registry reports N/A with the reason (first introd
   );
 });
 
+test("diff fails when the base ref is missing, never reporting N/A (shallow CI checkout)", async () => {
+  const { deps, out, err } = harness((cmd, args) =>
+    cmd === "git" && (args[0] === "rev-parse" || args[0] === "cat-file")
+      ? { status: 128, stdout: "", stderr: "fatal: Needed a single revision" }
+      : { status: 0, stdout: "", stderr: "" },
+  );
+  assert.equal(await runTelemetryCli(["diff", "origin/release/v4.5"], deps), 1);
+  assert.ok(err.some((line) => /base ref origin\/release\/v4\.5 not found/.test(line)));
+  assert.ok(!out.some((line) => line.startsWith("N/A")));
+});
+
 test("an unknown subcommand prints usage and exits 2", async () => {
   const { deps, err } = harness();
   assert.equal(await runTelemetryCli(["nope"], deps), 2);
   assert.ok(err.some((line) => line.includes("usage")));
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// [021-observability-telemetry] T062 — live-check (FR-028, Gate v4.5 #5a). A canned Weaver report stands in for the
+// `GET /report` body; nothing starts Docker or Weaver.
+
+const advice = (level, id, message, extra = {}) => ({
+  level,
+  id,
+  message,
+  signal_type: "span",
+  signal_name: "GET /api/notebooks/:notebookId",
+  context: {},
+  ...extra,
+});
+
+function weaverReport({ samples = [], violations = 0, nonRegistry = {} } = {}) {
+  return {
+    samples,
+    statistics: {
+      total_advisories: violations,
+      advice_level_counts: violations
+        ? { violation: violations, improvement: 4 }
+        : { improvement: 4 },
+      seen_non_registry_attributes: nonRegistry.attributes ?? {},
+      seen_non_registry_metrics: nonRegistry.metrics ?? {},
+      seen_non_registry_events: nonRegistry.events ?? {},
+    },
+  };
+}
+
+const CLEAN = weaverReport({
+  samples: [
+    {
+      span: {
+        name: "chat",
+        live_check_result: {
+          all_advice: [advice("improvement", "not_stable", "Attribute is not stable")],
+          highest_advice_level: "improvement",
+        },
+      },
+    },
+  ],
+});
+
+const DIRTY = weaverReport({
+  violations: 3,
+  nonRegistry: {
+    attributes: { "everlast.secret.prompt": 2 },
+    metrics: { "everlast.unknown.total": 1 },
+  },
+  samples: [
+    {
+      span: {
+        name: "chat",
+        attributes: [
+          {
+            name: "everlast.secret.prompt",
+            live_check_result: {
+              all_advice: [
+                advice(
+                  "violation",
+                  "missing_attribute",
+                  "Attribute `everlast.secret.prompt` does not exist in the registry.",
+                  {
+                    context: { attribute_key: "everlast.secret.prompt" },
+                  },
+                ),
+              ],
+              highest_advice_level: "violation",
+            },
+          },
+        ],
+        live_check_result: {
+          all_advice: [
+            advice(
+              "violation",
+              "required_attribute_not_present",
+              "Required attribute 'everlast.feature' is not present.",
+              {
+                context: { attribute_key: "everlast.feature" },
+              },
+            ),
+          ],
+          highest_advice_level: "violation",
+        },
+      },
+    },
+    {
+      metric: {
+        name: "everlast.unknown.total",
+        live_check_result: {
+          all_advice: [
+            advice(
+              "violation",
+              "missing_metric",
+              "Metric `everlast.unknown.total` does not exist in the registry.",
+              {
+                signal_type: "metric",
+                signal_name: "everlast.unknown.total",
+              },
+            ),
+          ],
+          highest_advice_level: "violation",
+        },
+      },
+    },
+  ],
+});
+
+function liveResponder(body, { testsStatus = 0, health = 200 } = {}) {
+  return (cmd, args) => {
+    if (cmd === "http") {
+      const [method, url] = args;
+      if (url.endsWith("/health")) return { status: health, body: "{}" };
+      if (method === "POST" && url.endsWith("/stop")) {
+        return { status: 200, body: '{"state":"stopped","report":true}' };
+      }
+      if (method === "GET" && url.endsWith("/report"))
+        return { status: 200, body: JSON.stringify(body) };
+      return { status: 200, body: "" };
+    }
+    if (cmd === "pnpm") return { status: testsStatus, stdout: "tests ran", stderr: "" };
+    return { status: 0, stdout: "", stderr: "" };
+  };
+}
+
+test("live-check starts Weaver with the OTLP gRPC and HTTP admin listeners (FR-028)", async () => {
+  const { deps, calls } = harness(liveResponder(CLEAN));
+  assert.equal(await runTelemetryCli(["live-check"], deps), 0);
+  const call = weaverRun(calls, "registry", "live-check");
+  assert.ok(call, "weaver registry live-check was not started");
+  const args = call.args.slice(call.args.indexOf(WEAVER_IMAGE) + 1).join(" ");
+  for (const flag of [
+    "-r /work/telemetry/registry",
+    "--input-source otlp",
+    "--otlp-grpc-port 4317",
+    "--admin-port 4320",
+    "--output http",
+    "--format json",
+  ]) {
+    assert.ok(args.includes(flag), `missing ${flag} in: ${args}`);
+  }
+  assert.ok(call.args.includes(`${ROOT}:/work:ro`), "the registry is mounted read-only");
+  assert.ok(call.args.includes("127.0.0.1:4317:4317") && call.args.includes("127.0.0.1:4320:4320"));
+});
+
+test("live-check runs the telemetry tests against Weaver, then stops it and reads the report (FR-028)", async () => {
+  const { deps, calls, out } = harness(liveResponder(CLEAN));
+  assert.equal(await runTelemetryCli(["live-check"], deps), 0);
+  const order = calls.map((c) =>
+    c.cmd === "http" ? `${c.args[0]} ${new URL(c.args[1]).pathname}` : c.cmd,
+  );
+  const tests = calls.find((c) => c.cmd === "pnpm");
+  assert.ok(tests, "the telemetry tests were not run");
+  for (const file of LIVE_CHECK_TESTS) assert.ok(tests.args.includes(file), `missing ${file}`);
+  assert.deepEqual(
+    [
+      "apps/api/test/telemetry/chat-trace.integration.test.ts",
+      "apps/worker/test/telemetry-propagation.integration.test.ts",
+      "apps/api/test/telemetry/gcp-client-spans.integration.test.ts",
+      "apps/api/test/telemetry/http-route.integration.test.ts",
+      "apps/api/test/telemetry/usage.integration.test.ts",
+    ].filter((f) => !LIVE_CHECK_TESTS.includes(f)),
+    [],
+    "T025, T026, T043, T049 and T056 run under live-check",
+  );
+  assert.equal(tests.options.env.TELEMETRY_LIVE_CHECK, "1");
+  assert.equal(tests.options.env.OTEL_EXPORTER_OTLP_PROTOCOL, "grpc");
+  assert.equal(tests.options.env.TELEMETRY_ATTRIBUTE_FILTER, "off");
+  assert.equal(tests.options.env.PATH, "/usr/bin", "the caller's environment is kept");
+  const at = (step) => order.indexOf(step);
+  assert.ok(at("GET /health") < at("pnpm"), "waits for Weaver before the tests");
+  assert.ok(at("pnpm") < at("POST /stop") && at("POST /stop") < at("GET /report"));
+  assert.ok(order.includes("POST /shutdown"), "Weaver is shut down");
+  assert.ok(out.some((line) => /live-check: PASS/.test(line)));
+});
+
+test("live-check fails on violations and names each undeclared attribute, signal and missing required attribute", async () => {
+  const { deps, err } = harness(liveResponder(DIRTY));
+  assert.equal(await runTelemetryCli(["live-check"], deps), 1);
+  const text = err.join("\n");
+  assert.match(text, /undeclared attribute: everlast\.secret\.prompt/);
+  assert.match(text, /undeclared metric: everlast\.unknown\.total/);
+  assert.match(text, /required_attribute_not_present.*everlast\.feature/);
+  assert.match(text, /3 violation/);
+});
+
+test("evaluateLiveCheckReport passes a clean report and lists findings once each", () => {
+  assert.deepEqual(evaluateLiveCheckReport(CLEAN), []);
+  const findings = evaluateLiveCheckReport(DIRTY);
+  assert.equal(findings.filter((f) => f.includes("everlast.secret.prompt")).length, 2);
+  assert.ok(findings.some((f) => f.startsWith("violation missing_metric")));
+});
+
+test("live-check fails when the tests fail, still stopping Weaver", async () => {
+  const { deps, calls, err } = harness(liveResponder(CLEAN, { testsStatus: 1 }));
+  assert.equal(await runTelemetryCli(["live-check"], deps), 1);
+  assert.ok(err.some((line) => /live-check tests failed/.test(line)));
+  assert.ok(calls.some((c) => c.cmd === "http" && c.args[1].endsWith("/shutdown")));
+  assert.ok(calls.some((c) => c.cmd === "docker" && c.args[0] === "rm"));
+});
+
+test("live-check fails when Weaver never becomes ready", async () => {
+  const { deps, err } = harness(liveResponder(CLEAN, { health: 503 }));
+  assert.equal(await runTelemetryCli(["live-check"], deps), 1);
+  assert.ok(err.some((line) => /did not become ready/.test(line)));
 });

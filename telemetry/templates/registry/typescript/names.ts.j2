@@ -1,5 +1,6 @@
 // generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
-// [021-observability-telemetry] T014 (NFR-OBS-05, FR-027): every attribute and metric name the code may use.
+// [021-observability-telemetry] T014, T061 (NFR-OBS-05, FR-027): every attribute, metric and event name the code may
+// use.
 
 {% for name in ctx.attributes %}
 export const ATTR_{{ name | screaming_snake_case }} = {{ name | tojson }};
@@ -7,4 +8,8 @@ export const ATTR_{{ name | screaming_snake_case }} = {{ name | tojson }};
 
 {% for name in ctx.metrics %}
 export const METRIC_{{ name | screaming_snake_case }} = {{ name | tojson }};
+{% endfor %}
+
+{% for name in ctx.events %}
+export const EVENT_{{ name | screaming_snake_case }} = {{ name | tojson }};
 {% endfor %}

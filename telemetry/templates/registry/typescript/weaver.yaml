@@ -8,7 +8,8 @@ templates:
     filter: >
       {
         attributes: ([.groups[] | select(.id | startswith("metric.library.") | not) | .attributes[]?.name] | unique),
-        metrics: ([.groups[] | select(.type == "metric") | .metric_name] | unique)
+        metrics: ([.groups[] | select(.type == "metric") | .metric_name] | unique),
+        events: ([.groups[] | select(.type == "event") | .name] | unique)
       }
     application_mode: single
   - template: enums.ts.j2

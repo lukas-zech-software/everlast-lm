@@ -1,5 +1,6 @@
 // generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
-// [021-observability-telemetry] T014 (NFR-OBS-05, FR-027): every attribute and metric name the code may use.
+// [021-observability-telemetry] T014, T061 (NFR-OBS-05, FR-027): every attribute, metric and event name the code may
+// use.
 
 export const ATTR_CODE_FILE_PATH = "code.file.path";
 export const ATTR_CODE_FUNCTION_NAME = "code.function.name";
@@ -35,6 +36,8 @@ export const ATTR_GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS = "gen_ai.usage.cache_rea
 export const ATTR_GEN_AI_USAGE_INPUT_TOKENS = "gen_ai.usage.input_tokens";
 export const ATTR_GEN_AI_USAGE_OUTPUT_TOKENS = "gen_ai.usage.output_tokens";
 export const ATTR_GEN_AI_USAGE_REASONING_OUTPUT_TOKENS = "gen_ai.usage.reasoning.output_tokens";
+export const ATTR_GEN_AI_WORKFLOW_NAME = "gen_ai.workflow.name";
+export const ATTR_GEN_AI_WORKFLOW_NESTED = "gen_ai.workflow.nested";
 export const ATTR_HTTP_REQUEST_METHOD = "http.request.method";
 export const ATTR_HTTP_RESPONSE_STATUS_CODE = "http.response.status_code";
 export const ATTR_HTTP_ROUTE = "http.route";
@@ -59,5 +62,9 @@ export const METRIC_GEN_AI_EXECUTE_TOOL_DURATION = "gen_ai.execute_tool.duration
 export const METRIC_GEN_AI_INVOKE_AGENT_DURATION = "gen_ai.invoke_agent.duration";
 export const METRIC_GEN_AI_INVOKE_AGENT_INFERENCE_CALLS = "gen_ai.invoke_agent.inference_calls";
 export const METRIC_GEN_AI_INVOKE_AGENT_TOOL_CALLS = "gen_ai.invoke_agent.tool_calls";
+export const METRIC_GEN_AI_INVOKE_WORKFLOW_DURATION = "gen_ai.invoke_workflow.duration";
 export const METRIC_TRACES_SPAN_METRICS_CALLS = "traces.span.metrics.calls";
 export const METRIC_TRACES_SPAN_METRICS_DURATION = "traces.span.metrics.duration";
+
+export const EVENT_EVERLAST_USAGE = "everlast.usage";
+export const EVENT_EXCEPTION = "exception";

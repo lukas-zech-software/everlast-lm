@@ -19,9 +19,15 @@ import {
   ATTR_CODE_LINE_NUMBER,
   ATTR_EVERLAST_FEATURE,
   ATTR_EVERLAST_NOTEBOOK_ID,
+  ATTR_EVERLAST_TOKEN_KIND,
   ATTR_GEN_AI_OPERATION_NAME,
   ATTR_GEN_AI_PROVIDER_NAME,
   ATTR_GEN_AI_REQUEST_MODEL,
+  ATTR_GEN_AI_RESPONSE_FINISH_REASONS,
+  ATTR_GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
+  ATTR_GEN_AI_USAGE_INPUT_TOKENS,
+  ATTR_GEN_AI_USAGE_OUTPUT_TOKENS,
+  ATTR_GEN_AI_USAGE_REASONING_OUTPUT_TOKENS,
 } from "./generated/names.ts";
 
 /**
@@ -133,10 +139,10 @@ export interface GenAiUsage {
 }
 
 const USAGE_ATTRIBUTES = {
-  inputTokens: "gen_ai.usage.input_tokens",
-  outputTokens: "gen_ai.usage.output_tokens",
-  cacheReadInputTokens: "gen_ai.usage.cache_read.input_tokens",
-  reasoningOutputTokens: "gen_ai.usage.reasoning.output_tokens",
+  inputTokens: ATTR_GEN_AI_USAGE_INPUT_TOKENS,
+  outputTokens: ATTR_GEN_AI_USAGE_OUTPUT_TOKENS,
+  cacheReadInputTokens: ATTR_GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
+  reasoningOutputTokens: ATTR_GEN_AI_USAGE_REASONING_OUTPUT_TOKENS,
 } as const;
 
 const count = (value: unknown): number | undefined =>
@@ -203,7 +209,7 @@ function usageAttributes(usage: GenAiUsage | undefined): Attributes {
     if (value !== undefined) attributes[name] = value;
   }
   if (usage.finishReasons && usage.finishReasons.length > 0) {
-    attributes["gen_ai.response.finish_reasons"] = [...usage.finishReasons];
+    attributes[ATTR_GEN_AI_RESPONSE_FINISH_REASONS] = [...usage.finishReasons];
   }
   return attributes;
 }
@@ -348,7 +354,7 @@ export class GenAiTokenSpanProcessor implements SpanProcessor {
     for (const [kind, name] of embeddings ? TOKEN_KINDS.slice(0, 1) : TOKEN_KINDS) {
       const value = count(span.attributes[name]);
       if (value !== undefined) {
-        this.#instruments.usage.add(value, { ...attribution, "everlast.token.kind": kind });
+        this.#instruments.usage.add(value, { ...attribution, [ATTR_EVERLAST_TOKEN_KIND]: kind });
       }
     }
   }

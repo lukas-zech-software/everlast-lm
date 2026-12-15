@@ -49,6 +49,7 @@ import {
   GenAiTokenSpanProcessor,
   GuardedSpanProcessor,
 } from "./genai.ts";
+import { ATTR_EVERLAST_GCP_OPERATION, ATTR_GCP_CLIENT_SERVICE } from "./generated/names.ts";
 import { setLogProject, writeLogEntry } from "./logger.ts";
 
 /**
@@ -256,7 +257,10 @@ function googleAttributes(request: GoogleRequest): Attributes {
   try {
     const classified = classifyGoogleRequest(request);
     return classified
-      ? { "gcp.client.service": classified.service, "everlast.gcp.operation": classified.operation }
+      ? {
+          [ATTR_GCP_CLIENT_SERVICE]: classified.service,
+          [ATTR_EVERLAST_GCP_OPERATION]: classified.operation,
+        }
       : {};
   } catch {
     return {};
@@ -273,8 +277,11 @@ function originHost(origin: string): string {
 
 /** Cloud SQL: every `pg` span is `cloudsql`; query spans are operation `query` (statement type stays in `db.*`). */
 const markCloudSqlQuery = (span: Span) =>
-  span.setAttributes({ "gcp.client.service": "cloudsql", "everlast.gcp.operation": "query" });
-const markCloudSqlConnect = (span: Span) => span.setAttribute("gcp.client.service", "cloudsql");
+  span.setAttributes({
+    [ATTR_GCP_CLIENT_SERVICE]: "cloudsql",
+    [ATTR_EVERLAST_GCP_OPERATION]: "query",
+  });
+const markCloudSqlConnect = (span: Span) => span.setAttribute(ATTR_GCP_CLIENT_SERVICE, "cloudsql");
 
 function createInstrumentations(): Instrumentation[] {
   return [

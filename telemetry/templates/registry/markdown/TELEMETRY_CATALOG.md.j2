@@ -89,6 +89,8 @@ Stored in: {% if g.name == "exception" %}Cloud Trace, as a span event{% else %}C
 
 {{ g.note | trim }}
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `{{ g.metric_name }}` through the Telemetry API or `{{ msp_name(g) }}` in Managed Service for Prometheus.
+
 Queries:
 
 {{ queries(g) }}

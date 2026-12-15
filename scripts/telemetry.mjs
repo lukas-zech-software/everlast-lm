@@ -7,6 +7,7 @@
  *   node scripts/telemetry.mjs check                 weaver registry check
  *   node scripts/telemetry.mjs generate              regenerate packages/telemetry/src/generated and the catalog
  *   node scripts/telemetry.mjs diff <base-ref>       fail on removed/renamed signals or changed unit/instrument
+ *   node scripts/telemetry.mjs live-check            run the telemetry tests against `weaver registry live-check`
  *   node scripts/telemetry.mjs collector-validate    render both collector variants, run `otelcol-google validate`
  *
  * A missing tool is reported `UNAVAILABLE` with a non-zero exit code; it never counts as passing.
@@ -37,7 +38,7 @@ const GENERATE_TARGETS = [
 ];
 
 const USAGE =
-  "usage: node scripts/telemetry.mjs <check | generate | diff <base-ref> | collector-validate>";
+  "usage: node scripts/telemetry.mjs <check | generate | diff <base-ref> | live-check | collector-validate>";
 
 const userFlag = () =>
   typeof process.getuid === "function" ? ["-u", `${process.getuid()}:${process.getgid()}`] : [];
@@ -157,6 +158,14 @@ async function diff(deps, baseRef) {
     deps.error(USAGE);
     return 2;
   }
+  // A shallow checkout without the base ref must fail, not pass as "first introduction".
+  const base = await deps.run("git", ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]);
+  if (base.status !== 0) {
+    deps.error(
+      `base ref ${baseRef} not found; fetch it first (for example \`git fetch origin <branch>\`)`,
+    );
+    return 1;
+  }
   const present = await deps.run("git", [
     "cat-file",
     "-e",
@@ -263,6 +272,158 @@ async function collectorValidate(deps) {
   return 0;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// live-check (FR-028, Gate v4.5 #5a, research R13; [021-observability-telemetry] T063). Weaver listens for OTLP gRPC
+// on 4317 and serves its admin API on 4320; the telemetry tests export to it with `TELEMETRY_LIVE_CHECK=1` (the
+// testkit tees in-memory and gRPC exporters). Then `POST /stop`, `GET /report`, and fail on any violation.
+
+/** T025, T026, T043, T049 and T056: chat, propagation, Google clients, routes and usage. */
+export const LIVE_CHECK_TESTS = [
+  "apps/api/test/telemetry/chat-trace.integration.test.ts",
+  "apps/worker/test/telemetry-propagation.integration.test.ts",
+  "apps/api/test/telemetry/gcp-client-spans.integration.test.ts",
+  "apps/api/test/telemetry/http-route.integration.test.ts",
+  "apps/api/test/telemetry/usage.integration.test.ts",
+];
+
+const LIVE_CHECK_ADMIN = "http://127.0.0.1:4320";
+const LIVE_CHECK_CONTAINER = "everlast-weaver-live-check";
+const HEALTH_ATTEMPTS = 60;
+
+const UNDECLARED = [
+  ["seen_non_registry_attributes", "attribute"],
+  ["seen_non_registry_metrics", "metric"],
+  ["seen_non_registry_events", "event"],
+];
+
+function collectViolations(node, found) {
+  if (Array.isArray(node)) {
+    for (const item of node) collectViolations(item, found);
+    return;
+  }
+  if (node === null || typeof node !== "object") return;
+  for (const advice of node.live_check_result?.all_advice ?? []) {
+    if (advice.level !== "violation") continue;
+    const where = advice.signal_name
+      ? ` (${advice.signal_type ?? "signal"} ${advice.signal_name})`
+      : "";
+    found.add(`violation ${advice.id}: ${advice.message}${where}`);
+  }
+  for (const value of Object.values(node)) collectViolations(value, found);
+}
+
+/**
+ * Findings that fail live-check: every undeclared attribute, metric and event Weaver saw, and every distinct
+ * `violation` advice (undeclared names, missing required attributes, type mismatches). Improvements and information
+ * (for example `not_stable`) do not fail the check.
+ */
+export function evaluateLiveCheckReport(report) {
+  const findings = [];
+  const statistics = report?.statistics ?? {};
+  for (const [key, kind] of UNDECLARED) {
+    for (const name of Object.keys(statistics[key] ?? {}).sort()) {
+      findings.push(`undeclared ${kind}: ${name}`);
+    }
+  }
+  const violations = new Set();
+  collectViolations(report?.samples ?? [], violations);
+  findings.push(...[...violations].sort());
+  return findings;
+}
+
+async function waitForWeaver(deps) {
+  for (let attempt = 0; attempt < HEALTH_ATTEMPTS; attempt++) {
+    const health = await deps.http("GET", `${LIVE_CHECK_ADMIN}/health`).catch(() => null);
+    if (health?.status === 200) return true;
+    await deps.sleep(500);
+  }
+  return false;
+}
+
+async function readLiveCheckReport(deps) {
+  const stopped = await deps.http("POST", `${LIVE_CHECK_ADMIN}/stop`);
+  if (stopped.status !== 200) throw new Error(`POST /stop answered ${stopped.status}`);
+  const report = await deps.http("GET", `${LIVE_CHECK_ADMIN}/report`);
+  if (report.status !== 200) throw new Error(`GET /report answered ${report.status}`);
+  return JSON.parse(report.body);
+}
+
+async function stopWeaver(deps) {
+  await deps.http("POST", `${LIVE_CHECK_ADMIN}/shutdown`).catch(() => undefined);
+  await deps.run("docker", ["rm", "-f", LIVE_CHECK_CONTAINER]);
+}
+
+async function liveCheck(deps) {
+  if (!(await requireDocker(deps))) return 1;
+  await deps.run("docker", ["rm", "-f", LIVE_CHECK_CONTAINER]);
+  const started = await deps.run("docker", [
+    "run",
+    "-d",
+    "--rm",
+    "--name",
+    LIVE_CHECK_CONTAINER,
+    "-p",
+    "127.0.0.1:4317:4317",
+    "-p",
+    "127.0.0.1:4320:4320",
+    "-v",
+    `${deps.root}:/work:ro`,
+    WEAVER_IMAGE,
+    "registry",
+    "live-check",
+    "-r",
+    REGISTRY,
+    "--input-source",
+    "otlp",
+    // Inside the container the listeners must accept the published ports; the host side binds loopback only.
+    "--otlp-grpc-address",
+    "0.0.0.0",
+    "--otlp-grpc-port",
+    "4317",
+    "--admin-port",
+    "4320",
+    "--output",
+    "http",
+    "--format",
+    "json",
+  ]);
+  if (started.status !== 0) return reportFailure(deps, "weaver live-check start", started);
+  try {
+    if (!(await waitForWeaver(deps))) {
+      deps.error(`weaver live-check did not become ready on ${LIVE_CHECK_ADMIN}/health`);
+      return 1;
+    }
+    const tests = await deps.run(
+      "pnpm",
+      ["exec", "vitest", "run", "--project", "integration", ...LIVE_CHECK_TESTS],
+      {
+        env: {
+          ...deps.env,
+          TELEMETRY_LIVE_CHECK: "1",
+          OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
+          TELEMETRY_ATTRIBUTE_FILTER: "off",
+        },
+      },
+    );
+    const report = await readLiveCheckReport(deps);
+    if (tests.status !== 0) return reportFailure(deps, "live-check tests", tests);
+    const findings = evaluateLiveCheckReport(report);
+    if (findings.length > 0) {
+      const count = report.statistics?.advice_level_counts?.violation ?? 0;
+      deps.error(
+        `telemetry live-check: FAIL (${count} violation advice(s), ${findings.length} finding(s))`,
+      );
+      for (const finding of findings) deps.error(`  ${finding}`);
+      return 1;
+    }
+    const entities = report.statistics?.total_entities ?? 0;
+    deps.log(`telemetry live-check: PASS (${entities} sample entities, 0 violations)`);
+    return 0;
+  } finally {
+    await stopWeaver(deps);
+  }
+}
+
 export async function runTelemetryCli(argv, deps) {
   const [command, ...rest] = argv;
   switch (command) {
@@ -272,6 +433,8 @@ export async function runTelemetryCli(argv, deps) {
       return generate(deps);
     case "diff":
       return diff(deps, rest[0]);
+    case "live-check":
+      return liveCheck(deps);
     case "collector-validate":
       return collectorValidate(deps);
     default:
@@ -307,6 +470,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     run: (cmd, args, options = {}) => runProcess(cmd, args, { cwd: root, ...options }),
     readFile: (path) => readFile(path, "utf8"),
     makeTempDir: () => mkdtemp(join(tmpdir(), "everlast-telemetry-")),
+    http: async (method, url) => {
+      const response = await fetch(url, { method, signal: AbortSignal.timeout(120_000) });
+      return { status: response.status, body: await response.text() };
+    },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    env: process.env,
     log: (line) => console.log(line),
     error: (line) => console.error(line),
   });

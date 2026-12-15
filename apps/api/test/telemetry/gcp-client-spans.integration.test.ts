@@ -14,6 +14,7 @@ import { startGoogleDouble, type GoogleDoubleRequest } from "@everlast-lm/testki
 const telemetry = await createInMemoryTelemetry({ serviceName: "api" });
 // Everything that loads `pg`, `http` clients or the adapters is imported after the SDK started (research R5).
 const { trace } = await import("@opentelemetry/api");
+const { runWithFeature } = await import("@everlast-lm/telemetry");
 const pg = (await import("pg")).default;
 const { testDatabaseUrl } = await import("@everlast-lm/db/testing");
 const { GcsObjectStorage, VertexStructuredGenerationClient, VertexEmbedder, DocumentAiOcr } =
@@ -99,11 +100,14 @@ afterAll(async () => {
   await telemetry.stop();
 });
 
-/** Runs `fn` inside a parent span (pg needs one) and swallows adapter-level failures: spans are the subject. */
+/**
+ * Runs `fn` inside a parent span (pg needs one) and swallows adapter-level failures: spans are the subject. Like every
+ * production call site, it sets a feature, so the token metrics carry their required `everlast.feature` (live-check).
+ */
 async function within(name: string, fn: () => Promise<unknown>): Promise<void> {
   await trace.getTracer("test").startActiveSpan(name, async (span) => {
     try {
-      await fn();
+      await runWithFeature("chat", fn);
     } catch {
       // The double's minimal answers may not satisfy every adapter; the request was still made.
     } finally {

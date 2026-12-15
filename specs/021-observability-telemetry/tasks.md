@@ -394,36 +394,45 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ### Tests for User Story 5 (write first, observe Red) ⚠️
 
-- [ ] T061 [P] [US5] Write the literal check (FR-027) in `scripts/test/telemetry-literals.test.mjs` and add it to `test:scripts` in `package.json`:
+- [X] T061 [P] [US5] Write the literal check (FR-027) in `scripts/test/telemetry-literals.test.mjs` and add it to `test:scripts` in `package.json`:
   - It fails when an `everlast.` or `gen_ai.` string literal (single, double or template quotes) appears in `apps/*/src` or `packages/*/src` outside `packages/telemetry/src/generated/`.
   - It passes on a clean fixture.
-- [ ] T062 [P] [US5] Extend `scripts/test/telemetry-tooling.test.mjs` with `live-check` cases (FR-028). With a stubbed process runner and a canned Weaver report, `scripts/telemetry.mjs live-check`:
+  - Implementation note: `scripts/check-telemetry-literals.mjs` parses with the TS 6 compiler API (`typescript-compiler`), so comments never count. A name is a lowercase dotted snake_case token; `apps/web` is not scanned (browser telemetry is out of scope, and its `everlast.*` storage keys are not signals). The repository scan found 9 literals in `packages/telemetry/src`; they now use generated constants, and the names template gained `EVENT_*` constants (`EVENT_EVERLAST_USAGE`).
+- [X] T062 [P] [US5] Extend `scripts/test/telemetry-tooling.test.mjs` with `live-check` cases (FR-028). With a stubbed process runner and a canned Weaver report, `scripts/telemetry.mjs live-check`:
   - starts Weaver with `--input-source otlp --otlp-grpc-port 4317 --admin-port 4320 --output http --format json`;
   - calls `POST /stop` after the tests and reads the report;
   - fails on any violation, naming each undeclared attribute or signal, and on a missing required attribute;
   - passes on a clean report.
+  - Implementation note: added a `diff` case that fails when the base ref is missing, because a shallow CI checkout would otherwise pass as "first introduction" (N/A).
 
 ### Implementation for User Story 5
 
-- [ ] T063 [US5] Implement `live-check` in `scripts/telemetry.mjs` (FR-028):
+- [X] T063 [US5] Implement `live-check` in `scripts/telemetry.mjs` (FR-028):
   - Start Weaver `registry live-check --input-source otlp --otlp-grpc-port 4317 --admin-port 4320 --output http --format json`.
   - Run T025, T026, T043, T049 and T056 with `TELEMETRY_LIVE_CHECK=1`, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` and `TELEMETRY_ATTRIBUTE_FILTER=off`.
   - Then `POST /stop`, read the report, and fail on violations, naming each undeclared attribute.
   - T062 turns green.
-- [ ] T064 [US5] Add a CI job `telemetry` to `.github/workflows/ci.yml` with a PostgreSQL service like `integration-tests` (FR-028, FR-029, `Gate v4.5` #5a). It runs:
+  - Implementation notes:
+    - Weaver runs detached in Docker with `--otlp-grpc-address 0.0.0.0`, because the published ports `127.0.0.1:4317` and `127.0.0.1:4320` must reach the listeners inside the container. A finding is every `seen_non_registry_*` name plus every distinct `violation` advice; `improvement` and `information` advices (`not_stable`, undocumented `error.type` values) do not fail.
+    - The first real run found 8 findings. ADK 2.5.0 records `gen_ai.invoke_workflow.duration` unconditionally, so it is now declared with `gen_ai.workflow.name` and `gen_ai.workflow.nested` in `everlast-library.yaml`. T043 called the adapters without a feature, so its token metrics lacked the required `everlast.feature`; it now sets one, like every production call site.
+    - The testkit metric reader also exports to live-check when the SDK shuts down: the API's own shutdown hook stops the SDK before the test's `stop()`.
+    - Result: `telemetry live-check: PASS (13401 sample entities, 0 violations)`.
+- [X] T064 [US5] Add a CI job `telemetry` to `.github/workflows/ci.yml` with a PostgreSQL service like `integration-tests` (FR-028, FR-029, `Gate v4.5` #5a). It runs:
   - `pnpm telemetry:check`;
   - `pnpm telemetry:generate && git diff --exit-code packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards`;
   - `pnpm telemetry:diff origin/${{ github.base_ref || 'release/v4.5' }}`;
   - `pnpm telemetry:live-check`;
   - `pnpm telemetry:collector-validate`.
+  - Implementation note: the job checks out with `fetch-depth: 0` (the registry diff needs the base branch), installs OpenTofu 1.10.0 like `opentofu.yml`, and checks drift with `git status --porcelain`, so untracked generated files count too.
 - [ ] T065 [US5] Prove the three negative cases (SC-007, US5 scenarios 1–3) and record each command and its failure output in `specs/021-observability-telemetry/validation.md`:
   - (1) an undeclared attribute;
   - (2) a registry edit without regeneration;
   - (3) a metric rename without `deprecated`.
   - Run them on a throw-away branch, then delete it.
-- [ ] T066 [US5] Complete the generated catalog `docs/TELEMETRY_CATALOG.md` (FR-026, FR-027, FR-035) by extending the templates:
+- [X] T066 [US5] Complete the generated catalog `docs/TELEMETRY_CATALOG.md` (FR-026, FR-027, FR-035) by extending the templates:
   - Each signal lists its storage location: traces in `_Trace` (`europe-west4`), logs in `everlast-dev-logs` (`europe-west4`), metrics in Cloud Monitoring (global, approved exception).
   - Each signal has queries for both metrics backends.
+  - Implementation note: spans, events and logs already carried their storage line and the metrics their two queries; each metric now also names its Cloud Monitoring storage and its Managed Service for Prometheus series name.
 
 **Checkpoint**: US5 green; Gate v4.5 #5a provable in CI.
 

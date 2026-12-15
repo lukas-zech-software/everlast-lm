@@ -221,6 +221,8 @@ M3c: input tokens per successful embeddings operation (semconv-genai v0.1.0). Hi
 
 Source: sdk (`GenAiTokenSpanProcessor`). Query by `everlast.feature` (ingestion, notes assistant).
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.client.embeddings.operation.input_tokens` through the Telemetry API or `gen_ai_client_embeddings_operation_input_tokens` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "everlast.feature") (rate({"gen_ai.client.embeddings.operation.input_tokens_bucket"}[5m])))`; totals: `sum by ("everlast.feature") (increase({"gen_ai.client.embeddings.operation.input_tokens_sum"}[1d]))`
@@ -242,6 +244,8 @@ M3a: input tokens per successful Gemini inference operation (semconv-genai v0.1.
 Source: sdk (`GenAiTokenSpanProcessor`). Recorded once per span with usage metadata; failed calls record no
 point (FR-017). Query by `gen_ai.request.model` and `everlast.feature`.
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.client.inference.operation.input_tokens` through the Telemetry API or `gen_ai_client_inference_operation_input_tokens` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.request.model", "everlast.feature") (rate({"gen_ai.client.inference.operation.input_tokens_bucket"}[5m])))`; totals: `sum by ("gen_ai.request.model", "everlast.feature") (increase({"gen_ai.client.inference.operation.input_tokens_sum"}[1d]))`
@@ -261,6 +265,8 @@ Queries:
 M3b: output tokens per successful Gemini inference operation (semconv-genai v0.1.0). Histogram, unit `{token}`.
 
 Source: sdk (`GenAiTokenSpanProcessor`). Query by `gen_ai.request.model` and `everlast.feature`.
+
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.client.inference.operation.output_tokens` through the Telemetry API or `gen_ai_client_inference_operation_output_tokens` in Managed Service for Prometheus.
 
 Queries:
 
@@ -282,6 +288,8 @@ M4: Gemini tokens by model, feature, token kind and (for notebook work) notebook
 
 Source: sdk (`GenAiTokenSpanProcessor`, the single token recorder). Query by `everlast.notebook.id` and
 `everlast.token.kind`, or by `gen_ai.request.model` and `everlast.feature` (dashboard "Gemini tokens").
+
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `everlast.genai.token.usage` through the Telemetry API or `everlast_genai_token_usage_total` in Managed Service for Prometheus.
 
 Queries:
 
@@ -307,6 +315,8 @@ M5: notebook usage actions per notebook and user (FR-022). Counter, unit `{actio
 Source: sdk (`recordUsage`, called by the owning service after commit). Query by `everlast.notebook.id` and
 `everlast.action` (dashboard "Notebook usage").
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `everlast.notebook.actions` through the Telemetry API or `everlast_notebook_actions_total` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `sum by ("everlast.notebook.id", "everlast.action") (increase({"everlast.notebook.actions"}[1d]))`
@@ -331,6 +341,8 @@ M1: span count per service, span name, kind, status and the R12 dimensions (FR-0
 
 Source: collector (`spanmetrics`, dimensions also `span.name`, `span.kind`, `status.code`; at most 500 series).
 Query by `http.route` for server spans, `gcp.client.service` for Google calls (dashboard "HTTP", "Google Cloud").
+
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `traces.span.metrics.calls` through the Telemetry API or `traces_span_metrics_calls_total` in Managed Service for Prometheus.
 
 Queries:
 
@@ -358,6 +370,8 @@ M2: span duration histogram (5 ms … 120 s) with exemplars linking to the span 
 
 Source: collector (`spanmetrics`). Query the 95th percentile by `gen_ai.request.model` for Gemini spans, by
 `http.route` for server spans; exemplars open the trace (Gate v4.5 #5c).
+
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `traces.span.metrics.duration` through the Telemetry API or `traces_span_metrics_duration_seconds` in Managed Service for Prometheus.
 
 Queries:
 
@@ -387,6 +401,8 @@ Library (ADK 2.5.0): duration of a tool call. Histogram, unit `s`.
 
 Source: library (ADK built-in telemetry).
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.execute_tool.duration` through the Telemetry API or `gen_ai_execute_tool_duration_seconds` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.tool.name") (rate({"gen_ai.execute_tool.duration_bucket"}[5m])))`; totals: `sum by ("gen_ai.tool.name") (increase({"gen_ai.execute_tool.duration_sum"}[1d]))`
@@ -407,6 +423,8 @@ Library (ADK 2.5.0): duration of an agent invocation. Histogram, unit `s`.
 
 Source: library (ADK built-in telemetry).
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.invoke_agent.duration` through the Telemetry API or `gen_ai_invoke_agent_duration_seconds` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.agent.name") (rate({"gen_ai.invoke_agent.duration_bucket"}[5m])))`; totals: `sum by ("gen_ai.agent.name") (increase({"gen_ai.invoke_agent.duration_sum"}[1d]))`
@@ -425,6 +443,8 @@ Library (ADK 2.5.0): model calls per agent invocation. Histogram, unit `1`.
 
 Source: library (ADK built-in telemetry).
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.invoke_agent.inference_calls` through the Telemetry API or `gen_ai_invoke_agent_inference_calls` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.agent.name") (rate({"gen_ai.invoke_agent.inference_calls_bucket"}[5m])))`; totals: `sum by ("gen_ai.agent.name") (increase({"gen_ai.invoke_agent.inference_calls_sum"}[1d]))`
@@ -442,6 +462,8 @@ Library (ADK 2.5.0): tool calls per agent invocation. Histogram, unit `1`.
 
 Source: library (ADK built-in telemetry).
 
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.invoke_agent.tool_calls` through the Telemetry API or `gen_ai_invoke_agent_tool_calls` in Managed Service for Prometheus.
+
 Queries:
 
 - Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.agent.name") (rate({"gen_ai.invoke_agent.tool_calls_bucket"}[5m])))`; totals: `sum by ("gen_ai.agent.name") (increase({"gen_ai.invoke_agent.tool_calls_sum"}[1d]))`
@@ -451,6 +473,28 @@ Queries:
 | Attribute | Type | Requirement | Description |
 | :- | :- | :- | :- |
 | `gen_ai.agent.name` | string | required | Human-readable name of the GenAI agent or workflow provided by the application. |
+
+
+#### `gen_ai.invoke_workflow.duration`
+
+Library (ADK 2.5.0): duration of one workflow invocation. Histogram, unit `s`.
+
+Source: library (ADK built-in telemetry, recorded unconditionally).
+
+Stored in: Cloud Monitoring (global; content-free, owner-approved `D28` exception), as `gen_ai.invoke_workflow.duration` through the Telemetry API or `gen_ai_invoke_workflow_duration_seconds` in Managed Service for Prometheus.
+
+Queries:
+
+- Telemetry API (`telemetry_api`, default): `histogram_quantile(0.95, sum by (le, "gen_ai.workflow.name") (rate({"gen_ai.invoke_workflow.duration_bucket"}[5m])))`; totals: `sum by ("gen_ai.workflow.name") (increase({"gen_ai.invoke_workflow.duration_sum"}[1d]))`
+- Managed Service for Prometheus (`managed_prometheus`): `histogram_quantile(0.95, sum by (le, gen_ai_workflow_name) (rate(gen_ai_invoke_workflow_duration_seconds_bucket[5m])))`; totals: `sum by (gen_ai_workflow_name) (increase(gen_ai_invoke_workflow_duration_seconds_sum[1d]))`
+
+
+| Attribute | Type | Requirement | Description |
+| :- | :- | :- | :- |
+| `error.type` | enum | conditionally required: If the workflow failed. | Describes a class of error the operation ended with. |
+| `gen_ai.operation.name` | enum | required | The name of the operation being performed. |
+| `gen_ai.workflow.name` | string | conditionally required: If the workflow is named. | Name of the ADK workflow (the root agent) that ran. |
+| `gen_ai.workflow.nested` | boolean | conditionally required: If the workflow ran inside another workflow. | True when the workflow ran inside another workflow. |
 
 
 ## Custom attributes

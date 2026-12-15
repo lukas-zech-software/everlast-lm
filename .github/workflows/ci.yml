@@ -132,6 +132,77 @@ jobs:
       - name: Generated table types are current (FR-031)
         run: pnpm db:types:check
 
+  telemetry:
+    # [021-observability-telemetry] T064 — telemetry governance (NFR-OBS-05, FR-027–FR-029, FR-033, Gate v4.5 #5a).
+    # Weaver and the collector run from digest-pinned images; nothing touches Google Cloud (D24).
+    name: Telemetry governance (Weaver + collector)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_DATABASE_URL: postgres://everlast:everlast@127.0.0.1:5432/everlast
+      TELEMETRY_BASE_REF: origin/${{ github.base_ref || 'release/v4.5' }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: everlast
+          POSTGRES_PASSWORD: everlast
+          POSTGRES_DB: everlast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U everlast"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout repository (with the base branch for the registry diff)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup pnpm with runtime
+        uses: lukas-zech-software/pnpm-setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          runtime: node@26
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup OpenTofu (collector config rendering)
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.10.0"
+          tofu_wrapper: false
+
+      - name: Build backend harness entry (@everlast-lm/api/testing)
+        run: pnpm --filter @everlast-lm/api build
+
+      - name: Registry is valid (weaver registry check)
+        run: pnpm telemetry:check
+
+      - name: Generated names, catalog and dashboards are current
+        run: |
+          pnpm telemetry:generate
+          drift="$(git status --porcelain -- packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards)"
+          if [ -n "$drift" ]; then
+            echo "::error::Generated telemetry files are stale; run pnpm telemetry:generate and commit:"
+            echo "$drift"
+            git diff -- packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards
+            exit 1
+          fi
+
+      - name: No breaking signal change against the base branch
+        run: pnpm telemetry:diff "$TELEMETRY_BASE_REF"
+
+      - name: Emitted telemetry matches the registry (weaver live-check)
+        run: pnpm telemetry:live-check
+
+      - name: Collector configuration is valid (otelcol-google validate)
+        run: pnpm telemetry:collector-validate
+
   type-proofs:
     name: Type-chain proofs P0-P7 (FR-032)
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)

@@ -11,6 +11,7 @@ import {
   ATTR_EVERLAST_OUTCOME,
   ATTR_EVERLAST_SOURCE_MEDIA_TYPE,
   ATTR_EVERLAST_STUDIO_ARTIFACT_TYPE,
+  EVENT_EVERLAST_USAGE,
 } from "./generated/names.ts";
 import { writeLogEntry } from "./logger.ts";
 import { INSTRUMENTATION_SCOPE } from "./scope.ts";
@@ -73,7 +74,7 @@ export function recordUsage(input: UsageInput): void {
   writeLogEntry(
     "INFO",
     "notebook usage",
-    { event_name: "everlast.usage", ...attributes },
+    { event_name: EVENT_EVERLAST_USAGE, ...attributes },
     { boundary: recordUsage },
   );
 }

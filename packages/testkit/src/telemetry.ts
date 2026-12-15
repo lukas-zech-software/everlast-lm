@@ -285,16 +285,22 @@ class TeeSpanExporter implements SpanExporter {
   }
 }
 
-/** Collects on demand with delta temporality, so every collection holds only what changed since the last one. */
+/**
+ * Collects on demand with delta temporality, so every collection holds only what changed since the last one.
+ * `beforeShutdown` runs while the reader can still collect: an app's own shutdown hook may stop the SDK before the
+ * test calls `stop()`, and live-check must still receive the last metrics.
+ */
 class PullMetricReader extends MetricReader {
-  constructor() {
+  readonly #beforeShutdown: (() => Promise<void>) | undefined;
+  constructor(beforeShutdown?: () => Promise<void>) {
     super({ aggregationTemporalitySelector: () => AggregationTemporality.DELTA });
+    this.#beforeShutdown = beforeShutdown;
   }
   protected override onForceFlush(): Promise<void> {
     return Promise.resolve();
   }
-  protected override onShutdown(): Promise<void> {
-    return Promise.resolve();
+  protected override async onShutdown(): Promise<void> {
+    await this.#beforeShutdown?.();
   }
 }
 
@@ -353,7 +359,6 @@ export async function createInMemoryTelemetry(
 ): Promise<InMemoryTelemetry> {
   await shutdownTelemetry();
   const memory = new InMemorySpanExporter();
-  const reader = new PullMetricReader();
   const live =
     process.env.TELEMETRY_LIVE_CHECK === "1"
       ? createExporters({
@@ -361,6 +366,13 @@ export async function createInMemoryTelemetry(
           OTEL_EXPORTER_OTLP_ENDPOINT: LIVE_CHECK_ENDPOINT,
         })
       : undefined;
+  const reader: PullMetricReader = new PullMetricReader(
+    live
+      ? async () => {
+          await collect();
+        }
+      : undefined,
+  );
   startTelemetry({
     serviceName: options.serviceName ?? "everlast-test",
     env: options.env ?? {},
@@ -389,7 +401,7 @@ export async function createInMemoryTelemetry(
       points = [];
     },
     stop: async () => {
-      if (live) await collect();
+      // Shutting the SDK down runs the reader's final live export (see `PullMetricReader`).
       await shutdownTelemetry();
       if (live) await live.metricExporter.shutdown();
     },
