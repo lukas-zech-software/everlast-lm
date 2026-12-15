@@ -93,7 +93,7 @@ test("generate renders the TypeScript names and the catalog from the registry (F
 });
 
 test("diff compares the registry with the base ref (FR-029)", async () => {
-  const report = JSON.stringify({ registry: { metric_changes: [] } });
+  const report = JSON.stringify({ changes: { metrics: [] } });
   const { deps, calls } = harness(
     (cmd, args) =>
       cmd === "docker" && args.includes("diff")
@@ -168,19 +168,58 @@ const metric = (name, unit, instrument, deprecated = false) => ({
 
 test("a removed signal without deprecation fails and names it (FR-029)", () => {
   const problems = evaluateRegistryDiff(
-    { registry: { metric_changes: [{ type: "removed", name: "everlast.notebook.actions" }] } },
+    { changes: { metrics: [{ type: "removed", name: "everlast.notebook.actions" }] } },
+    signals([]),
+    signals([metric("everlast.notebook.actions", "{action}", "counter")]),
+  );
+  // Weaver's removal and the independent head/base comparison both name it.
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /removed.*everlast\.notebook\.actions/);
+  assert.ok(problems.every((p) => p.includes("everlast.notebook.actions")));
+});
+
+test("the Weaver v0.29.0 report of a rename without deprecation fails (T065 case 3, FR-029)", () => {
+  // Verbatim shape of `weaver registry diff --diff-format json` for the T065 rename.
+  const report = {
+    head: { semconv_version: "0.1.0" },
+    baseline: { semconv_version: "0.1.0" },
+    changes: {
+      events: [],
+      registry_attributes: [],
+      spans: [],
+      entities: [],
+      metrics: [
+        { type: "added", name: "everlast.notebook.action_count" },
+        { type: "removed", name: "everlast.notebook.actions" },
+      ],
+    },
+  };
+  const problems = evaluateRegistryDiff(
+    report,
+    signals([metric("everlast.notebook.action_count", "{action}", "counter")]),
+    signals([metric("everlast.notebook.actions", "{action}", "counter")]),
+  );
+  assert.ok(
+    problems.some((p) => /metrics: removed everlast\.notebook\.actions/.test(p)),
+    problems.join("\n"),
+  );
+});
+
+test("a metric missing from head fails even when the Weaver report lists no change (FR-029)", () => {
+  const problems = evaluateRegistryDiff(
+    { changes: {} },
     signals([]),
     signals([metric("everlast.notebook.actions", "{action}", "counter")]),
   );
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /removed.*everlast\.notebook\.actions/);
+  assert.match(problems[0], /metric everlast\.notebook\.actions: missing from head/);
 });
 
 test("a rename without deprecation (removed + added) fails (FR-029)", () => {
   const problems = evaluateRegistryDiff(
     {
-      registry: {
-        metric_changes: [
+      changes: {
+        metrics: [
           { type: "removed", name: "everlast.notebook.actions" },
           { type: "added", name: "everlast.notebook.events" },
         ],
@@ -194,14 +233,14 @@ test("a rename without deprecation (removed + added) fails (FR-029)", () => {
 
 test("a changed unit or instrument fails even though Weaver reports no change (FR-029)", () => {
   const unit = evaluateRegistryDiff(
-    { registry: { metric_changes: [] } },
+    { changes: { metrics: [] } },
     signals([metric("everlast.genai.token.usage", "1", "counter")]),
     signals([metric("everlast.genai.token.usage", "{token}", "counter")]),
   );
   assert.equal(unit.length, 1);
   assert.match(unit[0], /unit.*\{token\}.*1/);
   const instrument = evaluateRegistryDiff(
-    { registry: {} },
+    { changes: {} },
     signals([metric("everlast.genai.token.usage", "{token}", "histogram")]),
     signals([metric("everlast.genai.token.usage", "{token}", "counter")]),
   );
@@ -212,8 +251,8 @@ test("a changed unit or instrument fails even though Weaver reports no change (F
 test("a deprecated rename and pure additions pass (FR-029)", () => {
   const problems = evaluateRegistryDiff(
     {
-      registry: {
-        metric_changes: [
+      changes: {
+        metrics: [
           {
             type: "renamed",
             old_name: "everlast.notebook.actions",
@@ -221,7 +260,7 @@ test("a deprecated rename and pure additions pass (FR-029)", () => {
           },
           { type: "added", name: "everlast.notebook.events" },
         ],
-        attribute_changes: [{ type: "added", name: "everlast.new" }],
+        registry_attributes: [{ type: "added", name: "everlast.new" }],
       },
     },
     signals([
@@ -235,7 +274,7 @@ test("a deprecated rename and pure additions pass (FR-029)", () => {
 
 test("diff fails, printing the report, when a signal was removed (FR-029)", async () => {
   const report = JSON.stringify({
-    registry: { metric_changes: [{ type: "removed", name: "everlast.notebook.actions" }] },
+    changes: { metrics: [{ type: "removed", name: "everlast.notebook.actions" }] },
   });
   const { deps, out, err } = harness(
     (cmd, args) =>

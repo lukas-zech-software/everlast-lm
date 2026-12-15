@@ -122,7 +122,8 @@ const changeName = (change) => change.name ?? change.old_name ?? change.new_name
  */
 export function evaluateRegistryDiff(report, headSignals, baseSignals) {
   const problems = [];
-  for (const [kind, changes] of Object.entries(report?.registry ?? {})) {
+  // Weaver v0.29.0 lists changes per kind under `changes` (`metrics`, `registry_attributes`, `spans`, `events`, ...).
+  for (const [kind, changes] of Object.entries(report?.changes ?? {})) {
     for (const change of Array.isArray(changes) ? changes : []) {
       if (change.type === "removed") {
         problems.push(
@@ -134,7 +135,13 @@ export function evaluateRegistryDiff(report, headSignals, baseSignals) {
   const head = new Map((headSignals?.metrics ?? []).map((m) => [m.name, m]));
   for (const base of baseSignals?.metrics ?? []) {
     const now = head.get(base.name);
-    if (!now) continue;
+    if (!now) {
+      // Independent of Weaver's report: a base metric must stay in head (deprecated) until it is retired.
+      problems.push(
+        `metric ${base.name}: missing from head; keep it and mark it deprecated instead of removing or renaming it`,
+      );
+      continue;
+    }
     if (now.unit !== base.unit) {
       problems.push(
         `metric ${base.name}: unit changed from ${base.unit} to ${now.unit}; add a new metric and deprecate the old one`,

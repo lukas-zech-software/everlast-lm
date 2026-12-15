@@ -43,6 +43,8 @@ import {
   supportsSyncHooks,
 } from "import-in-the-middle/register-hooks.mjs";
 import { AllowlistSpanExporter } from "./filter.ts";
+/** Test harnesses keep production filtering on their in-memory copy while live-check receives the raw stream. */
+export { AllowlistSpanExporter } from "./filter.ts";
 import { classifyGoogleRequest, type GoogleRequest } from "./gcp-services.ts";
 import {
   CodeLocationSpanProcessor,

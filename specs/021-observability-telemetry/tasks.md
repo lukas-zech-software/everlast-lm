@@ -424,11 +424,12 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - `pnpm telemetry:live-check`;
   - `pnpm telemetry:collector-validate`.
   - Implementation note: the job checks out with `fetch-depth: 0` (the registry diff needs the base branch), installs OpenTofu 1.10.0 like `opentofu.yml`, and checks drift with `git status --porcelain`, so untracked generated files count too.
-- [ ] T065 [US5] Prove the three negative cases (SC-007, US5 scenarios 1–3) and record each command and its failure output in `specs/021-observability-telemetry/validation.md`:
+- [X] T065 [US5] Prove the three negative cases (SC-007, US5 scenarios 1–3) and record each command and its failure output in `specs/021-observability-telemetry/validation.md`:
   - (1) an undeclared attribute;
   - (2) a registry edit without regeneration;
   - (3) a metric rename without `deprecated`.
   - Run them on a throw-away branch, then delete it.
+  - Implementation note: all three fail with a named reason (see `validation.md`). Proving them exposed two false passes, both fixed with tests first: live-check never saw undeclared attributes (the testkit kept the allowlist on, so Weaver now gets raw spans and the 17 deliberately dropped library attributes are declared in `registry.everlast.dropped`), and `diff` read `report.registry` instead of Weaver v0.29.0's `report.changes`.
 - [X] T066 [US5] Complete the generated catalog `docs/TELEMETRY_CATALOG.md` (FR-026, FR-027, FR-035) by extending the templates:
   - Each signal lists its storage location: traces in `_Trace` (`europe-west4`), logs in `everlast-dev-logs` (`europe-west4`), metrics in Cloud Monitoring (global, approved exception).
   - Each signal has queries for both metrics backends.

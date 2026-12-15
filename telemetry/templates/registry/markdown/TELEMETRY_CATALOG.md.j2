@@ -49,6 +49,14 @@ Storage (`D28` region map):
 {{ attribute_table(g) }}
 {% endfor %}
 
+## Dropped at export
+
+{% for g in groups if g.id == "registry.everlast.dropped" %}
+{{ brief(g.brief) }} {{ brief(g.note) }}
+
+{{ attribute_table(g) }}
+{% endfor %}
+
 ## Spans
 
 {% for g in groups if g.type == "span" %}

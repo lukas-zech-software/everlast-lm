@@ -13,7 +13,12 @@ import {
   type ReadableSpan,
   type SpanExporter,
 } from "@opentelemetry/sdk-trace-base";
-import { createExporters, shutdownTelemetry, startTelemetry } from "@everlast-lm/telemetry/sdk";
+import {
+  AllowlistSpanExporter,
+  createExporters,
+  shutdownTelemetry,
+  startTelemetry,
+} from "@everlast-lm/telemetry/sdk";
 
 /**
  * Telemetry test harness ([021-observability-telemetry] T003, T019; NFR-OBS-01..05, CC-02). Test-only: production
@@ -373,10 +378,19 @@ export async function createInMemoryTelemetry(
         }
       : undefined,
   );
+  // Live-check with `TELEMETRY_ATTRIBUTE_FILTER=off` (T063): Weaver receives the raw spans, so it reports any
+  // undeclared attribute the code sets, while the in-memory copy stays filtered exactly as production exports it.
+  const raw = live !== undefined && process.env.TELEMETRY_ATTRIBUTE_FILTER === "off";
+  const env = options.env ?? {};
   startTelemetry({
     serviceName: options.serviceName ?? "everlast-test",
-    env: options.env ?? {},
-    spanExporter: live ? new TeeSpanExporter([memory, live.spanExporter]) : memory,
+    env: raw ? { ...env, TELEMETRY_ATTRIBUTE_FILTER: "off" } : env,
+    spanExporter: live
+      ? new TeeSpanExporter([
+          raw ? new AllowlistSpanExporter(memory, { env }) : memory,
+          live.spanExporter,
+        ])
+      : memory,
     metricReader: reader,
   });
   let points: ReceivedMetricPoint[] = [];

@@ -188,6 +188,12 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
 - **Logs**: the shared structured logger writes only `severity`, `message`, trace fields, `sourceLocation` and
   caller-supplied context restricted to IDs/enums/counts (existing `FailureContext` rule); `logFailure`'s message policy is
   kept.
+- **Implementation flow-back (T063, T065; 2026-12-15)**: library attributes the allowlist removes are declared in the
+  registry group `registry.everlast.dropped` (17 today: client and peer addresses, user agent, URL parts, SQL text and
+  namespace, `exception.message`, ADK agent description and IDs). The group is not on the generated allowlist, so nothing
+  in it is exported; it exists so live-check, which receives raw spans, reports 100 % declared and fails on any new
+  library attribute until it is classified. The testkit tees raw spans to Weaver and filtered spans to its in-memory
+  exporter, so integration assertions still see exactly what production exports.
 
 ## R9 — Google Cloud service classification (`NFR-OBS-02`, FR-012)
 
@@ -300,6 +306,13 @@ The region map (`docs/gemini-model-region-map.md`, new "Telemetry storage" secti
   - Library metrics: ADK's four default metrics are declared in `telemetry/registry/everlast-library.yaml` as ADK
     records them (call counts in unit `1`). The HTTP and pg instrumentation metrics are dropped by SDK views because
     spanmetrics M1/M2 cover them (R12).
+- **Implementation flow-back (T061–T065; 2026-12-15)**:
+  - `weaver registry diff --diff-format json` (v0.29.0) reports `{head, baseline, changes: {metrics, registry_attributes,
+    spans, events, entities}}`; the evaluator reads `changes` and also fails on any base metric missing from head.
+  - The literal check parses TypeScript instead of grepping, so comments never count; `apps/web` is out of scope.
+  - live-check runs Weaver in Docker with `--otlp-grpc-address 0.0.0.0` behind loopback-only published ports; only
+    `violation` advices and `seen_non_registry_*` names fail.
+  - ADK 2.5.0 records `gen_ai.invoke_workflow.duration` unconditionally; it is declared in `everlast-library.yaml`.
 - **Rationale**: live-check listens on OTLP gRPC only, so the tests use the gRPC trace and metric exporters in that job;
   everything runs at `$0` without cloud access.
 - **Evidence**: Weaver docs (Context7: live-check options, admin API, stop conditions, `--fail-on`); release tags via

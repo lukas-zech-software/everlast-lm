@@ -118,8 +118,10 @@ Follow `docs/agent-architecture-guardrails.md`. Owner of every row: project owne
   US5 (T061–T066) adds no production edge: `packages/telemetry` now uses the generated `ATTR_*`/`EVENT_*` constants
   for every name it sets, and the root-owned tooling grows `scripts/check-telemetry-literals.mjs` and the
   `live-check` command in `scripts/telemetry.mjs`. The test-only `@everlast-lm/testkit` reader exports its last
-  metrics when the SDK shuts down. Behaviour evidence: the literal check and the live-check run pass on the actual
-  tree (13,401 sample entities, 0 violations); no runtime behaviour changed.
+  metrics when the SDK shuts down. T065 adds one explicit export, `AllowlistSpanExporter` from `./sdk`, which only the
+  testkit uses, so live-check receives raw spans while its in-memory copy stays filtered; the production pipeline is
+  unchanged. Behaviour evidence: the literal check and the live-check run pass on the actual tree (15,612 sample
+  entities, 0 violations), and the three negative cases fail by name (`validation.md`); no runtime behaviour changed.
 - **Legacy exceptions**: none used or added.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` are
   available (D21/D25); results are recorded at tasks/implement/converge, separately from manual review.

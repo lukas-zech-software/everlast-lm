@@ -7,7 +7,8 @@ templates:
   - template: names.ts.j2
     filter: >
       {
-        attributes: ([.groups[] | select(.id | startswith("metric.library.") | not) | .attributes[]?.name] | unique),
+        attributes: ([.groups[] | select((.id | startswith("metric.library.")) or .id == "registry.everlast.dropped" | not)
+                      | .attributes[]?.name] | unique),
         metrics: ([.groups[] | select(.type == "metric") | .metric_name] | unique),
         events: ([.groups[] | select(.type == "event") | .name] | unique)
       }

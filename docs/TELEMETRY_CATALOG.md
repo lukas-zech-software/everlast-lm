@@ -29,6 +29,31 @@ Resource attributes the SDK exports (service identity; NFR-OBS-01). Source: sdk.
 | `telemetry.sdk.version` | string | recommended | The version string of the telemetry SDK. |
 
 
+## Dropped at export
+
+Library attributes that are removed at export and never leave the process (NFR-SEC-01, FR-030). Source: library (`instrumentation-http`, `instrumentation-undici`, `instrumentation-pg`, ADK). They can carry client addresses, user agents, URLs with paths or queries, SQL text, agent descriptions or error messages, so `AllowlistSpanExporter` drops them; only `TELEMETRY_ATTRIBUTE_FILTER=off` in the live-check job lets Weaver see them.
+
+| Attribute | Type | Requirement | Description |
+| :- | :- | :- | :- |
+| `client.address` | string | recommended | Client address - domain name if available without reverse DNS lookup; otherwise, IP address or UNIX domain socket name. |
+| `db.namespace` | string | recommended | The name of the database, fully qualified within the server address and port. |
+| `db.postgresql.idle.timeout.millis` | int | recommended | Idle timeout of the pg pool, set by instrumentation-pg on connect spans. |
+| `db.query.text` | string | recommended | The database query being executed. |
+| `exception.message` | string | recommended | The exception message. |
+| `gcp.vertex.agent.event_id` | string | recommended | ADK event ID on agent spans. |
+| `gcp.vertex.agent.invocation_id` | string | recommended | ADK invocation ID on agent spans. |
+| `gen_ai.agent.description` | string | recommended | Free-form description of the GenAI agent provided by the application. |
+| `http.request.method_original` | string | recommended | Original HTTP method sent by the client in the request line. |
+| `network.peer.address` | string | recommended | Peer address of the network connection - IP address or UNIX domain socket name. |
+| `network.peer.port` | int | recommended | Peer port number of the network connection. |
+| `network.protocol.version` | string | recommended | The actual version of the protocol used for network communication. |
+| `url.full` | string | recommended | Absolute URL describing a network resource according to [RFC3986](https://www.rfc-editor.org/rfc/rfc3986). |
+| `url.path` | string | recommended | The [URI path](https://www.rfc-editor.org/rfc/rfc3986#section-3.3) component. |
+| `url.query` | string | recommended | The [URI query](https://www.rfc-editor.org/rfc/rfc3986#section-3.4) component. |
+| `url.scheme` | string | recommended | The [URI scheme](https://www.rfc-editor.org/rfc/rfc3986#section-3.1) component identifying the used protocol. |
+| `user_agent.original` | string | recommended | Value of the [HTTP User-Agent](https://www.rfc-editor.org/rfc/rfc9110.html#field.user-agent) header sent by the client. |
+
+
 ## Spans
 
 ### `span.everlast.db.client` (client)

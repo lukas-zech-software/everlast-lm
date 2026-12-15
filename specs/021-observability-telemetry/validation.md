@@ -19,3 +19,70 @@ Cloud or adds a paid run (SC-009, `D24`).
 | `pnpm typecheck` | PASS | |
 | `pnpm test:unit` | PASS | 45 files, 228 tests |
 | `pnpm test:scripts` | PASS | 39 tests: 38 pass, 1 skipped `UNAVAILABLE` (`apps/web/.next/standalone` missing; frontend not built) |
+
+## Governance negative cases ([021-observability-telemetry] T065, SC-007, US5 scenarios 1–3, `Gate v4.5` #5a)
+
+Run on 2026-12-15 on the throw-away branch `tmp/021-t065-negative` (worktree `../021-t065-negative`, based on `2f8f0e1`),
+deleted afterwards. Each case fails with a named reason. Local runs use the same digest-pinned images as the CI job
+`telemetry`; `TEST_DATABASE_URL` points at `pnpm db:test:up`.
+
+### Case 1 — undeclared attribute (`NFR-OBS-05`, FR-027, FR-028)
+
+Change: `NotebooksService.opened` sets `trace.getActiveSpan()?.setAttribute("everlast.t065_undeclared_probe", "x")`.
+
+```text
+$ node scripts/check-telemetry-literals.mjs
+apps/api/src/notebooks/notebooks.service.ts:158:41 telemetry name literal "everlast.t065_undeclared_probe"; import the generated constant from @everlast-lm/telemetry instead (FR-027)
+Telemetry literals: 1 finding(s).                                          (exit 1)
+
+$ pnpm telemetry:live-check
+telemetry live-check: FAIL (1 violation advice(s), 2 finding(s))
+  undeclared attribute: everlast.t065_undeclared_probe
+  violation missing_attribute: Attribute 'everlast.t065_undeclared_probe' does not exist in the registry. (span POST /api/notebooks/:notebookId/opened)
+                                                                           (exit 1)
+```
+
+Findings while proving it (fixed in the feature branch, see tasks T063/T065):
+
+- The first live-check run passed although the attribute was set: the testkit started the SDK with `env: {}`, so the
+  export allowlist stayed on and Weaver never saw undeclared attributes. Under live-check with
+  `TELEMETRY_ATTRIBUTE_FILTER=off`, Weaver now receives the raw spans while the in-memory copy stays filtered.
+- The raw spans showed 17 library attributes that the allowlist drops on purpose (`client.address`, `url.full`,
+  `db.query.text`, `exception.message`, …). They are declared in `registry.everlast.dropped` (catalog section "Dropped at
+  export"), which is not part of the generated allowlist, so they still never leave the process.
+
+### Case 2 — registry edit without regeneration (FR-028)
+
+Change: a new attribute `everlast.t065.probe` in `telemetry/registry/everlast.yaml`, committed without regenerating.
+The CI step "Generated names, catalog and dashboards are current":
+
+```text
+$ pnpm telemetry:generate
+telemetry generate: PASS (packages/telemetry/src/generated, docs/TELEMETRY_CATALOG.md)
+::error::Generated telemetry files are stale; run pnpm telemetry:generate and commit:
+ M docs/TELEMETRY_CATALOG.md
+ M packages/telemetry/src/generated/names.ts
++export const ATTR_EVERLAST_T065_PROBE = "everlast.t065.probe";
+                                                                           (exit 1)
+```
+
+### Case 3 — metric rename without `deprecated` (FR-029)
+
+Change: `metric_name: everlast.notebook.actions` renamed to `everlast.notebook.action_count`, committed.
+
+```text
+$ pnpm telemetry:diff 2f8f0e1
+{ … "changes": { "metrics": [
+      { "type": "added", "name": "everlast.notebook.action_count" },
+      { "type": "removed", "name": "everlast.notebook.actions" } ] … } }
+FAIL: metrics: removed everlast.notebook.actions without a deprecation entry (mark it deprecated instead)
+FAIL: metric everlast.notebook.actions: missing from head; keep it and mark it deprecated instead of removing or renaming it
+                                                                           (exit 1)
+```
+
+Finding while proving it (fixed): the first run printed the same report and then `telemetry diff: PASS`, because the
+evaluator read `report.registry`, while Weaver v0.29.0 reports under `report.changes`. The evaluator now reads
+`changes`, and it also fails on any base metric missing from head, independently of Weaver's report.
+
+Clean tree after the fixes: `telemetry check: PASS`, `telemetry live-check: PASS (15612 sample entities, 0 violations)`,
+`Telemetry literals: 0 finding(s)`.

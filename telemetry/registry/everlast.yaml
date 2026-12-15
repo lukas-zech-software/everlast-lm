@@ -454,6 +454,48 @@ groups:
         examples: [report]
 
   # ---------------------------------------------------------------------------------------------------------------
+  # Dropped at export: attributes the libraries set that the allowlist removes (privacy, research R8). Declaring them
+  # keeps live-check at 100 % declared (FR-028) while they stay off the generated allowlist; a new library attribute
+  # fails live-check until it is classified here or on a signal.
+  - id: registry.everlast.dropped
+    type: attribute_group
+    brief: Library attributes that are removed at export and never leave the process (NFR-SEC-01, FR-030).
+    note: |
+      Source: library (`instrumentation-http`, `instrumentation-undici`, `instrumentation-pg`, ADK). They can carry
+      client addresses, user agents, URLs with paths or queries, SQL text, agent descriptions or error messages, so
+      `AllowlistSpanExporter` drops them; only `TELEMETRY_ATTRIBUTE_FILTER=off` in the live-check job lets Weaver see them.
+    annotations:
+      everlast:
+        export: dropped
+    attributes:
+      - ref: client.address
+      - ref: network.peer.address
+      - ref: network.peer.port
+      - ref: network.protocol.version
+      - ref: user_agent.original
+      - ref: http.request.method_original
+      - ref: url.full
+      - ref: url.path
+      - ref: url.query
+      - ref: url.scheme
+      - ref: db.namespace
+      - ref: db.query.text
+      - ref: exception.message
+      - ref: gen_ai.agent.description
+      - id: db.postgresql.idle.timeout.millis
+        type: int
+        stability: development
+        brief: Idle timeout of the pg pool, set by instrumentation-pg on connect spans.
+      - id: gcp.vertex.agent.event_id
+        type: string
+        stability: development
+        brief: ADK event ID on agent spans.
+      - id: gcp.vertex.agent.invocation_id
+        type: string
+        stability: development
+        brief: ADK invocation ID on agent spans.
+
+  # ---------------------------------------------------------------------------------------------------------------
   # Resource (exported resource attributes; the collector adds the Cloud Run/GCP resource attributes itself).
   - id: resource.everlast
     type: attribute_group
