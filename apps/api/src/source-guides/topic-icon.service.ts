@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { isSingleEmojiGrapheme } from "@everlast-lm/contracts";
 import {
@@ -26,7 +27,10 @@ export class TopicIconService {
     if (!(await claimTopicSelection(this.database, event.notebookId))) return;
     const input = await readTopicSourceInput(this.database, event.notebookId, event.sourceId);
     if (!input) return;
-    const emoji = await this.selector.suggest(input).catch(() => null);
+    const emoji = await runWithTelemetryContext(
+      { feature: "topic_emoji", notebookId: event.notebookId },
+      () => this.selector.suggest(input),
+    ).catch(() => null);
     if (emoji === null || !isSingleEmojiGrapheme(emoji)) return;
     await applyTopicIconRecord(this.database, event.notebookId, emoji);
   }

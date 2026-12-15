@@ -1,3 +1,4 @@
+import { writeLogEntry } from "@everlast-lm/telemetry";
 import { GoogleAuth } from "google-auth-library";
 import type { JobNotifier } from "./tokens.ts";
 
@@ -60,9 +61,7 @@ function coalesced(send: () => Promise<unknown>): JobNotifier {
       scheduled = null;
       send().catch((err: unknown) => {
         const reason = err instanceof Error ? err.message : String(err);
-        console.warn(
-          JSON.stringify({ severity: "WARNING", message: `worker notify failed: ${reason}` }),
-        );
+        writeLogEntry("WARNING", `worker notify failed: ${reason}`);
       });
     }, 50);
   };

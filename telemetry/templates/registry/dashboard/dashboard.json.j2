@@ -1,0 +1,85 @@
+{#- [021-observability-telemetry] T074: dashboard widgets from registry metrics; PromQL per metrics backend (R2). -#}
+{%- set backend = params.backend -%}
+{#- No legendTemplate: the default legend lists the `sum by` labels (Cloud Monitoring templates use ${labels.x}). -#}
+{#- Series selector: the Telemetry API keeps dotted names (quoted); Managed Service for Prometheus converts dots to
+    underscores and appends unit and `_total` suffixes. Only collector metrics follow the selected backend. -#}
+{%- macro label(m, name) -%}
+{%- if m.source == "collector" and backend == "managed_prometheus" -%}{{ name | replace(".", "_") }}{%- else -%}"{{ name }}"{%- endif -%}
+{%- endmacro -%}
+{%- macro series(m, suffix, matchers) -%}
+{%- if m.source == "collector" and backend == "managed_prometheus" -%}
+{{ m.name | replace(".", "_") }}{% if m.unit == "s" %}_seconds{% endif %}{% if m.instrument == "counter" %}_total{% endif %}{{ suffix }}{% if matchers %}{{ "{" }}{% for k, op, v in matchers %}{{ k | replace(".", "_") }}{{ op }}"{{ v }}"{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}
+{%- else -%}
+{{ "{" }}"{{ m.name }}{{ suffix }}"{% for k, op, v in matchers %}, "{{ k }}"{{ op }}"{{ v }}"{% endfor %}{{ "}" }}
+{%- endif -%}
+{%- endmacro -%}
+{%- set calls = ctx["traces.span.metrics.calls"] -%}
+{%- set duration = ctx["traces.span.metrics.duration"] -%}
+{%- set input_tokens = ctx["gen_ai.client.inference.operation.input_tokens"] -%}
+{%- set output_tokens = ctx["gen_ai.client.inference.operation.output_tokens"] -%}
+{%- set token_usage = ctx["everlast.genai.token.usage"] -%}
+{%- set actions = ctx["everlast.notebook.actions"] -%}
+{%- set genai = [["gen_ai.request.model", "!=", ""]] -%}
+{%- set google = [["gcp.client.service", "!=", ""]] -%}
+{%- set google_errors = [["gcp.client.service", "!=", ""], ["status.code", "=", "STATUS_CODE_ERROR"]] -%}
+{%- set server = [["span.kind", "=", "SPAN_KIND_SERVER"]] -%}
+{%- set server_errors = [["span.kind", "=", "SPAN_KIND_SERVER"], ["http.response.status_code", "=~", "5.."]] -%}
+{%- set widgets = [
+  {"title": "GenAI latency P50 by model (exemplars link to traces)", "sets": [
+    ["", "histogram_quantile(0.5, sum by (le, " ~ label(duration, "gen_ai.request.model") ~ ") (rate(" ~ series(duration, "_bucket", genai) ~ "[5m])))"]]},
+  {"title": "GenAI latency P95 by model (exemplars link to traces)", "sets": [
+    ["", "histogram_quantile(0.95, sum by (le, " ~ label(duration, "gen_ai.request.model") ~ ") (rate(" ~ series(duration, "_bucket", genai) ~ "[5m])))"]]},
+  {"title": "Gemini input tokens by model and feature (per hour)", "sets": [
+    ["", "sum by (" ~ label(input_tokens, "gen_ai.request.model") ~ ", " ~ label(input_tokens, "everlast.feature") ~ ") (increase(" ~ series(input_tokens, "_sum", []) ~ "[1h]))"]]},
+  {"title": "Gemini output tokens by model and feature (per hour)", "sets": [
+    ["", "sum by (" ~ label(output_tokens, "gen_ai.request.model") ~ ", " ~ label(output_tokens, "everlast.feature") ~ ") (increase(" ~ series(output_tokens, "_sum", []) ~ "[1h]))"]]},
+  {"title": "Google Cloud calls by service", "sets": [
+    ["", "sum by (" ~ label(calls, "gcp.client.service") ~ ") (rate(" ~ series(calls, "", google) ~ "[5m]))"]]},
+  {"title": "Google Cloud errors by service", "sets": [
+    ["", "sum by (" ~ label(calls, "gcp.client.service") ~ ") (rate(" ~ series(calls, "", google_errors) ~ "[5m]))"]]},
+  {"title": "Google Cloud latency P95 by service", "sets": [
+    ["", "histogram_quantile(0.95, sum by (le, " ~ label(duration, "gcp.client.service") ~ ") (rate(" ~ series(duration, "_bucket", google) ~ "[5m])))"]]},
+  {"title": "HTTP requests by route", "sets": [
+    ["", "sum by (" ~ label(calls, "http.route") ~ ") (rate(" ~ series(calls, "", server) ~ "[5m]))"]]},
+  {"title": "HTTP 5xx by route", "sets": [
+    ["", "sum by (" ~ label(calls, "http.route") ~ ") (rate(" ~ series(calls, "", server_errors) ~ "[5m]))"]]},
+  {"title": "HTTP latency P95 by route", "sets": [
+    ["", "histogram_quantile(0.95, sum by (le, " ~ label(duration, "http.route") ~ ") (rate(" ~ series(duration, "_bucket", server) ~ "[5m])))"]]},
+  {"title": "Notebook actions by notebook (per day)", "sets": [
+    ["", "sum by (" ~ label(actions, "everlast.notebook.id") ~ ", " ~ label(actions, "everlast.action") ~ ") (increase(" ~ series(actions, "", []) ~ "[1d]))"]]},
+  {"title": "Gemini tokens by notebook (per day)", "sets": [
+    ["", "sum by (" ~ label(token_usage, "everlast.notebook.id") ~ ", " ~ label(token_usage, "everlast.token.kind") ~ ") (increase(" ~ series(token_usage, "", []) ~ "[1d]))"]]}
+] -%}
+{
+  "displayName": "everlast-observability",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+{% for w in widgets %}
+      {
+        "xPos": {{ (loop.index0 % 2) * 24 }},
+        "yPos": {{ (loop.index0 // 2) * 16 }},
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": {{ w.title | tojson }},
+          "xyChart": {
+            "dataSets": [
+{% for _legend, query in w.sets %}
+              {
+                "timeSeriesQuery": { "prometheusQuery": {{ query | tojson }} },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }{% if not loop.last %},{% endif %}
+
+{% endfor %}
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      }{% if not loop.last %},{% endif %}
+
+{% endfor %}
+    ]
+  }
+}

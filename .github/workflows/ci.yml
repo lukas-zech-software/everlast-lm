@@ -81,6 +81,9 @@ jobs:
       - name: Unit and contract tests
         run: pnpm test:unit
 
+      - name: Telemetry content mode full (DEV-10, D29)
+        run: pnpm test:unit-full
+
       - name: Frontend component tests (FR-PL-02, FR-UI-01)
         run: pnpm test:web
 
@@ -131,6 +134,85 @@ jobs:
 
       - name: Generated table types are current (FR-031)
         run: pnpm db:types:check
+
+  telemetry:
+    # [021-observability-telemetry] T064 — telemetry governance (NFR-OBS-05, FR-027–FR-029, FR-033, Gate v4.5 #5a).
+    # Weaver and the collector run from digest-pinned images; nothing touches Google Cloud (D24).
+    name: Telemetry governance (Weaver + collector)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_DATABASE_URL: postgres://everlast:everlast@127.0.0.1:5432/everlast
+      TELEMETRY_BASE_REF: origin/${{ github.base_ref || 'release/v4.5' }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: everlast
+          POSTGRES_PASSWORD: everlast
+          POSTGRES_DB: everlast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U everlast"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout repository (with the base branch for the registry diff)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup pnpm with runtime
+        uses: lukas-zech-software/pnpm-setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          runtime: node@26
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The repository's Actions policy admits only GitHub-owned, verified and own actions, so
+      # opentofu/setup-opentofu would fail the whole workflow at startup. Install the official
+      # release binary instead, pinned by version and SHA-256 (tofu_1.10.0_SHA256SUMS).
+      - name: Install OpenTofu 1.10.0 (collector config rendering)
+        env:
+          TOFU_VERSION: "1.10.0"
+          TOFU_SHA256: ff8aebfd069f15f3f9ba7814444c8cae05428314c2ded0faedb9d040f6936cdb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tofu.zip" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+          echo "${TOFU_SHA256}  $RUNNER_TEMP/tofu.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/tofu.zip" tofu -d "$RUNNER_TEMP/tofu"
+          echo "$RUNNER_TEMP/tofu" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tofu/tofu" version
+
+      - name: Build backend harness entry (@everlast-lm/api/testing)
+        run: pnpm --filter @everlast-lm/api build
+
+      - name: Registry is valid (weaver registry check)
+        run: pnpm telemetry:check
+
+      - name: Generated names, catalog and dashboards are current
+        run: |
+          pnpm telemetry:generate
+          drift="$(git status --porcelain -- packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards)"
+          if [ -n "$drift" ]; then
+            echo "::error::Generated telemetry files are stale; run pnpm telemetry:generate and commit:"
+            echo "$drift"
+            git diff -- packages/telemetry/src/generated docs/TELEMETRY_CATALOG.md infra/modules/observability/dashboards
+            exit 1
+          fi
+
+      - name: No breaking signal change against the base branch
+        run: pnpm telemetry:diff "$TELEMETRY_BASE_REF"
+
+      - name: Emitted telemetry matches the registry (weaver live-check)
+        run: pnpm telemetry:live-check
+
+      - name: Collector configuration is valid (otelcol-google validate)
+        run: pnpm telemetry:collector-validate
 
   type-proofs:
     name: Type-chain proofs P0-P7 (FR-032)

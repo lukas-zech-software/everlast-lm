@@ -71,8 +71,9 @@ export interface ReportSuggestionModel {
 
 /** Invalid or failed model output; carries no upstream text (NFR-SEC-01). */
 export class ReportGenerationError extends Error {
-  constructor(message = "The report model returned invalid output.") {
-    super(message);
+  /** `options.cause` is set only in the development content mode (DEV-10 R17, D29). */
+  constructor(message = "The report model returned invalid output.", options?: ErrorOptions) {
+    super(message, options);
     this.name = "ReportGenerationError";
   }
 }

@@ -1,3 +1,11 @@
+import {
+  describeError,
+  FULL_TELEMETRY_CONTENT,
+  fullContentCause,
+  runWithFeature,
+  withGenAiSpan,
+  writeLogEntry,
+} from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   REPORT_FINDING_KINDS,
@@ -34,6 +42,9 @@ import {
 export const REPORT_MODEL = "gemini-3.8-flash" satisfies EnterpriseGeminiConfig<"flash">["model"];
 export const REPORT_TIMEOUT_MS = 20_000;
 const REPORT_CONTEXT_LIMIT = 1_048_576;
+
+/** DEV-10 R13: the complete error in the development content mode (D29); remove with the deviation. */
+const fullErrorFields = (error: unknown) => (FULL_TELEMETRY_CONTENT ? describeError(error) : {});
 
 /** Retry fast transient transport failures without retrying invalid citations (FR-014). */
 export const REPORT_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
@@ -185,6 +196,15 @@ interface ReportModelCallOptions<T> {
   cachedContent?: string | undefined;
 }
 
+/** Log fields of a model call phase; log values are primitives, so section keys are joined (FR-006). */
+function phaseLogFields(operation: ReportCallPhase): Record<string, string> {
+  return {
+    phase: operation.phase,
+    subtype: operation.subtype,
+    ...(operation.phase === "compose" && operation.sections ? { sections: operation.sections.join(",") } : {}),
+  };
+}
+
 export class VertexReportModel implements ReportModelClient {
   contextRuntime?: StudioContextRuntime;
   readonly id: string;
@@ -205,7 +225,12 @@ export class VertexReportModel implements ReportModelClient {
     );
   }
 
-  private async call<T>(options: ReportModelCallOptions<T>): Promise<T> {
+  /** Every report model call is a `report` GenAI call; notebook, user and code location come from the runner. */
+  private call<T>(options: ReportModelCallOptions<T>): Promise<T> {
+    return runWithFeature("report", () => this.callWithRetries(options));
+  }
+
+  private async callWithRetries<T>(options: ReportModelCallOptions<T>): Promise<T> {
     const { operation, contents, responseSchema, schema, signal, cachedContent } = options;
     const envelope = Buffer.byteLength(JSON.stringify(contents)) + Buffer.byteLength(REPORT_SYSTEM_INSTRUCTION);
     if (envelope + REPORT_GENERATION_CONFIG.maxOutputTokens > REPORT_CONTEXT_LIMIT) {
@@ -228,22 +253,21 @@ export class VertexReportModel implements ReportModelClient {
         // A quick transient failure can recover, but retrying a full deadline
         // multiplies the existing transport timeout for the same request.
         const retry = upstream?.transient === true && delay !== undefined && ended + delay < deadline;
-        console.warn(JSON.stringify({
-          severity: "WARNING",
-          message: "Studio report model attempt failed",
-          ...operation,
+        writeLogEntry("WARNING", "Studio report model attempt failed", {
+          ...fullErrorFields(error), // DEV-10 R13
+          ...phaseLogFields(operation),
           model: this.id,
           attempt: attempt + 1,
           attempt_elapsed_ms: Math.round(ended - started),
           reason: upstream?.reason ?? "unexpected_failure",
           upstream_status: upstream?.status ?? null,
           retry_scheduled: retry,
-        }));
+        });
         if (retry) {
           await sleep(delay, signal);
           continue;
         }
-        throw new ReportGenerationError();
+        throw new ReportGenerationError(undefined, fullContentCause(error)); // DEV-10 R17
       }
     }
   }
@@ -369,7 +393,9 @@ function createVertexStudioContext(route: EnterpriseGeminiConfig<"flash">): Stud
       qualification: "enterprise-eu",
       version: `vertex-countTokens:${model}`,
       async count(text) {
-        const { totalTokens } = await client.models.countTokens({ model, contents: text });
+        const { totalTokens } = await withGenAiSpan({ operation: "count_tokens", model }, () =>
+          client.models.countTokens({ model, contents: text }),
+        );
         if (totalTokens === undefined || !Number.isSafeInteger(totalTokens) || totalTokens < 0) {
           throw new Error("Qualified token count unavailable");
         }
@@ -396,7 +422,9 @@ function createVertexStudioContext(route: EnterpriseGeminiConfig<"flash">): Stud
           }
         }
         const contents = [{ role: "user", parts }];
-        const { totalTokens } = await client.models.countTokens({ model, contents });
+        const { totalTokens } = await withGenAiSpan({ operation: "count_tokens", model }, () =>
+          client.models.countTokens({ model, contents }),
+        );
         if (totalTokens === undefined || totalTokens + outputReserve + instructionTokens > REPORT_CONTEXT_LIMIT) {
           throw new Error("Complete cached model envelope exceeds capacity");
         }

@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   EndpointResponse,
@@ -57,12 +58,16 @@ export class ReportSuggestionsService {
       jobLanguage: undefined,
       acceptLanguage: caller.acceptLanguage,
     });
-    return this.suggestions.getSuggestions({
-      notebook_id: caller.notebookId,
-      owner_id: caller.userId,
-      snapshot: snapshot.sources,
-      output_language: language,
-    });
+    return runWithTelemetryContext(
+      { feature: "report_suggestions", notebookId: caller.notebookId, userId: caller.userId },
+      () =>
+        this.suggestions.getSuggestions({
+          notebook_id: caller.notebookId,
+          owner_id: caller.userId,
+          snapshot: snapshot.sources,
+          output_language: language,
+        }),
+    );
   }
 }
 

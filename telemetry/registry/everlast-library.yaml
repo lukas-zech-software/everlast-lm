@@ -1,0 +1,120 @@
+# Accepted library signals (NFR-OBS-05, FR-016; [021-observability-telemetry] T013). Metrics that ADK 2.5.0 emits by
+# default through the global meter provider, declared as ADK actually records them (call counts in unit `1`, where
+# semconv-genai v0.1.0 uses `{inference_call}`/`{tool_call}`). Dashboards do not depend on them. ADK's experimental
+# metrics (`adk.experimental.*`) stay off; `gen_ai.invoke_workflow.duration` is recorded unconditionally by ADK 2.5.0
+# and is declared below (live-check finding, T063). The HTTP and pg instrumentation metrics
+# (`http.*.request.duration`, `db.client.*`) are dropped by SDK views: spanmetrics M1/M2 already cover them (research R12).
+groups:
+  - id: registry.library.adk
+    type: attribute_group
+    brief: "Library (ADK 2.5.0): workflow attributes not in semconv-genai v0.1.0."
+    note: "Source: library (ADK built-in telemetry, `GenAiAttr.WORKFLOW_*`)."
+    attributes:
+      - id: gen_ai.workflow.name
+        type: string
+        stability: development
+        brief: Name of the ADK workflow (the root agent) that ran.
+        examples: [everlast_chat]
+      - id: gen_ai.workflow.nested
+        type: boolean
+        stability: development
+        brief: True when the workflow ran inside another workflow.
+
+  - id: metric.library.adk.invoke_workflow.duration
+    type: metric
+    annotations:
+      everlast:
+        source: library
+        query_by: [gen_ai.workflow.name]
+    metric_name: gen_ai.invoke_workflow.duration
+    instrument: histogram
+    unit: s
+    stability: development
+    brief: "Library (ADK 2.5.0): duration of one workflow invocation."
+    note: "Source: library (ADK built-in telemetry, recorded unconditionally)."
+    attributes:
+      - ref: gen_ai.operation.name
+        requirement_level: required
+      - ref: gen_ai.workflow.name
+        requirement_level:
+          conditionally_required: If the workflow is named.
+      - ref: gen_ai.workflow.nested
+        requirement_level:
+          conditionally_required: If the workflow ran inside another workflow.
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the workflow failed.
+
+  - id: metric.library.adk.invoke_agent.duration
+    type: metric
+    annotations:
+      everlast:
+        source: library
+        query_by: [gen_ai.agent.name]
+    metric_name: gen_ai.invoke_agent.duration
+    instrument: histogram
+    unit: s
+    stability: development
+    brief: "Library (ADK 2.5.0): duration of an agent invocation."
+    note: "Source: library (ADK built-in telemetry)."
+    attributes:
+      - ref: gen_ai.agent.name
+        requirement_level: required
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the invocation failed.
+
+  - id: metric.library.adk.invoke_agent.inference_calls
+    type: metric
+    annotations:
+      everlast:
+        source: library
+        query_by: [gen_ai.agent.name]
+    metric_name: gen_ai.invoke_agent.inference_calls
+    instrument: histogram
+    unit: "1"
+    stability: development
+    brief: "Library (ADK 2.5.0): model calls per agent invocation."
+    note: "Source: library (ADK built-in telemetry)."
+    attributes:
+      - ref: gen_ai.agent.name
+        requirement_level: required
+
+  - id: metric.library.adk.invoke_agent.tool_calls
+    type: metric
+    annotations:
+      everlast:
+        source: library
+        query_by: [gen_ai.agent.name]
+    metric_name: gen_ai.invoke_agent.tool_calls
+    instrument: histogram
+    unit: "1"
+    stability: development
+    brief: "Library (ADK 2.5.0): tool calls per agent invocation."
+    note: "Source: library (ADK built-in telemetry)."
+    attributes:
+      - ref: gen_ai.agent.name
+        requirement_level: required
+
+  - id: metric.library.adk.execute_tool.duration
+    type: metric
+    annotations:
+      everlast:
+        source: library
+        query_by: [gen_ai.tool.name]
+    metric_name: gen_ai.execute_tool.duration
+    instrument: histogram
+    unit: s
+    stability: development
+    brief: "Library (ADK 2.5.0): duration of a tool call."
+    note: "Source: library (ADK built-in telemetry)."
+    attributes:
+      - ref: gen_ai.agent.name
+        requirement_level: required
+      - ref: gen_ai.tool.name
+        requirement_level: required
+      - ref: gen_ai.tool.type
+        requirement_level: required
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If the tool call failed.

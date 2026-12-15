@@ -36,6 +36,8 @@
 | **D25** | **Harness role for architecture enforcement (2026-11-27)** | Package-level test directories and test files, `devDependencies` manifest edges and the harness package `@everlast-lm/evals` may use deployment applications through declared public exports only; `no-cross-app`/`no-shared-to-app` skip these edges, and `no-production-harness-import` keeps production code from loading harness files. Retires 75 of 88 D21 records; see the D25 section below. Constitution IV/CC-09 (2.4.0), D21. |
 | **D26** | **Platform rebuild on NestJS and Next.js (2026-12-10)** | Project-owner decision (`SRS DEV-08`): release v4.5 rebuilds v1–v4 as a standalone NestJS backend and a separate Next.js single-page frontend with an end-to-end type gate (`FR-PL-01..04`), without compatibility or data migration. See the [D26 section](#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). |
 | **D27** | **Retire private NFR-PERF-01 benchmark tooling (2026-12-10)** | Project-owner decision (`SRS DEV-09`): the private signed-bridge benchmark is retired; `NFR-PERF-01` is verified by the local 100,000-token scale eval and the Gate v4.5 live latency checks. See the [D27 section](#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10). |
+| **D28** | **Observability architecture: OpenTelemetry sidecar (2026-12-14)** | Project-owner decision ([ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), SRS §4.4 `NFR-OBS-01..05`, package 4.5.7, Gate v4.5 #5): `api` and `worker` emit OpenTelemetry spans and SDK metrics over OTLP to a collector sidecar that forwards them to the Telemetry API; the collector derives latency histograms with exemplars from spans (`spanmetrics`); logs stay JSON on stdout with Cloud Logging trace, span and source-location fields; an OpenTelemetry Weaver registry governs every custom signal. See the [D28 section](#d28--observability-architecture-opentelemetry-sidecar-2026-12-14). |
+| **D29** | **Development content mode for telemetry (2026-12-15)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content while there are no real users. Credentials stay masked, metrics stay content-free, and the open deviation blocks every production release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
 
 
 ---
@@ -582,3 +584,120 @@ own PR (2.4.0).
 - Live, in Gate v4.5: chat TTFT spot checks with `N >= 5` against the unchanged `D24` limit.
 
 **Consequences.** The private-benchmark sections of the Package 3.2 and Package 3.4 cards, `spec/requirements/README.md` and the SRS tail are marked as superseded; their `C-02` snapshot rules stay valid. Package 4.5.1 removes the remaining code, scripts and contract schemas; package 4.5.5 removes the infrastructure variables. `specs/010-code-execution-sandbox` `T052` and `T064`, `specs/011-studio-mindmaps-data-tables` `T061` and `specs/012-long-context-latency-scaling` `T060` are closed as obsolete.
+
+## D28 — Observability architecture: OpenTelemetry sidecar (2026-12-14)
+
+**Traceability.** `NFR-OBS-01..05` (SRS §4.4, [Package 4.5.7](../spec/requirements/v4.5/package_4_5_7_observability_telemetry.md)),
+Gate v4.5 #5, `NFR-SEC-01`, `D3`, `D16`, `D22`, `D23`, `D24`, `D26`, Constitution VI and Platform Constraints, `CC-07`, `CC-08`.
+Long form: [ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), including its adoption record.
+
+**Decision.** Project-owner decision, 2026-12-14. Release v4.5 gains package 4.5.7, which adds production observability to
+the rebuilt platform and is part of Gate v4.5:
+- `apps/api` and `apps/worker` start the OpenTelemetry Node SDK before any other module, export spans and SDK metrics
+  over OTLP to a collector sidecar on `127.0.0.1`, and flush on `SIGTERM`. Application code depends on vendor-neutral
+  OpenTelemetry APIs only; Google-specific export lives in the sidecar.
+- The sidecar authenticates with the service account (`googleclientauth`), forwards to `telemetry.googleapis.com`, and
+  derives request, error and duration histograms with exemplars from spans (`spanmetrics`), because the OpenTelemetry JS SDK
+  does not export exemplars yet (`open-telemetry/opentelemetry-js#5147`).
+- Logs stay one JSON object per line on stdout/stderr with `severity`, `message`, `logging.googleapis.com/trace`,
+  `logging.googleapis.com/spanId`, `logging.googleapis.com/trace_sampled` and `logging.googleapis.com/sourceLocation`.
+  The existing content-free logging rule (`NFR-SEC-01`, grill F5) applies to every signal.
+- Every Google Cloud call is a client span and feeds per-service request, error and duration metrics; Gemini calls carry
+  the GenAI semantic conventions (`gen_ai.provider.name = gcp.vertex_ai`) and token usage.
+- Inbound HTTP gets request, error and duration metrics per route template; notebook usage counters carry `notebook` and
+  `user` labels holding internal IDs (bounded by `D22` and `FR-WM-07`).
+- An OpenTelemetry Weaver registry in the repository declares every custom signal, generates TypeScript constants and the
+  telemetry catalog, and gates CI (`registry check`, `diff`, `live-check`).
+
+**Alternatives considered** (ADR-001 §3).
+- *Logs only plus log-based metrics* — rejected: no distributed traces for ADK agent runs and poor histogram support.
+- *Direct Google Cloud exporters inside Node.js* — rejected: couples code to Google exporters and moves batching,
+  retries and token refresh onto the event loop.
+- *SDK-side exemplars* — rejected for now: the JS SDK does not export them; revisit when `#5147` ships.
+
+**Calls made.**
+- New dependencies: the OpenTelemetry JS SDK and instrumentations (runtime, versions aligned with those ADK 2.5.0
+  installs), the collector sidecar `otelcol-google:0.166.0` pinned by digest (it ships `spanmetrics`, verified
+  2026-12-14), and OpenTelemetry Weaver v0.29.0 (CI and local tooling only). No new datastore and no new deployment
+  service. A new shared package `@everlast-lm/telemetry` owns bootstrap, logger, classifier, token and usage recording.
+- Collector configuration is rendered by OpenTofu and passed as an environment variable (no Secret Manager mount).
+  Derived metrics go to the Telemetry API; a deploy-time switch routes them through the Managed Service for
+  Prometheus exporter if exemplars do not arrive (the Telemetry API documents no exemplar support).
+- Only attributes declared in the Weaver registry leave the process (export-time allowlist); ADK content capture is
+  forced off. Job payloads carry the W3C trace context so outbox jobs join the originating trace.
+- IAM: `roles/telemetry.writer` for the `api` and `worker` service accounts; `roles/monitoring.metricWriter` only with
+  the Managed Service for Prometheus fallback; no `serviceUsageConsumer` unless the cut-over proves it necessary.
+- APIs: the owner approves enabling `telemetry.googleapis.com` (plus `monitoring` and `cloudtrace` where required) for
+  `dev`. Deployment stays `dev` only.
+- Residency (`D3`): traces (`_Trace` observability bucket) and application logs (new log bucket with Log Analytics)
+  are stored in `europe-west4`. Cloud Monitoring time series are global: owner-approved exception for content-free
+  telemetry, listed in the region map.
+- `apps/render` runs on an isolated network without egress and writes structured logs only. `apps/web` relies on Cloud
+  Run's built-in request metrics.
+- Release order: 4.5.5 → 4.5.7 → `dev` cut-over, Gate v4.5 live evaluation and merge into `main`.
+
+**Consequences.**
+- The sidecar adds memory to every `api` and `worker` instance but no fixed idle cost (minimum 0 instances; `CC-08`).
+  Ingestion is billed by usage (Prometheus samples, spans, log volume) and stays small at hobby scale (`D24`).
+- `worker` keeps request-based billing (`cpu_idle = true`): it flushes telemetry synchronously at the end of each task
+  through a collector pipeline without batching; collector-derived worker series may lag by one task.
+- The runbook `docs/deploy-v4.5-cutover.md` gains the sidecar, IAM and API steps.
+
+**Implementation record (package 4.5.7, [specs/021](../specs/021-observability-telemetry/research.md), 2026-12-15).**
+- *Start-up*: both images preload the SDK with `node --import ./packages/telemetry/src/register.ts` (R5 spike, T007:
+  `pg` and `node:http` are patched under Node 26 type stripping; the fallback was not needed).
+- *Tokens*: the semconv-genai v0.1.0 histograms `gen_ai.client.inference.operation.{input,output}_tokens` and
+  `gen_ai.client.embeddings.operation.input_tokens` (replacing the deprecated `gen_ai.client.token.usage`), plus the
+  counter `everlast.genai.token.usage` for notebook and user attribution; one owner (`GenAiTokenSpanProcessor`).
+- *Features*: `everlast.feature` is fixed in the registry to 18 values (`chat`, `code_execution`, `source_guide`,
+  `topic_emoji`, `overview`, `follow_ups`, `report_suggestions`, `quiz_grading`, `notes_assistant`, `ingestion` and the
+  eight Studio artifact types).
+- *Google Cloud classifier*: host table as planned, plus `iamcredentials` (`sign_blob` for signed URLs on Cloud Run),
+  regional `aiplatform`/`documentai` hosts and path-split `www.googleapis.com`; the metadata server is never traced.
+- *Governance*: library attributes the export allowlist removes are declared in `registry.everlast.dropped`, and ADK's
+  `gen_ai.invoke_workflow.duration` is declared as a library metric; CI runs `registry check`, generation drift,
+  `diff` against the base branch, `live-check` (integration tests exporting raw spans to Weaver) and collector validation.
+- *Tests*: span-tree tests run in-process with in-memory exporters (`@everlast-lm/testkit/telemetry`); no test touches
+  Google Cloud.
+- *Collector*: two metrics pipelines (`metrics` for SDK metrics, `metrics/derived` for `spanmetrics`) so only derived
+  metrics switch to Managed Service for Prometheus; buckets are given as durations (`5ms`…`120s`); the worker variant
+  has neither `batch` nor a sending queue.
+- *Infrastructure*: `roles/monitoring.metricWriter` (previously unconditional) is granted only with the fallback;
+  `observability.googleapis.com` is enabled with `telemetry.googleapis.com` (R4); the new `infra/modules/observability`
+  imports an existing `_Trace` bucket instead of replacing it; the dashboard is generated from the registry, one JSON
+  per backend. `otel_enabled = false` is the rollback. Runbook: `docs/deploy-v4.5-cutover.md` §2a.
+- *Exemplars*: still unverified on Google Cloud; the cut-over checks them in the Metrics Explorer heatmap (the dashboard
+  charts PromQL quantile lines) and follows the R2 fallback and `DEV-xx` escalation if they are missing.
+
+## D29 — Development content mode for telemetry (2026-12-15)
+
+**Traceability.** `DEV-10`, `NFR-SEC-01`, SRS §4.4 and §5.4, `NFR-OBS-01..05`, `D3`, `D24`, `D28`, package 4.5.7
+([spec](../specs/021-observability-telemetry/spec.md) FR-036–FR-041, plan section "Amendment 2026-12-15").
+
+**Decision.** Project-owner decision, 2026-12-15. During the development phase there are no real users, and the
+content-free rule (`FR-030`) hides the details needed to debug the running system. A static content mode replaces the
+hard rule on `dev` only:
+- `EVERLAST_TELEMETRY_CONTENT` is read once when `@everlast-lm/telemetry` loads; `redacted` (default, also for absent or
+  unknown values) behaves exactly as before, `full` switches every redaction point R1–R16 of the plan inventory. There
+  is no runtime setter, endpoint or reload; Cloud Run changes it only through a new revision (`tofu apply`).
+- `full` logs complete error details (message, full stack, cause chain, own properties), 4xx rejections and rejected
+  model output, records exception events and status messages on request, job and Gemini spans, exports every attribute
+  the instrumentations record, and captures GenAI messages (ADK `SPAN_ONLY`, direct Gemini calls).
+- Credentials stay masked in both modes (authorization and cookie values, bearer tokens, OAuth codes and tokens, client
+  secrets, API keys, passwords, signed-URL signatures). Full-mode values are capped at 16 KiB per log field and span
+  attribute, keeping log entries below Cloud Logging's entry limit.
+- Metric labels and span-metric dimensions stay content-free in both modes, so the global Cloud Monitoring exception of
+  `D28` stays valid. Content lands only in logs and traces, both stored in `europe-west4` (`D3`).
+
+**Guards.** OpenTofu fails the plan when an environment other than `dev` sets `full`; each `full` process logs one
+start-up warning and carries the resource attribute `everlast.telemetry.content_mode`; every code path that differs
+by mode carries a `DEV-10` marker.
+
+**Alternatives considered.**
+- *Hard-coded removal of the redaction* — rejected: reverting about 15 files later invites conflicts, and the redaction
+  code would go untested in the meantime.
+- *Runtime switch (endpoint or remote config)* — rejected by the owner: the mode must be fixed per deployment.
+
+**Release blocker and exit.** `DEV-10` blocks every production release (SRS §5.4). Before the first deployment to
+`staging` or `prod` or the first external user: set the `dev` default back to `redacted`, remove the full-mode paths
+(grep `DEV-10`), prove `FR-030` without exception and close `DEV-10` and this decision.

@@ -42,6 +42,28 @@ configured separately from embedding and infrastructure locations.
 No v4–v6 implementation is started by this map. Future features still require
 their own region map and prior release-gate acceptance.
 
+## Telemetry storage
+
+Package 4.5.7 ([specs/021](../specs/021-observability-telemetry/contracts/infrastructure.md), `D28`, research R4;
+`FR-035`, `D3`, `NFR-SEC-01`). Telemetry is content-free: IDs, enums, counts, durations and code locations, never
+prompts, answers, source text or URLs (`NFR-SEC-01`, enforced by the attribute allowlist and the redaction tests).
+
+**Exception during development ([`DEV-10`](../spec/System_Requirements_Specification_Gemeni_Notebook.md#55-dokumentierte-spezifikationsabweichungen-spec-deviation-log),
+[`D29`](solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15)):** `dev` runs the telemetry
+content mode `full`. Its traces and application logs then also carry error messages, stacks and GenAI prompts and
+responses (credentials masked). They are stored in the same EU locations; Cloud Monitoring metrics stay content-free.
+`DEV-10` blocks every production release.
+
+| Signal | Storage | Location | Status |
+| --- | --- | --- | --- |
+| Traces | Observability bucket `_Trace` | `europe-west4` (project default for new observability buckets: `eu`) | Approved; pinned before the first span. If `_Trace` already existed elsewhere, its location is recorded below as an exception. |
+| Application logs (`api`, `worker`, `web`, `render`) | Log bucket `everlast-<env>-logs`, Log Analytics enabled, 30 days | `europe-west4` | Approved; the sink `everlast-<env>-app-logs` routes them there and excludes them from `_Default`. |
+| Logs written before the switch | `_Default` | `global` | Pre-existing state; they age out under the `_Default` retention. |
+| Metrics (Cloud Monitoring, Managed Service for Prometheus) | Monarch time series | `global` | **Approved exception** (`D28`, owner 2026-12-14): Cloud Monitoring cannot be pinned to a region; the series are content-free and exemplars carry only trace and span IDs. |
+| Cloud Run request logs, audit logs | `_Required`, `_Default` | unchanged | Outside package 4.5.7. |
+
+Recorded `_Trace` exceptions: none yet (filled in during the cut-over, `docs/deploy-v4.5-cutover.md` §2a).
+
 ## Required migration evidence
 
 Keep the model and region explicit in configuration and reports. Reject undeclared

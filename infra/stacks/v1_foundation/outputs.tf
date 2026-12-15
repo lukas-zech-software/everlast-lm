@@ -82,3 +82,17 @@ output "browser_origins" {
   description = "Browser origins allowed by the upload bucket and Identity Platform."
   value       = { upload_cors = local.cors_allowed_origins, authorized_domains = local.authorized_domains }
 }
+
+# [021-observability-telemetry] T075 (FR-033, FR-035): telemetry wiring summary.
+output "telemetry" {
+  description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend."
+  value = {
+    sidecars         = module.compute.otel_sidecars
+    collector_config = module.compute.otel_collector_config
+    writer_roles     = module.iam_identity.telemetry_roles
+    app_logs_bucket  = module.observability.app_logs_bucket
+    metrics_backend  = module.observability.metrics_backend
+    dashboard_id     = module.observability.dashboard_id
+    content_mode     = module.compute.telemetry_content_mode # DEV-10 (D29)
+  }
+}

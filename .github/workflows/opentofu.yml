@@ -86,7 +86,7 @@ jobs:
         if: matrix.environment == 'dev'
         working-directory: infra
         run: |
-          for dir in modules/compute modules/storage_secrets modules/iam_identity modules/code_execution environments/dev; do
+          for dir in modules/compute modules/storage_secrets modules/iam_identity modules/code_execution modules/project_services modules/observability environments/dev; do
             echo "::group::tofu test $dir"
             tofu -chdir="$dir" init -backend=false -input=false
             tofu -chdir="$dir" test

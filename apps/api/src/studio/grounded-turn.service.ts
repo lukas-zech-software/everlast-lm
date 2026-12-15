@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { AppError, type VisibleChatMessageDto } from "@everlast-lm/contracts";
 import {
@@ -70,7 +71,13 @@ export class GroundedTurnService {
   private async evidence(snapshot: ScopeSnapshot, prompt: string, cited: string[]) {
     let queryEmbedding: number[];
     try {
-      queryEmbedding = (await this.embedder.embed([prompt], "RETRIEVAL_QUERY"))[0] ?? [];
+      queryEmbedding =
+        (
+          await runWithTelemetryContext(
+            { feature: "chat", notebookId: snapshot.notebook_id, userId: snapshot.owner_id },
+            () => this.embedder.embed([prompt], "RETRIEVAL_QUERY"),
+          )
+        )[0] ?? [];
     } catch (err) {
       throw new AppError("RetryableFailure", 503, "The answer is temporarily unavailable.", {
         cause: err,

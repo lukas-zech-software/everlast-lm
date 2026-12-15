@@ -249,3 +249,26 @@ variable "mount_delegated_oauth_secret" {
   type        = bool
   default     = false
 }
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker ([021-observability-telemetry], FR-033); false is the rollback (FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): redacted (default) or full; full is allowed on dev only and blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "redacted"
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
+  }
+}

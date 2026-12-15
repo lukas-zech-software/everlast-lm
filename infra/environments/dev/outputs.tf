@@ -73,3 +73,8 @@ output "web_origin" {
 output "browser_origins" {
   value = module.v1_foundation.browser_origins
 }
+
+output "telemetry" {
+  description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend (specs/021)."
+  value       = module.v1_foundation.telemetry
+}

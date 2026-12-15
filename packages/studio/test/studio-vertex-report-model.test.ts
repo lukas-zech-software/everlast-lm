@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { StudioPluginRegistry } from "@everlast-lm/contracts";
 import { InMemoryStudioArtifactRepository } from "@everlast-lm/db/testing";
 import type { GenAiFactory, GenAiFactoryOptions, GenerateContentRequest } from "@everlast-lm/cloud";
@@ -443,7 +444,7 @@ describe("[008-studio-text-reports] T081 report deadline and terminal publicatio
   it("does not dispatch another attempt after a full-duration Study Guide 504", async () => {
     const { VertexReportModel, REPORT_TIMEOUT_MS } = await load();
     const attempts: number[] = [];
-    const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warnings = captureLogLines();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     try {
       const factory: GenAiFactory = () => ({
@@ -510,13 +511,14 @@ describe("[008-studio-text-reports] T081 report deadline and terminal publicatio
         `Study Guide failed after ${performance.now() - started} virtual ms`,
       ).toEqual([started]);
       expect(performance.now() - started).toBe(REPORT_TIMEOUT_MS);
-      const diagnostic = warnings.mock.calls
-        .map(([line]) => JSON.parse(String(line)) as { message?: string })
+      const diagnostic = warnings
+        .entries()
         .find((entry) => entry.message === "Studio report model attempt failed");
       expect(diagnostic).toMatchObject({
         phase: "compose",
         subtype: "study_guide",
-        sections: ["topic_review"],
+        // Log fields are primitives (log-entry contract, [021-observability-telemetry] T032).
+        sections: "topic_review",
         attempt: 1,
         upstream_status: 504,
         attempt_elapsed_ms: REPORT_TIMEOUT_MS,
@@ -525,7 +527,7 @@ describe("[008-studio-text-reports] T081 report deadline and terminal publicatio
       expect(JSON.stringify(diagnostic)).not.toContain("private upstream detail");
     } finally {
       vi.useRealTimers();
-      warnings.mockRestore();
+      warnings.restore();
     }
   });
 });
@@ -533,9 +535,7 @@ describe("[008-studio-text-reports] T081 report deadline and terminal publicatio
 describe("[008-studio-text-reports] T069 rejected model output is logged without content (observability, NFR-SEC-01)", () => {
   it("invalid JSON and schema mismatches log a warning with the reason only", async () => {
     const { VertexStructuredGenerationClient } = await import("@everlast-lm/cloud");
-    const warnings: string[] = [];
-    const original = console.warn;
-    console.warn = (line: string) => warnings.push(line);
+    const capture = captureLogLines();
     try {
       const schema = {
         safeParse: (v: unknown) =>
@@ -555,8 +555,9 @@ describe("[008-studio-text-reports] T069 rejected model output is logged without
         ).rejects.toThrow();
       }
     } finally {
-      console.warn = original;
+      capture.restore();
     }
+    const warnings = capture.lines();
     expect(warnings.map((w) => (JSON.parse(w) as { reason?: string }).reason)).toEqual([
       "invalid_json",
       "schema_mismatch",

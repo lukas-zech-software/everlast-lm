@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import {
   StudioParamsError,
   StudioPluginRegistry,
@@ -86,11 +87,11 @@ describe("ReportGeneratorPlugin end-to-end through the runner (FR-ST-10)", () =>
     const s = setup();
     const a = await s.submit("briefing_doc");
     vi.spyOn(s.plugin, "generate").mockRejectedValue(new TypeError("plugin exploded"));
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logs = captureLogLines();
     try {
       const failed = await s.runner.run(a.id);
       expect(failed).toMatchObject({ status: "Failed", failure: { code: "GenerationError" } });
-      const lines = spy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      const lines = logs.entries();
       expect(lines).toContainEqual(
         expect.objectContaining({
           scope: "studio.run",
@@ -102,7 +103,7 @@ describe("ReportGeneratorPlugin end-to-end through the runner (FR-ST-10)", () =>
       // NFR-SEC-01: plugin/model errors may quote generated or source text, so no message is logged.
       expect(JSON.stringify(lines)).not.toContain("plugin exploded");
     } finally {
-      spy.mockRestore();
+      logs.restore();
     }
   });
 

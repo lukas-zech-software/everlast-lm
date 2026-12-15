@@ -1,3 +1,4 @@
+import { recordUsage } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { ActiveGenerations } from "../common/active-generations.ts";
 import {
@@ -86,11 +87,19 @@ export class NotebooksService {
     if (idempotencyKey !== undefined && !IdempotencyKeySchema.safeParse(idempotencyKey).success) {
       throw new AppError("ValidationFailed", 422, "Idempotency-Key must be a UUID");
     }
-    const { notebook } = await this.repository.createNotebook(
+    const { notebook, replayed } = await this.repository.createNotebook(
       user.userId,
       { title: body.title },
       { idempotencyKey, notebookLimit: this.limits.notebookLimit },
     );
+    if (!replayed) {
+      recordUsage({
+        action: "notebook.created",
+        notebookId: notebook.id,
+        userId: user.userId,
+        outcome: "none",
+      });
+    }
     return { notebook };
   }
 
@@ -116,6 +125,7 @@ export class NotebooksService {
     // FR-GC-08: stop running turns and their sandboxes; the database fence already blocks publication.
     this.generations.abortNotebook(notebookId);
     this.notifyJobs();
+    recordUsage({ action: "notebook.deleted", notebookId, userId: user.userId, outcome: "none" });
     return deletion;
   }
 
@@ -143,6 +153,7 @@ export class NotebooksService {
   /** FR-WM-03: the `recent` sort key; never changes `updated_at`. */
   async opened(user: AuthenticatedUser, notebookId: string): Promise<void> {
     await this.repository.recordNotebookOpened(user.userId, notebookId);
+    recordUsage({ action: "notebook.opened", notebookId, userId: user.userId, outcome: "none" });
   }
 
   deletion(

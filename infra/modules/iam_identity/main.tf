@@ -55,9 +55,8 @@ locals {
     "roles/cloudtasks.enqueuer",   # Enqueue ingestion & Studio tasks (FR-SI-01, C-03)
     "roles/logging.logWriter",     # Structured JSON logs (§5.3)
     "roles/cloudtrace.agent",      # OpenTelemetry trace export (§5.3)
-    "roles/monitoring.metricWriter",
-    "roles/firebaseauth.viewer", # Identity Platform token revocation check (accounts:lookup; FR-WM-04, D6)
-  ], var.enable_model_armor ? ["roles/modelarmor.user"] : []))
+    "roles/firebaseauth.viewer",   # Identity Platform token revocation check (accounts:lookup; FR-WM-04, D6)
+  ], local.telemetry_roles, var.enable_model_armor ? ["roles/modelarmor.user"] : []))
 
   worker_project_roles = toset(concat([
     "roles/aiplatform.user",       # Gemini, Embeddings & TTS on Agent Platform (NFR-SEC-01)
@@ -66,8 +65,14 @@ locals {
     "roles/cloudsql.instanceUser", # IAM database authentication
     "roles/logging.logWriter",     # Structured JSON logs (§5.3)
     "roles/cloudtrace.agent",      # OpenTelemetry trace export (§5.3)
-    "roles/monitoring.metricWriter",
-  ], var.enable_model_armor ? ["roles/modelarmor.user"] : [], var.enable_v3_ingestion ? ["roles/speech.client"] : []))
+  ], local.telemetry_roles, var.enable_model_armor ? ["roles/modelarmor.user"] : [], var.enable_v3_ingestion ? ["roles/speech.client"] : []))
+
+  # [021-observability-telemetry] T073 (FR-033, CC-07, D28): the collector sidecars write traces and metrics to
+  # telemetry.googleapis.com; only the managed_prometheus fallback (research R2) writes time series directly.
+  telemetry_roles = concat(
+    ["roles/telemetry.writer"],
+    var.otel_metrics_backend == "managed_prometheus" ? ["roles/monitoring.metricWriter"] : [],
+  )
 }
 
 resource "google_project_iam_member" "api_roles" {

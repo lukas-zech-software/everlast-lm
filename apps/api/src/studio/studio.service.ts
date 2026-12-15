@@ -1,3 +1,4 @@
+import { recordUsage } from "@everlast-lm/telemetry";
 import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
 import {
   InvalidStudioTransitionError,
@@ -30,6 +31,7 @@ import {
 import { RequestValidationError } from "../common/error-envelope.ts";
 import { DATABASE, PG_POOL } from "../database/database.module.ts";
 import { NoteSourceService } from "../notes/note-source.service.ts";
+import { recordNoteSaved } from "../notes/note-usage.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import {
   genericTitle,
@@ -170,6 +172,13 @@ export class StudioService implements BeforeApplicationShutdown {
     }
     await this.dispatcher.enqueue(row.id, caller.userId);
     await this.touch(caller.notebookId);
+    recordUsage({
+      action: "studio.requested",
+      notebookId: caller.notebookId,
+      userId: caller.userId,
+      outcome: "none",
+      artifactType: row.plugin_type,
+    });
     return { artifact: toStudioArtifactDto(row) };
   }
 
@@ -350,6 +359,7 @@ export class StudioService implements BeforeApplicationShutdown {
       citations,
       title: row.title,
     });
+    if (saved.created) recordNoteSaved(caller.userId, caller.notebookId);
     const source = await this.noteSources.convert(
       caller.userId,
       caller.notebookId,

@@ -26,4 +26,6 @@ COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 USER node
 EXPOSE 8080
-CMD ["node", "apps/api/dist/main.js"]
+# Telemetry preload (FR-001, research R5): a repository-relative path, because the bare package specifier does not
+# resolve from /app. Source maps give code locations in the .ts sources (FR-005).
+CMD ["node", "--enable-source-maps", "--import", "./packages/telemetry/src/register.ts", "apps/api/dist/main.js"]

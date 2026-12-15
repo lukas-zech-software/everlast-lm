@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Gemini, InMemoryRunner, LlmAgent, isFinalResponse } from "@google/adk";
 import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "@everlast-lm/cloud";
+import { getTelemetryContext, runWithTelemetryContext } from "@everlast-lm/telemetry";
 import {
   UnverifiableDraftError,
   type CodeCorrectionInput,
@@ -160,7 +161,15 @@ export class AdkGroundedModel implements GroundedModel {
     });
   }
 
-  async correctCode(input: CodeCorrectionInput): Promise<string> {
+  /**
+   * The one bounded code correction (FR-GC-08). ADK's agent and inference spans carry this call site and the
+   * `code_execution` feature (FR-004, FR-014); notebook and user come from the caller's telemetry context.
+   */
+  correctCode(input: CodeCorrectionInput): Promise<string> {
+    return runWithTelemetryContext({ feature: "code_execution" }, () => this.runCorrection(input));
+  }
+
+  private async runCorrection(input: CodeCorrectionInput): Promise<string> {
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort(new ModelUnavailableError("Model request timed out")),
@@ -233,7 +242,14 @@ export class AdkGroundedModel implements GroundedModel {
     return text;
   }
 
-  async generate(input: GroundedModelInput): Promise<GroundedDraft> {
+  /** One grounded draft (FR-GC-01); spans carry this call site and the caller's feature, `chat` by default (FR-004). */
+  generate(input: GroundedModelInput): Promise<GroundedDraft> {
+    return runWithTelemetryContext({ feature: getTelemetryContext()?.feature ?? "chat" }, () =>
+      this.runGeneration(input),
+    );
+  }
+
+  private async runGeneration(input: GroundedModelInput): Promise<GroundedDraft> {
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort(new ModelUnavailableError("Model request timed out")),

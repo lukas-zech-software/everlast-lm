@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AppError,
@@ -112,11 +113,15 @@ export class FollowUpsService {
     const inScope = new Set(material.flatMap((m) => m.chunks.map((c) => c.chunk_id)));
     let generated: Awaited<ReturnType<StructuredModel["generateFollowUps"]>>;
     try {
-      generated = await this.model.generateFollowUps({
-        answer: message.content,
-        sources: material,
-        output_language: language,
-      });
+      generated = await runWithTelemetryContext(
+        { feature: "follow_ups", notebookId, userId: ownerId },
+        () =>
+          this.model.generateFollowUps({
+            answer: message.content,
+            sources: material,
+            output_language: language,
+          }),
+      );
     } catch (err) {
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }

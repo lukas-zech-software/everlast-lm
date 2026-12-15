@@ -793,12 +793,12 @@ export async function deleteSource(
   ownerId: string,
   notebookId: string,
   sourceId: string,
-): Promise<{ deletion_id: string }> {
+): Promise<{ deletion_id: string; media_type: string }> {
   return withTransaction(pool, async (tx) => {
     await requireOwnedNotebook(tx, ownerId, notebookId, "share");
     if (!isUuid(sourceId)) throw new SourceNotFoundError();
-    const row = await tx.query<{ upload_expires_at: Date | null }>(
-      "SELECT upload_expires_at FROM sources WHERE notebook_id = $1 AND id = $2 FOR UPDATE",
+    const row = await tx.query<{ upload_expires_at: Date | null; media_type: string }>(
+      "SELECT upload_expires_at, media_type FROM sources WHERE notebook_id = $1 AND id = $2 FOR UPDATE",
       [notebookId, sourceId],
     );
     if (!row.rows[0]) throw new SourceNotFoundError();
@@ -824,7 +824,8 @@ export async function deleteSource(
       "UPDATE notebooks SET updated_at = greatest(clock_timestamp(), created_at) WHERE id = $1",
       [notebookId],
     );
-    return { deletion_id: deletionId };
+    // The media type feeds the caller's `source.removed` usage event (specs/021 FR-022).
+    return { deletion_id: deletionId, media_type: row.rows[0].media_type };
   });
 }
 

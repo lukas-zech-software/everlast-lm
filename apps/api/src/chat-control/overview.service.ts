@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { AppError, countCodePoints, type EndpointResponse } from "@everlast-lm/contracts";
@@ -60,10 +61,14 @@ export class OverviewService {
     const inScope = new Set(material.flatMap((m) => m.chunks.map((c) => c.chunk_id)));
     let generated: Awaited<ReturnType<StructuredModel["generateOverview"]>>;
     try {
-      generated = await this.model.generateOverview({
-        sources: material,
-        output_language: language,
-      });
+      generated = await runWithTelemetryContext(
+        { feature: "overview", notebookId, userId: ownerId },
+        () =>
+          this.model.generateOverview({
+            sources: material,
+            output_language: language,
+          }),
+      );
     } catch (err) {
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }

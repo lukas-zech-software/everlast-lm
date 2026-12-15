@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool } from "@everlast-lm/db";
+import { runWithTelemetryContext, setActiveNotebook } from "@everlast-lm/telemetry";
 import {
   claimSourceOperation,
   failSource,
@@ -227,9 +228,13 @@ export async function prepareRevision(
       ? chunkTranscript(doc, source.id, revision)
       : chunkDocumentAnchored(doc, source.id, revision, deps.chunker);
   if (anchored.length === 0) throw new IngestionFailure("NoExtractableText", MSG_NO_TEXT);
-  const embeddings = await deps.embedder.embed(
-    anchored.map((c) => c.chunk.text),
-    "RETRIEVAL_DOCUMENT",
+  const embeddings = await runWithTelemetryContext(
+    { feature: "ingestion", notebookId: source.notebook_id },
+    () =>
+      deps.embedder.embed(
+        anchored.map((c) => c.chunk.text),
+        "RETRIEVAL_DOCUMENT",
+      ),
   );
   const chunks: PublishChunk[] = anchored.map((c, i) => {
     const embedding = embeddings[i];
@@ -392,6 +397,7 @@ export async function processIngestJob(
   const source = await getSourceById(deps.pool, payload.source_id);
   const invalid = validateIngestSource(source, payload.attempt_id);
   if (invalid || !source) return invalid ?? { status: "stale", reason: "source_deleted" };
+  setActiveNotebook(source.notebook_id); // ingest payloads carry the source only (FR-003)
 
   // Linked imports run under their durable operation: a redelivered job resumes it, a live lease is not stolen.
   let operation: ActiveOperation | undefined;

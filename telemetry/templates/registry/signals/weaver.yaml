@@ -1,0 +1,7 @@
+# Metric identities compared by `pnpm telemetry:diff` (NFR-OBS-05, FR-028; [021-observability-telemetry] T014):
+# Weaver's diff does not report unit or instrument changes, so scripts/telemetry.mjs compares this output.
+templates:
+  - template: signals.json.j2
+    filter: >
+      {metrics: ([.groups[] | select(.type == "metric") | {name: .metric_name, unit, instrument}] | sort_by(.name))}
+    application_mode: single

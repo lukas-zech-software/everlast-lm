@@ -1,6 +1,10 @@
+import { describeError, FULL_TELEMETRY_CONTENT, writeLogEntry } from "@everlast-lm/telemetry";
+
 /**
- * Structured failure log (grill F5, NFR-SEC-01). One JSON line on stderr that Cloud Logging parses by `severity`.
- * Context carries IDs, counts and enums only — never prompt, source, chunk or document content.
+ * Structured failure log (grill F5, NFR-SEC-01). One JSON line that Cloud Logging parses by `severity`, written
+ * through `writeLogEntry` (FR-006; [021-observability-telemetry] T032): ERROR to stderr, WARNING to stdout, with the
+ * caller's source location and, inside a span, the trace fields. Context carries IDs, counts and enums only — never
+ * prompt, source, chunk or document content.
  */
 export type FailureSeverity = "WARNING" | "ERROR";
 export type FailureContext = Readonly<Record<string, string | number | boolean | null | undefined>>;
@@ -76,6 +80,38 @@ function framesOf(e: ErrorLike | null, name: string): string | null {
   return frames.length > 0 ? frames.join("\n").slice(0, MAX_STACK) : null;
 }
 
+/**
+ * DEV-10 R8/R9 (development content mode `full`, D29): the complete error — message, full stack, cause chain and own
+ * properties, credentials masked — whatever the `messages` policy says. Remove with the deviation (SRS §5.4).
+ */
+function logFullFailure(
+  scope: string,
+  context: FailureContext,
+  err: unknown,
+  severity: FailureSeverity,
+): void {
+  const detail = describeError(err);
+  const cause = detail.causes[0];
+  writeLogEntry(
+    severity,
+    `${scope} failed: ${detail.error_name}: ${detail.error_message}`,
+    {
+      ...context,
+      scope,
+      error_name: detail.error_name,
+      error_message: detail.error_message,
+      error_code: detail.error_code,
+      upstream_status: detail.upstream_status,
+      cause_name: cause?.name ?? null,
+      cause_message: cause?.message ?? null,
+      stack: detail.stack,
+      causes: detail.causes,
+      details: detail.details,
+    },
+    { boundary: logFailure },
+  );
+}
+
 export function logFailure(
   scope: string,
   context: FailureContext,
@@ -83,16 +119,20 @@ export function logFailure(
   severity: FailureSeverity = "ERROR",
   options: FailureLogOptions = {},
 ): void {
+  if (FULL_TELEMETRY_CONTENT) {
+    logFullFailure(scope, context, err, severity);
+    return;
+  }
   const policy = options.messages ?? "all";
   const e = asRecord(err);
   const cause = asRecord(e?.cause);
   const errorName = typeof e?.name === "string" ? e.name : "NonError";
   const causeName = typeof cause?.name === "string" ? cause.name : null;
-  console.error(
-    JSON.stringify({
+  writeLogEntry(
+    severity,
+    `${scope} failed`,
+    {
       ...context,
-      severity,
-      message: `${scope} failed`,
       scope,
       error_name: errorName,
       error_message: messageOf(e ? asText(e.message) : asText(err), policy),
@@ -100,6 +140,7 @@ export function logFailure(
       cause_name: causeName,
       cause_message: cause ? messageOf(asText(cause.message), policy) : null,
       stack: framesOf(e, errorName),
-    }),
+    },
+    { boundary: logFailure },
   );
 }

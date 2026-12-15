@@ -1,3 +1,12 @@
+import {
+  describeError,
+  FULL_TELEMETRY_CONTENT,
+  fullContentCause,
+  geminiUsage,
+  runWithFeature,
+  withGenAiSpan,
+  writeLogEntry,
+} from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   FollowUpGenerationSchema,
@@ -48,8 +57,13 @@ export class StructuredGenerationError extends Error {
   readonly transient: boolean;
   readonly reason: StructuredGenerationFailure;
   readonly status: number | undefined;
-  constructor(reason: StructuredGenerationFailure, transient: boolean, status?: number) {
-    super("Structured generation failed");
+  constructor(
+    reason: StructuredGenerationFailure,
+    transient: boolean,
+    status?: number,
+    options?: ErrorOptions,
+  ) {
+    super("Structured generation failed", options);
     this.name = "StructuredGenerationError";
     this.reason = reason;
     this.transient = transient;
@@ -64,33 +78,42 @@ function logUpstreamFailure(model: string, error: unknown, privateCache = false)
     name?: unknown;
     message?: unknown;
   };
-  console.warn(
-    JSON.stringify({
-      severity: "WARNING",
-      message: "Vertex AI structured generation failed",
+  if (FULL_TELEMETRY_CONTENT) {
+    // DEV-10 R12: the complete upstream error, private caches included (D29); remove with the deviation.
+    const detail = describeError(error);
+    writeLogEntry("WARNING", "Vertex AI structured generation failed", {
       model,
       upstream_status: typeof status === "number" ? status : null,
       upstream_error: typeof name === "string" ? name : null,
-      upstream_message: !privateCache && typeof message === "string" ? message.slice(0, 500) : null,
-    }),
-  );
+      upstream_message: detail.error_message,
+      private_cache: privateCache,
+      stack: detail.stack,
+      causes: detail.causes,
+      details: detail.details,
+    });
+    return;
+  }
+  writeLogEntry("WARNING", "Vertex AI structured generation failed", {
+    model,
+    upstream_status: typeof status === "number" ? status : null,
+    upstream_error: typeof name === "string" ? name : null,
+    upstream_message: !privateCache && typeof message === "string" ? message.slice(0, 500) : null,
+  });
 }
 
 /** Logs why a model response was rejected; never the response content (NFR-SEC-01). */
 function logRejectedOutput(
   model: string,
   reason: "invalid_json" | "schema_mismatch",
-  length: number,
+  text: string,
 ): void {
-  console.warn(
-    JSON.stringify({
-      severity: "WARNING",
-      message: "Vertex AI structured output rejected",
-      model,
-      reason,
-      response_length: length,
-    }),
-  );
+  writeLogEntry("WARNING", "Vertex AI structured output rejected", {
+    model,
+    reason,
+    response_length: text.length,
+    // DEV-10 R12: the rejected output in the development content mode (D29); remove with the deviation.
+    ...(FULL_TELEMETRY_CONTENT ? { response_text: text } : {}),
+  });
 }
 
 function extractErrorStatus(error: unknown): number | undefined {
@@ -367,23 +390,30 @@ export class VertexStructuredGenerationClient<
     source: StructuredSource;
     output_language: string;
   }): Promise<ReturnType<typeof SourceGuideGenerationSchema.parse>> {
-    return this.generateStructured({
-      systemInstruction: guideInstruction(input.source.word_count),
-      contents: { output_language: input.output_language, sources: [sourcePayload(input.source)] },
-      responseSchema: GUIDE_RESPONSE_SCHEMA,
-      schema: SourceGuideGenerationSchema,
-    });
+    return runWithFeature("source_guide", () =>
+      this.generateStructured({
+        systemInstruction: guideInstruction(input.source.word_count),
+        contents: {
+          output_language: input.output_language,
+          sources: [sourcePayload(input.source)],
+        },
+        responseSchema: GUIDE_RESPONSE_SCHEMA,
+        schema: SourceGuideGenerationSchema,
+      }),
+    );
   }
 
   generateOverview(input: {
     sources: StructuredSource[];
     output_language: string;
   }): Promise<ReturnType<typeof OverviewGenerationSchema.parse>> {
-    return this.generate(
-      OVERVIEW_INSTRUCTION,
-      { output_language: input.output_language, sources: input.sources.map(sourcePayload) },
-      OVERVIEW_RESPONSE_SCHEMA,
-      OverviewGenerationSchema,
+    return runWithFeature("overview", () =>
+      this.generate(
+        OVERVIEW_INSTRUCTION,
+        { output_language: input.output_language, sources: input.sources.map(sourcePayload) },
+        OVERVIEW_RESPONSE_SCHEMA,
+        OverviewGenerationSchema,
+      ),
     );
   }
 
@@ -392,15 +422,17 @@ export class VertexStructuredGenerationClient<
     sources: StructuredSource[];
     output_language: string;
   }): Promise<ReturnType<typeof FollowUpGenerationSchema.parse>> {
-    return this.generate(
-      FOLLOW_UP_INSTRUCTION,
-      {
-        output_language: input.output_language,
-        answer: input.answer,
-        sources: input.sources.map(sourcePayload),
-      },
-      FOLLOW_UP_RESPONSE_SCHEMA,
-      FollowUpGenerationSchema,
+    return runWithFeature("follow_ups", () =>
+      this.generate(
+        FOLLOW_UP_INSTRUCTION,
+        {
+          output_language: input.output_language,
+          answer: input.answer,
+          sources: input.sources.map(sourcePayload),
+        },
+        FOLLOW_UP_RESPONSE_SCHEMA,
+        FollowUpGenerationSchema,
+      ),
     );
   }
 
@@ -408,11 +440,13 @@ export class VertexStructuredGenerationClient<
   generateReportSuggestions(
     input: ReportSuggestionInput,
   ): Promise<ReturnType<typeof ReportSuggestionsOutputSchema.parse>> {
-    return this.generate(
-      SUGGESTION_INSTRUCTION,
-      { output_language: input.output_language, guides: input.guides },
-      SUGGESTION_RESPONSE_SCHEMA,
-      ReportSuggestionsOutputSchema,
+    return runWithFeature("report_suggestions", () =>
+      this.generate(
+        SUGGESTION_INSTRUCTION,
+        { output_language: input.output_language, guides: input.guides },
+        SUGGESTION_RESPONSE_SCHEMA,
+        ReportSuggestionsOutputSchema,
+      ),
     );
   }
 
@@ -442,7 +476,8 @@ export class VertexStructuredGenerationClient<
     this.client ??= this.createClient(this.clientOptions);
     let text: string;
     try {
-      const response = await this.client.models.generateContent({
+      const client = this.client;
+      const request = {
         model: this.model,
         contents: JSON.stringify(input.contents),
         config: {
@@ -459,7 +494,12 @@ export class VertexStructuredGenerationClient<
             ? { responseJsonSchema: toStandardJsonSchema(input.responseSchema) }
             : { responseSchema: input.responseSchema }),
         },
-      });
+      };
+      const response = await withGenAiSpan(
+        { operation: "generate_content", model: this.model, input: request },
+        () => client.models.generateContent(request),
+        geminiUsage,
+      );
       text = response.text ?? "";
     } catch (error) {
       logUpstreamFailure(this.model, error, Boolean(input.cachedContent));
@@ -469,18 +509,24 @@ export class VertexStructuredGenerationClient<
         transient ? "upstream_unavailable" : "upstream_rejected",
         transient,
         status,
+        fullContentCause(error), // DEV-10 R17
       );
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
-    } catch {
-      logRejectedOutput(this.model, "invalid_json", text.length);
-      throw new StructuredGenerationError("invalid_json", false);
+    } catch (error) {
+      logRejectedOutput(this.model, "invalid_json", text);
+      throw new StructuredGenerationError(
+        "invalid_json",
+        false,
+        undefined,
+        fullContentCause(error),
+      ); // DEV-10 R17
     }
     const result = input.schema.safeParse(parsed);
     if (!result.success) {
-      logRejectedOutput(this.model, "schema_mismatch", text.length);
+      logRejectedOutput(this.model, "schema_mismatch", text);
       throw new StructuredGenerationError("schema_mismatch", false);
     }
     return result.data;

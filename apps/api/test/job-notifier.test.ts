@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { createJobNotifierFromEnv } from "../src/cloud/job-notifier.ts";
 
 /**
@@ -84,10 +85,18 @@ describe("job notifier (FR-SI-01, FR-PL-01)", () => {
   });
 
   it("logs a failed wake-up without failing the request; the outbox keeps the job", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const d = { ...deps(), request: vi.fn(() => Promise.reject(new Error("queue down"))) };
-    createJobNotifierFromEnv(CLOUD, d)();
-    await vi.runAllTimersAsync();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("queue down"));
+    const logs = captureLogLines();
+    try {
+      const d = { ...deps(), request: vi.fn(() => Promise.reject(new Error("queue down"))) };
+      createJobNotifierFromEnv(CLOUD, d)();
+      await vi.runAllTimersAsync();
+    } finally {
+      logs.restore();
+    }
+    expect(
+      logs
+        .entries()
+        .some((e) => e.severity === "WARNING" && String(e.message).includes("queue down")),
+    ).toBe(true);
   });
 });

@@ -140,3 +140,20 @@ variable "web_image" {
   type        = string
   default     = "us-docker.pkg.dev/cloudrun/container/hello"
 }
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker ([021-observability-telemetry], FR-033); false is the rollback (FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
+  }
+}

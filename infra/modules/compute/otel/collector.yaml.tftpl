@@ -1,0 +1,140 @@
+# Collector sidecar configuration for everlast-api and everlast-worker ([021-observability-telemetry] T071; FR-013,
+# FR-033, FR-034, NFR-OBS-01..03, D28; contracts/collector-config.md, research R1–R3, R12). Rendered by OpenTofu
+# (templatefile) into OTELCOL_CONFIG; validated in CI by `pnpm telemetry:collector-validate` for both variants.
+# Based on Google's otelcol-google standard configuration (Telemetry API exporters, googleclientauth).
+# Variables: project_id, batching (api true, worker false: synchronous export, R3), metrics_backend
+# (telemetry_api | managed_prometheus: only the derived spanmetrics pipeline switches, R2).
+%{ if !batching ~}
+# batching = false (worker): no batch processor and no sending queue, so the OTLP receiver answers only after Google
+# accepted the data; the worker's forceFlush therefore completes inside the request (R3).
+%{ endif ~}
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  googleclientauth:
+
+receivers:
+  otlp:
+    protocols:
+      # IPv4 loopback: Node may resolve `localhost` to ::1.
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+
+connectors:
+  spanmetrics:
+    namespace: traces.span.metrics
+    histogram:
+      unit: s
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s, 10s, 20s, 30s, 60s, 120s]
+    exemplars:
+      enabled: true
+      max_per_data_point: 5
+    aggregation_cardinality_limit: 500
+    metrics_flush_interval: 15s
+    # Bounded dimensions only (R12, NFR-SEC-01): never code.*, url.*, notebook, user or other IDs.
+    dimensions:
+      - name: http.request.method
+      - name: http.route
+      - name: http.response.status_code
+      - name: gcp.client.service
+      - name: everlast.gcp.operation
+      - name: gen_ai.provider.name
+      - name: gen_ai.request.model
+      - name: gen_ai.operation.name
+      - name: everlast.feature
+      - name: error.type
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  resourcedetection:
+    detectors: [gcp]
+    timeout: 10s
+  resource/gcp_project_id:
+    attributes:
+      - action: insert
+        key: gcp.project_id
+        value: ${project_id}
+  metricstarttime:
+    strategy: subtract_initial_point
+  transform/collision:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["exported_location"], attributes["location"])
+          - delete_key(attributes, "location")
+          - set(attributes["exported_cluster"], attributes["cluster"])
+          - delete_key(attributes, "cluster")
+          - set(attributes["exported_namespace"], attributes["namespace"])
+          - delete_key(attributes, "namespace")
+          - set(attributes["exported_job"], attributes["job"])
+          - delete_key(attributes, "job")
+          - set(attributes["exported_instance"], attributes["instance"])
+          - delete_key(attributes, "instance")
+          - set(attributes["exported_project_id"], attributes["project_id"])
+          - delete_key(attributes, "project_id")
+  transform/prometheus_unknown_types:
+    error_mode: ignore
+    metric_statements:
+      - context: metric
+        statements:
+          - copy_metric(Concat([metric.name, "unknowncounter"], ":")) where metric.metadata["prometheus.type"] == "unknown" and not HasSuffix(metric.name, ":unknowncounter")
+          - convert_gauge_to_sum("cumulative", true) where HasSuffix(metric.name, ":unknowncounter")
+          - set(metric.name, Substring(metric.name, 0, Len(metric.name)-Len(":unknowncounter"))) where HasSuffix(metric.name, ":unknowncounter")
+%{ if batching ~}
+  batch:
+    send_batch_size: 200
+    timeout: 5s
+%{ endif ~}
+
+exporters:
+  otlp_grpc/traces:
+    endpoint: telemetry.googleapis.com:443
+    balancer_name: pick_first
+    auth:
+      authenticator: googleclientauth
+%{ if !batching ~}
+    sending_queue:
+      enabled: false
+%{ endif ~}
+  otlp_grpc/metrics:
+    endpoint: telemetry.googleapis.com:443
+    balancer_name: pick_first
+    auth:
+      authenticator: googleclientauth
+%{ if !batching ~}
+    sending_queue:
+      enabled: false
+%{ endif ~}
+%{ if metrics_backend == "managed_prometheus" ~}
+  googlemanagedprometheus:
+    project: ${project_id}
+%{ if !batching ~}
+    sending_queue:
+      enabled: false
+%{ endif ~}
+%{ endif ~}
+
+service:
+  extensions: [health_check, googleclientauth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, resource/gcp_project_id${batching ? ", batch" : ""}]
+      exporters: [otlp_grpc/traces, spanmetrics]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, resource/gcp_project_id, metricstarttime, transform/collision, transform/prometheus_unknown_types${batching ? ", batch" : ""}]
+      exporters: [otlp_grpc/metrics]
+    metrics/derived:
+      receivers: [spanmetrics]
+      processors: [memory_limiter, resourcedetection, resource/gcp_project_id, metricstarttime, transform/collision, transform/prometheus_unknown_types${batching ? ", batch" : ""}]
+      exporters: [${metrics_backend == "managed_prometheus" ? "googlemanagedprometheus" : "otlp_grpc/metrics"}]
+  telemetry:
+    logs:
+      level: warn

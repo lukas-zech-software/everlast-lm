@@ -16,4 +16,6 @@ ENV NODE_ENV=production PORT=8080 SERVICE_ROLE=worker
 COPY --from=build /app /app
 USER node
 EXPOSE 8080
-CMD ["node", "scripts/start.mjs"]
+# Telemetry preload (FR-001, research R5): a repository-relative path, because the bare package specifier does not
+# resolve from /app. The worker runs .ts sources directly, so no source maps are needed.
+CMD ["node", "--import", "./packages/telemetry/src/register.ts", "scripts/start.mjs"]

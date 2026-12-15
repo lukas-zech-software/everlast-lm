@@ -1,3 +1,4 @@
+import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import {
   SourceSnapshotInvalidError,
   countCodePoints,
@@ -159,7 +160,10 @@ export async function runGuidePipeline(
   await deps.store.save({ ...identity, status: "GuidePending" });
   try {
     const wordCount = source.word_count || countWords(source.chunks.map((c) => c.text).join("\n"));
-    const generated = await generateWithRetry(deps, source, input.outputLanguage);
+    const generated = await runWithTelemetryContext(
+      { feature: "source_guide", notebookId: input.notebookId, userId: input.ownerId },
+      () => generateWithRetry(deps, source, input.outputLanguage),
+    );
     const valid = validateGuide(generated, source, wordCount);
     await deps.reader.verify(input);
     await deps.store.save({

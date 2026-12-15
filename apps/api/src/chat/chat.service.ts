@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
+import { recordUsage, runWithTelemetryContext } from "@everlast-lm/telemetry";
 import {
   AppError,
   isTurnProvenanceEligible,
@@ -177,6 +178,37 @@ function toPublishedAnswer(result: VerificationResult): PublishedAnswer {
   };
 }
 
+/**
+ * `chat.turn` usage (FR-022, NFR-OBS-04; [021-observability-telemetry] T059): one event per turn this call published
+ * (`answered`, or `refused` for a refusal) or that failed after admission (`failed`). A `requestId` replay, a rejected
+ * request and a cancelled generation add nothing. Recorded after publication committed, before the final event leaves.
+ */
+async function* withTurnUsage(
+  request: Pick<TurnRequest, "notebookId" | "ownerId">,
+  events: AsyncGenerator<TurnEvent>,
+): AsyncGenerator<TurnEvent> {
+  const record = (outcome: "answered" | "refused" | "failed") => {
+    recordUsage({
+      action: "chat.turn",
+      notebookId: request.notebookId,
+      userId: request.ownerId,
+      outcome,
+    });
+  };
+  try {
+    for await (const event of events) {
+      if (event.type === "final" && !event.replayed) {
+        const answer = [...event.messages].reverse().find((m) => m.role === "assistant");
+        record(answer?.kind === "refusal" ? "refused" : "answered");
+      }
+      yield event;
+    }
+  } catch (err) {
+    if (!(err instanceof AppError && err.code === "GenerationCancelled")) record("failed");
+    throw err;
+  }
+}
+
 @Injectable()
 export class ChatService {
   private readonly embedder: Embedder;
@@ -266,9 +298,18 @@ export class ChatService {
   private async invokeModel(
     input: GroundedModelInput,
     signal: AbortSignal,
+    scope: { notebookId: string; ownerId: string },
   ): Promise<GroundedDraft | null> {
     try {
-      return await this.model.generate(input);
+      // FR-014/FR-015: attribute the model's spans and tokens; a trusted task is a Note Assistant action (FR-NM-04).
+      return await runWithTelemetryContext(
+        {
+          feature: input.task === undefined ? "chat" : "notes_assistant",
+          notebookId: scope.notebookId,
+          userId: scope.ownerId,
+        },
+        () => this.model.generate(input),
+      );
     } catch (err) {
       if (signal.aborted) {
         throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
@@ -367,7 +408,7 @@ export class ChatService {
       ...(params.task === undefined ? {} : { task: params.task }),
       ...(params.preferences === undefined ? {} : { preferences: params.preferences }),
     };
-    const draft = await this.invokeModel(modelInput, params.signal);
+    const draft = await this.invokeModel(modelInput, params.signal, params.request);
     yield { type: "status", phase: "verifying" };
     const result = this.verify(draft, chunks);
     const generated = { modelInput, draft, result, chunks };
@@ -407,7 +448,10 @@ export class ChatService {
     if (plan.kind === "complete") return generated;
     yield { type: "status", phase: "generating" };
     const modelInput: GroundedModelInput = { ...generated.modelInput, chunks: complete };
-    const draft = await this.invokeModel(modelInput, signal);
+    const draft = await this.invokeModel(modelInput, signal, {
+      notebookId: snapshot.notebook_id,
+      ownerId: snapshot.owner_id,
+    });
     yield { type: "status", phase: "verifying" };
     return { modelInput, draft, result: this.verify(draft, complete), chunks: complete };
   }
@@ -439,31 +483,43 @@ export class ChatService {
       signal,
     );
     try {
-      yield { type: "status", phase: "retrieving" };
-      const queryEmbedding = await this.embedQuery(request.message, controller.signal);
-      const chunks = await retrieveScopedChunks(this.pool, snapshot, {
-        queryText: request.message,
-        queryEmbedding: queryEmbedding ?? [],
-        ...(this.codeExecution.retrievalLimit ? { limit: this.codeExecution.retrievalLimit } : {}),
-      });
-      const history = selectEligibleHistory(
-        await listThreadMessages(this.pool, thread.id),
-        snapshot.sources,
-      );
-
-      yield* this.completeTurn({
-        request,
-        thread,
-        snapshot,
-        chunks,
-        history,
-        signal: controller.signal,
-        computable: true,
-        preferences: await this.preferencesFor(request),
-      });
+      yield* withTurnUsage(request, this.answerTurn(request, snapshot, thread, controller.signal));
     } finally {
       cleanup();
     }
+  }
+
+  private async *answerTurn(
+    request: TurnRequest,
+    snapshot: ScopeSnapshot,
+    thread: Thread,
+    signal: AbortSignal,
+  ): AsyncGenerator<TurnEvent> {
+    yield { type: "status", phase: "retrieving" };
+    const queryEmbedding = await runWithTelemetryContext(
+      { feature: "chat", notebookId: snapshot.notebook_id, userId: snapshot.owner_id },
+      () => this.embedQuery(request.message, signal),
+    );
+    const chunks = await retrieveScopedChunks(this.pool, snapshot, {
+      queryText: request.message,
+      queryEmbedding: queryEmbedding ?? [],
+      ...(this.codeExecution.retrievalLimit ? { limit: this.codeExecution.retrievalLimit } : {}),
+    });
+    const history = selectEligibleHistory(
+      await listThreadMessages(this.pool, thread.id),
+      snapshot.sources,
+    );
+
+    yield* this.completeTurn({
+      request,
+      thread,
+      snapshot,
+      chunks,
+      history,
+      signal,
+      computable: true,
+      preferences: await this.preferencesFor(request),
+    });
   }
 
   /** FR-NM-04: runs a prepared turn; a `requestId` replay returns the published turn without a model call. */
@@ -482,24 +538,28 @@ export class ChatService {
       return;
     }
     const { controller, cleanup } = this.generations.register(turn.notebookId, thread.id, signal);
+    const request: TurnRequest = {
+      ownerId: turn.ownerId,
+      notebookId: turn.notebookId,
+      message: turn.question,
+      activeSourceIds: turn.snapshot.sources.map((p) => p.source_id),
+      requestId: turn.requestId,
+    };
     try {
-      yield* this.completeTurn({
-        request: {
-          ownerId: turn.ownerId,
-          notebookId: turn.notebookId,
-          message: turn.question,
-          activeSourceIds: turn.snapshot.sources.map((p) => p.source_id),
-          requestId: turn.requestId,
-        },
-        thread,
-        snapshot: turn.snapshot,
-        chunks: turn.chunks,
-        history: [],
-        signal: controller.signal,
-        computable: false,
-        task: turn.task,
-        preferences: turn.preferences,
-      });
+      yield* withTurnUsage(
+        request,
+        this.completeTurn({
+          request,
+          thread,
+          snapshot: turn.snapshot,
+          chunks: turn.chunks,
+          history: [],
+          signal: controller.signal,
+          computable: false,
+          task: turn.task,
+          preferences: turn.preferences,
+        }),
+      );
     } finally {
       cleanup();
     }

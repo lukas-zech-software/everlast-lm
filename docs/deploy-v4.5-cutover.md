@@ -1,6 +1,6 @@
 # Deploying v4.5 to `dev` (cut-over)
 
-Traceability: `Gate v4.5`, `FR-PL-01`, `FR-PL-02`, `FR-SI-01`, `D26`, `D27`, `DEV-08`.
+Traceability: `Gate v4.5`, `FR-PL-01`, `FR-PL-02`, `FR-SI-01`, `NFR-OBS-01..05`, `D26`, `D27`, `D28`, `DEV-08`.
 
 Owner-run. Nothing here was executed by the pull request that added it: the OpenTofu definition was checked with mocked
 plans, and the images were built and started locally. Steps marked *unverified* have not been run against Google Cloud.
@@ -56,6 +56,61 @@ Then, signed in to the `everlast` database as `postgres`, run `infra/sql/001_v1_
 connect and schema rights for the service accounts).
 
 Check the queue location against `tasks_location` in your variables file (default `europe-west1`).
+
+## 2a. Telemetry before the apply (package 4.5.7, *unverified*)
+
+From package 4.5.7 (`D28`, specs/021) the `api` and `worker` services run an OpenTelemetry collector sidecar, and
+traces and application logs are stored in the EU. Do this once, before the first apply with the sidecars:
+
+1. Enable the two APIs (owner-approved 2026-12-14, `D28`). With `enable_project_services = true` the plan enables them
+   too; enabling them first lets the `_Trace` check below run:
+
+   ```bash
+   gcloud services enable telemetry.googleapis.com observability.googleapis.com --project=$PROJECT
+   ```
+
+2. Check where the trace bucket lives. The apply pins `_Trace` to `europe-west4`, but only if it does not exist yet:
+
+   ```bash
+   gcloud observability buckets list --location=- --project=$PROJECT
+   ```
+
+   - No `_Trace`: nothing to do; the apply creates it in `europe-west4` before the first span.
+   - `_Trace` exists: import it, with its location from the listing, so the apply does not try to create it again:
+
+     ```bash
+     tofu -chdir=infra/environments/dev import -var-file=<dev-vars-file> \
+       module.v1_foundation.module.observability.google_observability_bucket.trace \
+       projects/$PROJECT/locations/<location>/buckets/_Trace
+     ```
+
+     A bucket cannot be moved. If `<location>` is not `europe-west4` or `eu`, the plan keeps it where it is (the
+     module ignores location changes); record the location as an exception in the "Telemetry storage" section of
+     `docs/gemini-model-region-map.md`.
+
+3. Plan and apply as in step 3, always with the real variables file (on the owner's machine
+   `-var-file=$HOME/.config/everlast-lm/dev.auto.tfvars`; the defaults would replace the images and drop the secrets). The telemetry defaults need no new variables: `otel_enabled = true`,
+   `otel_metrics_backend = "telemetry_api"`. The plan must additionally show:
+   - an `otel-collector` container in `everlast-dev-api` and `everlast-dev-worker`, with the ingress container first;
+   - `roles/telemetry.writer` for both service accounts (and no `roles/monitoring.metricWriter`);
+   - `everlast-dev-logs`, the sink and exclusion `everlast-dev-app-logs`, the observability settings, `_Trace` and the
+     dashboard `everlast-dev-observability`.
+4. After the apply, run the live check in `specs/021-observability-telemetry/quickstart.md` §4 and record it with the
+   Gate v4.5 results (§5).
+5. If no exemplar links a latency point to its trace: set `otel_metrics_backend = "managed_prometheus"` in the variables
+   file, plan and apply again (this switches the derived metrics, the dashboard queries and the IAM role), and retry
+   once. If there is still no exemplar, stop and propose a `DEV-xx` recalibration (research R2, `D24`).
+
+**Development content mode (`DEV-10`, `D29`):** `dev` deploys with `telemetry_content_mode = "full"` (the default in
+`infra/environments/dev`). Logs and traces then carry complete error messages, stacks, cause chains, rejected model
+output and GenAI prompts and responses; credentials stay masked. Every `api`, `worker` and `render` start logs one
+`telemetry content mode FULL (DEV-10)` warning, and spans carry `everlast.telemetry.content_mode = full`. To see the
+content-free behaviour on `dev`, set `telemetry_content_mode = "redacted"` in the variables file and apply. `staging`
+and `prod` reject `full` at plan time. `DEV-10` blocks every production release: close it first (SRS §5.4,
+[`tasks.md` T101](../specs/021-observability-telemetry/tasks.md)).
+
+Rollback of the telemetry only: set `otel_enabled = false`, plan and apply. The sidecars and `OTEL_*` variables are
+removed and the SDK becomes a no-op; the EU log bucket, the sink and the stored traces stay.
 
 ## 3. Apply
 
@@ -151,7 +206,8 @@ The run covers the Gate v4.0 live stages, the judged evals (`NFR-EVAL-01`, `NFR-
 and writes `reports/gate-v4.5-live.json`. Exit `0` means every scripted check passed; `2` means a check did not run, so
 the gate stays open. The sandbox checks need code execution enabled on the deployment. Then complete the browser
 checklist it prints (sign in, open a notebook, grounded chat with a citation, open the Drive picker), and record both in
-`specs/020-active-learning-cutover/validation.md`.
+`specs/020-active-learning-cutover/validation.md`. Gate v4.5 #5 (telemetry) is recorded there as well, from the live
+check in step 2a.4.
 
 ## 6. Merge
 

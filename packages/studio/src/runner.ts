@@ -28,6 +28,38 @@ import { validateLearningOverviewPayload } from "./learning-overview/validation.
 import { validateSlideDeckPayload } from "./slides/validation.ts";
 import { validateInfographicPayload } from "./infographics/validation.ts";
 import { logFailure } from "@everlast-lm/cloud/log";
+import {
+  recordUsage,
+  runWithTelemetryContext,
+  type EverlastFeature,
+  type EverlastOutcome,
+} from "@everlast-lm/telemetry";
+
+/** Studio artifact type → `everlast.feature` of its GenAI calls (FR-014, [021-observability-telemetry] T047). */
+/** `studio.finished` at a terminal transition this runner made (FR-022, C-03); the notebook owner is the user. */
+function recordFinished(
+  artifact: Pick<StudioArtifactRecord, "notebook_id" | "owner_id" | "plugin_type">,
+  outcome: Extract<EverlastOutcome, "completed" | "failed" | "cancelled">,
+): void {
+  recordUsage({
+    action: "studio.finished",
+    notebookId: artifact.notebook_id,
+    userId: artifact.owner_id,
+    outcome,
+    artifactType: artifact.plugin_type,
+  });
+}
+
+const STUDIO_FEATURE: Readonly<Record<StudioPluginType, EverlastFeature>> = {
+  report: "report",
+  mindmap: "mindmap",
+  data_table: "data_table",
+  flashcards: "flashcards",
+  quiz: "quiz",
+  learning_overview: "learning_overview",
+  slide_deck: "slide_deck",
+  infographic: "infographic",
+};
 
 /** Re-verifies owner access and source revisions (D12); throws InvalidScopeError / SourceSnapshotInvalidError. */
 export interface StudioAccessVerifier {
@@ -329,7 +361,9 @@ export class StudioJobRunner {
     if (!row) throw new Error(`Studio artifact ${id} not found`);
     if (row.status !== "Queued" && row.status !== "Running") return row;
     this.controllers.get(id)?.abort();
-    return this.deps.repo.cancel(id);
+    const cancelled = await this.deps.repo.cancel(id);
+    if (cancelled.status === "Cancelled") recordFinished(cancelled, "cancelled");
+    return cancelled;
   }
 
   private async requireArtifact(id: string): Promise<StudioArtifactRecord> {
@@ -383,13 +417,16 @@ export class StudioJobRunner {
   ): Promise<StudioArtifactRecord> {
     const { repo } = this.deps;
     if (leaseToken && repo.failWithFence) {
-      return (
-        (await repo.failWithFence(id, failure, leaseToken)) ?? (await this.requireArtifact(id))
-      );
+      const fenced = await repo.failWithFence(id, failure, leaseToken);
+      if (!fenced) return this.requireArtifact(id);
+      recordFinished(fenced, "failed");
+      return fenced;
     }
     const current = await this.requireArtifact(id);
     if (current.status === "Queued" || current.status === "Running") {
-      return repo.fail(id, failure);
+      const failed = await repo.fail(id, failure);
+      recordFinished(failed, "failed");
+      return failed;
     }
     return current;
   }
@@ -413,11 +450,14 @@ export class StudioJobRunner {
     // Heartbeat (PR #161 review, FR-017): renew the lease while the attempt runs; a lost lease stops this run.
     const heartbeat = this.startLeaseHeartbeat(id, claimed.leaseToken, controller);
     try {
-      const failure = await this.execute(
-        claimed.artifact,
-        controller.signal,
-        registry,
-        claimed.leaseToken,
+      const { artifact } = claimed;
+      const failure = await runWithTelemetryContext(
+        {
+          feature: STUDIO_FEATURE[artifact.plugin_type],
+          notebookId: artifact.notebook_id,
+          userId: artifact.owner_id,
+        },
+        () => this.execute(artifact, controller.signal, registry, claimed.leaseToken),
       );
       if (controller.signal.aborted) return await this.requireArtifact(id);
       if (failure) return await this.failAttempt(id, failure, claimed.leaseToken);
@@ -515,15 +555,16 @@ export class StudioJobRunner {
   }
 
   private async publishCompleted(
-    artifactId: string,
+    artifact: StudioArtifactRecord,
     payload: StudioPayloadJson,
     leaseToken?: string,
   ): Promise<void> {
     if (this.deps.repo.completeWithFence) {
-      await this.deps.repo.completeWithFence(artifactId, payload, { leaseToken });
+      await this.deps.repo.completeWithFence(artifact.id, payload, { leaseToken });
     } else {
-      await this.deps.repo.complete(artifactId, payload);
+      await this.deps.repo.complete(artifact.id, payload);
     }
+    recordFinished(artifact, "completed");
   }
 
   /** Returns a failure, or null after publishing a Completed payload. */
@@ -617,7 +658,7 @@ export class StudioJobRunner {
     if (post) return post;
     guard();
 
-    await this.publishCompleted(artifact.id, outcome.payload, leaseToken);
+    await this.publishCompleted(artifact, outcome.payload, leaseToken);
     return null;
   }
 }

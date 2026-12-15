@@ -19,6 +19,7 @@ import { ConnectionsModule } from "./connections/connections.module.ts";
 import { MediaModule } from "./media/media.module.ts";
 import { StudioModule, STUDIO_RESTART_SWEEPS } from "./studio/studio.module.ts";
 import type { RestartSweep } from "./lifecycle/lifecycle.service.ts";
+import { TelemetryModule } from "./telemetry/telemetry.module.ts";
 
 /**
  * Composition root of the backend (FR-PL-01, FR-002, CC-09): wires configuration, database, lifecycle and the
@@ -45,6 +46,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         ConfigModule.register(config),
+        TelemetryModule,
         DatabaseModule.register({ databaseUrl: options.databaseUrl }),
         CloudModule.register(options.overrides),
         LifecycleModule.register([
