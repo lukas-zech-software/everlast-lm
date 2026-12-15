@@ -37,6 +37,7 @@
 | **D26** | **Platform rebuild on NestJS and Next.js (2026-12-10)** | Project-owner decision (`SRS DEV-08`): release v4.5 rebuilds v1–v4 as a standalone NestJS backend and a separate Next.js single-page frontend with an end-to-end type gate (`FR-PL-01..04`), without compatibility or data migration. See the [D26 section](#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). |
 | **D27** | **Retire private NFR-PERF-01 benchmark tooling (2026-12-10)** | Project-owner decision (`SRS DEV-09`): the private signed-bridge benchmark is retired; `NFR-PERF-01` is verified by the local 100,000-token scale eval and the Gate v4.5 live latency checks. See the [D27 section](#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10). |
 | **D28** | **Observability architecture: OpenTelemetry sidecar (2026-12-14)** | Project-owner decision ([ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), SRS §4.4 `NFR-OBS-01..05`, package 4.5.7, Gate v4.5 #5): `api` and `worker` emit OpenTelemetry spans and SDK metrics over OTLP to a collector sidecar that forwards them to the Telemetry API; the collector derives latency histograms with exemplars from spans (`spanmetrics`); logs stay JSON on stdout with Cloud Logging trace, span and source-location fields; an OpenTelemetry Weaver registry governs every custom signal. See the [D28 section](#d28--observability-architecture-opentelemetry-sidecar-2026-12-14). |
+| **D29** | **Development content mode for telemetry (2026-12-15)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content while there are no real users. Credentials stay masked, metrics stay content-free, and the open deviation blocks every production release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
 
 
 ---
@@ -667,3 +668,36 @@ the rebuilt platform and is part of Gate v4.5:
   per backend. `otel_enabled = false` is the rollback. Runbook: `docs/deploy-v4.5-cutover.md` §2a.
 - *Exemplars*: still unverified on Google Cloud; the cut-over checks them in the Metrics Explorer heatmap (the dashboard
   charts PromQL quantile lines) and follows the R2 fallback and `DEV-xx` escalation if they are missing.
+
+## D29 — Development content mode for telemetry (2026-12-15)
+
+**Traceability.** `DEV-10`, `NFR-SEC-01`, SRS §4.4 and §5.4, `NFR-OBS-01..05`, `D3`, `D24`, `D28`, package 4.5.7
+([spec](../specs/021-observability-telemetry/spec.md) FR-036–FR-041, plan section "Amendment 2026-12-15").
+
+**Decision.** Project-owner decision, 2026-12-15. During the development phase there are no real users, and the
+content-free rule (`FR-030`) hides the details needed to debug the running system. A static content mode replaces the
+hard rule on `dev` only:
+- `EVERLAST_TELEMETRY_CONTENT` is read once when `@everlast-lm/telemetry` loads; `redacted` (default, also for absent or
+  unknown values) behaves exactly as before, `full` switches every redaction point R1–R16 of the plan inventory. There
+  is no runtime setter, endpoint or reload; Cloud Run changes it only through a new revision (`tofu apply`).
+- `full` logs complete error details (message, full stack, cause chain, own properties), 4xx rejections and rejected
+  model output, records exception events and status messages on request, job and Gemini spans, exports every attribute
+  the instrumentations record, and captures GenAI messages (ADK `SPAN_ONLY`, direct Gemini calls).
+- Credentials stay masked in both modes (authorization and cookie values, bearer tokens, OAuth codes and tokens, client
+  secrets, API keys, passwords, signed-URL signatures). Full-mode values are capped at 16 KiB per log field and span
+  attribute, keeping log entries below Cloud Logging's entry limit.
+- Metric labels and span-metric dimensions stay content-free in both modes, so the global Cloud Monitoring exception of
+  `D28` stays valid. Content lands only in logs and traces, both stored in `europe-west4` (`D3`).
+
+**Guards.** OpenTofu fails the plan when an environment other than `dev` sets `full`; each `full` process logs one
+start-up warning and carries the resource attribute `everlast.telemetry.content_mode`; every code path that differs
+by mode carries a `DEV-10` marker.
+
+**Alternatives considered.**
+- *Hard-coded removal of the redaction* — rejected: reverting about 15 files later invites conflicts, and the redaction
+  code would go untested in the meantime.
+- *Runtime switch (endpoint or remote config)* — rejected by the owner: the mode must be fixed per deployment.
+
+**Release blocker and exit.** `DEV-10` blocks every production release (SRS §5.4). Before the first deployment to
+`staging` or `prod` or the first external user: set the `dev` default back to `redacted`, remove the full-mode paths
+(grep `DEV-10`), prove `FR-030` without exception and close `DEV-10` and this decision.

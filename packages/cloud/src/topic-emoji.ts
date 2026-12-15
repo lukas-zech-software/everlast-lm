@@ -131,7 +131,7 @@ export class VertexTopicEmojiClient implements TopicEmojiClient {
       config: { temperature: 0, maxOutputTokens: 16, thinkingConfig },
     };
     const response = await withGenAiSpan(
-      { operation: "generate_content", model },
+      { operation: "generate_content", model, input: request }, // DEV-10 R3: recorded in mode full only
       () => genai.models.generateContent(request),
       geminiUsage,
     );

@@ -156,3 +156,37 @@ Manual (by hand, on the diff against `origin/release/v4.5`):
 | Token recording has one owner | PASS | the four token instruments are created only in `packages/telemetry/src/genai.ts` (`GenAiTokenSpanProcessor`) |
 | Infrastructure | PASS | US6 changes only `infra/`, root tooling and docs; applications read only the standard `OTEL_*` environment |
 
+
+## Amendment regression — development content mode ([021-observability-telemetry] T100, `DEV-10`, `D29`, SC-010)
+
+- **Date**: 2026-12-15; branch head `f9eeed4` plus the uncommitted amendment (T084–T099), committed after this run.
+- Local PostgreSQL (`pnpm db:test:up`); no Google Cloud access, no paid run.
+
+| Command | Result | Notes |
+| :- | :- | :- |
+| `pnpm lint` | PASS | after Prettier and ESLint fixes; includes spec integrity and the architecture checks |
+| `pnpm typecheck` | PASS | |
+| `pnpm --filter @everlast-lm/api build` | PASS | |
+| `pnpm test:unit` (mode `redacted`) | PASS | 62 files, 359 tests; FR-030 behaviour unchanged |
+| `pnpm test:unit-full` (mode `full`) | PASS | 5 files, 18 tests (FR-036–FR-040, R1–R17) |
+| `pnpm test:web` | PASS | 40 files, 190 tests |
+| `pnpm test:scripts` | PASS | 67 tests, 66 pass, 0 fail (1 environment-gated skip) |
+| `pnpm test:integration` (mode `redacted`) | PASS | 175 files passed, 3 skipped; 1198 tests passed, 4 skipped. A rerun after the lint fixes hit two timing assertions under host load average 31–37 (`sources.test.ts` SRC-04 200 ms bound, `studio-scale-api` 120 s timeout); both files pass in isolation (18/18) |
+| `pnpm eval:deterministic` | PASS | 23 files, 108 tests; thresholds unchanged |
+| `pnpm check:kpi-sanity -- --include-specs` | PASS | 1535 files, 0 failures; the 1 pre-existing warning in `specs/018-curation-text-studio/research.md:181` |
+| `pnpm test:architecture` / `check:architecture` / `check:architecture-artifacts` | PASS | 72 tests; 0 findings; 0 findings |
+| `pnpm telemetry:check` / `telemetry:generate` (no drift) / `telemetry:live-check` | PASS | live-check 14587 sample entities, 0 violations; `telemetry:diff origin/release/v4.5`: N/A (no registry on the base) |
+| `tofu fmt -check -recursive`; `tofu validate` dev, staging, prod | PASS | |
+| `tofu test` (all suites of `opentofu.yml`) | PASS | compute 18 (incl. `telemetry_content` 5), storage_secrets 5, iam_identity 7, code_execution 4, project_services 2, observability 4, environments/dev 24 |
+| `node scripts/check-spec-integrity.mjs` | PASS | DEV-10 and D29 anchors resolve |
+
+`CC-09` recheck on the amendment diff:
+
+| Rule | Result | Evidence |
+| :- | :- | :- |
+| No new package edges | PASS | no manifest dependency added; `apps/api`, `apps/worker`, `apps/render`, `packages/cloud` and `packages/studio` already depended on `@everlast-lm/telemetry` |
+| `packages/telemetry` imports no workspace package | PASS | `content-mode.ts` imports only `@opentelemetry/api` and its own generated enums |
+| Public entry points | PASS | new names exported explicitly from `packages/telemetry/src/index.ts`; no wildcard export |
+| Mode is static | PASS | `TELEMETRY_CONTENT_MODE` is read once at module load; no setter, no runtime toggle; OpenTofu sets `EVERLAST_TELEMETRY_CONTENT` per revision |
+| `full` is dev-only | PASS | `lifecycle.precondition` on the `api` service rejects `full` outside `dev` (`staging_rejects_full_content`, `prod_rejects_full_content`) |
+| Release blocker traceable | PASS | every mode-dependent path carries a `DEV-10` marker (56 in `apps/`, `packages/` sources); T101 stays open |

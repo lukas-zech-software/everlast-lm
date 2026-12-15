@@ -256,6 +256,12 @@ variable "otel_enabled" {
   default     = true
 }
 
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): redacted (default) or full; full is allowed on dev only and blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "redacted"
+}
+
 variable "otel_metrics_backend" {
   description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
   type        = string

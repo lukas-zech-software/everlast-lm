@@ -28,6 +28,12 @@ output "web_service_uri" {
   value       = google_cloud_run_v2_service.web.uri
 }
 
+# DEV-10 (D29, FR-041): the deployed telemetry content mode.
+output "telemetry_content_mode" {
+  description = "EVERLAST_TELEMETRY_CONTENT of api, worker and render (DEV-10; full on dev only)."
+  value       = var.telemetry_content_mode
+}
+
 # [021-observability-telemetry] T075 (FR-033): collector sidecar state, for the environment wiring tests.
 output "otel_sidecars" {
   description = "Whether api and worker run the collector sidecar."

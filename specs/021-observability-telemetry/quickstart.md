@@ -21,6 +21,14 @@ pnpm test:scripts              # includes the hand-typed-name check
 Expected: all green; the redaction test reports 0 markers; the outage test shows unchanged responses and ≤ 1
 export-failure warning per minute; the existing Gate v1.0–v4.0 suites stay green.
 
+Development content mode (`DEV-10`, `D29`; FR-036–FR-041):
+
+```bash
+pnpm test:unit-full            # *.full.test.ts with EVERLAST_TELEMETRY_CONTENT=full: complete content, masked credentials
+```
+
+`test:unit` and `test:integration` run in mode `redacted` and keep proving FR-030.
+
 ## 2. Governance (SC-007, Gate v4.5 #5a)
 
 ```bash
@@ -61,7 +69,10 @@ lists `_Trace` in `europe-west4`, or nothing yet (else import it and record the 
    `X-Request-Id` and time.
 2. **Cloud Trace** → Trace Explorer, filter `service.name = everlast-api`, `http.route` of the chat endpoint: the waterfall
    shows HTTP server → `invoke_agent …` → inference/`generate_content` (provider `gcp.vertex_ai`) → Cloud SQL spans;
-   the GenAI spans carry `code.file.path`, `code.line.number`, `code.function.name`. No prompt or answer text appears.
+   the GenAI spans carry `code.file.path`, `code.line.number`, `code.function.name`. `dev` runs the content mode
+   `full` (`DEV-10`): the resource shows `everlast.telemetry.content_mode = full` and the GenAI spans carry
+   `gen_ai.input.messages`/`gen_ai.output.messages`. With `telemetry_content_mode = "redacted"`, no prompt or answer
+   text appears.
 3. Click **View logs**: entries for that trace with `severity` and `sourceLocation` pointing at `.ts` files.
 4. **Cloud Monitoring** → dashboard `everlast-dev-observability`: the GenAI latency P50/P95, token usage (M3/M4), HTTP
    route metrics (M1/M2 server), Google Cloud service metrics (M1/M2 client) and notebook actions (M5) show a point

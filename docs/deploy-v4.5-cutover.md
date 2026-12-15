@@ -101,6 +101,14 @@ traces and application logs are stored in the EU. Do this once, before the first
    file, plan and apply again (this switches the derived metrics, the dashboard queries and the IAM role), and retry
    once. If there is still no exemplar, stop and propose a `DEV-xx` recalibration (research R2, `D24`).
 
+**Development content mode (`DEV-10`, `D29`):** `dev` deploys with `telemetry_content_mode = "full"` (the default in
+`infra/environments/dev`). Logs and traces then carry complete error messages, stacks, cause chains, rejected model
+output and GenAI prompts and responses; credentials stay masked. Every `api`, `worker` and `render` start logs one
+`telemetry content mode FULL (DEV-10)` warning, and spans carry `everlast.telemetry.content_mode = full`. To see the
+content-free behaviour on `dev`, set `telemetry_content_mode = "redacted"` in the variables file and apply. `staging`
+and `prod` reject `full` at plan time. `DEV-10` blocks every production release: close it first (SRS §5.4,
+[`tasks.md` T101](../specs/021-observability-telemetry/tasks.md)).
+
 Rollback of the telemetry only: set `otel_enabled = false`, plan and apply. The sidecars and `OTEL_*` variables are
 removed and the SDK becomes a no-op; the EU log bucket, the sink and the stored traces stay.
 

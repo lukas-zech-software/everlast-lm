@@ -1,4 +1,12 @@
-import { geminiUsage, runWithFeature, withGenAiSpan, writeLogEntry } from "@everlast-lm/telemetry";
+import {
+  describeError,
+  FULL_TELEMETRY_CONTENT,
+  fullContentCause,
+  geminiUsage,
+  runWithFeature,
+  withGenAiSpan,
+  writeLogEntry,
+} from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   FollowUpGenerationSchema,
@@ -49,8 +57,13 @@ export class StructuredGenerationError extends Error {
   readonly transient: boolean;
   readonly reason: StructuredGenerationFailure;
   readonly status: number | undefined;
-  constructor(reason: StructuredGenerationFailure, transient: boolean, status?: number) {
-    super("Structured generation failed");
+  constructor(
+    reason: StructuredGenerationFailure,
+    transient: boolean,
+    status?: number,
+    options?: ErrorOptions,
+  ) {
+    super("Structured generation failed", options);
     this.name = "StructuredGenerationError";
     this.reason = reason;
     this.transient = transient;
@@ -65,6 +78,21 @@ function logUpstreamFailure(model: string, error: unknown, privateCache = false)
     name?: unknown;
     message?: unknown;
   };
+  if (FULL_TELEMETRY_CONTENT) {
+    // DEV-10 R12: the complete upstream error, private caches included (D29); remove with the deviation.
+    const detail = describeError(error);
+    writeLogEntry("WARNING", "Vertex AI structured generation failed", {
+      model,
+      upstream_status: typeof status === "number" ? status : null,
+      upstream_error: typeof name === "string" ? name : null,
+      upstream_message: detail.error_message,
+      private_cache: privateCache,
+      stack: detail.stack,
+      causes: detail.causes,
+      details: detail.details,
+    });
+    return;
+  }
   writeLogEntry("WARNING", "Vertex AI structured generation failed", {
     model,
     upstream_status: typeof status === "number" ? status : null,
@@ -77,12 +105,14 @@ function logUpstreamFailure(model: string, error: unknown, privateCache = false)
 function logRejectedOutput(
   model: string,
   reason: "invalid_json" | "schema_mismatch",
-  length: number,
+  text: string,
 ): void {
   writeLogEntry("WARNING", "Vertex AI structured output rejected", {
     model,
     reason,
-    response_length: length,
+    response_length: text.length,
+    // DEV-10 R12: the rejected output in the development content mode (D29); remove with the deviation.
+    ...(FULL_TELEMETRY_CONTENT ? { response_text: text } : {}),
   });
 }
 
@@ -466,7 +496,7 @@ export class VertexStructuredGenerationClient<
         },
       };
       const response = await withGenAiSpan(
-        { operation: "generate_content", model: this.model },
+        { operation: "generate_content", model: this.model, input: request },
         () => client.models.generateContent(request),
         geminiUsage,
       );
@@ -479,18 +509,24 @@ export class VertexStructuredGenerationClient<
         transient ? "upstream_unavailable" : "upstream_rejected",
         transient,
         status,
+        fullContentCause(error), // DEV-10 R17
       );
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
-    } catch {
-      logRejectedOutput(this.model, "invalid_json", text.length);
-      throw new StructuredGenerationError("invalid_json", false);
+    } catch (error) {
+      logRejectedOutput(this.model, "invalid_json", text);
+      throw new StructuredGenerationError(
+        "invalid_json",
+        false,
+        undefined,
+        fullContentCause(error),
+      ); // DEV-10 R17
     }
     const result = input.schema.safeParse(parsed);
     if (!result.success) {
-      logRejectedOutput(this.model, "schema_mismatch", text.length);
+      logRejectedOutput(this.model, "schema_mismatch", text);
       throw new StructuredGenerationError("schema_mismatch", false);
     }
     return result.data;

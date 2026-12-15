@@ -231,6 +231,25 @@ groups:
         stability: development
         brief: Token kind of the project token counter (FR-015, FR-023).
         examples: [input]
+      - id: everlast.telemetry.content_mode
+        type:
+          members:
+            - {
+                id: redacted,
+                value: redacted,
+                brief: "Content-free telemetry, the default (FR-030).",
+                stability: development,
+              }
+            - {
+                id: full,
+                value: full,
+                brief: "Development content mode: complete error details and GenAI content (DEV-10, dev only).",
+                stability: development,
+              }
+        stability: development
+        brief: Telemetry content mode of the process (DEV-10, D29; FR-040).
+        note: Read once from EVERLAST_TELEMETRY_CONTENT at start-up; set as a resource attribute in mode `full` only.
+        examples: [full]
       - id: everlast.job.kind
         type:
           members:
@@ -495,6 +514,25 @@ groups:
         stability: development
         brief: ADK invocation ID on agent spans.
 
+  # Development content mode (DEV-10, D29; FR-036): exported only when EVERLAST_TELEMETRY_CONTENT=full; never on the
+  # generated allowlist. Closing DEV-10 removes this group.
+  - id: registry.everlast.full_content
+    type: attribute_group
+    brief: GenAI content attributes exported only in the development content mode `full` (DEV-10, D29; FR-036).
+    note: |
+      Source: sdk (`withGenAiSpan` for direct Gemini calls) and ADK with `SPAN_ONLY` capture. In mode `redacted` they
+      are neither recorded nor exported; in mode `full` credentials are masked and values are cut at 16 KiB.
+    annotations:
+      everlast:
+        export: full_only
+    attributes:
+      - ref: gen_ai.input.messages
+      - ref: gen_ai.output.messages
+      - ref: gen_ai.system_instructions
+      - ref: gen_ai.tool.call.arguments
+      - ref: gen_ai.tool.call.result
+      - ref: gen_ai.tool.definitions
+
   # ---------------------------------------------------------------------------------------------------------------
   # Resource (exported resource attributes; the collector adds the Cloud Run/GCP resource attributes itself).
   - id: resource.everlast
@@ -513,6 +551,9 @@ groups:
       - ref: telemetry.sdk.name
       - ref: telemetry.sdk.language
       - ref: telemetry.sdk.version
+      - ref: everlast.telemetry.content_mode
+        requirement_level:
+          conditionally_required: In the development content mode `full` (DEV-10, D29).
 
   # ---------------------------------------------------------------------------------------------------------------
   # Spans S1-S6 (contracts/telemetry-signals.md).

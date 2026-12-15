@@ -57,6 +57,14 @@ Storage (`D28` region map):
 {{ attribute_table(g) }}
 {% endfor %}
 
+## Development content mode only (`DEV-10`)
+
+{% for g in groups if g.id == "registry.everlast.full_content" %}
+{{ brief(g.brief) }} {{ brief(g.note) }}
+
+{{ attribute_table(g) }}
+{% endfor %}
+
 ## Spans
 
 {% for g in groups if g.type == "span" %}

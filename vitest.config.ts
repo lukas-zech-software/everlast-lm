@@ -76,13 +76,30 @@ const UNIT = [
   "packages/studio/test/runner-usage.test.ts",
 ];
 
+/**
+ * [021-observability-telemetry] T085 — development content mode (DEV-10, D29, FR-036–FR-041): these files run with
+ * `EVERLAST_TELEMETRY_CONTENT=full`, which `@everlast-lm/telemetry` reads once when it loads. Every other project
+ * keeps the default `redacted` and proves that behaviour unchanged (SC-010).
+ */
+const UNIT_FULL = ["**/*.full.test.ts"];
+const UNIT_FULL_EXCLUDE = ["**/*.full.test.ts", "**/node_modules/**", "**/dist/**"];
+
 export default defineConfig({
   test: {
     globals: true,
     environment: "node",
     passWithNoTests: false,
     projects: [
-      { extends: true, test: { name: "unit", include: UNIT } },
+      { extends: true, test: { name: "unit", include: UNIT, exclude: UNIT_FULL_EXCLUDE } },
+      {
+        extends: true,
+        test: {
+          name: "unit-full",
+          include: UNIT_FULL,
+          exclude: ["apps/web/**", "**/node_modules/**", "**/dist/**"],
+          env: { EVERLAST_TELEMETRY_CONTENT: "full" },
+        },
+      },
       {
         extends: true,
         test: {
@@ -96,7 +113,7 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
-          exclude: [...UNIT, "apps/web/**", "**/node_modules/**", "**/dist/**"],
+          exclude: [...UNIT, ...UNIT_FULL_EXCLUDE, "apps/web/**"],
           testTimeout: 60_000,
           hookTimeout: 60_000,
         },

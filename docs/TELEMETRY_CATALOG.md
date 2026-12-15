@@ -22,6 +22,7 @@ Resource attributes the SDK exports (service identity; NFR-OBS-01). Source: sdk.
 | Attribute | Type | Requirement | Description |
 | :- | :- | :- | :- |
 | `deployment.environment.name` | enum | recommended | Name of the [deployment environment](https://wikipedia.org/wiki/Deployment_environment) (aka deployment tier). |
+| `everlast.telemetry.content_mode` | enum | conditionally required: In the development content mode `full` (DEV-10, D29). | Telemetry content mode of the process (DEV-10, D29; FR-040). |
 | `service.name` | string | required | Logical name of the service. |
 | `service.version` | string | recommended | The version string of the service component. |
 | `telemetry.sdk.language` | enum | recommended | The language of the telemetry SDK. |
@@ -52,6 +53,20 @@ Library attributes that are removed at export and never leave the process (NFR-S
 | `url.query` | string | recommended | The [URI query](https://www.rfc-editor.org/rfc/rfc3986#section-3.4) component. |
 | `url.scheme` | string | recommended | The [URI scheme](https://www.rfc-editor.org/rfc/rfc3986#section-3.1) component identifying the used protocol. |
 | `user_agent.original` | string | recommended | Value of the [HTTP User-Agent](https://www.rfc-editor.org/rfc/rfc9110.html#field.user-agent) header sent by the client. |
+
+
+## Development content mode only (`DEV-10`)
+
+GenAI content attributes exported only in the development content mode `full` (DEV-10, D29; FR-036). Source: sdk (`withGenAiSpan` for direct Gemini calls) and ADK with `SPAN_ONLY` capture. In mode `redacted` they are neither recorded nor exported; in mode `full` credentials are masked and values are cut at 16 KiB.
+
+| Attribute | Type | Requirement | Description |
+| :- | :- | :- | :- |
+| `gen_ai.input.messages` | any | recommended | The chat history provided to the model as an input. |
+| `gen_ai.output.messages` | any | recommended | Messages returned by the model where each message represents a specific model response (choice, candidate). |
+| `gen_ai.system_instructions` | any | recommended | The system message or instructions provided to the GenAI model separately from the chat history. |
+| `gen_ai.tool.call.arguments` | any | recommended | Parameters passed to the tool call. |
+| `gen_ai.tool.call.result` | any | recommended | The result returned by the tool call (if any and if execution was successful). |
+| `gen_ai.tool.definitions` | any | recommended | The list of tool definitions available to the GenAI agent or model. |
 
 
 ## Spans
@@ -568,6 +583,11 @@ Type: string.
 
 Studio artifact type of a Studio usage action.
 Values: `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `learning_overview`, `slide_deck`, `infographic`.
+
+### `everlast.telemetry.content_mode`
+
+Telemetry content mode of the process (DEV-10, D29; FR-040). Read once from EVERLAST_TELEMETRY_CONTENT at start-up; set as a resource attribute in mode `full` only.
+Values: `redacted`, `full`.
 
 ### `everlast.token.kind`
 

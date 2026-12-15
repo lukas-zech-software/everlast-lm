@@ -16,6 +16,7 @@ import {
   ATTR_EVERLAST_NOTEBOOK_ID,
 } from "./generated/names.ts";
 import type { EverlastJobKind } from "./generated/enums.ts";
+import { recordFullException } from "./content-mode.ts";
 import { INSTRUMENTATION_SCOPE } from "./scope.ts";
 
 /**
@@ -64,6 +65,8 @@ export function withJobSpan<T>(input: JobSpanInput, fn: () => Promise<T>): Promi
       } catch (err) {
         span.setStatus({ code: SpanStatusCode.ERROR });
         span.setAttribute(ATTR_ERROR_TYPE, err instanceof Error ? err.name : "NonError");
+        // DEV-10 R4: exception event and status message in the development content mode (D29).
+        recordFullException(span, err);
         throw err;
       } finally {
         span.end();

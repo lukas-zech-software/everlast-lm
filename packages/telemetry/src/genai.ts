@@ -9,6 +9,7 @@ import {
   type MeterProvider,
 } from "@opentelemetry/api";
 import type { ReadableSpan, Span, SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { capJson, FULL_TELEMETRY_CONTENT, recordFullException } from "./content-mode.ts";
 import { getTelemetryContext } from "./context.ts";
 import { METRICS, type MetricDefinition } from "./generated/helpers.ts";
 import type { EverlastTokenKind } from "./generated/enums.ts";
@@ -20,7 +21,9 @@ import {
   ATTR_EVERLAST_FEATURE,
   ATTR_EVERLAST_NOTEBOOK_ID,
   ATTR_EVERLAST_TOKEN_KIND,
+  ATTR_GEN_AI_INPUT_MESSAGES,
   ATTR_GEN_AI_OPERATION_NAME,
+  ATTR_GEN_AI_OUTPUT_MESSAGES,
   ATTR_GEN_AI_PROVIDER_NAME,
   ATTR_GEN_AI_REQUEST_MODEL,
   ATTR_GEN_AI_RESPONSE_FINISH_REASONS,
@@ -127,6 +130,27 @@ export type GenAiOperation = "generate_content" | "count_tokens" | "embed_conten
 export interface GenAiSpanInput {
   readonly operation: GenAiOperation;
   readonly model: string;
+  /** DEV-10 R3: the request, recorded as `gen_ai.input.messages` in the development content mode only (D29). */
+  readonly input?: unknown;
+}
+
+/** DEV-10 R3: response candidates (or text) as `gen_ai.output.messages`; embeddings have none. */
+function outputMessages(response: unknown): string | undefined {
+  const r = response as { candidates?: unknown; text?: unknown } | null;
+  if (r && Array.isArray(r.candidates)) {
+    return capJson(
+      r.candidates.map((candidate) => {
+        const c = candidate as {
+          content?: { role?: unknown; parts?: unknown };
+          finishReason?: unknown;
+        };
+        return { role: c.content?.role, parts: c.content?.parts, finish_reason: c.finishReason };
+      }),
+    );
+  }
+  if (r && typeof r.text === "string")
+    return capJson([{ role: "model", parts: [{ text: r.text }] }]);
+  return undefined;
 }
 
 /** Token counts and finish reasons of one response, in GenAI semconv terms. */
@@ -238,10 +262,17 @@ export function withGenAiSpan<T>(
       },
     },
     async (span) => {
+      // DEV-10 R3: request content in the development content mode (D29); remove with the deviation.
+      const request =
+        FULL_TELEMETRY_CONTENT && input.input !== undefined ? capJson(input.input) : undefined;
+      if (request !== undefined) span.setAttribute(ATTR_GEN_AI_INPUT_MESSAGES, request);
       try {
         const response = await fn();
         try {
           span.setAttributes(usageAttributes(extractUsage?.(response)));
+          // DEV-10 R3: response content in the development content mode (D29).
+          const output = FULL_TELEMETRY_CONTENT ? outputMessages(response) : undefined;
+          if (output !== undefined) span.setAttribute(ATTR_GEN_AI_OUTPUT_MESSAGES, output);
         } catch {
           // FR-031: a malformed response never fails the call.
         }
@@ -249,6 +280,8 @@ export function withGenAiSpan<T>(
       } catch (error) {
         span.setStatus({ code: SpanStatusCode.ERROR });
         span.setAttribute("error.type", genAiErrorType(error));
+        // DEV-10 R3: exception event and status message in the development content mode (D29).
+        recordFullException(span, error);
         throw error;
       } finally {
         span.end();

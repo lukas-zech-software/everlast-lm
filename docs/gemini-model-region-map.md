@@ -48,6 +48,12 @@ Package 4.5.7 ([specs/021](../specs/021-observability-telemetry/contracts/infras
 `FR-035`, `D3`, `NFR-SEC-01`). Telemetry is content-free: IDs, enums, counts, durations and code locations, never
 prompts, answers, source text or URLs (`NFR-SEC-01`, enforced by the attribute allowlist and the redaction tests).
 
+**Exception during development ([`DEV-10`](../spec/System_Requirements_Specification_Gemeni_Notebook.md#55-dokumentierte-spezifikationsabweichungen-spec-deviation-log),
+[`D29`](solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15)):** `dev` runs the telemetry
+content mode `full`. Its traces and application logs then also carry error messages, stacks and GenAI prompts and
+responses (credentials masked). They are stored in the same EU locations; Cloud Monitoring metrics stay content-free.
+`DEV-10` blocks every production release.
+
 | Signal | Storage | Location | Status |
 | --- | --- | --- | --- |
 | Traces | Observability bucket `_Trace` | `europe-west4` (project default for new observability buckets: `eu`) | Approved; pinned before the first span. If `_Trace` already existed elsewhere, its location is recorded below as an exception. |

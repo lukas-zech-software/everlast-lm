@@ -19,7 +19,19 @@ export {
   type TelemetryContext,
   type TelemetryContextInput,
 } from "./context.ts";
+// DEV-10 (D29): development content mode; remove with the deviation (SRS §5.4).
 export {
+  describeError,
+  FULL_TELEMETRY_CONTENT,
+  fullContentCause,
+  maskCredentials,
+  recordActiveSpanException,
+  TELEMETRY_CONTENT_MODE,
+  type ErrorDetail,
+  type TelemetryContentMode,
+} from "./content-mode.ts";
+export {
+  announceContentMode,
   setLogProject,
   setProcessTraceparent,
   writeLogEntry,

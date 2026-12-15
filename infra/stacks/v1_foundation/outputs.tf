@@ -93,5 +93,6 @@ output "telemetry" {
     app_logs_bucket  = module.observability.app_logs_bucket
     metrics_backend  = module.observability.metrics_backend
     dashboard_id     = module.observability.dashboard_id
+    content_mode     = module.compute.telemetry_content_mode # DEV-10 (D29)
   }
 }

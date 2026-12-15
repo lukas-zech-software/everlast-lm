@@ -2,6 +2,7 @@ import type { Attributes } from "@opentelemetry/api";
 import type { ExportResult } from "@opentelemetry/core";
 import { resourceFromAttributes, type Resource } from "@opentelemetry/resources";
 import type { ReadableSpan, SpanExporter, TimedEvent } from "@opentelemetry/sdk-trace-base";
+import { capText, FULL_TELEMETRY_CONTENT, maskCredentialText } from "./content-mode.ts";
 import { EVENT_ATTRIBUTES, RESOURCE_ATTRIBUTES, SPAN_ATTRIBUTES } from "./generated/allowlist.ts";
 
 /**
@@ -46,6 +47,25 @@ function filterAttributes(attributes: Attributes, allowed: ReadonlySet<string>):
   return kept;
 }
 
+const maskText = (text: string): string => capText(maskCredentialText(text));
+
+function maskAttributeValue(value: Attributes[string]): Attributes[string] {
+  if (typeof value === "string") return maskText(value);
+  if (!Array.isArray(value) || !value.some((item) => typeof item === "string")) return value;
+  // Attribute arrays are homogeneous: one string item makes it a string array.
+  const strings: ReadonlyArray<string | null | undefined> = value as ReadonlyArray<
+    string | null | undefined
+  >;
+  return strings.map((item) => (typeof item === "string" ? maskText(item) : item));
+}
+
+/** DEV-10 R1 (mode `full`): every attribute, credentials masked, strings cut at 16 KiB (FR-036, FR-038, FR-039). */
+function maskAttributes(attributes: Attributes): Attributes {
+  const masked: Attributes = {};
+  for (const [name, value] of Object.entries(attributes)) masked[name] = maskAttributeValue(value);
+  return masked;
+}
+
 function filterEvent(event: TimedEvent): TimedEvent {
   const { attributes, ...rest } = event;
   return { ...rest, attributes: filterAttributes(attributes ?? {}, EVENT_ATTRIBUTES) };
@@ -62,10 +82,14 @@ export class AllowlistSpanExporter implements SpanExporter {
   }
 
   export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
-    this.#inner.export(
-      this.#enabled ? spans.map((span) => this.#filter(span)) : spans,
-      resultCallback,
-    );
+    let exported = spans;
+    if (this.#enabled) {
+      // DEV-10 R1: the development content mode exports everything, masked (D29); remove with the deviation.
+      exported = spans.map((span) =>
+        FULL_TELEMETRY_CONTENT ? this.#full(span) : this.#filter(span),
+      );
+    }
+    this.#inner.export(exported, resultCallback);
   }
 
   shutdown(): Promise<void> {
@@ -87,6 +111,40 @@ export class AllowlistSpanExporter implements SpanExporter {
       this.#resources.set(resource, filtered);
     }
     return filtered;
+  }
+
+  /** DEV-10 R1: mode `full` keeps every attribute, the status message and link attributes, masked and capped. */
+  #full(span: ReadableSpan): ReadableSpan {
+    const copy: ReadableSpan = {
+      name: span.name,
+      kind: span.kind,
+      spanContext: () => span.spanContext(),
+      startTime: span.startTime,
+      endTime: span.endTime,
+      status:
+        span.status.message === undefined
+          ? { code: span.status.code }
+          : { code: span.status.code, message: capText(maskCredentialText(span.status.message)) },
+      attributes: maskAttributes(span.attributes),
+      links: span.links.map((link) => ({
+        context: link.context,
+        attributes: maskAttributes(link.attributes ?? {}),
+      })),
+      events: span.events.map((event) => ({
+        ...event,
+        attributes: maskAttributes(event.attributes ?? {}),
+      })),
+      duration: span.duration,
+      ended: span.ended,
+      resource: span.resource,
+      instrumentationScope: span.instrumentationScope,
+      droppedAttributesCount: span.droppedAttributesCount,
+      droppedEventsCount: span.droppedEventsCount,
+      droppedLinksCount: span.droppedLinksCount,
+    };
+    return span.parentSpanContext === undefined
+      ? copy
+      : { ...copy, parentSpanContext: span.parentSpanContext };
   }
 
   #filter(span: ReadableSpan): ReadableSpan {

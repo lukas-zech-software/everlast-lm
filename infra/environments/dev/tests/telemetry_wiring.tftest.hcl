@@ -36,6 +36,10 @@ run "telemetry_is_on_by_default_without_new_required_inputs" {
     condition     = output.telemetry.writer_roles == ["roles/telemetry.writer"]
     error_message = "FR-033, CC-07: the collectors write to the Telemetry API and nothing else."
   }
+  assert {
+    condition     = output.telemetry.content_mode == "full"
+    error_message = "DEV-10, D29: dev runs the telemetry content mode full until the deviation is closed (SRS §5.4)."
+  }
 }
 
 run "otel_can_be_switched_off_for_rollback" {

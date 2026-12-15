@@ -1,4 +1,4 @@
-import { writeLogEntry } from "@everlast-lm/telemetry";
+import { describeError, FULL_TELEMETRY_CONTENT, writeLogEntry } from "@everlast-lm/telemetry";
 
 /**
  * Structured failure log (grill F5, NFR-SEC-01). One JSON line that Cloud Logging parses by `severity`, written
@@ -80,6 +80,38 @@ function framesOf(e: ErrorLike | null, name: string): string | null {
   return frames.length > 0 ? frames.join("\n").slice(0, MAX_STACK) : null;
 }
 
+/**
+ * DEV-10 R8/R9 (development content mode `full`, D29): the complete error — message, full stack, cause chain and own
+ * properties, credentials masked — whatever the `messages` policy says. Remove with the deviation (SRS §5.4).
+ */
+function logFullFailure(
+  scope: string,
+  context: FailureContext,
+  err: unknown,
+  severity: FailureSeverity,
+): void {
+  const detail = describeError(err);
+  const cause = detail.causes[0];
+  writeLogEntry(
+    severity,
+    `${scope} failed: ${detail.error_name}: ${detail.error_message}`,
+    {
+      ...context,
+      scope,
+      error_name: detail.error_name,
+      error_message: detail.error_message,
+      error_code: detail.error_code,
+      upstream_status: detail.upstream_status,
+      cause_name: cause?.name ?? null,
+      cause_message: cause?.message ?? null,
+      stack: detail.stack,
+      causes: detail.causes,
+      details: detail.details,
+    },
+    { boundary: logFailure },
+  );
+}
+
 export function logFailure(
   scope: string,
   context: FailureContext,
@@ -87,6 +119,10 @@ export function logFailure(
   severity: FailureSeverity = "ERROR",
   options: FailureLogOptions = {},
 ): void {
+  if (FULL_TELEMETRY_CONTENT) {
+    logFullFailure(scope, context, err, severity);
+    return;
+  }
   const policy = options.messages ?? "all";
   const e = asRecord(err);
   const cause = asRecord(e?.cause);

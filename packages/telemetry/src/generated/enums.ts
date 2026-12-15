@@ -96,6 +96,9 @@ export const EVERLAST_STUDIO_ARTIFACT_TYPE_VALUES = [
 ] as const;
 export type EverlastStudioArtifactType = (typeof EVERLAST_STUDIO_ARTIFACT_TYPE_VALUES)[number];
 
+export const EVERLAST_TELEMETRY_CONTENT_MODE_VALUES = ["redacted", "full"] as const;
+export type EverlastTelemetryContentMode = (typeof EVERLAST_TELEMETRY_CONTENT_MODE_VALUES)[number];
+
 export const EVERLAST_TOKEN_KIND_VALUES = [
   "input",
   "output",

@@ -539,6 +539,40 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 
 ---
 
+## Phase 10: Amendment — Development content mode (`DEV-10`, `D29`, 2026-12-15)
+
+**Goal**: one static content mode switches every redaction point R1–R17 of the plan amendment; `redacted` stays the default and unchanged, `full` runs on `dev` only and blocks every production release (FR-036–FR-041, SC-010).
+
+- [X] T084 Flow back the owner decision before code (`CC-01`): `DEV-10` in SRS §5.5, release blocker in §5.4, note in §4.4; `D29` in `docs/solution-architecture.md`; package card note; spec Clarifications 5–9, FR-030 amendment, FR-036–FR-041, SC-010; plan section "Amendment 2026-12-15" with the R1–R18 inventory
+- [X] T085 Add the Vitest project `unit-full` (`EVERLAST_TELEMETRY_CONTENT=full`, includes `**/*.full.test.ts`) and exclude those files from `unit` and `integration` in `vitest.config.ts`; add `pnpm test:unit-full` and run it from `pnpm test` and the CI unit job (FR-037, SC-010)
+
+### Tests (write first, observe Red)
+
+- [X] T086 [P] Write `packages/telemetry/test/content-mode.test.ts` (`unit`, FR-037, FR-038, FR-039): absent, empty and unknown values parse to `redacted`; the module constant is `redacted` in this project; credential masking of keys and of bearer tokens, OAuth `code`/token parameters, `client_secret`, `key` and signed-URL signatures in text; the 16 KiB cap with a truncation note; `describeError` returns name, message, code, status, stack and a cause chain of at most 5 levels with masked own properties
+- [X] T087 [P] Write `packages/telemetry/test/content-full.full.test.ts` (`unit-full`, FR-036–FR-040): R1 the filter exports undeclared attributes, `exception.message`, the status message and link attributes, masked and capped; R2 startup sets `SPAN_ONLY` and logs one `DEV-10` warning; the resource carries `everlast.telemetry.content_mode=full`; R3 a failed `withGenAiSpan` has an exception event and status message, a successful one carries `gen_ai.input.messages` and `gen_ai.output.messages`; R4 a failed `withJobSpan` has an exception event; R7 `writeLogEntry` keeps long messages up to the cap, objects, arrays and camelCase keys, and masks credentials; R16 the export-failure warning carries the message
+- [X] T088 [P] Write `packages/cloud/test/log.full.test.ts` (`unit-full`, R8, R9, R12, R17): `logFailure` with `messages: "none"` still logs the full message, full stack with header, the cause chain and own properties with a masked `Authorization` header; structured generation logs the upstream message for private-cache calls and the rejected output text, and `StructuredGenerationError` keeps the original as `cause`
+- [X] T089 [P] Write `apps/api/test/telemetry/content-full.full.test.ts` (`unit-full`, R5, R10, R11): the Nest logger logs message, full stack, objects and extra parameters; `resolveError` logs 4xx and `ServiceUnavailable` with full detail and records an exception event on the active span
+- [X] T090 [P] Write `apps/render/test/render-failure-log.full.test.ts` and `packages/studio/test/vertex-model-telemetry.full.test.ts` (`unit-full`, R13, R15, R17): converter stderr and object names appear in the render failure log; a failed report attempt logs full error detail and `ReportGenerationError` keeps `cause`
+- [X] T091 [P] Write `infra/modules/compute/tests/telemetry_content.tftest.hcl` and extend `infra/environments/dev/tests/telemetry_wiring.tftest.hcl` (FR-040): default `redacted` on `api`, `worker` and `render`; `full` fails the plan for `staging` and `prod`; `dev` runs `full`
+
+### Implementation
+
+- [X] T092 Implement `packages/telemetry/src/content-mode.ts` (mode constant, cap, masking, `describeError`, `recordFullException`, `fullContentCause`, start-up warning) and export the public names from `src/index.ts` (T086 green)
+- [X] T093 Switch R1–R4, R7 and R16 in `packages/telemetry/src/{filter,sdk,genai,jobs,logger}.ts` with `DEV-10 R<n>` markers; full mode sets the 16 KiB SDK attribute limit and the resource attribute (T087 green)
+- [X] T094 Switch R8/R9 in `packages/cloud/src/log.ts` and R12/R17 in `packages/cloud/src/structured-generation.ts` (T088 green)
+- [X] T095 Switch R5, R10 and R11 in `apps/api/src/common/error-envelope.ts` and `apps/api/src/telemetry/nest-logger.ts` (T089 green)
+- [X] T096 Switch R13/R17 in `packages/studio/src/reports/vertex-model.ts`, R14 in `apps/worker/src/ingestion/drive.ts` and R15 in `apps/render/src/main.ts` (T090 green)
+- [X] T097 Declare `everlast.telemetry.content_mode` (resource) and the full-only GenAI message attributes in `telemetry/registry/everlast.yaml`, regenerate, and pass `pnpm telemetry:check`, the drift check and `pnpm telemetry:live-check` (`NFR-OBS-05`)
+- [X] T098 Add `telemetry_content_mode` to `infra/modules/compute`, `infra/stacks/v1_foundation` and `infra/environments/dev` (default `full`), set `EVERLAST_TELEMETRY_CONTENT` on `api`, `worker` and `render`, add the `api` precondition; pass `tofu fmt`, `tofu validate` and `tofu test` (T091 green)
+
+### Polish
+
+- [X] T099 Update `docs/deploy-v4.5-cutover.md` §2a, the region map, `quickstart.md` and `contracts/log-entry.schema.json` for the content mode and the `DEV-10` release blocker (FR-041)
+- [X] T100 Recheck `CC-09` on the final diff and rerun the regression set of T082 plus `pnpm test:unit-full`, the telemetry checks, `tofu test` and spec integrity; record the results in `validation.md`
+- [ ] T101 **Release blocker, owner-run before the first `staging`/`prod` deployment or external user (`DEV-10`, SRS §5.4)**: set `infra/environments/dev` to `redacted`, remove every `DEV-10` path, rerun the redaction test (SC-002) without exception, and close `DEV-10` and `D29`
+
+---
+
 ## Dependencies & Execution Order
 
 - **Setup (T001–T006)** → **Foundational (T007–T021)** → user stories.
@@ -553,6 +587,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 - **US6 (T067–T078)** depends on T014 for the dashboards and on T006 for collector validation. Otherwise it is independent of US1–US5 and can run in parallel after Foundational.
 - **T079** is owner-run after this package merges, during the 4.5.5 cut-over.
 - **Polish (T080–T083)** runs last.
+- **Amendment (T084–T101)**: T084 → T085 → tests T086–T091 (parallel) → T092 → T093–T098 → T099–T100. T101 stays open as the `DEV-10` release blocker.
 - **Flow-back on reality gaps**: when implementation contradicts the plan (for example, the R5 fallback), update `spec.md`, `plan.md` and the upstream card, SRS and `D28` before completing, then rerun `/speckit-analyze`.
 
 ### Parallel examples

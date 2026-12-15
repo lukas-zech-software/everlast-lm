@@ -17,6 +17,8 @@ locals {
     QUOTA_MAX_NOTEBOOKS_PER_USER   = tostring(var.max_notebooks_per_user)
     QUOTA_MAX_SOURCE_BYTES         = "200000000" # FR-WM-07: 200 MB = 200,000,000 bytes inclusive
     QUOTA_MAX_SOURCE_WORDS         = "500000"    # FR-WM-07: 500,000 extracted words inclusive
+    # DEV-10 (D29): static telemetry content mode; full only on dev (precondition on the api service).
+    EVERLAST_TELEMETRY_CONTENT = var.telemetry_content_mode
   }
 
   api_env_vars = merge(local.common_env_vars, {
@@ -218,6 +220,12 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = var.api_max_instances == 1
       error_message = "D16: v2 background work runs in the API process; exactly one API instance is allowed until reports move to the outbox."
+    }
+    # DEV-10 (D29, FR-041): complete error details and GenAI content are a dev-only exception that blocks every
+    # production release (SRS §5.4).
+    precondition {
+      condition     = var.telemetry_content_mode == "redacted" || var.environment == "dev"
+      error_message = "DEV-10: telemetry_content_mode = \"full\" is allowed on dev only; staging and prod must run \"redacted\" (D29, SRS §5.4)."
     }
   }
 
@@ -458,6 +466,11 @@ resource "google_cloud_run_v2_job" "render" {
         env {
           name  = "GCP_PROJECT_ID"
           value = var.project_id
+        }
+        # DEV-10 (D29): static telemetry content mode, as on api and worker.
+        env {
+          name  = "EVERLAST_TELEMETRY_CONTENT"
+          value = var.telemetry_content_mode
         }
       }
     }

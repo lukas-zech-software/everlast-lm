@@ -255,6 +255,16 @@ variable "otel_enabled" {
   default     = true
 }
 
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): EVERLAST_TELEMETRY_CONTENT on api, worker and render. redacted (default) is content-free telemetry (FR-030); full logs and traces complete error details and GenAI content, is allowed on dev only and blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "redacted"
+  validation {
+    condition     = contains(["redacted", "full"], var.telemetry_content_mode)
+    error_message = "telemetry_content_mode must be \"redacted\" or \"full\"."
+  }
+}
+
 variable "otel_collector_image" {
   description = "Google-Built OpenTelemetry Collector image, pinned by digest (research R1). Upgrades change this value and rerun `pnpm telemetry:collector-validate`."
   type        = string

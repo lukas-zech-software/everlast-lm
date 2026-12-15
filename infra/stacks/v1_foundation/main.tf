@@ -183,6 +183,7 @@ module "compute" {
   web_origin                          = local.web_origin
   delegated_oauth_secret_id           = var.mount_delegated_oauth_secret ? module.storage_secrets.delegated_oauth_secret_id : ""
   otel_enabled                        = var.otel_enabled
+  telemetry_content_mode              = var.telemetry_content_mode
   otel_metrics_backend                = var.otel_metrics_backend
 
   # R4: the EU _Trace bucket exists before the first span is written.

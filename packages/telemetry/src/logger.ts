@@ -1,5 +1,15 @@
 import { isSpanContextValid, trace, TraceFlags, type SpanContext } from "@opentelemetry/api";
+import {
+  capJson,
+  capText,
+  FULL_CONTENT_LIMIT,
+  FULL_TELEMETRY_CONTENT,
+  isCredentialKey,
+  maskCredentialText,
+  TELEMETRY_CONTENT_MODE,
+} from "./content-mode.ts";
 import { captureCodeLocation } from "./context.ts";
+import { ATTR_EVERLAST_TELEMETRY_CONTENT_MODE } from "./generated/names.ts";
 import { contextFromTraceparent } from "./jobs.ts";
 
 /**
@@ -24,6 +34,11 @@ export interface WriteLogOptions {
 
 const MAX_MESSAGE = 500;
 const KEY = /^[a-z][a-z0-9_.]*$/;
+/** DEV-10 R7: any identifier key in mode `full` (reserved fields are written after the context and always win). */
+const FULL_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+/** DEV-10 R7: below Cloud Logging's 256 KB entry limit (FR-039). */
+const MAX_FULL_LINE = 240_000;
+const FALLBACK_FIELD = 2_048;
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const SOURCE_FILE = /^(?:apps|packages|scripts)\/[^ ]+\.(?:ts|mjs)$/;
 const STACK_DEPTH = 40;
@@ -107,6 +122,42 @@ function primitiveFields(context: LogContext): Record<string, string | number | 
   return fields;
 }
 
+/**
+ * DEV-10 R7 (mode `full` only): every identifier key, objects and arrays as JSON, credentials masked, each value cut
+ * at 16 KiB (FR-036, FR-038, FR-039).
+ */
+function fullFields(context: LogContext, limit: number): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(context)) {
+    if (!FULL_KEY.test(key) || value === undefined) continue;
+    if (isCredentialKey(key)) fields[key] = "[masked]";
+    else if (typeof value === "string") fields[key] = capText(maskCredentialText(value), limit);
+    else if (isPrimitive(value)) fields[key] = value;
+    else {
+      const json = capJson(value, Number.MAX_SAFE_INTEGER);
+      if (json === undefined) continue;
+      fields[key] = json.length <= limit ? (JSON.parse(json) as unknown) : capText(json, limit);
+    }
+  }
+  return fields;
+}
+
+function fullEntry(
+  severity: LogSeverity,
+  message: string,
+  context: LogContext,
+  boundary: WriteLogOptions["boundary"],
+  limit: number,
+): Record<string, unknown> {
+  return {
+    ...fullFields(context, limit),
+    severity,
+    message: capText(maskCredentialText(message), limit),
+    ...traceFields(),
+    ...sourceLocation(boundary ?? writeLogEntry),
+  };
+}
+
 /** Writes one structured log entry (FR-006). Never throws: a broken log line must not fail the request. */
 export function writeLogEntry(
   severity: LogSeverity,
@@ -115,17 +166,44 @@ export function writeLogEntry(
   options: WriteLogOptions = {},
 ): void {
   try {
-    const entry = {
-      ...primitiveFields(context),
-      severity,
-      message: message.slice(0, MAX_MESSAGE),
-      ...traceFields(),
-      ...sourceLocation(options.boundary ?? writeLogEntry),
-    };
+    let line: string;
+    if (FULL_TELEMETRY_CONTENT) {
+      // DEV-10 R7: full content mode (D29); remove with the deviation.
+      line = JSON.stringify(
+        fullEntry(severity, message, context, options.boundary, FULL_CONTENT_LIMIT),
+      );
+      if (line.length > MAX_FULL_LINE) {
+        line = JSON.stringify(
+          fullEntry(severity, message, context, options.boundary, FALLBACK_FIELD),
+        );
+      }
+    } else {
+      line = JSON.stringify({
+        ...primitiveFields(context),
+        severity,
+        message: message.slice(0, MAX_MESSAGE),
+        ...traceFields(),
+        ...sourceLocation(options.boundary ?? writeLogEntry),
+      });
+    }
     const stream =
       severity === "ERROR" || severity === "CRITICAL" ? process.stderr : process.stdout;
-    stream.write(`${JSON.stringify(entry)}\n`);
+    stream.write(`${line}\n`);
   } catch {
     // Logging is best effort (FR-031); there is nowhere safer to report a failure to log.
   }
+}
+
+/**
+ * DEV-10 (FR-040): one start-up warning in the development content mode `full`; silent in mode `redacted`. Called
+ * by `startTelemetry` (`api`, `worker`) and by `render` at start-up.
+ */
+export function announceContentMode(): void {
+  if (!FULL_TELEMETRY_CONTENT) return;
+  writeLogEntry(
+    "WARNING",
+    "telemetry content mode FULL (DEV-10): logs and traces carry complete error details and GenAI content; dev only, blocks every production release",
+    { component: "telemetry", [ATTR_EVERLAST_TELEMETRY_CONTENT_MODE]: TELEMETRY_CONTENT_MODE },
+    { boundary: announceContentMode },
+  );
 }

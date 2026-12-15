@@ -1,4 +1,11 @@
-import { runWithFeature, withGenAiSpan, writeLogEntry } from "@everlast-lm/telemetry";
+import {
+  describeError,
+  FULL_TELEMETRY_CONTENT,
+  fullContentCause,
+  runWithFeature,
+  withGenAiSpan,
+  writeLogEntry,
+} from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
   REPORT_FINDING_KINDS,
@@ -35,6 +42,9 @@ import {
 export const REPORT_MODEL = "gemini-3.8-flash" satisfies EnterpriseGeminiConfig<"flash">["model"];
 export const REPORT_TIMEOUT_MS = 20_000;
 const REPORT_CONTEXT_LIMIT = 1_048_576;
+
+/** DEV-10 R13: the complete error in the development content mode (D29); remove with the deviation. */
+const fullErrorFields = (error: unknown) => (FULL_TELEMETRY_CONTENT ? describeError(error) : {});
 
 /** Retry fast transient transport failures without retrying invalid citations (FR-014). */
 export const REPORT_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
@@ -244,6 +254,7 @@ export class VertexReportModel implements ReportModelClient {
         // multiplies the existing transport timeout for the same request.
         const retry = upstream?.transient === true && delay !== undefined && ended + delay < deadline;
         writeLogEntry("WARNING", "Studio report model attempt failed", {
+          ...fullErrorFields(error), // DEV-10 R13
           ...phaseLogFields(operation),
           model: this.id,
           attempt: attempt + 1,
@@ -256,7 +267,7 @@ export class VertexReportModel implements ReportModelClient {
           await sleep(delay, signal);
           continue;
         }
-        throw new ReportGenerationError();
+        throw new ReportGenerationError(undefined, fullContentCause(error)); // DEV-10 R17
       }
     }
   }

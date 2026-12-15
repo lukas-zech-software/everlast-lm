@@ -150,7 +150,13 @@ ${item("/org.openoffice.Office.Common/Security/Scripting", "DisableActiveContent
 export { sanitizeOoxml } from "./sanitize.ts";
 import { sanitizeOoxml } from "./sanitize.ts";
 import { logFailure } from "@everlast-lm/cloud/log";
-import { setLogProject, setProcessTraceparent, writeLogEntry } from "@everlast-lm/telemetry";
+import {
+  announceContentMode,
+  FULL_TELEMETRY_CONTENT,
+  setLogProject,
+  setProcessTraceparent,
+  writeLogEntry,
+} from "@everlast-lm/telemetry";
 
 const run = promisify(execFile);
 
@@ -214,14 +220,25 @@ export async function executeRender(
 export function configureRenderLogging(env: Record<string, string | undefined>): void {
   setProcessTraceparent(env.TRACEPARENT);
   setLogProject(env.GCP_PROJECT_ID ?? env.GOOGLE_CLOUD_PROJECT);
+  announceContentMode(); // DEV-10 (FR-040): start-up warning in the development content mode only
+}
+
+type RenderLogRequest = Pick<RenderRequest, "operationId" | "command"> &
+  Partial<Pick<RenderRequest, "inputObject" | "outputObject">>;
+
+/** DEV-10 R15: object names in the development content mode only (D29); remove with the deviation. */
+function objectFields(request: RenderLogRequest): Record<string, string> {
+  if (!FULL_TELEMETRY_CONTENT) return {};
+  return {
+    ...(request.inputObject === undefined ? {} : { input_object: request.inputObject }),
+    ...(request.outputObject === undefined ? {} : { output_object: request.outputObject }),
+  };
 }
 
 /** Logs a finished execution: identifiers and sizes only, never document content or names (NFR-SEC-01). */
-export function logRenderSuccess(
-  request: Pick<RenderRequest, "operationId" | "command">,
-  result: { bytes: number },
-): void {
+export function logRenderSuccess(request: RenderLogRequest, result: { bytes: number }): void {
   writeLogEntry("INFO", "render finished", {
+    ...objectFields(request), // DEV-10 R15
     operation_id: request.operationId,
     command: request.command,
     bytes: result.bytes,
@@ -232,10 +249,7 @@ export function logRenderSuccess(
  * Logs a failed execution with IDs, exit code and signal only (grill F5, NFR-SEC-01). An execFile error message
  * embeds the converter's stderr, which can carry document metadata and names, so no message is logged.
  */
-export function logRenderFailure(
-  request: Pick<RenderRequest, "operationId" | "command">,
-  err: unknown,
-): void {
+export function logRenderFailure(request: RenderLogRequest, err: unknown): void {
   const proc = (typeof err === "object" && err !== null ? err : {}) as {
     code?: unknown;
     signal?: unknown;
@@ -244,6 +258,7 @@ export function logRenderFailure(
   logFailure(
     "render.execution",
     {
+      ...objectFields(request), // DEV-10 R15; logFailure adds the converter's stderr in mode full (R9)
       operation_id: request.operationId,
       command: request.command,
       exit_code: typeof proc.code === "number" ? proc.code : null,

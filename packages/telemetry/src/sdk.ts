@@ -42,6 +42,13 @@ import {
   register as registerImportHooks,
   supportsSyncHooks,
 } from "import-in-the-middle/register-hooks.mjs";
+import {
+  capText,
+  FULL_CONTENT_LIMIT,
+  FULL_TELEMETRY_CONTENT,
+  maskCredentialText,
+  TELEMETRY_CONTENT_MODE,
+} from "./content-mode.ts";
 import { AllowlistSpanExporter } from "./filter.ts";
 /** Test harnesses keep production filtering on their in-memory copy while live-check receives the raw stream. */
 export { AllowlistSpanExporter } from "./filter.ts";
@@ -51,8 +58,12 @@ import {
   GenAiTokenSpanProcessor,
   GuardedSpanProcessor,
 } from "./genai.ts";
-import { ATTR_EVERLAST_GCP_OPERATION, ATTR_GCP_CLIENT_SERVICE } from "./generated/names.ts";
-import { setLogProject, writeLogEntry } from "./logger.ts";
+import {
+  ATTR_EVERLAST_GCP_OPERATION,
+  ATTR_EVERLAST_TELEMETRY_CONTENT_MODE,
+  ATTR_GCP_CLIENT_SERVICE,
+} from "./generated/names.ts";
+import { announceContentMode, setLogProject, writeLogEntry } from "./logger.ts";
 
 /**
  * OpenTelemetry bootstrap for `api` and `worker` (FR-001, FR-002, FR-008–FR-011, FR-019, NFR-SEC-01, research R5/R6;
@@ -123,6 +134,10 @@ function warnExportFailure(error: unknown): void {
     {
       component: "telemetry",
       "error.type": exportErrorType(error),
+      // DEV-10 R16: the message only in the development content mode (D29); remove with the deviation.
+      ...(FULL_TELEMETRY_CONTENT && error instanceof Error
+        ? { error_message: capText(maskCredentialText(error.message)) }
+        : {}),
     },
   );
 }
@@ -207,6 +222,16 @@ export function createExporters(env: NodeJS.ProcessEnv = process.env): {
  * Force GenAI message content capture off (NFR-SEC-01, research R6). ADK reads these variables from the environment;
  * `ADK_TELEMETRY_IGNORE_RUN_CONFIG` stops a run config from re-enabling capture.
  */
+function configureContentCapture(env: NodeJS.ProcessEnv): void {
+  if (FULL_TELEMETRY_CONTENT) {
+    // DEV-10 R2: GenAI messages on spans in the development content mode (D29); remove with the deviation.
+    env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = "SPAN_ONLY";
+    env.ADK_TELEMETRY_IGNORE_RUN_CONFIG = "true";
+    return;
+  }
+  forceContentCaptureOff(env);
+}
+
 function forceContentCaptureOff(env: NodeJS.ProcessEnv): void {
   const requested = env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT;
   if (
@@ -344,6 +369,10 @@ function createResource(options: StartTelemetryOptions, env: NodeJS.ProcessEnv):
       ...(env.DEPLOYMENT_ENVIRONMENT
         ? { "deployment.environment.name": env.DEPLOYMENT_ENVIRONMENT }
         : {}),
+      // DEV-10 (FR-040): mark every span of a full-content process; remove with the deviation.
+      ...(FULL_TELEMETRY_CONTENT
+        ? { [ATTR_EVERLAST_TELEMETRY_CONTENT_MODE]: TELEMETRY_CONTENT_MODE }
+        : {}),
     }),
   );
 }
@@ -392,8 +421,9 @@ function hasOverride(options: StartTelemetryOptions): boolean {
 
 export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle {
   const env = options.env ?? process.env;
-  forceContentCaptureOff(env);
+  configureContentCapture(env);
   if (running) return { enabled: true };
+  announceContentMode();
   const overridden = hasOverride(options);
   if (env.OTEL_SDK_DISABLED === "true" || (!overridden && !env.OTEL_EXPORTER_OTLP_ENDPOINT)) {
     return { enabled: false };
@@ -418,6 +448,10 @@ export function startTelemetry(options: StartTelemetryOptions): TelemetryHandle 
 
   const tracerProvider = new NodeTracerProvider({
     resource,
+    // DEV-10 (FR-039): bound full-content attribute values (D29); remove with the deviation.
+    ...(FULL_TELEMETRY_CONTENT
+      ? { spanLimits: { attributeValueLengthLimit: FULL_CONTENT_LIMIT } }
+      : {}),
     // Always on (FR-011): an inbound `traceparent` continues the trace (FR-002) but its sampled flag is ignored, so
     // a client cannot switch tracing off for its own requests (security review 2026-12-15).
     sampler: new ParentBasedSampler({

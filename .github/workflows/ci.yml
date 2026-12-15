@@ -81,6 +81,9 @@ jobs:
       - name: Unit and contract tests
         run: pnpm test:unit
 
+      - name: Telemetry content mode full (DEV-10, D29)
+        run: pnpm test:unit-full
+
       - name: Frontend component tests (FR-PL-02, FR-UI-01)
         run: pnpm test:web
 

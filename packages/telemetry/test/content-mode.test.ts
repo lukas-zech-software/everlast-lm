@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import {
+  capText,
+  describeError,
+  FULL_CONTENT_LIMIT,
+  maskCredentials,
+  maskCredentialText,
+  parseContentMode,
+  TELEMETRY_CONTENT_MODE,
+} from "../src/content-mode.ts";
+
+/**
+ * [021-observability-telemetry] T086 — the development content mode (DEV-10, D29; FR-037, FR-038, FR-039). Runs in the
+ * `unit` project, so the module constant must be `redacted` here; `*.full.test.ts` files cover mode `full`.
+ */
+
+describe("parseContentMode (FR-037)", () => {
+  it.each([undefined, "", "  ", "redacted", "true", "yes", "on", "fulll"])(
+    "%j means redacted",
+    (value) => {
+      expect(parseContentMode(value)).toBe("redacted");
+    },
+  );
+
+  it.each(["full", "FULL", " Full "])("%j means full", (value) => {
+    expect(parseContentMode(value)).toBe("full");
+  });
+
+  it("is redacted in the default test projects", () => {
+    expect(TELEMETRY_CONTENT_MODE).toBe("redacted");
+  });
+});
+
+describe("credential masking (FR-038)", () => {
+  it("masks bearer tokens, OAuth parameters, secrets, keys and signed-URL signatures in text", () => {
+    const text = [
+      "Authorization: Bearer ya29.a0AfH6SMB-secret_value",
+      "https://api.example/oauth/callback?code=4/0AX4XfWh-secretcode&state=s-1",
+      "?access_token=ya29.tok&refresh_token=1//0gREFRESH&id_token=eyJhbGci.idtok&client_secret=GOCSPX-abc&key=AIzaSyKEY",
+      "https://storage.googleapis.com/b/o?X-Goog-Algorithm=GOOG4&X-Goog-Credential=sa%40p&X-Goog-Signature=deadbeef",
+      '{"client_secret":"GOCSPX-json","refresh_token":"1//json","password":"hunter2"}',
+    ].join("\n");
+    const masked = maskCredentialText(text);
+    for (const secret of [
+      "ya29.a0AfH6SMB-secret_value",
+      "4/0AX4XfWh-secretcode",
+      "ya29.tok",
+      "1//0gREFRESH",
+      "eyJhbGci.idtok",
+      "GOCSPX-abc",
+      "AIzaSyKEY",
+      "sa%40p",
+      "deadbeef",
+      "GOCSPX-json",
+      "1//json",
+      "hunter2",
+    ]) {
+      expect(masked).not.toContain(secret);
+    }
+    expect(masked).toContain("Bearer [masked]");
+    expect(masked).toContain("state=s-1");
+    expect(masked).toContain("X-Goog-Algorithm=GOOG4");
+  });
+
+  it("masks credential-named keys at any depth and keeps everything else", () => {
+    const masked = maskCredentials({
+      headers: { Authorization: "Bearer abc", Cookie: "sid=1", "x-goog-api-key": "AIza" },
+      password: "p",
+      refreshToken: "r",
+      client_secret: "s",
+      nested: [{ accessToken: "a", note: "plain text stays" }],
+      "gen_ai.usage.input_tokens": 12,
+      max_output_tokens: 8192,
+      "everlast.token.kind": "input",
+    }) as Record<string, unknown>;
+    expect(masked).toEqual({
+      headers: { Authorization: "[masked]", Cookie: "[masked]", "x-goog-api-key": "[masked]" },
+      password: "[masked]",
+      refreshToken: "[masked]",
+      client_secret: "[masked]",
+      nested: [{ accessToken: "[masked]", note: "plain text stays" }],
+      "gen_ai.usage.input_tokens": 12,
+      max_output_tokens: 8192,
+      "everlast.token.kind": "input",
+    });
+  });
+
+  it("survives cycles", () => {
+    const value: Record<string, unknown> = { name: "loop" };
+    value.self = value;
+    expect(() => JSON.stringify(maskCredentials(value))).not.toThrow();
+  });
+});
+
+describe("capText (FR-039)", () => {
+  it("keeps short text and cuts long text at the limit with a truncation note", () => {
+    expect(capText("short")).toBe("short");
+    const long = "x".repeat(FULL_CONTENT_LIMIT * 2);
+    const capped = capText(long);
+    expect(capped.length).toBeLessThanOrEqual(FULL_CONTENT_LIMIT + 64);
+    expect(capped).toContain(`[truncated ${FULL_CONTENT_LIMIT} characters]`);
+  });
+});
+
+describe("describeError (FR-036, FR-038)", () => {
+  it("returns name, message, code, status, the full stack and the cause chain with masked properties", () => {
+    const root = new Error("root cause: quota for Project Bluebird");
+    const middle = new Error("middle layer", { cause: root });
+    const err = Object.assign(
+      new TypeError("top message about Project Bluebird", { cause: middle }),
+      {
+        code: "E_TOP",
+        status: 503,
+        config: {
+          headers: { Authorization: "Bearer secret-token-1" },
+          url: "https://x?code=abc123",
+        },
+        response: { data: { error: { message: "Quota exceeded" } } },
+      },
+    );
+    const detail = describeError(err);
+    expect(detail).toMatchObject({
+      error_name: "TypeError",
+      error_message: "top message about Project Bluebird",
+      error_code: "E_TOP",
+      upstream_status: 503,
+    });
+    expect(detail.stack).toMatch(/^TypeError: top message about Project Bluebird\n {4}at /);
+    expect(detail.causes).toEqual([
+      expect.objectContaining({ name: "Error", message: "middle layer" }),
+      expect.objectContaining({ name: "Error", message: "root cause: quota for Project Bluebird" }),
+    ]);
+    expect(detail.details).toMatchObject({
+      config: { headers: { Authorization: "[masked]" } },
+      response: { data: { error: { message: "Quota exceeded" } } },
+    });
+    const json = JSON.stringify(detail);
+    expect(json).not.toContain("secret-token-1");
+    expect(json).not.toContain("abc123");
+  });
+
+  it("stops the cause chain after 5 levels and survives a cyclic cause", () => {
+    let err: Error = new Error("level 0");
+    for (let level = 1; level < 9; level++) err = new Error(`level ${level}`, { cause: err });
+    expect(describeError(err).causes).toHaveLength(5);
+    const cyclic = new Error("cyclic") as Error & { cause?: unknown };
+    cyclic.cause = cyclic;
+    expect(() => describeError(cyclic)).not.toThrow();
+  });
+
+  it("describes non-Error values", () => {
+    expect(describeError("plain failure text")).toMatchObject({
+      error_name: "NonError",
+      error_message: "plain failure text",
+    });
+    expect(describeError({ reason: "x" })).toMatchObject({ error_name: "NonError" });
+  });
+});

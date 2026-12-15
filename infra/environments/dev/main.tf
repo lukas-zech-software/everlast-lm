@@ -47,6 +47,8 @@ module "v1_foundation" {
   create_code_execution_parent_runtime = var.create_code_execution_parent_runtime
 
   # Package 4.5.7 (FR-033, D28, specs/021): collector sidecars on by default; false is the rollback.
-  otel_enabled         = var.otel_enabled
-  otel_metrics_backend = var.otel_metrics_backend
+  otel_enabled = var.otel_enabled
+  # DEV-10 (D29): development content mode; remove when the deviation closes (SRS §5.4).
+  telemetry_content_mode = var.telemetry_content_mode
+  otel_metrics_backend   = var.otel_metrics_backend
 }

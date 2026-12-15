@@ -51,6 +51,7 @@ export const EVENT_ATTRIBUTES: ReadonlySet<string> = new Set([
 /** Exported resource attributes. */
 export const RESOURCE_ATTRIBUTES: ReadonlySet<string> = new Set([
   "deployment.environment.name",
+  "everlast.telemetry.content_mode",
   "service.name",
   "service.version",
   "telemetry.sdk.language",

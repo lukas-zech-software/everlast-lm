@@ -156,6 +156,69 @@ details, exemplar check); the ADR-001 adoption record lists the departures from 
 outcome; spec FR-033, US6 scenario 2 and the contracts carry the T071–T075 changes. SRS §4.4 is unchanged (no limit
 changed).
 
+## Amendment 2026-12-15: development content mode (`DEV-10`, `D29`)
+
+Owner decision after implementation (spec Clarifications 5–9, FR-036–FR-041, SC-010). Every place that removes content
+from logs, spans or span events switches with one static content mode. `redacted` (default) keeps today's behaviour
+byte for byte; `full` is allowed on `dev` only and blocks every production release (SRS §5.4, `DEV-10`).
+
+### Redaction inventory and full-mode behaviour
+
+Every switched code path carries a `DEV-10 R<n>` marker so the exit (FR-041) is one grep.
+
+| ID | Location | `redacted` (unchanged) | `full` |
+| :- | :- | :- | :- |
+| R1 | `packages/telemetry/src/filter.ts` | allowlist, no status message, frame-only stack, Google `server.address` only, no link attributes | all attributes, status message and link attributes exported; strings credential-masked and capped |
+| R2 | `packages/telemetry/src/sdk.ts` (content capture) | GenAI capture forced `NO_CONTENT` | `SPAN_ONLY` (ADK 2.5 reads it per run; run config still ignored) |
+| R3 | `packages/telemetry/src/genai.ts` (`withGenAiSpan`) | `error.type` only | plus exception event, status message, `gen_ai.input.messages` / `gen_ai.output.messages` (request contents and response candidates) |
+| R4 | `packages/telemetry/src/jobs.ts` (`withJobSpan`) | error class only | plus exception event and status message |
+| R5 | `apps/api/src/common/error-envelope.ts` (request span) | nothing on the span | exception event on the active request span |
+| R6 | `packages/telemetry/src/sdk.ts` (`pg`) | no parameter values | unchanged by owner decision (Clarification 8) |
+| R7 | `packages/telemetry/src/logger.ts` | message ≤ 500, primitive context with lowercase keys | message and each field ≤ 16 KiB, objects and arrays kept, any identifier key, credentials masked |
+| R8 | `packages/cloud/src/log.ts` (`logFailure`) | message policy, frame-only stack, one cause level | full message, full stack, cause chain, own properties; the `messages` policy is ignored |
+| R9 | 15 `logFailure(..., { messages: "none" })` call sites | messages `null` | covered by R8, no call-site change |
+| R10 | `apps/api/src/telemetry/nest-logger.ts` | `"Unhandled error"` + frames; Error → name; objects → type | message, full stack, serialized objects and extra parameters |
+| R11 | `apps/api/src/common/error-envelope.ts` | 4xx, body-parser and `ServiceUnavailable` not logged | logged (INFO for 4xx, WARNING for `ServiceUnavailable`) with full detail |
+| R12 | `packages/cloud/src/structured-generation.ts` | upstream message removed for private caches; rejected output length only | upstream message always, rejected output text, original error as `cause` |
+| R13 | `packages/studio/src/reports/vertex-model.ts` | reason and status | plus full error detail; original error as `cause` of `ReportGenerationError` |
+| R14 | `apps/worker/src/ingestion/drive.ts` | error name | full error detail |
+| R15 | `apps/render/src/main.ts` | no message (converter stderr), no object names | message via R8, input and output object names |
+| R16 | `packages/telemetry/src/sdk.ts` (export failure) | code or class | plus message |
+| R17 | wrapper errors | upstream detail dropped | `StructuredGenerationError` and `ReportGenerationError` keep `cause`; `NoteSourceIngestionError` needs none (the original is logged in full at `note-sources.ts:140`) |
+| R18 | usage events and metrics | IDs and enums only | unchanged: metric labels stay content-free (FR-039, `D28` global Monitoring exception) |
+
+### Design
+
+- `packages/telemetry/src/content-mode.ts` reads `EVERLAST_TELEMETRY_CONTENT` once at module load into the frozen
+  `TELEMETRY_CONTENT_MODE`; there is no setter (FR-037). It also owns the 16 KiB cap, credential masking (key names
+  and value patterns: bearer tokens, OAuth `code`/token parameters, `client_secret`, `key`, signed-URL signatures),
+  `describeError` (name, message, code, status, stack, cause chain up to 5 levels, own properties) and the start-up
+  warning. Spans get exceptions through `recordFullException`, a no-op in `redacted`.
+- `startTelemetry` sets an SDK attribute value limit of 16 KiB in `full` only and adds the resource attribute
+  `everlast.telemetry.content_mode` (declared in the registry, allowlisted in both modes). Full-only GenAI message
+  attributes are declared in a registry group outside the allowlist (like `registry.everlast.dropped`).
+- `TELEMETRY_ATTRIBUTE_FILTER=off` stays a separate CI-only knob for Weaver live-check (raw spans, no masking); folding it
+  into the content mode would turn the five live-check tests into full-mode runs. Recorded as a refinement of the
+  2026-12-15 proposal.
+- Infrastructure: `telemetry_content_mode` (`redacted` | `full`) in `infra/modules/compute` and the `v1_foundation`
+  stack, set as `EVERLAST_TELEMETRY_CONTENT` on `api`, `worker` and the `render` job; a precondition on the `api`
+  service fails the plan for `full` outside `dev` (FR-040). `infra/environments/dev` defaults to `full`; `staging` and
+  `prod` do not pass it.
+- Tests: a Vitest project `unit-full` runs `*.full.test.ts` with `EVERLAST_TELEMETRY_CONTENT=full`; the `unit` and
+  `integration` projects exclude them and keep proving the `redacted` behaviour unchanged (SC-010).
+
+### Constitution and boundary check (amendment)
+
+- `CC-01`: `DEV-10`, `D29`, SRS §4.4/§5.4/§5.5, package card and FR-036–FR-041 recorded before code. `CC-02`: the
+  full-mode tests and the `tofu test` cases are written first and observed failing. `CC-07`: the constitution's
+  `NFR-SEC-01` clauses (enterprise no-training endpoints) are unaffected; the deviation concerns SRS §4.4 only and is
+  bounded to `dev` with credentials masked; residency holds (content only in `europe-west4` logs and traces).
+  `CC-08`: more log and trace volume on `dev` only, usage-billed, no fixed cost (`D24`).
+- `CC-09`: no new workspace edge. New public exports of `@everlast-lm/telemetry` (`.`): `TELEMETRY_CONTENT_MODE`,
+  `TelemetryContentMode`, `describeError`, `maskCredentials`, `recordActiveSpanException`, `fullContentCause`;
+  consumers `packages/{cloud,studio}`, `apps/{api,worker,render}` (existing edges). Workflow ownership unchanged:
+  logging stays at the existing failure sites; the error filter only adds a span event.
+
 ## Project Structure
 
 ### Documentation (this feature)

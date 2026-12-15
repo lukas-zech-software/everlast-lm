@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://everlast-lm/specs/021-observability-telemetry/contracts/log-entry.schema.json",
   "title": "Everlast LM structured log line (NFR-OBS-01, NFR-OBS-04, NFR-SEC-01)",
-  "description": "One JSON object per line on stdout (stderr for ERROR and CRITICAL), parsed by Cloud Logging. Context values carry IDs, enums and counts only, never content.",
+  "description": "One JSON object per line on stdout (stderr for ERROR and CRITICAL), parsed by Cloud Logging. Context values carry IDs, enums and counts only, never content. This schema describes the default content mode `redacted`. In the development content mode `full` (DEV-10, D29; dev only, blocks every production release) messages and fields reach 16 KiB, keys may use any identifier, objects and arrays are kept as JSON, and failures add error_code, causes and details; credentials stay masked.",
   "type": "object",
   "required": ["severity", "message"],
   "properties": {

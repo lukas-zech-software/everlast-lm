@@ -245,6 +245,12 @@ variable "otel_enabled" {
   default     = true
 }
 
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): full logs and traces complete error details and GenAI content during development. Set redacted (or remove this variable) to close DEV-10; it blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "full"
+}
+
 variable "otel_metrics_backend" {
   description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
   type        = string

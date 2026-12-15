@@ -4,7 +4,7 @@
 **Created**: 2026-12-14
 **Status**: Draft
 **Package Source**: `spec/requirements/v4.5/package_4_5_7_observability_telemetry.md`
-**SRS IDs in Scope**: `NFR-OBS-01`, `NFR-OBS-02`, `NFR-OBS-03`, `NFR-OBS-04`, `NFR-OBS-05`; cross-cutting `NFR-SEC-01`, `NFR-SEC-02`, `NFR-PERF-01`, `FR-PL-01`, `FR-PL-03`, `FR-WM-04`, `FR-WM-07`, `C-02`, `C-03` (frozen, unchanged)
+**SRS IDs in Scope**: `NFR-OBS-01`, `NFR-OBS-02`, `NFR-OBS-03`, `NFR-OBS-04`, `NFR-OBS-05`; cross-cutting `NFR-SEC-01`, `NFR-SEC-02`, `NFR-PERF-01`, `FR-PL-01`, `FR-PL-03`, `FR-WM-04`, `FR-WM-07`, `C-02`, `C-03` (frozen, unchanged); deviation `DEV-10` (`D29`, 2026-12-15)
 **Release & Gate**: `v4.5` (`Gate v4.5`, check #5)
 **Input**: User description: "Integrate ADR-001 (idiomatic observability architecture for NestJS on Cloud Run) … create a specification and prepare its implementation. Part of release v4.5, extends the scope. The implementation must include metrics for any interaction with Google Cloud Services, especially Vertex AI and Gemini API, but also for HTTP performance metrics and user usage metrics for notebooks."
 
@@ -32,6 +32,14 @@
 2. **Metric-to-trace link** (`NFR-OBS-02`, `NFR-OBS-03`): the OpenTelemetry JS SDK does not export exemplars (`open-telemetry/opentelemetry-js#5147`). Latency histograms with exemplars are therefore derived from spans in the collector (`spanmetrics`), per the revised ADR-001. Token and usage counters come from the SDK without exemplars.
 3. **Usage metric shape** (`NFR-OBS-04`): usage metrics carry notebook ID and user ID labels (internal IDs only), bounded by `D22` and `FR-WM-07`.
 4. **Residency** (`D3`): prefer EU storage; approve a recorded exception for content-free telemetry that cannot be pinned.
+
+### Session 2026-12-15 (owner, after implementation: development content mode)
+
+5. **Full telemetry content during development** (`NFR-SEC-01`, `DEV-10`, `D29`): there are no real users yet, so the content-free rule (FR-030) only hides debugging detail. Every place that removes content from logs, spans or span events (plan amendment inventory R1–R18) switches with one deploy-time content mode; `redacted` keeps today's behaviour and stays the default.
+6. **Static switch, not a code change** (`D29`): the mode is fixed per deployment (environment variable on the Cloud Run revision); no runtime switch. OpenTofu allows `full` on `dev` only.
+7. **Credentials stay masked** (`NFR-SEC-01`, `D29`): authorization and cookie values, bearer tokens, OAuth codes and tokens, client secrets, API keys, passwords and signed-URL signatures are masked in both modes.
+8. **Also capture what is not recorded today** (`DEV-10`): GenAI prompts and responses on direct Gemini calls, exceptions on request spans and logged 4xx rejections are in scope; SQL parameter values stay out (embedding vectors are noise).
+9. **Release blocker** (`DEV-10`, SRS §5.4): the open deviation blocks every production release; it is closed by restoring `redacted` on `dev`, removing the full-mode paths and proving FR-030 again.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -166,7 +174,9 @@ After the cut-over deploy, the owner submits one grounded chat turn on `dev` and
 - **Deleted notebook (`NFR-OBS-04`)**: its series stop; past points keep only the bare ID, which no longer resolves to content.
 - **Library signals (`NFR-OBS-05`)**: HTTP, database and agent-framework signals are declared by reference to pinned upstream registries or listed as accepted library signals; unknown ones fail live-check.
 - **Governance tool missing (`NFR-OBS-05`)**: the CI job fails; it is never skipped as passing. A missing runner is reported `UNAVAILABLE`.
-- **Content-capture switch (`NFR-SEC-01`)**: if the environment enables GenAI message-content capture, telemetry startup forces it off and logs one warning; a test proves the override.
+- **Content-capture switch (`NFR-SEC-01`)**: if the environment enables GenAI message-content capture, telemetry startup forces it off and logs one warning; a test proves the override. In content mode `full` (`DEV-10`) startup sets `SPAN_ONLY` instead (FR-036).
+- **Content mode `full` outside `dev` (`DEV-10`, `D29`)**: the infrastructure plan fails; an absent or misspelled value runs `redacted`.
+- **Oversized content (`DEV-10`)**: full-mode values are cut at 16 KiB per log field and span attribute with a truncation note; a log line never exceeds Cloud Logging's entry limit.
 
 ## Requirements *(mandatory)*
 
@@ -218,7 +228,7 @@ After the cut-over deploy, the owner submits one grounded chat turn on `dev` and
 
 **Content-free and non-interfering telemetry (all cards, `NFR-SEC-01`)**
 
-- **FR-030 (`NFR-SEC-01`, `NFR-OBS-01..04`)**: *(Unwanted)* No span, span event, metric, log entry or resource attribute MUST contain prompts, source or chunk text, model output, note text, notebook or source titles, file or object names, web-source URLs, query strings, email addresses, credentials, OAuth codes or signed URLs. GenAI message-content capture MUST stay off; exception messages are not exported on spans (stack frames only). Enforcement: only attributes declared in the telemetry registry leave the process (plan R8).
+- **FR-030 (`NFR-SEC-01`, `NFR-OBS-01..04`)**: *(Unwanted)* No span, span event, metric, log entry or resource attribute MUST contain prompts, source or chunk text, model output, note text, notebook or source titles, file or object names, web-source URLs, query strings, email addresses, credentials, OAuth codes or signed URLs. GenAI message-content capture MUST stay off; exception messages are not exported on spans (stack frames only). Enforcement: only attributes declared in the telemetry registry leave the process (plan R8). *(Amended 2026-12-15, `DEV-10`/`D29`: this rule holds in content mode `redacted`, the default and the only mode allowed outside `dev`; FR-036–FR-041 define the development exception.)*
 - **FR-031 (`NFR-OBS-01..04`)**: *(Unwanted)* If any telemetry operation fails, then no user action, HTTP response, job outcome or `C-01`..`C-03` data MUST change.
 - **FR-032 (`NFR-OBS-02..04`)**: *(Ubiquitous)* File paths, line numbers, raw URL paths and non-Google host names MUST NOT be metric labels; the only ID labels allowed are the notebook and user labels of FR-022/FR-023.
 
@@ -227,6 +237,15 @@ After the cut-over deploy, the owner submits one grounded chat turn on `dev` and
 - **FR-033 (`NFR-OBS-01..04`, `D28`)**: *(Ubiquitous)* The `dev` infrastructure MUST add the collector sidecar to `api` and `worker` (startup ordering, startup health check on both, liveness check on `api` only, image pinned by digest, configuration rendered as code), grant their service accounts telemetry write access, enable the required telemetry APIs, store traces and application logs in `europe-west4` (log bucket with SQL analytics), and provision one monitoring dashboard (GenAI, Google Cloud services, HTTP, notebook usage) from catalog queries, all as code. A deploy-time switch MUST allow routing derived metrics through Managed Service for Prometheus if exemplars do not arrive through the Telemetry API (plan R2). *(Implementation flow-back T071–T075: the derived metrics run in their own collector pipeline, so only they switch backend; `otel_enabled = false` removes the sidecars as the rollback; an existing `_Trace` bucket is imported, not replaced; the dashboard is generated from the registry, one variant per backend.)*
 - **FR-034 (`NFR-OBS-01`, `D28`)**: *(Ubiquitous)* `worker`, which throttles CPU between requests, MUST get its telemetry out without always-allocated CPU and without fixed idle cost.
 - **FR-035 (`Gate v4.5`, `D3`)**: *(Ubiquitous)* The cut-over runbook MUST contain the sidecar, IAM, API and verification steps; the region map MUST list every telemetry signal's storage location and approved exceptions; the release checklist MUST include Gate v4.5 #5.
+
+**Development content mode (`DEV-10`, `D29`, 2026-12-15)**
+
+- **FR-036 (`NFR-OBS-01`, `NFR-SEC-01`, `DEV-10`)**: *(Optional)* Where the content mode is `full`, `api`, `worker` and `render` MUST log complete error details (name, full message, full stack, cause chain and the error's own properties) at every failure log site, log 4xx request rejections and rejected model output, record exception events and status messages on failed request, job and Gemini spans, export every attribute the instrumentations record, and capture GenAI messages (ADK `SPAN_ONLY`; request and response of direct Gemini calls). SQL parameter values stay unrecorded.
+- **FR-037 (`NFR-SEC-01`, `DEV-10`)**: *(Ubiquitous)* The content mode MUST be read once, when `@everlast-lm/telemetry` loads, from `EVERLAST_TELEMETRY_CONTENT` (`redacted` or `full`); an absent or unknown value MUST mean `redacted`. No runtime API, endpoint or reload may change it. In mode `redacted` every signal MUST be identical to the behaviour before this amendment (FR-030).
+- **FR-038 (`NFR-SEC-01`, `DEV-10`)**: *(Unwanted)* If the content mode is `full`, then credentials (authorization and cookie values, bearer tokens, OAuth codes and tokens, client secrets, API keys, passwords, signed-URL signatures) MUST still be masked in every log field, span attribute and span event.
+- **FR-039 (`NFR-OBS-01..04`, `D3`, `D28`)**: *(Ubiquitous)* Full-mode values MUST be capped at 16 KiB per log field and span attribute value, so a log line stays below Cloud Logging's entry limit; metric labels and span-metric dimensions MUST stay content-free in both modes.
+- **FR-040 (`DEV-10`, `D29`)**: *(Unwanted)* If an environment other than `dev` sets the content mode `full`, then the infrastructure plan MUST fail. Every process running in `full` MUST log one start-up warning naming `DEV-10`, and its spans MUST carry the resource attribute `everlast.telemetry.content_mode`.
+- **FR-041 (`DEV-10`, SRS §5.4)**: *(Ubiquitous)* The deviation MUST be recorded as release-blocking (SRS §5.4 and §5.5, `D29`, runbook), and every code path that differs by mode MUST carry a `DEV-10` marker, so that closing it means: set `dev` to `redacted`, remove the marked full-mode paths and prove FR-030 again.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -251,6 +270,7 @@ No application database tables, `C-01`..`C-03` schemas or HTTP contracts change.
 - **SC-007 (`NFR-OBS-05`, `Gate v4.5` #5a)**: Registry check, regeneration drift check and live-check pass in CI on the final commit with 100 % of observed custom signals declared; the three negative cases each fail CI with a named reason.
 - **SC-008 (`Gate v4.5` #5b/#5c)**: On `dev`, one grounded chat turn is verified once by hand (`D24`): waterfall with code locations, correlated logs, an exemplar link from the latency chart to the trace, and the token, HTTP, Google Cloud service and notebook usage series; the result is recorded in the validation record.
 - **SC-009 (Gate v4.5 #1)**: The local suites of Gates v1.0–v4.0 keep passing with unchanged thresholds, and telemetry tests need no cloud access and add no paid runs.
+- **SC-010 (`DEV-10`, FR-036–FR-041)**: The existing suites pass unchanged in mode `redacted`; a full-mode suite finds the complete error message, cause chain and stack for every switched redaction point and 0 unmasked credential markers; `tofu test` proves `full` is rejected for `staging` and `prod` and set on `dev`.
 
 ## Assumptions & Out of Scope
 

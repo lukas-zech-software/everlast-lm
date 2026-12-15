@@ -1,5 +1,6 @@
 import type { LoggerService } from "@nestjs/common";
-import { writeLogEntry, type LogSeverity } from "@everlast-lm/telemetry";
+import { inspect } from "node:util";
+import { FULL_TELEMETRY_CONTENT, writeLogEntry, type LogSeverity } from "@everlast-lm/telemetry";
 
 /**
  * NestJS logging through the structured logger (FR-006, FR-007, NFR-OBS-01, NFR-SEC-01;
@@ -14,8 +15,22 @@ type Boundary = (message: unknown, ...optionalParams: unknown[]) => void;
 
 function textOf(message: unknown): string {
   if (typeof message === "string") return message;
+  if (FULL_TELEMETRY_CONTENT) return fullTextOf(message); // DEV-10 R10
   if (message instanceof Error) return message.name;
   return typeof message;
+}
+
+/** DEV-10 R10 (development content mode `full`, D29): Error as `name: message`, anything else as JSON. */
+function fullTextOf(message: unknown): string {
+  if (message instanceof Error) return `${message.name}: ${message.message}`;
+  if (message === undefined || typeof message === "function" || typeof message === "symbol") {
+    return String(message); // JSON.stringify returns undefined for these
+  }
+  try {
+    return JSON.stringify(message);
+  } catch {
+    return inspect(message, { depth: 4, breakLength: Infinity }); // cycles, BigInt
+  }
 }
 
 /** Frame lines after the `name: message` header, whose line count is known from the message. */
@@ -55,6 +70,16 @@ export class TelemetryNestLogger implements LoggerService {
       this.write("ERROR", this.error, message, optionalParams);
       return;
     }
+    if (FULL_TELEMETRY_CONTENT) {
+      // DEV-10 R10: message and complete stack in the development content mode (D29); remove with the deviation.
+      writeLogEntry(
+        "ERROR",
+        textOf(message),
+        { ...(typeof second === "string" ? { scope: second } : {}), stack },
+        { boundary: this.error },
+      );
+      return;
+    }
     writeLogEntry(
       "ERROR",
       "Unhandled error",
@@ -77,6 +102,23 @@ export class TelemetryNestLogger implements LoggerService {
     optionalParams: unknown[],
   ): void {
     const scope = optionalParams.at(-1);
+    if (FULL_TELEMETRY_CONTENT) {
+      // DEV-10 R10: stack and extra parameters in the development content mode (D29); remove with the deviation.
+      const params = (
+        typeof scope === "string" ? optionalParams.slice(0, -1) : optionalParams
+      ).filter((param) => param !== undefined);
+      writeLogEntry(
+        severity,
+        textOf(message),
+        {
+          ...(typeof scope === "string" ? { scope } : {}),
+          ...(message instanceof Error && message.stack ? { stack: message.stack } : {}),
+          ...(params.length > 0 ? { params } : {}),
+        },
+        { boundary },
+      );
+      return;
+    }
     writeLogEntry(severity, textOf(message), typeof scope === "string" ? { scope } : {}, {
       boundary,
     });

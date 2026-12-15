@@ -95,7 +95,8 @@ export class VertexEmbedder implements Embedder {
     options?.signal?.throwIfAborted();
     try {
       const response = await withGenAiSpan(
-        { operation: "embed_content", model: this.model },
+        // DEV-10 R3: the embedded texts are recorded in the development content mode only (D29).
+        { operation: "embed_content", model: this.model, input: { task, contents: texts } },
         () =>
           this.client.models.embedContent({
             model: this.model,
