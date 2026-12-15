@@ -23,9 +23,8 @@ resource "google_observability_project_settings" "global" {
   default_storage_location = "eu"
 }
 
-# Pin the trace bucket before the first span is written (R4). An existing _Trace bucket is imported
-# (docs/deploy-v4.5-cutover.md §2a); it cannot be moved, so a location outside the EU is recorded as an exception in
-# docs/gemini-model-region-map.md instead of forcing a replacement.
+# R4, D28, D29. Preserve an imported bucket without silently accepting its location.
+# Check the actual planned state before the dependent compute module can start.
 resource "google_observability_bucket" "trace" {
   project   = var.project_id
   location  = var.region
@@ -33,6 +32,10 @@ resource "google_observability_bucket" "trace" {
 
   lifecycle {
     ignore_changes = [location]
+    postcondition {
+      condition     = self.location == "europe-west4"
+      error_message = "Stop cut-over. _Trace must be in europe-west4. See docs/deploy-v4.5-cutover.md §2a before import."
+    }
   }
 
   depends_on = [google_observability_project_settings.global]
@@ -46,6 +49,13 @@ resource "google_logging_project_bucket_config" "app_logs" {
   retention_days   = var.log_retention_days
   enable_analytics = true
   description      = "Everlast LM application logs (${var.environment}); EU storage per D3/D28."
+
+  lifecycle {
+    postcondition {
+      condition     = self.location == "europe-west4"
+      error_message = "Stop cut-over. Application logs must be stored in europe-west4 (D28, D29)."
+    }
+  }
 }
 
 resource "google_logging_project_sink" "app_logs" {

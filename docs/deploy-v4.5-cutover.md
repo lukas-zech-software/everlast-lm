@@ -38,26 +38,7 @@ docker buildx build --platform linux/amd64 -f Dockerfile          -t $REPO/worke
 
 Keep the current `render_image` unless `apps/render` changed.
 
-## 2. Recreate the `dev` database (destroys all `dev` data)
-
-The baseline cannot be applied over the v4.0 schema. Stop the v4.0 services first: a v4.0 backend that starts against the
-new empty database would create the old tables again, and the v4.5 backend would then fail to start.
-
-```bash
-gcloud tasks queues pause everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
-gcloud run services update everlast-dev-api --ingress=internal --region=$REGION --project=$PROJECT
-gcloud sql databases delete everlast --instance=everlast-dev-pg --project=$PROJECT
-gcloud sql databases create everlast --instance=everlast-dev-pg --charset=UTF8 --collation=en_US.UTF8 --project=$PROJECT
-```
-
-If the delete reports open sessions, wait until the idle instances have stopped (about 15 minutes) and repeat it.
-
-Then, signed in to the `everlast` database as `postgres`, run `infra/sql/001_v1_extensions.sql` (extensions, and
-connect and schema rights for the service accounts).
-
-Check the queue location against `tasks_location` in your variables file (default `europe-west1`).
-
-## 2a. Telemetry before the apply (package 4.5.7, *unverified*)
+## 2a. Telemetry before the database reset (package 4.5.7, *unverified*)
 
 From package 4.5.7 (`D28`, specs/021) the `api` and `worker` services run an OpenTelemetry collector sidecar, and
 traces and application logs are stored in the EU. Do this once, before the first apply with the sidecars:
@@ -69,26 +50,38 @@ traces and application logs are stored in the EU. Do this once, before the first
    gcloud services enable telemetry.googleapis.com observability.googleapis.com --project=$PROJECT
    ```
 
-2. Check where the trace bucket lives. The apply pins `_Trace` to `europe-west4`, but only if it does not exist yet:
+2. Verify trace storage **before resetting the database**. The project can have only one `_Trace` bucket.
+   Check its actual location before import and before the first span.
 
    ```bash
    gcloud observability buckets list --location=- --project=$PROJECT
    ```
 
-   - No `_Trace`: nothing to do; the apply creates it in `europe-west4` before the first span.
-   - `_Trace` exists: import it, with its location from the listing, so the apply does not try to create it again:
+   - If absent, the plan must create it in `europe-west4` before compute starts.
+   - If already in `europe-west4`, verify the dev backend and check state. Import only if unmanaged,
+     after owner approval for the state change.
 
      ```bash
      tofu -chdir=infra/environments/dev import -var-file=<dev-vars-file> \
        module.v1_foundation.module.observability.google_observability_bucket.trace \
-       projects/$PROJECT/locations/<location>/buckets/_Trace
+       projects/$PROJECT/locations/europe-west4/buckets/_Trace
      ```
 
-     A bucket cannot be moved. If `<location>` is not `europe-west4` or `eu`, the plan keeps it where it is (the
-     module ignores location changes); record the location as an exception in the "Telemetry storage" section of
-     `docs/gemini-model-region-map.md`.
+   - Any other location (including `eu`) or unknown inventory **blocks cut-over**. Neither an ordinary update
+     nor importing the bucket changes its location. The module checks the resulting location even on imported state.
+     Do not treat the content-free global metrics exception as permission to store traces elsewhere.
+   - For a mismatched bucket, follow [Google's remediation procedure](https://docs.cloud.google.com/trace/docs/reprovision-observability-bucket)
+     only with separate, explicit owner approval. Inventory all project trace consumers, data, links, linked datasets,
+     views, encryption settings and prior reprovision operations. A location change permanently deletes historical
+     traces and links including linked BigQuery datasets. It can happen only once and cannot be undone. If data
+     must be retained, stop and agree on a different EU destination before continuing.
+   - For an approved reprovision, set and verify the effective default to **europe-west4** first. The ordinary
+     stack default `eu` is insufficient for this operation. Submit once against the current bucket and track the
+     operation to completion (allow four to five hours). Require success, re-list the bucket in `europe-west4`,
+     restore required links and analytics views and reconcile settings/state before the import above. The stack
+     restores the EU default for future buckets. Review the refreshed plan for replacement or destruction.
 
-3. Plan and apply as in step 3, always with the real variables file (on the owner's machine
+3. Review a preliminary plan now and repeat the plan after step 2b before applying in step 3, always with the real variables file (on the owner's machine
    `-var-file=$HOME/.config/everlast-lm/dev.auto.tfvars`; the defaults would replace the images and drop the secrets). The telemetry defaults need no new variables: `otel_enabled = true`,
    `otel_metrics_backend = "telemetry_api"`. The plan must additionally show:
    - an `otel-collector` container in `everlast-dev-api` and `everlast-dev-worker`, with the ingress container first;
@@ -112,6 +105,29 @@ and `prod` reject `full` at plan time. `DEV-10` blocks every production release:
 Rollback of the telemetry only: set `otel_enabled = false`, plan and apply. The sidecars and `OTEL_*` variables are
 removed and the SDK becomes a no-op; the EU log bucket, the sink and the stored traces stay.
 
+## 2b. Recreate the `dev` database (destroys all `dev` data)
+
+Require separate reset approval, verified backup and rollback access. Confirm SQL is running for the window.
+Drain outstanding work and verify both queues, old writers and connections are quiescent before deletion.
+
+The baseline cannot be applied over the v4.0 schema. Stop the v4.0 services first: a v4.0 backend that starts against the
+new empty database would create the old tables again, and the v4.5 backend would then fail to start.
+
+```bash
+gcloud tasks queues pause everlast-dev-studio-queue --location=europe-west1 --project=$PROJECT
+gcloud tasks queues pause everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
+gcloud run services update everlast-dev-api --ingress=internal --region=$REGION --project=$PROJECT
+gcloud sql databases delete everlast --instance=everlast-dev-pg --project=$PROJECT
+gcloud sql databases create everlast --instance=everlast-dev-pg --charset=UTF8 --collation=en_US.UTF8 --project=$PROJECT
+```
+
+If the delete reports open sessions, wait until the idle instances have stopped (about 15 minutes) and repeat it.
+
+Then, signed in to the `everlast` database as `postgres`, run `infra/sql/001_v1_extensions.sql` (extensions, and
+connect and schema rights for the service accounts).
+
+Check the queue location against `tasks_location` in your variables file (default `europe-west1`).
+
 ## 3. Apply
 
 ```bash
@@ -121,10 +137,11 @@ tofu -chdir=infra/environments/dev apply tfplan.binary
 
 The plan must show: the `web` service and its service account, the `api` service on the new image, no benchmark
 settings, and, with `enable_v3_ingestion`, the delegated secret and its IAM bindings. It must not destroy the Cloud SQL
-instance or the workspace bucket. Applying also restores the backend's ingress. Keep the queue paused until the worker grants pass the check below.
+instance or the workspace bucket. Applying also restores the backend's ingress. Keep both queues paused until the worker grants pass the check below.
 
 ```bash
-tofu -chdir=infra/environments/dev output web_origin api_origin
+tofu -chdir=infra/environments/dev output -raw web_origin
+tofu -chdir=infra/environments/dev output -raw api_origin
 ```
 
 ### Grant the worker access to the tables (*unverified*)
@@ -165,9 +182,10 @@ COMMIT;
 SQL
 ```
 
-After the SQL check exits successfully, resume the ingestion queue.
+After the SQL check exits successfully, resume both queues.
 
 ```bash
+gcloud tasks queues resume everlast-dev-studio-queue --location=europe-west1 --project=$PROJECT
 gcloud tasks queues resume everlast-dev-ingestion-queue --location=europe-west1 --project=$PROJECT
 ```
 
@@ -218,6 +236,6 @@ Only after Gate v4.5 passes: merge `release/v4.5` into `main`.
 The v4.5 schema is not v4.0-compatible, so rolling back also destroys the `dev` data:
 
 1. `git switch --detach v4.0-legacy` (its infrastructure definition and migration chain).
-2. Repeat step 2 (recreate the database).
+2. Repeat step 2b (recreate the database).
 3. Apply that revision with the copied v4.0 variables file and the kept v4.0 image tags. This removes the `web` service.
 4. Grant table access as before the cut-over.

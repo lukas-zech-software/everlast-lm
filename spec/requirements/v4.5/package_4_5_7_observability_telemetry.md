@@ -398,7 +398,7 @@ Scenario: Breaking rename needs a deprecation entry
 Code, registry, catalog, infrastructure and runbook are implemented in `specs/021-observability-telemetry`; the details
 are in the `D28` implementation record. Changes against the research items: the collector runs a separate
 `metrics/derived` pipeline so only the derived metrics switch backend (R2); `roles/monitoring.metricWriter` is granted
-only with that fallback; an existing `_Trace` bucket is imported, not replaced (R4); the dashboard is generated from the
+only with that fallback; import an existing `_Trace` only in `europe-west4` and block other locations (R4); the dashboard is generated from the
 registry, and exemplars are checked in the Metrics Explorer heatmap. Applying to `dev` and checks #5b/#5c stay owner-run
 during the cut-over.
 

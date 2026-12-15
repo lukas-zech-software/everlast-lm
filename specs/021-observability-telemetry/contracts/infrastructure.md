@@ -37,7 +37,7 @@ No `roles/serviceusage.serviceUsageConsumer` unless the cut-over shows `USER_PRO
 | Resource | Setting |
 | :- | :- |
 | `google_observability_project_settings` (`location = "global"`) | `default_storage_location = "eu"` |
-| `google_observability_bucket` `_Trace` | `location = "europe-west4"`; created before the first span (`compute` depends on this module); an existing bucket is imported (runbook §2a) and `lifecycle.ignore_changes = [location]` keeps it in place, its location recorded as an exception in the region map |
+| `google_observability_bucket` `_Trace` | `location = "europe-west4"`; created before the first span (`compute` depends on this module); import only after verifying europe-west4 (runbook §2a). Ignore location changes to prevent replacement and check the resulting location before compute |
 | `google_logging_project_bucket_config` `everlast-<env>-logs` | `location = "europe-west4"`, `enable_analytics = true`, `retention_days = 30` |
 | `google_logging_project_sink` `everlast-<env>-app-logs` | destination: the bucket above; filter: `resource.type="cloud_run_revision" AND resource.labels.service_name=~"^everlast-<env>-(api|worker|web)$"` OR `resource.type="cloud_run_job" AND resource.labels.job_name="everlast-<env>-render"` |
 | `_Default` sink exclusion | same filter, so these logs are stored once, in the EU bucket |

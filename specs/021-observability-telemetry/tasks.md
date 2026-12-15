@@ -500,7 +500,7 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
   - Implementation note: Done: `otel_enabled`/`otel_metrics_backend` pass through dev, staging and prod and the stack; `compute` depends on `module.observability` (R4 ordering). New output `telemetry` plus `infra/environments/dev/tests/telemetry_wiring.tftest.hcl` (Red, then green; dev 24/24). `tofu fmt -check -recursive` and `validate` (dev, staging, prod) pass.
 - [X] T076 [US6] Add a pre-deploy telemetry section to the runbook in `docs/deploy-v4.5-cutover.md` (FR-035, `Gate v4.5` #5):
   - Enable the two APIs (owner-approved, `D28`).
-  - Before the first span, check the `_Trace` bucket location with `gcloud observability buckets list`. If it exists, import it; if it sits outside the EU, record the exception.
+  - Before the first span, check the `_Trace` bucket location with `gcloud observability buckets list`. Import only in europe-west4. Stop for owner review in every other location.
   - Run `tofu plan` only with `~/.config/everlast-lm/dev.auto.tfvars`, then apply.
   - Verify with quickstart §4.
   - If exemplars are missing, set `otel_metrics_backend = "managed_prometheus"`. If they are still missing, follow the `DEV-xx` escalation (research R2).
@@ -607,6 +607,16 @@ description: "Task list for package 4.5.7 — Observability & Telemetry"
 3. **Increment 3**: US4 (usage) and US5 (governance CI).
 4. **Increment 4**: US6 (infra, runbook, region map), then Polish and the PR into `release/v4.5`.
 5. **After merge**: the owner runs T079 during the 4.5.5 cut-over. Gate v4.5 #5 then closes and the release PR #239 can merge.
+
+## Release preflight · Gate v4.5 #5 (NFR-OBS-01, NFR-SEC-01)
+
+- [X] T104 [US6] Add negative mocked plans to `infra/modules/observability/tests/storage.tftest.hcl` for locations outside europe-west4 (FR-033, D3).
+- [X] T105 [US6] Guard the actual trace and log locations in `infra/modules/observability/main.tf`, preserve imported resources, update R4 and runbook §2a, and verify offline (FR-033, FR-035, CC-07, CC-09).
+
+T104–T105 verification (NFR-OBS-01, CC-09) at 31adece plus the residency fix. The US plan first failed both
+expected-failure assertions. With storage postconditions all six mocked plans pass, including the EU multiregion
+rejection. The stack still orders compute after observability. No new public interfaces, imports or exceptions.
+Live verification remains T079.
 
 ## Architecture Task Coverage (mandatory; CC-09)
 
