@@ -5,16 +5,18 @@ read file slices, and check POSIX metadata for mounted NFS shares.
 """
 
 import collections
+from contextlib import contextmanager
+import errno
 import fnmatch
 import os
-import re
+from pathlib import PurePosixPath
 import shutil
 import stat as stat_mod
 from typing import Any, Dict, Optional
+import re2
 from fastapi import FastAPI
 from fastapi import HTTPException
 from fastapi import Query
-from fastapi import status as http_status
 
 app = FastAPI(
     title="Filestore NFS Bridge Service",
@@ -43,26 +45,54 @@ MIN_TAIL_LINES = 1
 MAX_TAIL_LINES = 500
 
 
-def safe_path(rel_path: str) -> str:
-  """Ensures path does not traverse outside the mount root, resolving symlinks."""
-  mount_root_real = os.path.realpath(MOUNT_ROOT)
-  resolved = os.path.realpath(
-      os.path.join(mount_root_real, rel_path.lstrip("/"))
-  )
-  if os.path.commonpath([mount_root_real, resolved]) != mount_root_real:
-    raise HTTPException(
-        status_code=http_status.HTTP_403_FORBIDDEN,
-        detail="Access denied: path traversal",
-    )
-  return resolved
+# Hold descriptors across checks and reads so renames cannot change the target.
+_READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+MAX_GREP_BYTES = 1024
 
 
-def is_binary(filepath: str) -> bool:
+@contextmanager
+def open_target(path: str):
+  """Resolve only individual, non-link components relative to the mount."""
+  relative = PurePosixPath(path.lstrip("/"))
+  if ".." in relative.parts or "\0" in path:
+    raise HTTPException(403, "Invalid share path")
+  fd = os.open(MOUNT_ROOT, _READ_FLAGS | os.O_DIRECTORY)
   try:
-    with open(filepath, "rb") as fh:
-      return b"\x00" in fh.read(BINARY_CHECK_BYTES)
-  except Exception:
-    return False
+    for component in relative.parts:
+      child = os.open(component, _READ_FLAGS, dir_fd=fd)
+      os.close(fd)
+      fd = child
+    mode = os.fstat(fd).st_mode
+    if not (stat_mod.S_ISREG(mode) or stat_mod.S_ISDIR(mode)):
+      raise HTTPException(403, "Unsupported file type")
+    yield fd, relative
+  except OSError as exc:
+    if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+      raise HTTPException(404, "Path not found") from exc
+    if exc.errno in (errno.ELOOP, errno.EACCES, errno.EPERM):
+      raise HTTPException(403, "Access denied") from exc
+    raise
+  finally:
+    os.close(fd)
+
+
+def walk_share(fd, relative, depth=None):
+  """Walk beneath a pinned directory, skipping links and special files."""
+  for root, dirs, files, parent in os.fwalk(".", dir_fd=fd, follow_symlinks=False):
+    names = sorted(dirs) + sorted(files)
+    if depth is not None and len(PurePosixPath(root).parts) + 1 >= depth:
+      dirs.clear()
+    for name in names:
+      try:
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+      except OSError:
+        continue
+      if stat_mod.S_ISREG(info.st_mode) or stat_mod.S_ISDIR(info.st_mode):
+        yield parent, name, "/" + str(relative / root / name), info
+
+
+def is_binary(fd: int) -> bool:
+  return b"\x00" in os.pread(fd, BINARY_CHECK_BYTES, 0)
 
 
 @app.get("/api/v1/health")
@@ -86,100 +116,76 @@ def list_tree(
         DEFAULT_MAX_ENTRIES, ge=MIN_MAX_ENTRIES, le=MAX_MAX_ENTRIES
     ),
 ) -> Dict[str, Any]:
-  target = safe_path(path)
-  if not os.path.exists(target):
-    raise HTTPException(
-        status_code=http_status.HTTP_404_NOT_FOUND,
-        detail=f"Path not found: {path}",
-    )
   entries = []
-  for r, dirs, files in os.walk(target):
-    d = 0 if r == target else os.path.relpath(r, target).count(os.sep) + 1
-    if d >= depth:
-      dirs.clear()
-    else:
-      for name in sorted(dirs):
-        entries.append({
-            "name": name,
-            "type": "directory",
-            "path": "/" + os.path.relpath(os.path.join(r, name), MOUNT_ROOT),
-        })
-        if len(entries) >= max_entries:
-          break
-    if len(entries) >= max_entries:
-      break
-    if d < depth:
-      for name in sorted(files):
-        st = os.stat(os.path.join(r, name))
-        entries.append({
-            "name": name,
-            "type": "file",
-            "size_bytes": st.st_size,
-            "path": "/" + os.path.relpath(os.path.join(r, name), MOUNT_ROOT),
-        })
-        if len(entries) >= max_entries:
-          break
-    if len(entries) >= max_entries:
-      break
+  with open_target(path) as (fd, relative):
+    for _, name, rel, info in walk_share(fd, relative, depth):
+      entry = {"name": name, "path": rel}
+      if stat_mod.S_ISDIR(info.st_mode):
+        entry["type"] = "directory"
+      else:
+        entry.update(type="file", size_bytes=info.st_size)
+      entries.append(entry)
+      if len(entries) >= max_entries:
+        break
   return {"path": path, "entries": entries, "total_entries": len(entries)}
+
+
+def _matching_lines(parent, name, rel, rgx, limit):
+  """Recheck the opened file in case the share changed during the walk."""
+  try:
+    child = os.open(name, _READ_FLAGS, dir_fd=parent)
+    with os.fdopen(child, "r", encoding="utf-8", errors="replace") as fh:
+      info = os.fstat(child)
+      if not stat_mod.S_ISREG(info.st_mode) or info.st_size > MAX_SEARCH_FILE_SIZE_BYTES:
+        return
+      if is_binary(child):
+        return
+      for idx, line in enumerate(fh, 1):
+        if rgx.search(line):
+          yield {
+              "file": rel,
+              "line": idx,
+              "content": line.strip()[:MAX_CONTEXT_SNIPPET_LENGTH],
+          }
+          limit -= 1
+          if limit == 0:
+            return
+  except OSError:
+    # Matches can disappear or become inaccessible while searching a share.
+    return
 
 
 @app.get("/api/v1/search")
 def search_files(
     path: str = Query("/", description="Search base path"),
     pattern: Optional[str] = Query(None, description="Filename glob"),
-    grep: Optional[str] = Query(None, description="Regex content pattern"),
+    grep: Optional[str] = Query(None, description="RE2 content pattern, up to 1024 bytes"),
     max_results: int = Query(
         DEFAULT_MAX_RESULTS, ge=MIN_MAX_RESULTS, le=MAX_MAX_RESULTS
     ),
 ) -> Dict[str, Any]:
-  target = safe_path(path)
-  if not os.path.exists(target):
-    raise HTTPException(
-        status_code=http_status.HTTP_404_NOT_FOUND,
-        detail=f"Path not found: {path}",
-    )
+  rgx = None
   if grep:
+    if len(grep.encode("utf-8")) > MAX_GREP_BYTES:
+      raise HTTPException(400, "Search pattern too long")
+    options = re2.Options()
+    options.log_errors = False
     try:
-      rgx = re.compile(grep)
-    except re.error as e:
-      raise HTTPException(
-          status_code=http_status.HTTP_400_BAD_REQUEST,
-          detail=f"Invalid regex pattern: {e}",
-      )
-  else:
-    rgx = None
+      rgx = re2.compile(grep, options=options)
+    except re2.error as exc:
+      raise HTTPException(400, "Invalid RE2 pattern") from exc
+
   matches = []
-  for r, _, files in os.walk(target):
-    for f in sorted(files):
-      if pattern and not fnmatch.fnmatch(f, pattern):
+  with open_target(path) as (fd, relative):
+    for parent, name, rel, info in walk_share(fd, relative):
+      if not stat_mod.S_ISREG(info.st_mode) or (pattern and not fnmatch.fnmatch(name, pattern)):
         continue
-      fp = os.path.join(r, f)
-      rel = "/" + os.path.relpath(fp, MOUNT_ROOT)
-      if rgx:
-        try:
-          if os.path.getsize(fp) > MAX_SEARCH_FILE_SIZE_BYTES:
-            continue
-          if is_binary(fp):
-            continue
-          with open(fp, "r", encoding="utf-8", errors="replace") as fh:
-            for idx, line in enumerate(fh, 1):
-              if rgx.search(line):
-                matches.append({
-                    "file": rel,
-                    "line": idx,
-                    "content": line.strip()[:MAX_CONTEXT_SNIPPET_LENGTH],
-                })
-                if len(matches) >= max_results:
-                  break
-        except Exception:
-          pass
-      else:
+      if rgx is None:
         matches.append({"file": rel})
+      else:
+        matches.extend(_matching_lines(parent, name, rel, rgx, max_results - len(matches)))
       if len(matches) >= max_results:
         break
-    if len(matches) >= max_results:
-      break
   return {"matches": matches}
 
 
@@ -191,21 +197,23 @@ def read_file(
     start_line: Optional[int] = Query(None, ge=1),
     end_line: Optional[int] = Query(None, ge=1),
 ) -> Dict[str, Any]:
-  target = safe_path(path)
-  if not os.path.exists(target):
-    raise HTTPException(
-        status_code=http_status.HTTP_404_NOT_FOUND,
-        detail=f"File not found: {path}",
-    )
-  if is_binary(target):
-    return {
-        "file": path,
-        "is_binary": True,
-        "size_bytes": os.path.getsize(target),
-        "message": "Binary file suppressed.",
-    }
+  with open_target(path) as (fd, _):
+    info = os.fstat(fd)
+    if not stat_mod.S_ISREG(info.st_mode):
+      raise HTTPException(400, "Expected a file")
+    if is_binary(fd):
+      return {
+          "file": path,
+          "is_binary": True,
+          "size_bytes": info.st_size,
+          "message": "Binary file suppressed.",
+      }
+    return _read_text(fd, path, head, tail, start_line, end_line)
+
+
+def _read_text(fd, path, head, tail, start_line, end_line):
   s, e, tot, sel = 1, 0, 0, []
-  with open(target, "r", encoding="utf-8", errors="replace") as fh:
+  with os.fdopen(fd, "r", encoding="utf-8", errors="replace", closefd=False) as fh:
     if tail:
       ring = collections.deque(enumerate(fh, 1), maxlen=tail)
       if ring:
@@ -248,13 +256,8 @@ def read_file(
 def stat_file(
     path: str = Query(..., description="File or folder path")
 ) -> Dict[str, Any]:
-  target = safe_path(path)
-  if not os.path.exists(target):
-    raise HTTPException(
-        status_code=http_status.HTTP_404_NOT_FOUND,
-        detail=f"Path not found: {path}",
-    )
-  st = os.stat(target)
+  with open_target(path) as (fd, _):
+    st = os.fstat(fd)
   return {
       "path": path,
       "size_bytes": st.st_size,

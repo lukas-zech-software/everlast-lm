@@ -67,3 +67,20 @@ run "dashboard_switches_with_the_backend" {
     error_message = "R2: with managed_prometheus the derived-metric widgets query the MSP series names."
   }
 }
+
+# [021-observability-telemetry] T104 · NFR-OBS-01, NFR-SEC-01, D28, D29
+run "reject_us_storage" {
+  command = plan
+  variables {
+    region = "us"
+  }
+  expect_failures = [google_observability_bucket.trace, google_logging_project_bucket_config.app_logs]
+}
+
+run "reject_multiregion_for_regional_storage" {
+  command = plan
+  variables {
+    region = "eu"
+  }
+  expect_failures = [google_observability_bucket.trace, google_logging_project_bucket_config.app_logs]
+}

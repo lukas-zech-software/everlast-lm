@@ -132,7 +132,20 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<voi
   }
 }
 
+function isGoogleApiHost(host: unknown): boolean {
+  return (
+    typeof host === "string" && (host === "googleapis.com" || host.endsWith(".googleapis.com"))
+  );
+}
+
 describe("Google client spans (FR-012, US2 scenario 2)", () => {
+  it("counts Google API hosts on a domain boundary only (NFR-OBS-02)", () => {
+    expect(isGoogleApiHost("googleapis.com")).toBe(true);
+    expect(isGoogleApiHost("aiplatform.eu.rep.googleapis.com")).toBe(true);
+    expect(isGoogleApiHost("nongoogleapis.com")).toBe(false);
+    expect(isGoogleApiHost(undefined)).toBe(false);
+  });
+
   it("classifies every adapter call to its service and operation", async () => {
     await within("vertex", () =>
       new VertexStructuredGenerationClient({
@@ -222,12 +235,7 @@ describe("Google client spans (FR-012, US2 scenario 2)", () => {
     }
     const googleHosts = telemetry
       .spans()
-      .filter(
-        (s) =>
-          kindOf(s) === "CLIENT" &&
-          (s.attributes["server.address"] as string | undefined)?.endsWith("googleapis.com") ===
-            true,
-      );
+      .filter((s) => kindOf(s) === "CLIENT" && isGoogleApiHost(s.attributes["server.address"]));
     expect(googleHosts.length).toBeGreaterThan(0);
     for (const span of googleHosts) {
       expect(span.attributes["gcp.client.service"], span.name).not.toBe("other");

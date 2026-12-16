@@ -54,7 +54,8 @@ function weaver(deps, mounts, args, { writable = false } = {}) {
   return deps.run("docker", [
     "run",
     "--rm",
-    ...(writable ? userFlag() : []),
+    // Even read-only diff needs the host UID to traverse mkdtemp's private baseline on Linux.
+    ...userFlag(),
     "-e",
     "HOME=/tmp",
     "-v",

@@ -63,7 +63,7 @@ Expected: both collector variants valid; `tftest` asserts probes, `depends_on`, 
 
 Follow `docs/deploy-v4.5-cutover.md` §2a (APIs, `_Trace` check and import, plan, rollback). Before the first deploy
 with sidecars, confirm the trace bucket location: `gcloud observability buckets list --location=- --project=$PROJECT`
-lists `_Trace` in `europe-west4`, or nothing yet (else import it and record the exception).
+lists `_Trace` in `europe-west4`, or nothing yet (otherwise stop before cut-over and follow the residency procedure).
 
 1. Sign in on the `dev` web origin, open a notebook with Ready sources and submit one grounded chat turn. Note the
    `X-Request-Id` and time.

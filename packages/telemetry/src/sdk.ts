@@ -194,12 +194,19 @@ class FailureReportingMetricExporter implements PushMetricExporter {
   }
 }
 
+function stripTrailingSlashes(endpoint: string | undefined): string | undefined {
+  if (endpoint === undefined) return undefined;
+  let end = endpoint.length;
+  while (end > 0 && endpoint[end - 1] === "/") end--;
+  return endpoint.slice(0, end);
+}
+
 /** OTLP exporters for `OTEL_EXPORTER_OTLP_ENDPOINT`: gRPC when the protocol is `grpc`, HTTP otherwise (R13). */
 export function createExporters(env: NodeJS.ProcessEnv = process.env): {
   spanExporter: SpanExporter;
   metricExporter: PushMetricExporter;
 } {
-  const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "");
+  const endpoint = stripTrailingSlashes(env.OTEL_EXPORTER_OTLP_ENDPOINT);
   if (env.OTEL_EXPORTER_OTLP_PROTOCOL === "grpc") {
     const options = endpoint === undefined ? {} : { url: endpoint };
     return {

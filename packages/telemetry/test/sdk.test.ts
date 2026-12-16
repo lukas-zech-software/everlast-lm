@@ -151,6 +151,29 @@ describe("startTelemetry", () => {
     expect(fallback.spanExporter).toBeInstanceOf(HttpTraceExporter);
   });
 
+  it("appends both OTLP paths once after a collector prefix with trailing slashes (NFR-OBS-01)", async () => {
+    const { createServer } = await import("node:http");
+    const paths = new Set<string>();
+    const server = createServer((request, response) => {
+      paths.add(request.url ?? "");
+      request.resume();
+      response.end("{}");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/collector///`;
+      startTelemetry({ serviceName: "test", env: { OTEL_EXPORTER_OTLP_ENDPOINT: endpoint } });
+      trace.getTracer("test").startSpan("example").end();
+      const { metrics } = await import("@opentelemetry/api");
+      metrics.getMeter("test").createCounter("everlast.test.counter").add(1);
+      await forceFlushTelemetry();
+      expect(paths).toEqual(new Set(["/collector/v1/traces", "/collector/v1/metrics"]));
+    } finally {
+      await shutdownTelemetry();
+      server.close();
+    }
+  });
+
   it("(f) the periodic metric reader exports every 60 s (FR-019)", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     expect(METRIC_EXPORT_INTERVAL_MS).toBe(60_000);

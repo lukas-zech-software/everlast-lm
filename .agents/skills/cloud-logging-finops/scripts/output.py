@@ -67,15 +67,8 @@ def write_service_details(
 
 
 def _print_billing_advisory(billing: Dict[str, Any]) -> None:
-  """Says what the cost figures rest on and how discovery got there."""
-  print(
-      f"  BigQuery Billing Sync status: {billing['status']} (days available:"
-      f" {billing['days_available']:.1f})"
-  )
-  for step in billing["fallback_chain"]:
-    table = f" ({step['table']})" if step.get("table") else ""
-    print(f"    - {step['tier']}: {step['status']}{table} - {step['detail']}")
-
+  """Prints guidance without echoing the billing account or export metadata."""
+  print("  See billing_metadata in the summary for discovery steps and dates.")
   if not billing["invoiced"]:
     print(
         "\n[FINOPS ADVISORY - BILLING SYNC] No billing export was read, so"
@@ -83,15 +76,14 @@ def _print_billing_advisory(billing: Dict[str, Any]) -> None:
     )
     print(
         "  - Action for Agent: Tell the user, in plain language, what the"
-        " discovery steps above checked and found (SKILL.md Step 3A), that list"
+        " summary's discovery steps checked and found (SKILL.md Step 3A), that list"
         " pricing was applied, and that --billing-table or"
         " --billing-project/--billing-dataset points at an export elsewhere."
     )
   elif billing["status"] == "partial_window":
     print(
-        "\n[FINOPS ADVISORY - BILLING SYNC] BigQuery Billing Export has"
-        f" {billing['days_available']:.1f} days of data (active since"
-        f" {billing['earliest_date']})."
+        "\n[FINOPS ADVISORY - BILLING SYNC] BigQuery Billing Export covers"
+        " only part of the analysis window."
     )
     print(
         "  - Action for Agent: Hybrid cost analysis used. Invoiced BQ billing"

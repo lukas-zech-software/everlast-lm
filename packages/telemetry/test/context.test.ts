@@ -2,7 +2,11 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { getTelemetryContext, runWithTelemetryContext } from "../src/context.ts";
+import {
+  captureCodeLocation,
+  getTelemetryContext,
+  runWithTelemetryContext,
+} from "../src/context.ts";
 import { shutdownTelemetry, startTelemetry } from "../src/sdk.ts";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 
@@ -18,6 +22,29 @@ import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const NOTEBOOK = "4f9a1c2e-1111-4222-8333-444455556666";
+
+describe("captureCodeLocation (NFR-OBS-01, NFR-SEC-01)", () => {
+  it("preserves parentheses in a bare path and parses the final line and column", () => {
+    expect(captureCodeLocation("Error\n    at async /workspace (copy)/a:b.ts:19:3")).toEqual({
+      filePath: "/workspace (copy)/a:b.ts",
+      lineNumber: 19,
+    });
+  });
+
+  it("skips invalid frames and resolves a file URL with an aliased function", () => {
+    const stack = [
+      "Error",
+      "    at skip (file:///broken%ZZ.ts:21:4)",
+      "    at skip (/workspace/broken.ts:17:4",
+      "    at async new Client.send [as post] (file:///workspace/my%20app.ts:42:11)",
+    ].join("\n");
+    expect(captureCodeLocation(stack)).toEqual({
+      filePath: "/workspace/my app.ts",
+      lineNumber: 42,
+      functionName: "Client.send",
+    });
+  });
+});
 
 describe("runWithTelemetryContext", () => {
   it("is visible in nested async work and does not leak to sibling work", async () => {

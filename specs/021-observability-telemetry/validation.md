@@ -219,6 +219,19 @@ Sixth review of `d107be0` (a regression from that commit): a named value whose f
 masked was skipped, so the rest of the value stayed (`X-Auth-Token: ya29.… extra`). The new test failed first
 (`extra-secret-part` unmasked) and passes after the fix: telemetry package 11 files / 118 tests.
 
+### Telemetry parsing ([021-observability-telemetry] T110–T111, NFR-OBS-01/02, NFR-SEC-01)
+
+2026-12-15, Codex against `31adece`. Three red cases exposed lost source paths, an exception on an invalid file
+URL and an unrelated host counted as a Google client. The loopback collector test characterizes both OTLP paths.
+After the changes all 166 tests in `packages/telemetry/test` and `apps/api/test/telemetry` passed, including
+source maps, the local PostgreSQL integration and client spans. Workspace typecheck and focused ESLint passed.
+CodeQL requires a fresh CI scan.
+
+CC-09 manual review PASS. The frame parser and endpoint normalizer stay inside the telemetry adapter.
+The hostname check belongs to the API integration harness. Existing exports, imports, wiring, authorization,
+transactions, dispatch and publication ownership are unchanged. No migration exceptions. Automated checks
+cover the 72 architecture fixtures, import graph and feature evidence.
+
 ### CI startup fix ([021-observability-telemetry] T064, `Gate v4.5` #5a)
 
 Every CI run on this branch ended in `startup_failure` because the `telemetry` job used `opentofu/setup-opentofu`.

@@ -664,7 +664,7 @@ the rebuilt platform and is part of Gate v4.5:
   has neither `batch` nor a sending queue.
 - *Infrastructure*: `roles/monitoring.metricWriter` (previously unconditional) is granted only with the fallback;
   `observability.googleapis.com` is enabled with `telemetry.googleapis.com` (R4); the new `infra/modules/observability`
-  imports an existing `_Trace` bucket instead of replacing it; the dashboard is generated from the registry, one JSON
+  checks `_Trace` storage against `europe-west4` before compute and never relocates an imported bucket; the dashboard is generated from the registry, one JSON
   per backend. `otel_enabled = false` is the rollback. Runbook: `docs/deploy-v4.5-cutover.md` §2a.
 - *Exemplars*: still unverified on Google Cloud; the cut-over checks them in the Metrics Explorer heatmap (the dashboard
   charts PromQL quantile lines) and follows the R2 fallback and `DEV-xx` escalation if they are missing.
