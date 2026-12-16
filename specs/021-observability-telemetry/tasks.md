@@ -650,3 +650,8 @@ Live verification remains T079.
 
 - [X] T110 Exercise caller paths with parentheses, invalid frames, aliased methods and loopback OTLP paths in `packages/telemetry/test/{context,sdk}.test.ts`. Check the domain boundary in `apps/api/test/telemetry/gcp-client-spans.integration.test.ts` (NFR-OBS-01/02, NFR-SEC-01).
 - [X] T111 Replace ambiguous frame, alias and trailing separator matching in `packages/telemetry/src/{context,sdk}.ts`, tighten the test host filter and recheck all telemetry tests and CC-09 on the diff (NFR-OBS-01/02, NFR-SEC-01).
+
+### Release branch telemetry subprocesses (CC-09, NFR-OBS-05)
+
+- [X] T112 [US5] Reproduce the broken pipe in `scripts/test/telemetry-tooling.test.mjs` and characterize explicit input and child failures (NFR-OBS-05, FR-029).
+- [X] T113 [US5] Fix input handling in `scripts/telemetry.mjs`, verify the registry diff and recheck CC-09 on the tooling-only diff (NFR-OBS-05, FR-029).
