@@ -186,3 +186,8 @@ Every local `FR-001`–`FR-016` and `SC-001`–`SC-008` is cited in the tasks ab
 - [X] [009-multimodal-ingestion-sync] T068 Implement network-free FLAC/plan preflight in `scripts/eval-v3-audio.mjs`, reuse it in the real runner before provider effects, and document the exact pending live fixture/target inputs (FR-SI-01/04/05, SC-001/002, Gate v3.0 #1); depends on T066/T067.
 - [X] [009-multimodal-ingestion-sync] T069 Replace API media suite's worker imports with public DB publication fixture ports. Keep production ingestion coverage in worker/browser suites and provide exact D21 row deletions for coordinator integration (FR-SI-01/04/05, C-01/C-02, CC-09); depends on T066.
 - [X] [009-multimodal-ingestion-sync] T070 Rerun worker/API, browser, deterministic evaluation, spec and architecture gates; retain explicit local versus live evidence and both 006/007 integration holds (FR-SI-01/04/05, NFR-EVAL-02/04, Gate v3.0 #1, CC-09); depends on T068/T069.
+
+## Release preflight for render permissions (FR-SI-01, NFR-SEC-01, CC-09)
+
+- [X] [009-multimodal-ingestion-sync] T071 Characterize unsupported IAM syntax and missing operation reads with storage and compute mock plans before repair (FR-SI-01, NFR-SEC-01, CC-02).
+- [X] [009-multimodal-ingestion-sync] T072 Restrict output creation to normalized source objects and permit the worker to read an operation only when the job is configured. Recheck the IAM expression, preview, offline suites and boundaries (FR-SI-01, NFR-SEC-01, CC-09).

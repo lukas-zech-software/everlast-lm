@@ -507,3 +507,21 @@ resource "google_cloud_run_v2_job_iam_member" "worker_render_executor" {
   role     = "roles/run.jobsExecutorWithOverrides"
   member   = "serviceAccount:${var.worker_service_account_email}"
 }
+
+# [009-multimodal-ingestion-sync] T072, FR-SI-01, NFR-SEC-01. The render
+# client polls projects/.../locations/.../operations/... by ID. The job-level
+# executor role does not include this project-level permission.
+resource "google_project_iam_custom_role" "render_operation_reader" {
+  count       = var.render_image == "" ? 0 : 1
+  project     = var.project_id
+  role_id     = "everlast_${var.environment}_render_operation_reader"
+  title       = "Everlast LM render operation reader (${var.environment})"
+  permissions = ["run.operations.get"]
+}
+
+resource "google_project_iam_member" "worker_render_operation_reader" {
+  count   = var.render_image == "" ? 0 : 1
+  project = var.project_id
+  role    = google_project_iam_custom_role.render_operation_reader[0].name
+  member  = "serviceAccount:${var.worker_service_account_email}"
+}

@@ -90,3 +90,20 @@ run "delegated_oauth_client_secret_is_separate_from_the_always_mounted_ones" {
     error_message = "Backend and worker read the client secret."
   }
 }
+
+# [009-multimodal-ingestion-sync] T071, FR-SI-01, NFR-SEC-01
+run "render_can_create_only_normalized_source_outputs" {
+  command = plan
+  variables { render_service_account_email = "render@everlast-test.iam.gserviceaccount.com" }
+  assert {
+    condition = (
+      google_storage_bucket_iam_member.render_object_creator[0].role == "roles/storage.objectCreator" &&
+      google_storage_bucket_iam_member.render_object_creator[0].member == "serviceAccount:render@everlast-test.iam.gserviceaccount.com" &&
+      alltrue([for token in ["objects/notebooks/", "/sources/", "/normalized/", ".extract(", ".startsWith("] :
+        strcontains(google_storage_bucket_iam_member.render_object_creator[0].condition[0].expression, token)
+      ]) &&
+      !strcontains(google_storage_bucket_iam_member.render_object_creator[0].condition[0].expression, ".matches(")
+    )
+    error_message = "The render job needs create-only access with IAM-supported notebook, source and normalized path checks."
+  }
+}

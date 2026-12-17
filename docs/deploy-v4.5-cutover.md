@@ -36,7 +36,12 @@ docker buildx build --platform linux/amd64 -f apps/web/Dockerfile -t $REPO/web:$
 docker buildx build --platform linux/amd64 -f Dockerfile          -t $REPO/worker:$TAG --push .
 ```
 
-Keep the current `render_image` unless `apps/render` changed.
+Check whether a render job and a usable `render_image` already exist. For the first render deployment,
+build the Linux amd64 image from `apps/render/Dockerfile` and include it in the reviewed variables.
+Before applying, review the additional worker role with only `run.operations.get` at project scope.
+The worker polls the operation by ID. Its separate executor role stays on the render job.
+Lint the rendered storage conditions with Google IAM. During the live check, require successful
+conversion and polling and verify the output is confined to the source's normalized directory.
 
 ## 2a. Telemetry before the database reset (package 4.5.7, *unverified*)
 
@@ -123,6 +128,9 @@ gcloud sql databases create everlast --instance=everlast-dev-pg --charset=UTF8 -
 
 If the delete reports open sessions, wait until the idle instances have stopped (about 15 minutes) and repeat it.
 
+Before reset, verify that the role pattern in `infra/sql/001_v1_extensions.sql` matches only the intended
+dev API and worker accounts. If other environments match, stop and narrow the bootstrap before use.
+
 Then, signed in to the `everlast` database as `postgres`, run `infra/sql/001_v1_extensions.sql` (extensions, and
 connect and schema rights for the service accounts).
 
@@ -147,12 +155,14 @@ tofu -chdir=infra/environments/dev output -raw api_origin
 ### Grant the worker access to the tables (*unverified*)
 
 The backend creates the tables, so they belong to its IAM user. Once the backend is ready, grant the worker access as
-that user (you need `roles/iam.serviceAccountTokenCreator` on the backend's service account):
+that user. Prefer an operator who already has `iam.serviceAccounts.getAccessToken` on the API service account.
+If necessary, separately approve time-limited impersonation on that account alone and verify removal.
+Start the proxy in a separate terminal. Keep its port distinct from the evaluation database.
 
 ```bash
-cloud-sql-proxy --auto-iam-authn --impersonate-service-account=$API_SA $PROJECT:$REGION:everlast-dev-pg
+cloud-sql-proxy --port=55432 --auto-iam-authn --impersonate-service-account=$API_SA $PROJECT:$REGION:everlast-dev-pg
 psql -v ON_ERROR_STOP=1 -v worker_role="everlast-dev-worker-sa@$PROJECT.iam" \
-  "host=127.0.0.1 port=5432 dbname=everlast user=everlast-dev-api-sa@$PROJECT.iam" <<'SQL'
+  "host=127.0.0.1 port=55432 dbname=everlast user=everlast-dev-api-sa@$PROJECT.iam" <<'SQL'
 BEGIN;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO :"worker_role";
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO :"worker_role";
@@ -195,7 +205,7 @@ Not expressible in OpenTofu. Use the two origins from the outputs.
 
 - OAuth client: add the **web origin** to the authorised JavaScript origins, and
   `<api origin>/api/connections/google-drive/callback` to the authorised redirect URIs.
-- Picker API key: if it has a referrer restriction, add the web origin.
+- Enable the Google Picker API with owner approval. Restrict its browser key to that API and the web origin.
 - OAuth consent screen: add the `drive.file` scope (requested by the browser Picker).
 - Add the client secret, set `mount_delegated_oauth_secret = true`, then plan and apply again:
 
@@ -213,12 +223,24 @@ Playwright Chromium:
 ```sh
 export GATE_API_URL="$(tofu -chdir=infra/environments/dev output -raw api_origin)"
 export GATE_WEB_URL="$(tofu -chdir=infra/environments/dev output -raw web_origin)"
-export GATE_EMAIL=<test account> GATE_PASSWORD=<its password>
-export AUDIO_SMOKE_FIXTURE=<the 5-minute reference recording>
-export TEST_DATABASE_URL=<local PostgreSQL>
-export VERTEX_PROJECT=<project> VERTEX_LOCATION=europe-west4
-pnpm test:cloud:dev
+# Supply the test login privately. Require a disposable local PostgreSQL database.
+: "${GATE_EMAIL:?Missing test email}" "${GATE_PASSWORD:?Missing test password}" "${TEST_DATABASE_URL:?Missing local database URL}"
+: "${PROJECT:?Missing dev project}" "${GATE_API_URL:?Missing API origin}" "${GATE_WEB_URL:?Missing web origin}"
+: "${AUDIO_SMOKE_FIXTURE:?Missing five-minute recording for the ASR latency gate}"
+test -r "$AUDIO_SMOKE_FIXTURE" || exit 1
+export GATE_EMAIL GATE_PASSWORD TEST_DATABASE_URL AUDIO_SMOKE_FIXTURE
+export CLOUDSDK_CORE_PROJECT="$PROJECT" VERTEX_PROJECT="$PROJECT" VERTEX_LOCATION=europe-west4
+# The processor output can be an ID or a full resource name. Provide both forms for OCR.
+processor=$(tofu -chdir=infra/environments/dev output -raw document_ai_layout_processor_name) || exit 1
+export DOCUMENT_AI_PROCESSOR_ID="${processor##*/}" DOCUMENT_AI_LOCATION=eu
+: "${DOCUMENT_AI_PROCESSOR_ID:?Missing EU Layout Parser processor}"
+export DOCUMENT_AI_PROCESSOR_NAME="projects/$PROJECT/locations/eu/processors/$DOCUMENT_AI_PROCESSOR_ID"
+unset GEMINI_API_KEY GOOGLE_API_KEY GOOGLE_GENAI_API_KEY
+pnpm test:cloud:dev --only gate,latency,judged
 ```
+
+Verify the EU processor, deployed origins, clean release SHA and approved budget first. Keep optional
+provider smoke tests separate. The mandatory ASR latency check uses the five-minute recording.
 
 The run covers the Gate v4.0 live stages, the judged evals (`NFR-EVAL-01`, `NFR-EVAL-03`) and the latency spot checks,
 and writes `reports/gate-v4.5-live.json`. Exit `0` means every scripted check passed; `2` means a check did not run, so

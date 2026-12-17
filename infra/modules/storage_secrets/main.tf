@@ -80,6 +80,14 @@ resource "google_storage_bucket_iam_member" "render_object_viewer" {
   }
 }
 
+# [009-multimodal-ingestion-sync] T072, FR-SI-01. Extract from the remaining
+# path so an ID named "sources" or "normalized" cannot act as a directory.
+locals {
+  render_notebook_path = "resource.name.extract(\"/notebooks/{path}\")"
+  render_source_path   = "${local.render_notebook_path}.extract(\"/sources/{tail}\")"
+  render_output_file   = "${local.render_source_path}.extract(\"/normalized/{file}\")"
+}
+
 resource "google_storage_bucket_iam_member" "render_object_creator" {
   count  = var.render_service_account_email == "" ? 0 : 1
   bucket = google_storage_bucket.workspace.name
@@ -89,7 +97,19 @@ resource "google_storage_bucket_iam_member" "render_object_creator" {
   condition {
     title       = "render-write-normalized-outputs"
     description = "Only notebooks/{notebook}/sources/{source}/normalized/* outputs"
-    expression  = "resource.name.matches(\"^projects/_/buckets/${google_storage_bucket.workspace.name}/objects/notebooks/[^/]+/sources/[^/]+/normalized/[^/]+$\")"
+    # IAM Conditions has no regex match. Comparing each ID with the text up to
+    # the next required directory rejects extra path segments and empty IDs.
+    expression = trimspace(<<-CEL
+      resource.name.startsWith("projects/_/buckets/${google_storage_bucket.workspace.name}/objects/notebooks/") &&
+      resource.name.extract("/notebooks/{n}/") != "" &&
+      resource.name.extract("/notebooks/{n}/") == resource.name.extract("/notebooks/{n}/sources/") &&
+      ${local.render_notebook_path}.extract("/sources/{s}/") != "" &&
+      ${local.render_notebook_path}.extract("/sources/{s}/") == ${local.render_notebook_path}.extract("/sources/{s}/normalized/") &&
+      ${local.render_output_file} != "" &&
+      !${local.render_output_file}.startsWith("/") &&
+      ${local.render_source_path}.extract("/normalized/{dir}/") == ""
+    CEL
+    )
   }
 }
 
