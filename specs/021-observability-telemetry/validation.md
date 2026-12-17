@@ -238,3 +238,9 @@ Every CI run on this branch ended in `startup_failure` because the `telemetry` j
 The repository's Actions policy admits only GitHub-owned, verified and own actions (SHA pinning required), so
 GitHub rejected the whole workflow before any job started. The job now installs the official OpenTofu 1.10.0
 release binary, pinned by version and its SHA-256 from `tofu_1.10.0_SHA256SUMS`; the policy is unchanged.
+
+### Release branch subprocess regression (NFR-OBS-05, FR-029, CC-09)
+
+- [021-observability-telemetry] T112. The first push check on `459b550` crashed at `child.stdin.end` during the registry diff. A fast child reproduced the unhandled `EPIPE` locally. The interrupted-input regression failed before the fix. The hosted retry passed on the unchanged commit.
+- [021-observability-telemetry] T113. The runner now ignores stdin for commands without input, preserves child failures and fails the gate on interrupted required input. Verified 200 fast exits, 70 script tests including 26 telemetry tests, a real Weaver diff against `origin/release/v4.5` and all four collector configurations. No live model or cloud workloads ran.
+- Manual CC-09 review covers the root CLI and its tests only. No package boundary, public export, application workflow, transaction, C-02 scope, D16 constraint or exception changes. The plan maps the existing runner to its tests. The 72 architecture fixtures passed and both architecture checks reported zero findings.

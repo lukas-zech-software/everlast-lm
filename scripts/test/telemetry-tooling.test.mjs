@@ -5,6 +5,7 @@ import {
   evaluateLiveCheckReport,
   evaluateRegistryDiff,
   LIVE_CHECK_TESTS,
+  runProcess,
   runTelemetryCli,
   WEAVER_IMAGE,
 } from "../telemetry.mjs";
@@ -550,4 +551,28 @@ test("live-check fails when Weaver never becomes ready", async () => {
   const { deps, err } = harness(liveResponder(CLEAN, { health: 503 }));
   assert.equal(await runTelemetryCli(["live-check"], deps), 1);
   assert.ok(err.some((line) => /did not become ready/.test(line)));
+});
+
+// [021-observability-telemetry] T112 — child process behavior (NFR-OBS-05, FR-029).
+test("commands without input can exit immediately and retain their exit status", async () => {
+  const result = await runProcess(process.execPath, ["-e", "process.exit(7)"]);
+  assert.equal(result.status, 7);
+});
+
+test("explicit input is delivered to the child and ends at EOF", async () => {
+  const input = "templatefile(...)\n";
+  const result = await runProcess(process.execPath, ["-e", "process.stdin.pipe(process.stdout)"], {
+    input,
+  });
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, input);
+});
+
+test("a child that exits without consuming required input fails the check", async () => {
+  // Exceed the pipe buffer so a write remains outstanding when the child exits.
+  const result = await runProcess(process.execPath, ["-e", "process.exit(0)"], {
+    input: "x".repeat(4 * 1024 * 1024),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /stdin/);
 });

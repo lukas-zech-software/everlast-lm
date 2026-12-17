@@ -462,20 +462,30 @@ export async function runTelemetryCli(argv, deps) {
 /** Real process runner: captures output; `input` is written to stdin. */
 export function runProcess(cmd, args, options = {}) {
   return new Promise((resolve) => {
+    // Fast commands can exit before even an empty write reaches their stdin.
+    const hasInput = Boolean(options.input?.length);
     const child = spawn(cmd, args, {
       cwd: options.cwd,
       env: options.env ?? process.env,
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: [hasInput ? "pipe" : "ignore", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) => resolve({ status: 127, stdout, stderr, error }));
-    child.on("close", (code) =>
-      resolve({ status: Number.isInteger(code) ? code : 1, stdout, stderr }),
-    );
-    child.stdin.end(options.input ?? "");
+    let inputError;
+    child.on("close", (code) => {
+      const status = Number.isInteger(code) ? code : 1;
+      if (inputError) stderr += `\nstdin: ${inputError.message}`;
+      resolve({ status: inputError && status === 0 ? 1 : status, stdout, stderr });
+    });
+    if (hasInput) {
+      child.stdin.on("error", (error) => {
+        inputError = error;
+      });
+      child.stdin.end(options.input);
+    }
   });
 }
 
