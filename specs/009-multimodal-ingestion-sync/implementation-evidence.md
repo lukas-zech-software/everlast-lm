@@ -253,3 +253,10 @@ records Red→Green benchmark preflight, 143 worker/API/eval/render tests and 15
 browser journeys. It identifies the bounded live fixture inputs and provides
 the exact D21 row deletions and FR-card flow-back for serial integration.
 Under `D24`/`DEV-07` (reconciled 2026-11-16), `T049`/`T050` close on the verified offline FLAC benchmark preflight, deterministic `Precision_ID = 1.0` / leakage `0` evals, PostgreSQL integration suites, and Chromium `04:15` seek journey (`<= 120.0 s` P95 / `N >= 5` / `< 10%` hallucination / `>= 90%` rejection calibration), while paid live Speech V2 and LLM-judged cloud execution remain explicitly recorded **UNAVAILABLE** without deployed credentials.
+
+## Release preflight (FR-SI-01, NFR-SEC-01, CC-09)
+
+- [009-multimodal-ingestion-sync] T071. The original workspace check failed on unsupported `matches` and the compute tests failed on the missing polling role. Google IAM lint independently rejected the regex. The job executor role lacks `run.operations.get`.
+- [009-multimodal-ingestion-sync] T072. Google IAM lint accepted the replacement from the rendered plan. A local extraction model matched the original pattern on 9,216 path cases, including empty IDs, extra segments and alternate buckets. All 69 mocked OpenTofu tests and validation of the three roots passed. These checks do not prove live access.
+- Manual CC-09 review of the infrastructure and runbook diff found no runtime import or export changes. The worker still owns dispatch and polling. No SQL, C-02, D16, publication or migration exception changes. Architecture fixtures and both boundary checks passed.
+- The release security preflight originally reported OCR unavailable. With EU Layout Parser configured and developer keys removed, the existing endpoint and credential checks passed without inference. Actual rendering, authorization and paid evaluations remain pending.

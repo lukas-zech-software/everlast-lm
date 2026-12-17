@@ -229,3 +229,12 @@ Verification on the worktree diff passed the eight Office/Drive PostgreSQL
 integration tests, all 41 architecture fixtures, and the architecture and
 artifact checks both standalone and against `origin/main`. A fresh CodeQL scan
 was unavailable locally.
+
+## Release preflight for render permissions (FR-SI-01, NFR-SEC-01, CC-09)
+
+| Owner and composition | Allowed scope | Regression evidence |
+| --- | --- | --- |
+| `infra/modules/storage_secrets/main.tf` via `infra/stacks/v1_foundation` | Keep the render identity's create-only permission confined to one output directly under a source's normalized directory. Use IAM-supported string extraction. | Workspace mock plan, IAM condition lint and object-name cases |
+| `infra/modules/compute/main.tf` via the same stack | The worker starts the configured job and reads an operation by ID. Allow only the additional operation get permission when render is configured. | Mock plans with and without a render image, release preview |
+
+No app or package imports, new interfaces, migration exceptions or SQL changes. C-01..03, D16, publication and authorization remain unchanged. Live job execution waits for rollout approval.

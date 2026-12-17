@@ -240,3 +240,10 @@ a known passage at 04:15 (255000 ms).
 ## D24 / DEV-07 Reconciliation — CC-09 (2026-11-16; FR-SI-01/04/05, Gate v3.0 #1)
 
 Under Constitution `v2.3.0` and `D24`/`DEV-07`, Release `v3.0` Package 3.1 thresholds are calibrated to `< 10%` hallucination / `>= 90%` ungrounded rejection (`NFR-EVAL-01/03`) and `<= 120.0 s` P95 audio ASR ingestion (`AUDIO_P95_BUDGET_MS`, $N \ge 5$ cohorts; formerly `<= 45 s`, $N \ge 20$). Offline FLAC preflight/clock/denominator checks (`scripts/eval-v3-audio.mjs`), deterministic citation precision `1.0` / leakage `0` (`pnpm eval:deterministic`), PostgreSQL media/sync integration suites, and Chromium `04:15` (`255000 ms`) seek verification clear `Gate v3.0 #1` under `D24`/`DEV-07`; live Speech V2, Drive webhook/Picker, and paid LLM-judged cloud execution remain explicitly recorded **UNAVAILABLE** without paid deployment credentials.
+
+## Render job verification (FR-SI-01, NFR-SEC-01, D3)
+
+The worker must be able to start a render job and read its operation by ID. Only the configured job receives
+the executor binding. The worker's separate project-level operation read permission must exclude list and cancel.
+The render identity can create an object only directly under `notebooks/{notebook}/sources/{source}/normalized/`.
+The deployment check must verify actual IAM expression support and a completed conversion.
