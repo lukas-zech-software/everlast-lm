@@ -9,7 +9,8 @@ mock_provider "google" {
   }
   mock_resource "google_vertex_ai_reasoning_engine" {
     defaults = {
-      name = "projects/everlast-test/locations/europe-west4/reasoningEngines/9876543210"
+      id   = "projects/everlast-test/locations/europe-west4/reasoningEngines/9876543210"
+      name = "9876543210"
     }
   }
 }
@@ -43,6 +44,11 @@ run "managed_bare_parent" {
   variables {
     enable_v3_code_execution             = true
     create_code_execution_parent_runtime = true
+  }
+
+  assert {
+    condition     = output.code_execution_reasoning_engine == "projects/everlast-test/locations/europe-west4/reasoningEngines/9876543210"
+    error_message = "Managed parent runtime must wire the full resource path (.id), not the numeric .name."
   }
 }
 
