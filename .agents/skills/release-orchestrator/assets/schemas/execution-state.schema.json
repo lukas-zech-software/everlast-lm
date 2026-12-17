@@ -44,10 +44,18 @@
       "pattern": "^[0-9a-f]{40,64}$"
     },
     "phase": {
-      "enum": ["PREPARING", "AWAITING_APPROVAL", "EXECUTING", "FINAL_VALIDATION", "TERMINAL"]
+      "enum": [
+        "PLANNING",
+        "PREPARING",
+        "AWAITING_APPROVAL",
+        "EXECUTING",
+        "FINAL_VALIDATION",
+        "TERMINAL"
+      ]
     },
     "status": {
       "enum": [
+        "PLANNING",
         "PREPARING",
         "AWAITING_APPROVAL",
         "EXECUTING",
@@ -250,6 +258,30 @@
           "maxLength": 1600,
           "pattern": "^[0-9a-f]{64}$"
         },
+        "releasePlan": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "integrityHash": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": ["id", "revision", "integrityHash"]
+        },
         "recordedAt": {
           "type": "string",
           "minLength": 1,
@@ -312,6 +344,30 @@
           "minLength": 1,
           "maxLength": 1600,
           "pattern": "^[0-9a-f]{64}$"
+        },
+        "releasePlan": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "integrityHash": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": ["id", "revision", "integrityHash"]
         }
       },
       "required": ["id", "at", "runId", "planDigest", "scopeDigest"]
@@ -327,6 +383,126 @@
     },
     "checkpoint": {
       "type": "object"
+    },
+    "planning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": ["DRAFT", "NEEDS_USER_INPUT", "VALIDATED", "STALE", "BLOCKED"]
+        },
+        "origin": {
+          "type": "object"
+        },
+        "requestedVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "userRequirements": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 600,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600,
+                "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600
+              }
+            },
+            "required": ["id", "text"]
+          }
+        },
+        "discovery": {
+          "type": "object"
+        },
+        "factsDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "analysis": {
+          "type": "object"
+        },
+        "plan": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "integrityHash": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": ["id", "revision", "integrityHash"]
+        },
+        "previousPlan": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "integrityHash": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": ["id", "revision", "integrityHash"]
+        },
+        "planInputsDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "review": {
+          "type": "object"
+        },
+        "blockers": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 600,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          }
+        }
+      },
+      "required": ["status", "origin", "userRequirements", "analysis", "blockers"]
     }
   },
   "required": [
@@ -334,8 +510,6 @@
     "runId",
     "simulation",
     "revision",
-    "planDigest",
-    "planRevision",
     "source",
     "baseline",
     "expectedHead",

@@ -4,15 +4,25 @@ import { delimiter, join, resolve } from "node:path";
 import { sha256, demand } from "./values.mjs";
 
 const remote = "lukas-zech-software/everlast-lm";
-const gitEnvironment = Object.fromEntries(
-  ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"]
-    .filter((key) => process.env[key])
-    .map((key) => [key, process.env[key]]),
-);
+const gitEnvironment = {
+  ...Object.fromEntries(
+    ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"]
+      .filter((key) => process.env[key])
+      .map((key) => [key, process.env[key]]),
+  ),
+  GIT_NO_LAZY_FETCH: "1",
+};
 export function git(root, ...args) {
   const result = spawnSync(
     "git",
-    ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args],
+    [
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ],
     { cwd: root, env: gitEnvironment, encoding: "utf8", timeout: 15_000 },
   );
   demand(result.status === 0, `Git inspection failed: ${args[0]}`);

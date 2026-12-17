@@ -101,8 +101,20 @@ const taskState = object(
   ["reason"],
 );
 const taskMap = { type: "object", propertyNames: id, additionalProperties: taskState };
-const requestProperties = { id, at: string, runId: id, planDigest: digest, scopeDigest: digest };
-const request = object(requestProperties);
+export const releasePlanReference = object({
+  id,
+  revision: integer(1, 100000),
+  integrityHash: digest,
+});
+const requestProperties = {
+  id,
+  at: string,
+  runId: id,
+  planDigest: digest,
+  scopeDigest: digest,
+  releasePlan: releasePlanReference,
+};
+const request = object(requestProperties, ["releasePlan"]);
 const approval = object(
   {
     ...requestProperties,
@@ -111,80 +123,85 @@ const approval = object(
     confirmation: string,
     revokedAt: string,
   },
-  ["revokedAt"],
+  ["revokedAt", "releasePlan"],
 );
 
 export const schemas = {
-  "execution-plan": object({
-    schemaVersion: enumeration(1),
-    title: string,
-    analysis: string,
-    revision: integer(1, 100000),
-    source: object({ path: string, digest, revision: string }),
-    baseline: object({ head: revision, branch: string, identity: digest, environment: digest }),
-    assumptions: list(string),
-    concurrency: integer(1, 12),
-    requirements: list(object({ id, source: string, text: string }), 1),
-    prerequisites: list(
-      object(
-        {
-          id,
-          text: string,
-          timing: enumeration("preparation", "execution"),
-          required: bool,
-          operation: operationSchema,
-          validForSeconds: integer(1, 604800),
-          validation: string,
-          kind: id,
-          recheckAtFinal: bool,
-        },
-        ["kind", "recheckAtFinal"],
+  "execution-plan": object(
+    {
+      schemaVersion: enumeration(1),
+      title: string,
+      analysis: string,
+      revision: integer(1, 100000),
+      source: object({ path: string, digest, revision: string }),
+      baseline: object({ head: revision, branch: string, identity: digest, environment: digest }),
+      assumptions: list(string),
+      concurrency: integer(1, 12),
+      requirements: list(object({ id, source: string, text: string }), 1),
+      prerequisites: list(
+        object(
+          {
+            id,
+            text: string,
+            timing: enumeration("preparation", "execution"),
+            required: bool,
+            operation: operationSchema,
+            validForSeconds: integer(1, 604800),
+            validation: string,
+            kind: id,
+            recheckAtFinal: bool,
+          },
+          ["kind", "recheckAtFinal"],
+        ),
       ),
-    ),
-    tasks: list(
-      object({
-        id,
-        title: string,
-        objective: string,
-        role: string,
-        phase: enumeration("preparation", "execution"),
-        requirements: list(id, 1),
-        dependsOn: list(id),
-        prerequisites: list(id),
-        inputs: list(id),
-        outputs: list(id),
-        allowedPaths: list(string),
-        workspace: string,
-        resources: scope,
-        operation: operationSchema,
-        acceptance: list(method, 1),
-        maxAttempts: integer(1, 5),
-        recovery: string,
-        rollback: string,
-        mandatory: bool,
-        applicability: string,
-        expectedChange: enumeration("none", "candidate-commit"),
-      }),
-      1,
-    ),
-    acceptance: list(
-      object(
-        {
-          ...method.properties,
+      tasks: list(
+        object({
+          id,
+          title: string,
+          objective: string,
+          role: string,
+          phase: enumeration("preparation", "execution"),
           requirements: list(id, 1),
-          tasks: list(id, 1),
+          dependsOn: list(id),
+          prerequisites: list(id),
+          inputs: list(id),
+          outputs: list(id),
+          allowedPaths: list(string),
+          workspace: string,
+          resources: scope,
+          operation: operationSchema,
+          acceptance: list(method, 1),
+          maxAttempts: integer(1, 5),
+          recovery: string,
+          rollback: string,
           mandatory: bool,
           applicability: string,
-          exceptionAllowed: bool,
-        },
-        ["exceptionAllowed"],
+          expectedChange: enumeration("none", "candidate-commit"),
+        }),
+        1,
       ),
-      1,
-    ),
-    risks: list(string),
-    decisions: list(string),
-    rollback: string,
-  }),
+      acceptance: list(
+        object(
+          {
+            ...method.properties,
+            requirements: list(id, 1),
+            tasks: list(id, 1),
+            mandatory: bool,
+            applicability: string,
+            exceptionAllowed: bool,
+            releaseCriteria: list(id, 1),
+          },
+          ["exceptionAllowed", "releaseCriteria"],
+        ),
+        1,
+      ),
+      risks: list(string),
+      decisions: list(string),
+      rollback: string,
+      releasePlan: releasePlanReference,
+    },
+    ["releasePlan"],
+  ),
   "execution-state": object(
     {
       schemaVersion: enumeration(1),
@@ -197,6 +214,7 @@ export const schemas = {
       baseline: record,
       expectedHead: revision,
       phase: enumeration(
+        "PLANNING",
         "PREPARING",
         "AWAITING_APPROVAL",
         "EXECUTING",
@@ -204,6 +222,7 @@ export const schemas = {
         "TERMINAL",
       ),
       status: enumeration(
+        "PLANNING",
         "PREPARING",
         "AWAITING_APPROVAL",
         "EXECUTING",
@@ -227,8 +246,33 @@ export const schemas = {
       exceptions: record,
       release: record,
       checkpoint: record,
+      planning: object(
+        {
+          status: enumeration("DRAFT", "NEEDS_USER_INPUT", "VALIDATED", "STALE", "BLOCKED"),
+          origin: record,
+          requestedVersion: string,
+          userRequirements: list(object({ id, text: string })),
+          discovery: record,
+          factsDigest: digest,
+          analysis: record,
+          plan: releasePlanReference,
+          previousPlan: releasePlanReference,
+          planInputsDigest: digest,
+          review: record,
+          blockers: list(string),
+        },
+        [
+          "discovery",
+          "factsDigest",
+          "plan",
+          "previousPlan",
+          "planInputsDigest",
+          "review",
+          "requestedVersion",
+        ],
+      ),
     },
-    ["readiness", "approval", "request", "release"],
+    ["readiness", "approval", "request", "release", "planning", "planDigest", "planRevision"],
   ),
   "task-result": object({
     ...identity,

@@ -1,13 +1,58 @@
 import { fresh, attemptOf } from "./evidence.mjs";
 import { scopeFor, validatePlan } from "./model.mjs";
 import { projections } from "./store.mjs";
+import { planningStatus, releaseDocuments } from "./planning.mjs";
 
-export const approvalText = (request) =>
-  `Approve release run ${request.runId} for plan ${
-    request.planDigest
-  } and scope ${request.scopeDigest} (${request.id}).`;
+export function approvalText(request) {
+  const scope = request.releasePlan;
+  const release = scope
+    ? ` and Release Plan ${scope.id} revision ${scope.revision} hash ${scope.integrityHash}`
+    : "";
+  return `Approve release run ${request.runId} for plan ${request.planDigest}${release} and scope ${request.scopeDigest} (${request.id}).`;
+}
+
+function planningProgress(store, context, schedule) {
+  const state = context.state;
+  const planning = planningStatus(store, context, schedule.drift);
+  const items = Object.entries(planning.analysis).map(
+    ([id, entry]) => `- ${id} · ${entry.status} · [Evidence](${entry.path})`,
+  );
+  if (planning.facts) items.unshift(`- [Discovery evidence](${planning.facts})`);
+  if (planning.releasePlan)
+    items.unshift(
+      `- [Release Plan](release-plan.md) · revision ${planning.releasePlan.revision} · ${planning.releasePlan.integrityHash}`,
+    );
+  return [
+    "# Release progress",
+    "",
+    `Run ${state.runId}, revision ${state.revision}`,
+    "",
+    `${state.phase} / ${state.status} · Release Plan ${planning.status}`,
+    "",
+    ...items,
+    ...planning.blockers.map((reason) => `- ${reason}`),
+    ...planning.executionBlockers.map((reason) => `- Execution hold · ${reason}`),
+    ...planning.decisions.map(
+      (decision) => `- Open decision ${decision.id} · ${decision.description}`,
+    ),
+    "",
+    `Last checkpoint: ${state.checkpoint.type} · ${state.checkpoint.at}`,
+    "",
+    "[Audit](execution-log.md)",
+    "",
+  ].join("\n");
+}
+
 export function renderReports(store, context, schedule) {
   const { state, plan } = context;
+  const releaseProjections = releaseDocuments(store, context);
+  if (state.phase === "PLANNING" || !plan) {
+    projections(store, context, {
+      ...releaseProjections,
+      "progress.md": planningProgress(store, context, schedule),
+    });
+    return;
+  }
   const { eligible, blocked, drift: changed } = schedule;
   const counts = Object.values(state.tasks).reduce((total, task) => {
     total[task.status] = (total[task.status] ?? 0) + 1;
@@ -20,7 +65,12 @@ export function renderReports(store, context, schedule) {
     "",
     `${state.phase} / ${state.status}`,
     "",
-    `Plan digest ${state.planDigest}`,
+    `Execution Plan digest ${state.planDigest}`,
+    ...(plan.releasePlan
+      ? [
+          `[Release Plan](release-plan.md) revision ${plan.releasePlan.revision} · ${plan.releasePlan.integrityHash}`,
+        ]
+      : []),
     `Expected candidate ${state.expectedHead}`,
     "",
     "## Tasks",
@@ -62,10 +112,11 @@ export function renderReports(store, context, schedule) {
     "[Plan](execution-plan.md) · [Acceptance](acceptance-criteria.md) · [Audit](execution-log.md)",
   ].join("\n")}\n`;
   const documents = {
+    ...releaseProjections,
     "release-analysis.md": `# Release analysis\n\n${plan.analysis}\n\n${plan.requirements
       .map((item) => `- ${item.id} (${item.source}) — ${item.text}`)
       .join("\n")}\n`,
-    "execution-plan.md": `# ${plan.title}\n\nPlan ${state.planDigest}\n\n${plan.tasks
+    "execution-plan.md": `# ${plan.title}\n\nPlan ${state.planDigest}${plan.releasePlan ? `\n\n[Release Plan](release-plan.md) ${plan.releasePlan.id} revision ${plan.releasePlan.revision} · ${plan.releasePlan.integrityHash}` : ""}\n\n${plan.tasks
       .map(
         (task) =>
           `- ${task.id} — ${task.title} · ${task.operation.adapter} / ${task.operation.target} · after ${
@@ -79,7 +130,7 @@ export function renderReports(store, context, schedule) {
         (item) =>
           `- ${item.id} · ${item.method} · expected ${item.expected} · ${item.tasks.join(
             ", ",
-          )} · ${item.mandatory ? "mandatory" : `conditional: ${item.applicability}`}`,
+          )} · ${item.mandatory ? "mandatory" : `conditional: ${item.applicability}`}${item.releaseCriteria ? ` · release criteria ${item.releaseCriteria.join(", ")}` : ""}`,
       )
       .join("\n")}\n`,
   };
@@ -89,7 +140,7 @@ export function renderReports(store, context, schedule) {
       state.simulation ? " (simulation only)" : ""
     }\n\n${plan.title}\n\nPlan ${state.planDigest} · candidate ${
       state.expectedHead
-    }\n\n## Release identity\n\n${JSON.stringify(state.release)}\n\n## Acceptance\n\n${plan.acceptance
+    }${plan.releasePlan ? `\n\n[Release Plan](release-plan.md) revision ${plan.releasePlan.revision} · ${plan.releasePlan.integrityHash}` : ""}\n\n## Release identity\n\n${JSON.stringify(state.release)}\n\n## Acceptance\n\n${plan.acceptance
       .map(
         ({ id }) =>
           `- ${id} — ${JSON.stringify(
@@ -148,5 +199,5 @@ function approvalDocument(store, { state, plan }) {
     plan.rollback,
   ].join(
     "\n",
-  )}\n\n[Plan](execution-plan.json) · [Progress](progress.md) · [Acceptance](acceptance-criteria.md)\n`;
+  )}\n\n${request.releasePlan ? "[Release Plan](release-plan.md) · " : ""}[Execution Plan](execution-plan.json) · [Progress](progress.md) · [Acceptance](acceptance-criteria.md)\n`;
 }

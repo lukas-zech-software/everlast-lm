@@ -2,8 +2,16 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { init, mutate, renderProgress, status } from "./release-orchestrator/engine.mjs";
+import { discoverReleaseScope } from "./release-orchestrator/discovery.mjs";
+import {
+  init,
+  mutate,
+  renderProgress,
+  startPlanning,
+  status,
+} from "./release-orchestrator/engine.mjs";
 import { schemas, validatePlan } from "./release-orchestrator/model.mjs";
+import { releasePlanSchema } from "./release-orchestrator/release-plan.mjs";
 import { inspectRepository } from "./release-orchestrator/project.mjs";
 import {
   createStore,
@@ -15,6 +23,14 @@ import { demand, readJson } from "./release-orchestrator/values.mjs";
 
 const commands = [
   "baseline",
+  "discover-scope",
+  "start-planning",
+  "refresh-discovery",
+  "record-analysis",
+  "record-release-plan",
+  "validate-release-plan",
+  "prepare-release",
+  "reopen-planning",
   "validate-plan",
   "schema",
   "init",
@@ -60,8 +76,11 @@ function cmd(root, [command, first, second, ...extra]) {
         commands,
       };
     case "schema":
-      demand(Object.hasOwn(schemas, first), "Unknown schema");
-      return { $schema: "https://json-schema.org/draft/2020-12/schema", ...schemas[first] };
+      demand(first === "release-plan" || Object.hasOwn(schemas, first), "Unknown schema");
+      return {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        ...(first === "release-plan" ? releasePlanSchema : schemas[first]),
+      };
     case "baseline": {
       demand(!second || second === "--simulation", "Unknown baseline option");
       const { head, branch, identity, environment, clean, linked } = inspectRepository(
@@ -75,6 +94,9 @@ function cmd(root, [command, first, second, ...extra]) {
         source: first ? { path: first, revision: head, digest: sourceDigest(root, first) } : null,
       };
     }
+    case "discover-scope":
+      demand(!second, "Scope discovery takes only one JSON input file");
+      return discoverReleaseScope(root, readJson(first));
     case "validate-plan":
       return validatePlan(readJson(first));
     case "list": {
@@ -88,27 +110,33 @@ function cmd(root, [command, first, second, ...extra]) {
           .sort(),
       };
     }
+    case "start-planning":
     case "init": {
+      demand(!second, "Run initialization takes only one JSON input file");
       const input = readJson(first);
       const id = (input.simulation === true ? "sim-" : "run-") + randomUUID();
-      return { runId: id, ...init(createStore(root, id), input) };
+      const initialize = command === "start-planning" ? startPlanning : init;
+      return { runId: id, ...initialize(createStore(root, id), input) };
     }
-    default: {
-      demand(commands.includes(command), "Unknown command");
-      const store = createStore(root, first ?? "");
-      if (command === "status" || command === "eligible") {
-        demand(!second, "Status or eligibility takes only a run ID");
-        return status(store);
-      }
-      if (command === "render-progress") return renderProgress(store);
-      if (command === "lock-owner") return readJson(store.lock);
-      if (command === "recover-lock") {
-        recoverLock(store, readJson(second));
-        return { recovered: true };
-      }
-      return mutate(store, command, readJson(second));
-    }
+    default:
+      return runCommand(root, command, first, second);
   }
+}
+
+function runCommand(root, command, runId, input) {
+  demand(commands.includes(command), "Unknown command");
+  const store = createStore(root, runId ?? "");
+  if (command === "status" || command === "eligible") {
+    demand(!input, "Status or eligibility takes only a run ID");
+    return status(store);
+  }
+  if (command === "render-progress") return renderProgress(store);
+  if (command === "lock-owner") return readJson(store.lock);
+  if (command === "recover-lock") {
+    recoverLock(store, readJson(input));
+    return { recovered: true };
+  }
+  return mutate(store, command, readJson(input));
 }
 
 try {

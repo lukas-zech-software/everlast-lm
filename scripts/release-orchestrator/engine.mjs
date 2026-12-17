@@ -36,6 +36,25 @@ import {
   withLock,
   writeJson,
 } from "./store.mjs";
+import {
+  bindExecutionPlan,
+  candidateBaseline,
+  checkpointInitialDiscovery,
+  linkedReleaseSource,
+  planningContext,
+  markPlanningStale,
+  planningDrift,
+  planningStatus,
+  recordAnalysis,
+  recordReleasePlan,
+  refreshDiscovery,
+  validateReleaseRevision,
+} from "./planning.mjs";
+import {
+  releaseExecutionBlockers,
+  validateReleaseTraceability,
+  verifyReportedVersion,
+} from "./release-plan.mjs";
 import { demand, relativePath, safeText, timestamp } from "./values.mjs";
 
 const active = new Set(["RESERVED", "RUNNING", "AWAITING_VALIDATION", "INTERRUPTED"]);
@@ -43,10 +62,8 @@ const passed = (task, state) => state.tasks[task.id].status === "COMPLETED";
 const newTasks = (plan) =>
   Object.fromEntries(plan.tasks.map(({ id }) => [id, { status: "PENDING", attempts: [] }]));
 
-function baseline(root, simulation) {
-  const { head, branch, identity, environment } = inspectRepository(root, simulation);
-  return { head, branch, identity, environment };
-}
+const baseline = (root, simulation) => candidateBaseline(inspectRepository(root, simulation));
+const dirtyCandidate = "Candidate worktree has uncommitted changes";
 
 function validateWorktreeAliases(store, plan) {
   demand(
@@ -77,18 +94,26 @@ function verifyWorkspace(store, context, task) {
   return { path, repository };
 }
 
-function drift(store, { state, plan }, allowCandidate = false) {
+function drift(store, context, allowCandidate = false) {
+  const { state, plan } = context;
+  if (state.phase === "PLANNING" || !plan) return planningDrift(store, context);
   try {
     const repository = inspectRepository(store.root, state.simulation);
     const reasons = [];
     for (const key of ["branch", "identity", "environment"]) {
       if (state.baseline[key] !== repository[key]) reasons.push(`Repository ${key} changed`);
     }
-    if (!allowCandidate && (repository.head !== state.expectedHead || !repository.clean))
-      reasons.push("Candidate revision or worktree changed");
+    if (!allowCandidate && repository.head !== state.expectedHead)
+      reasons.push("Candidate revision changed");
+    if (!allowCandidate && !repository.clean) reasons.push(dirtyCandidate);
     if (sourceDigest(store.root, plan.source.path) !== plan.source.digest)
       reasons.push("Source plan changed");
-    return reasons;
+    return [
+      ...reasons,
+      ...planningDrift(store, context, {
+        ...(allowCandidate ? { prospectiveHead: repository.head } : {}),
+      }),
+    ];
   } catch {
     return ["Candidate, environment or source plan could not be verified"];
   }
@@ -101,6 +126,7 @@ function validApproval(store, context) {
     approval &&
     !approval.revokedAt &&
     approval.planDigest === state.planDigest &&
+    digestFor(approval.releasePlan ?? null) === digestFor(plan.releasePlan ?? null) &&
     approval.scopeDigest === digestFor(scopeFor(plan)) &&
     approval.simulation === state.simulation &&
     (state.simulation || ownsRepository(store, inspectRepository(store.root))),
@@ -181,6 +207,8 @@ function taskReasons(store, context, task, runtime, ignoreStatus = false) {
 
 export function eligibility(store, context) {
   const runtime = drift(store, context);
+  if (context.state.phase === "PLANNING" || !context.plan)
+    return { eligible: [], blocked: {}, drift: runtime };
   const candidates = context.plan.tasks.filter((task) =>
     ["PENDING", "READY"].includes(context.state.tasks[task.id].status),
   );
@@ -202,7 +230,56 @@ function commit(store, context, type, details = {}) {
   return checkpoint(store, context, type, details, render);
 }
 
+function initialState(store, simulation, checkout, phase) {
+  demand(
+    typeof simulation === "boolean" && store.runId.startsWith(simulation ? "sim-" : "run-"),
+    "Invalid initial run identity",
+  );
+  return {
+    schemaVersion: 1,
+    runId: store.runId,
+    simulation,
+    revision: 0,
+    source: {},
+    baseline: checkout,
+    expectedHead: checkout.head,
+    createdAt: timestamp(),
+    phase,
+    status: phase,
+    blockers: [],
+    prerequisites: {},
+    tasks: {},
+    final: {},
+    exceptions: {},
+  };
+}
+
+export function startPlanning(store, input) {
+  safeText(input);
+  demand(
+    Object.keys(input).every((key) =>
+      ["simulation", "discovery", "importPath", "userRequirements", "version"].includes(key),
+    ),
+    "Unexpected start-planning input field",
+  );
+  const { simulation = false } = input;
+  const repository = inspectRepository(store.root, simulation);
+  demand(
+    simulation ||
+      (repository.linked && !["main", "release/v4.5", "HEAD"].includes(repository.branch)),
+    "Start planning from a dedicated linked worktree",
+  );
+  const state = initialState(store, simulation, candidateBaseline(repository), "PLANNING");
+  const context = planningContext(store, state, input);
+  initializeStore(store);
+  return withLock(store, () => {
+    checkpointInitialDiscovery(store, context);
+    return commit(store, context, "planning-started");
+  });
+}
+
 export function init(store, { plan, simulation = false }) {
+  demand(!plan?.releasePlan, "Use prepare-release to link a canonical Release Plan");
   validatePlan(plan);
   validateWorktreeAliases(store, plan);
   demand(
@@ -229,23 +306,11 @@ export function init(store, { plan, simulation = false }) {
   initializeStore(store);
   return withLock(store, () => {
     const state = {
-      schemaVersion: 1,
-      runId: store.runId,
-      simulation,
-      revision: 0,
+      ...initialState(store, simulation, plan.baseline, "PREPARING"),
       planDigest: savePlan(store, plan),
       planRevision: 1,
       source: plan.source,
-      baseline: plan.baseline,
-      expectedHead: plan.baseline.head,
-      createdAt: timestamp(),
-      phase: "PREPARING",
-      status: "PREPARING",
-      blockers: [],
-      prerequisites: {},
       tasks: newTasks(plan),
-      final: {},
-      exceptions: {},
     };
     return commit(store, { state, plan }, "run-created");
   });
@@ -298,8 +363,10 @@ function reconcile(store, context) {
     (task) => task.expectedChange === "candidate-commit" && active.has(state.tasks[task.id].status),
   );
   const changed = drift(store, context, candidate);
-  if (changed.length && state.approval && !state.approval.revokedAt)
+  const material = changed.filter((reason) => reason !== dirtyCandidate);
+  if (material.length && state.approval && !state.approval.revokedAt)
     state.approval.revokedAt = timestamp();
+  if (material.length && state.planning) markPlanningStale(store, state.planning, material);
   const invalid = invalidateEvidence(store, context);
   const uncertain = plan.tasks
     .filter((task) => active.has(state.tasks[task.id].status))
@@ -320,26 +387,28 @@ function reconcile(store, context) {
 
 export function status(store) {
   const context = loadRun(store);
-  const { state, plan } = context;
+  const { state } = context;
+  const plan = state.phase === "PLANNING" ? undefined : context.plan;
   return {
     runId: state.runId,
     phase: state.phase,
     status: state.status,
     simulation: state.simulation,
     revision: state.revision,
-    planDigest: state.planDigest,
+    planDigest: state.phase === "PLANNING" ? undefined : state.planDigest,
     expectedHead: state.expectedHead,
     tasks: Object.fromEntries(
-      plan.tasks.map(({ id }) => [
+      (plan?.tasks ?? []).map(({ id }) => [
         id,
         { status: state.tasks[id].status, attemptId: attemptOf(state.tasks[id])?.id },
       ]),
     ),
-    request: state.request,
+    request: state.phase === "PLANNING" ? undefined : state.request,
     blockers: state.blockers,
     prerequisiteStatus: Object.fromEntries(
-      plan.prerequisites.map(({ id }) => [id, fresh(store, state.prerequisites[id])]),
+      (plan?.prerequisites ?? []).map(({ id }) => [id, fresh(store, state.prerequisites[id])]),
     ),
+    planning: planningStatus(store, context),
     ...eligibility(store, context),
   };
 }
@@ -459,7 +528,11 @@ function requestApproval(store, context) {
       !liveReservation(state),
     "An independent readiness review and settled preparation are required",
   );
-  const blockers = [...drift(store, context), ...requiredPreparation(store, plan, state)];
+  const blockers = [
+    ...drift(store, context),
+    ...requiredPreparation(store, plan, state),
+    ...releaseExecutionBlockers(context.releasePlan),
+  ];
   demand(!blockers.length, blockers.join("; "));
   state.request = {
     id: randomUUID(),
@@ -467,6 +540,7 @@ function requestApproval(store, context) {
     runId: state.runId,
     planDigest: state.planDigest,
     scopeDigest: digestFor(scopeFor(plan)),
+    ...(plan.releasePlan ? { releasePlan: plan.releasePlan } : {}),
   };
   state.phase = "AWAITING_APPROVAL";
   state.status = state.phase;
@@ -482,7 +556,11 @@ function approve(store, context, body, simulation) {
       body.confirmation === approvalText(state.request),
     "Exact run, plan, approval request and scope confirmation are required",
   );
-  const blockers = [...drift(store, context), ...requiredPreparation(store, plan, state)];
+  const blockers = [
+    ...drift(store, context),
+    ...requiredPreparation(store, plan, state),
+    ...releaseExecutionBlockers(context.releasePlan),
+  ];
   demand(!blockers.length, blockers.join("; "));
   if (!simulation) claimRepository(store, inspectRepository(store.root));
   state.approval = {
@@ -535,6 +613,7 @@ function reserve(store, context, body) {
     taskId: task.id,
     attemptId: attempt.id,
     source: state.source,
+    ...(plan.releasePlan ? { releasePlan: plan.releasePlan } : {}),
     revision: state.expectedHead,
     simulation: state.simulation,
     workspace: path,
@@ -821,6 +900,16 @@ function revise(store, context, body) {
   const { state, plan } = context;
   const next = body.plan;
   validatePlan(next);
+  if (context.releasePlan) {
+    validateReleaseTraceability(context.releasePlan, next);
+    const blockers = planningDrift(store, context);
+    demand(!blockers.length, blockers.join("; "));
+    demand(
+      digestFor(next.source) ===
+        digestFor(linkedReleaseSource(store, context.releasePlan, next.baseline.head)),
+      "An Execution Plan revision cannot replace its Release Plan source",
+    );
+  } else demand(!next.releasePlan, "Use prepare-release to link a canonical Release Plan");
   validateWorktreeAliases(store, next);
   demand(
     next.source.revision === next.baseline.head,
@@ -1043,6 +1132,7 @@ function finalize(store, context, body) {
       body.summary.trim(),
     "Provide the verified release version, targets and summary",
   );
+  verifyReportedVersion(context.releasePlan, state.planning?.requestedVersion, body.version);
   state.release = {
     version: body.version,
     targets: body.targets,
@@ -1124,7 +1214,65 @@ function closeBlocked(context, body) {
   return end(context, body, body.outcome);
 }
 
+function prepareRelease(store, context, body) {
+  const next = bindExecutionPlan(store, context, body.plan);
+  validateWorktreeAliases(store, next);
+  if (context.plan)
+    return revise(store, context, { plan: next, reason: "Re-derived from validated Release Plan" });
+  context.plan = next;
+  Object.assign(context.state, {
+    phase: "PREPARING",
+    status: "PREPARING",
+    planDigest: savePlan(store, next),
+    planRevision: next.revision,
+    source: next.source,
+    baseline: next.baseline,
+    expectedHead: next.baseline.head,
+    blockers: [],
+    tasks: newTasks(next),
+  });
+  return {
+    planRevision: next.revision,
+    planDigest: context.state.planDigest,
+    releasePlan: next.releasePlan,
+  };
+}
+
+function reopenPlanning(_store, { state }, { reason }) {
+  demand(
+    state.planning && typeof reason === "string" && reason.trim() && !liveReservation(state),
+    "Reopening planning requires a reason, an existing Release Plan, and no active attempts",
+  );
+  if (state.approval && !state.approval.revokedAt) state.approval.revokedAt = timestamp();
+  state.phase = "PLANNING";
+  state.status = "PLANNING";
+  state.blockers = [];
+  return { reason, releasePlan: state.planning.plan, priorExecutionPlan: state.planDigest };
+}
+
+function reconcilePlanning(store, context) {
+  const changes = planningDrift(store, context);
+  if (changes.length) {
+    markPlanningStale(store, context.state.planning, changes);
+    context.state.blockers = changes;
+  }
+  return { planningStatus: context.state.planning.status, drift: changes };
+}
+
+const planningCommands = new Set([
+  "refresh-discovery",
+  "record-analysis",
+  "record-release-plan",
+  "validate-release-plan",
+  "prepare-release",
+]);
 const transitions = {
+  "refresh-discovery": refreshDiscovery,
+  "record-analysis": recordAnalysis,
+  "record-release-plan": recordReleasePlan,
+  "validate-release-plan": validateReleaseRevision,
+  "prepare-release": prepareRelease,
+  "reopen-planning": reopenPlanning,
   "check-prerequisites": recordPrerequisite,
   "record-readiness": reviewReadiness,
   "request-approval": requestApproval,
@@ -1138,7 +1286,10 @@ const transitions = {
   "validate-result": accept,
   "reject-result": (_store, context, body) => reject(context, body),
   retry,
-  reconcile,
+  reconcile: (store, context) =>
+    context.state.phase === "PLANNING"
+      ? reconcilePlanning(store, context)
+      : reconcile(store, context),
   "reconcile-attempt": reconcileAttempt,
   "revise-plan": revise,
   skip: (_store, context, body) => skip(context, body),
@@ -1152,6 +1303,12 @@ const transitions = {
 
 const attemptFields = ["taskId", "attemptId"];
 const inputFields = {
+  "refresh-discovery": ["discovery", "importPath", "userRequirements", "version", "reason"],
+  "record-analysis": ["analysis"],
+  "record-release-plan": ["draft"],
+  "validate-release-plan": ["review"],
+  "prepare-release": ["plan"],
+  "reopen-planning": ["reason"],
   "check-prerequisites": ["id", "evidence", "simulatedPass"],
   "record-readiness": ["decision", "reviewer", "summary", "conditions"],
   "request-approval": [],
@@ -1195,6 +1352,12 @@ function transition(store, context, command, body) {
   }
   terminalGuard(context.state);
   demand(Object.hasOwn(transitions, command), "Unsupported transition");
+  if (context.state.phase === "PLANNING") {
+    demand(
+      planningCommands.has(command) || ["reconcile", "decline", "close-blocked"].includes(command),
+      "Phase 0 cannot perform preparation or release operations",
+    );
+  } else demand(!planningCommands.has(command), "This operation requires Phase 0");
   demand(
     Object.keys(body).every(
       (key) => key === "expectedRevision" || inputFields[command].includes(key),
