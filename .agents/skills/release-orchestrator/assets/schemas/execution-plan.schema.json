@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "enum": [1]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "analysis": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        }
+      },
+      "required": ["path", "digest", "revision"]
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "head": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["head", "branch", "identity", "environment"]
+    },
+    "assumptions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "concurrency": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          }
+        },
+        "required": ["id", "source", "text"]
+      }
+    },
+    "prerequisites": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "timing": {
+            "enum": ["preparation", "execution"]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "operation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "adapter": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600,
+                "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600
+              },
+              "params": {
+                "type": "object"
+              },
+              "effect": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600
+              }
+            },
+            "required": ["adapter", "target", "params", "effect"]
+          },
+          "validForSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 604800
+          },
+          "validation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "recheckAtFinal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "timing",
+          "required",
+          "operation",
+          "validForSeconds",
+          "validation"
+        ]
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "objective": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "phase": {
+            "enum": ["preparation", "execution"]
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "dependsOn": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "prerequisites": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "allowedPaths": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600
+            }
+          },
+          "workspace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "resources": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "read": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 600,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                }
+              },
+              "write": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 600,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                }
+              }
+            },
+            "required": ["read", "write"]
+          },
+          "operation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "adapter": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600,
+                "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600
+              },
+              "params": {
+                "type": "object"
+              },
+              "effect": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1600
+              }
+            },
+            "required": ["adapter", "target", "params", "effect"]
+          },
+          "acceptance": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 600,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600,
+                  "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+                },
+                "method": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "expected": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "validator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                }
+              },
+              "required": ["id", "method", "expected", "target", "validator"]
+            }
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "recovery": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "rollback": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "applicability": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "expectedChange": {
+            "enum": ["none", "candidate-commit"]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "objective",
+          "role",
+          "phase",
+          "requirements",
+          "dependsOn",
+          "prerequisites",
+          "inputs",
+          "outputs",
+          "allowedPaths",
+          "workspace",
+          "resources",
+          "operation",
+          "acceptance",
+          "maxAttempts",
+          "recovery",
+          "rollback",
+          "mandatory",
+          "applicability",
+          "expectedChange"
+        ]
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "expected": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "validator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 600,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1600,
+              "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+            }
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "applicability": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "exceptionAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "expected",
+          "target",
+          "validator",
+          "requirements",
+          "tasks",
+          "mandatory",
+          "applicability"
+        ]
+      }
+    },
+    "risks": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "rollback": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "title",
+    "analysis",
+    "revision",
+    "source",
+    "baseline",
+    "assumptions",
+    "concurrency",
+    "requirements",
+    "prerequisites",
+    "tasks",
+    "acceptance",
+    "risks",
+    "decisions",
+    "rollback"
+  ]
+}
