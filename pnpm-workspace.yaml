@@ -16,3 +16,7 @@ allowBuilds:
 peerDependencyRules:
   allowedVersions:
     typescript: "7"
+# NFR-SEC-01. ExcelJS 4.4.0 requests the affected 0.10.x stream reader.
+# Remove this scoped override when ExcelJS permits the patched range.
+overrides:
+  "exceljs@4.4.0>unzipper": "0.12.5"
