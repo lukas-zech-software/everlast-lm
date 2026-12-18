@@ -27,7 +27,7 @@
     "@google/adk": "2.5.0",
     "@google/genai": "^3.6.1",
     "@nestjs/common": "^12.6.3",
-    "@nestjs/core": "^12.6.3",
+    "@nestjs/core": "^12.7.0",
     "@nestjs/platform-express": "^12.6.3",
     "body-parser": "^2.4.0",
     "exceljs": "4.4.0",
