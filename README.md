@@ -1,88 +1,70 @@
 <h1><img alt="Everlast LM: spec-driven, agent-built re-implementation of Gemini Notebook" src="docs/assets/social-preview.png" width="100%"></h1>
 
-**A spec-driven, multi-agent re-implementation of Gemini Notebook (formerly NotebookLM) on Google Cloud.**<sup>[1]</sup>
+**Everlast LM turns a collection of sources into a research notebook.** Ask a question, follow a citation to the exact passage, then turn the evidence into a quiz, a mind map or a slide deck.
 
-<sub>**[1]** Everlast LM is an independent software engineering project. It is not affiliated with, endorsed by, or sponsored by Google, Everlast, or any other trademark owner. "Gemini Notebook" and "NotebookLM" are used only to describe the reference behaviour. All trademarks, copyrights and other intellectual property referenced in this repository belong to their respective owners and are used for identification and descriptive purposes only.</sub>
+[**v4.5**](https://github.com/lukas-zech-software/everlast-lm/pull/239) · **Next.js Single Page Application** · **NestJS API** · **PostgreSQL + pgvector** · **Vertex AI** · **OpenTelemetry Weaver**
 
 <p>
   <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/spec-integrity.yml"><img alt="Spec & Architecture Integrity" src="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/spec-integrity.yml/badge.svg"></a>
-  <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/opentofu.yml"><img alt="OpenTofu IaC" src="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/opentofu.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/lukas-zech-software/everlast-lm?color=blue"></a>
-  <a href="https://github.com/lukas-zech-software/everlast-lm/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/lukas-zech-software/everlast-lm"></a>
-  <a href="https://github.com/users/lukas-zech-software/projects/2"><img alt="Roadmap" src="https://img.shields.io/badge/roadmap-GitHub%20Project-24292f?logo=github"></a>
-</p>
-<p>
-  <img alt="Implementation" src="https://img.shields.io/badge/implementation-v1.0%E2%80%93v3.0%20code%20present-2ea44f">
-  <a href="docs/gate-v3-live-evaluation.md"><img alt="Gate v3.0" src="https://img.shields.io/badge/Gate%20v3.0-cleared%20(D24%2FDEV--07)-2ea44f"></a>
-  <a href="docs/gate-v1-live-evaluation.md"><img alt="Gate v1.0" src="https://img.shields.io/badge/Gate%20v1.0-passed%20live%20on%20Vertex%20AI%20(0%25%20hallucination)-2ea44f"></a>
-  <a href="spec/System_Requirements_Specification_Gemeni_Notebook.md"><img alt="Requirements" src="https://img.shields.io/badge/requirements-55%20IDs%20%C2%B7%2053%20FR%20cards-informational"></a>
-  <a href=".specify/memory/constitution.md"><img alt="Constitution" src="https://img.shields.io/badge/constitution-v2.3.0%20%C2%B7%20CC--01..CC--09-informational"></a>
-  <a href="LESSONS_LEARNED.md"><img alt="Architecture Guardrails" src="https://img.shields.io/badge/architecture-D1..D24%20%C2%B7%20AST--enforced-blue"></a>
-  <a href="https://github.com/github/spec-kit"><img alt="Spec Kit" src="https://img.shields.io/badge/GitHub%20Spec%20Kit-1.2.1-blue?logo=github"></a>
-</p>
-<p>
-  <img alt="Agents" src="https://img.shields.io/badge/agents-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Gemini%20CLI%20%C2%B7%20Copilot-8a2be2">
-  <img alt="TypeScript" src="https://img.shields.io/badge/stack-TypeScript%207%20%C2%B7%20Node%2026-3178C6?logo=typescript&logoColor=white">
-  <img alt="Google Cloud" src="https://img.shields.io/badge/cloud-Cloud%20Run%20%C2%B7%20Vertex%20AI%20(europe--west4)-4285F4?logo=googlecloud&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/retrieval-Cloud%20SQL%20Postgres%20%2B%20pgvector%20RRF-4169E1?logo=postgresql&logoColor=white">
-  <img alt="OpenTofu" src="https://img.shields.io/badge/IaC-OpenTofu-FFDA18?logo=opentofu&logoColor=black">
 </p>
 
-> **The starting point:** *"Build a NotebookLM clone. Implementation, scope and structure are up to you."*
->
-> **Why I built it this way:** Rather than building a quick demo, I used this open-ended challenge to deeply learn and stress-test **spec-driven, multi-agent software engineering at production scale**—finding out first-hand what it takes to steer autonomous coding agents from a blank repository to a multi-service cloud platform without writing application code by hand.
->
-> I began by asking the newly released Gemini for Argon model, through its chat client, to analyze NotebookLM’s full set of functional requirements. That analysis informed the formal specification (55 requirement IDs, 150 EARS statements, 96 Gherkin scenarios), a project constitution, and a binding solution architecture. Then, autonomous agent sessions implemented **Releases v1.0 through v3.0** test-first across isolated Git worktrees. When scaling across parallel agents exposed real architectural drift despite passing local functional checks and the recorded Gate v1.0 live evaluation, I diagnosed the failure modes and engineered AST-level boundary guardrails ([`LESSONS_LEARNED.md`](LESSONS_LEARNED.md)). Every file in this repository was authored by coding agents — my role was **requirements engineering, systems architecture, governance design, verification, and course-correction**.
+> “Build a NotebookLM clone. Implementation, scope and structure are up to you.”
+
+I used that brief to explore how far I could take **agentic software development without writing code by hand**. Gemini produced the initial requirements analysis. I set the product goals, made the architecture decisions, defined acceptance criteria and reviewed the evidence. Coding agents wrote the implementation and tests.
+
+In v4.5 we rebuilt the frontend and API while preserving four releases of product behaviour. One question illustrates the challenge. **If I deselect a source, can it still influence the next answer?** The answer depends on how the browser, retrieval layer and citation verifier work together.
+
+[Architecture](#system-architecture--monorepo-layout) · [Weaver](#observability-with-opentelemetry-weaver) · [Lessons learned](#the-engineering-journey--lessons-learned) · [Agent workflow](#multi-agent-orchestration--spec-kit-workflow) · [Roadmap](#release-status--roadmap) · [Quickstart](#quickstart--verification-commands)
 
 ---
 
-## Contents
+## System architecture & monorepo layout
 
-1. [At a glance](#at-a-glance)
-2. [The engineering journey & lessons learned](#the-engineering-journey--lessons-learned)
-3. [System architecture & monorepo layout](#system-architecture--monorepo-layout)
-4. [Specification depth & Constitution v2.3.0](#specification-depth--constitution-v230)
-5. [Multi-agent orchestration & Spec Kit workflow](#multi-agent-orchestration--spec-kit-workflow)
-6. [Release status & roadmap (v1.0 – v6.0)](#release-status--roadmap-v10--v60)
-7. [Quickstart & verification commands](#quickstart--verification-commands)
+The [Next.js frontend](apps/web/src/features/) and [NestJS API](apps/api/src/) run as separate Cloud Run services. The SPA uses the App Router for dynamic notebook URLs and reads the API origin at runtime, so the same frontend image can run in different environments. The browser shares [Zod contracts](packages/contracts/src/) with the backend. NestJS owns authentication, notebook access and the services that coordinate each request.
 
----
+```mermaid
+flowchart LR
+    Web["Next.js SPA<br/>Sources · Chat · Studio"] -->|HTTP + SSE| API["NestJS API<br/>Access checks · Chat · Jobs"]
+    API --> Scope["Scoped context<br/>Selected source revisions"]
+    Scope --> SQL[("PostgreSQL<br/>pgvector + full-text search")]
+    API --> AI["Vertex AI · Gemini"]
+    API -->|Cloud Tasks| Worker["Node.js worker<br/>Ingestion · Studio"]
+    Worker --> Scope
+    Worker --> AI
+    Worker --> Render["Render job<br/>Office and media"]
+```
 
-## At a glance
+### Follow one answer
 
-| Area | Current state on `main` |
-| :- | :- |
-| **Implemented scope** | **v1–v3 complete & verified under `D24`/`DEV-07`** across 13 Spec Kit feature packages ([`specs/001`..`013`](specs/)): grounded chat with inline citations, PDF/Markdown/Office/Drive/Web/Audio/Video ingestion, Source Guides, Notes pinboard, Studio reports, interactive SVG Mindmaps, Data Tables, Agent Platform Python sandbox, and 100k-token context scaling; **[Gate v3.0 cleared (`v4.0` unblocked)](docs/gate-v3-live-evaluation.md)** |
-| **Codebase scale** | TypeScript 7 + Node 26 monorepo, PostgreSQL + `pgvector` integration suites, Playwright E2E, AST architecture fixtures, one baseline SQL migration (v4.5 squash), 4 deployable services (`apps/*`) + 6 shared packages (`packages/*`) |
-| **Live AI evaluation** | **[Gate v1.0 passed live on Vertex AI (`europe-west4`)](docs/gate-v1-live-evaluation.md)**: **0 % hallucination** (`NFR-EVAL-01`), **100 % citation precision & support** (`NFR-EVAL-02`), **100 % out-of-source refusal** (`NFR-EVAL-03`), **0 deselected-source leakage** (`NFR-EVAL-04`), and **54 ms P95** citation scroll-to-passage; deterministic golden suite + PostgreSQL + Chromium suites run on PRs |
-| **Requirements** | 55 traceable IDs (`FR-*`, `NFR-*`) + 3 core contracts (`C-01`..`C-03`) in the [SRS](spec/System_Requirements_Specification_Gemeni_Notebook.md); **53 FR cards** (~36,000 words, **150 EARS statements**, **96 Gherkin scenarios**) audited across all 19 packages ([audit log](docs/requirements-consistency-audit.md)) |
-| **Architecture & IaC** | 24 recorded decisions (`D1`..`D24`) and 7 tracked deviations (`DEV-01`..`DEV-07`) in [`docs/solution-architecture.md`](docs/solution-architecture.md); full [OpenTofu IaC](infra/README.md) (`dev` / `staging` / `prod`) with keyless GitHub OIDC Workload Identity Federation |
-| **Governance** | [Constitution v2.3.0](.specify/memory/constitution.md) with 6 principles, bidirectional spec flow-back, and **9 executable gates (`CC-01`..`CC-09`)**, including an AST + TypeScript module-resolution dependency checker ([`scripts/check-architecture.mjs`](scripts/check-architecture.mjs)) and [`scripts/check-kpi-sanity.mjs`](scripts/check-kpi-sanity.mjs) |
+1. **Select the evidence.** The [web client](apps/web/src/lib/api/) sends the active source IDs. The API checks ownership and pins the selected revisions for this request. Deselecting a source changes the scope of the next question.
+2. **Retrieve within that scope.** The [scoped context provider](packages/db/) combines vector and full-text results using reciprocal rank fusion. Each chunk retains a locator so the UI can return to the original passage.
+3. **Check before publishing.** The [chat service](apps/api/src/chat/) streams progress over server-sent events (SSE) and buffers the answer while it checks citation IDs against the scoped chunks. That delays the first visible answer, but prevents an invalid citation from reaching the reader. The [evaluation suite](packages/evals/) separately tests whether the cited text supports the claim.
+
+### Observability with OpenTelemetry Weaver
+
+**Why did this answer take longer?** A single chat request can trigger several model calls. Compare agent duration and inference count with individual Gemini spans and token usage to distinguish a slow inference from an extra round of tool calls.
+
+[OpenTelemetry Weaver](telemetry/registry/everlast.yaml) gives the API, worker and dashboards a common vocabulary. One versioned registry generates [typed TypeScript helpers](packages/telemetry/src/generated/), the [signal catalog](docs/TELEMETRY_CATALOG.md) and [Cloud Monitoring dashboards](infra/modules/observability/dashboards/). [CI](.github/workflows/ci.yml) checks for incompatible changes, stale generated files and differences between the registry and signals emitted during integration tests.
+
+The API and worker send spans and metrics to local Collector sidecars. The collectors handle Google Cloud export. Telemetry defaults to redacted mode, with an explicit [development-only diagnostic mode](docs/solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15).
 
 ---
 
 ## The engineering journey & lessons learned
 
-My primary motivation for this project was to move beyond ad-hoc "vibe coding" and learn how to engineer a **repeatable, self-verifying harness for autonomous coding agents**. That journey unfolded in three distinct phases—each revealing a deeper layer of what multi-agent engineering actually requires.
+### What the v4.5 rebuild taught me
 
-```mermaid
-flowchart LR
-    subgraph Phase1["1. Elimination of Ambiguity"]
-        A["Reference Product<br/>Analysis"] --> B["SRS (55 IDs) &<br/>53 EARS/Gherkin Cards"]
-        B --> C["19-Package Consistency<br/>Audit & Constitution v1.1"]
-    end
-    subgraph Phase2["2. Multi-Agent Delivery (v1–v3)"]
-        C --> D["v1.0 MVP & Live<br/>Vertex AI Gate (PASS)"]
-        D --> E["v2.0 Cloud Run PoC &<br/>Postgres Migration (013)"]
-        E --> F["v3.0 Multimodal, Sandbox,<br/>Mindmaps & 1M+ Tokens"]
-    end
-    subgraph Phase3["3. Architectural Guardrails (CC-09)"]
-        F --> G["Static Audit: 293 Drift<br/>Violations Discovered"]
-        G --> H["Constitution v2.1 (CC-09)<br/>& Decision D21"]
-        H --> I["AST Boundary Checker &<br/>Fingerprinted Debt Ratchet"]
-    end
-```
+**Make a broken contract easy to demonstrate.** The [type proofs](scripts/type-proofs.mjs) deliberately break the build in a disposable worktree. Rename `title` in the shared notebook response and the check expects a compiler error in the [React notebook card](apps/web/src/features/home/notebook-card.tsx). A failure elsewhere alone would leave the UI boundary unproven.
+
+**Test the check itself.** The first [Weaver live-check](specs/021-observability-telemetry/validation.md) passed even after an undeclared attribute was deliberately added. The export filter had stripped the evidence before Weaver saw it. The integration harness now gives Weaver the raw test spans while normal exports stay filtered.
+
+**Keep the review small enough to follow.** After a [thin end-to-end foundation](specs/016-platform-foundation/), the agents rebuilt each release as a working slice through the UI, API and database. The original audit had found 293 boundary violations. By v4.5 the [migration exception list](scripts/architecture-policy.json) was empty. The checker still runs on every PR.
+
+[Read the v4.5 engineering journal](LESSONS_LEARNED.md#the-v45-rebuild)
+
+<details>
+<summary><strong>How the project got here · requirements, live evaluations and the architecture audit</strong></summary>
 
 ### Phase 1: Why classic upfront specification is the cheapest way to steer AI agents
 
@@ -122,58 +104,45 @@ The most valuable engineering lesson happened after initial v1–v3 implementati
 Instead of relying on prose reminders in `AGENTS.md` that agents forget under context pressure, we engineered five executable controls ([`docs/agent-architecture-guardrails.md`](docs/agent-architecture-guardrails.md)):
 
 - **AST + TypeScript module-resolution checker ([`scripts/check-architecture.mjs`](scripts/check-architecture.mjs)):** Inspects `import`, `import type`, `export * from`, `require()`, dynamic `import()`, and `tsconfig.json` `paths` using a pinned TypeScript compiler AST—preventing alias or re-export laundering.
-- **Exact fingerprinted debt ratchet ([`scripts/architecture-policy.json`](scripts/architecture-policy.json) under `D21`):** Rather than a blanket allowlist, each of the 293 legacy violations is pinned by `{ rule, from, to, fingerprint, count, baseline, owner, decision, removalTask, expires }`. Adding a second import in the same file, importing a new symbol, or adding a new file under a legacy `"./*"` export immediately breaks the fingerprint and fails `pnpm lint`.
+- **Exact fingerprinted debt ratchet ([`scripts/architecture-policy.json`](scripts/architecture-policy.json) under `D21`):** Rather than a blanket allowlist, each of the original 293 legacy violations was pinned by `{ rule, from, to, fingerprint, count, baseline, owner, decision, removalTask, expires }`. Adding a second import in the same file, importing a new symbol, or adding a new file under a legacy `"./*"` export immediately breaks the fingerprint and fails `pnpm lint`.
 - **Self-cleaning exceptions:** When a refactoring task completes or an exception is fixed, leaving the stale record in `architecture-policy.json` fails CI (`stale-exception` / `completed-or-missing-removal-task`).
 - **PR `--base-ref` policy comparison:** In CI, `check-architecture.mjs --base-ref BASE_SHA` blocks any feature PR from adding new exceptions or extending expiry dates (`exception-expansion`).
 - **Changed-feature artifact gate (`CC-09`, [`scripts/check-architecture-artifacts.mjs`](scripts/check-architecture-artifacts.mjs)):** Any PR touching `apps/*`, `packages/*`, or a feature's `specs/<NNN>-*/` must include a populated `## Architecture Boundary Evidence` table in `plan.md`, without forcing retroactive churn across untouched historical specs.
 
 > Full write-up: **[`LESSONS_LEARNED.md`](LESSONS_LEARNED.md)** · **[`docs/architecture-refactoring-baseline.md`](docs/architecture-refactoring-baseline.md)** · **[`docs/agent-architecture-guardrails.md`](docs/agent-architecture-guardrails.md)**
 
----
+</details>
 
-## System architecture & monorepo layout
-
-Everlast LM is a **serverless TypeScript monorepo** on Google Cloud (`europe-west4`) designed to scale to zero when idle, with a single Cloud SQL for PostgreSQL instance (`relational` + `pgvector` + full-text search with Reciprocal Rank Fusion) as the sole fixed-cost data store.
-
-```mermaid
-graph LR
-    U([SPA · apps/web]) -->|OIDC + SSE| API["apps/api<br/>BFF · RBAC · ADK chat agent"]
-    U -.->|WebSocket audio, v5| LIVE["everlast-live (planned v5)<br/>Gemini Live gateway"]
-    API --> SCP["C-02 ScopedContextProvider<br/>packages/db"]
-    LIVE -.-> SCP
-    API -->|Cloud Tasks| WRK["apps/worker<br/>ingestion · Source Guide · Studio plugins"]
-    WRK --> SCP
-    WRK --> RND["apps/render<br/>Cloud Run Job · OOXML/media normalizer"]
-    SCP -->|"hybrid search (pgvector + FTS RRF)<br/>+ hard snapshot & ACL filter"| SQL[("Cloud SQL Postgres<br/>chunks · source_pages · studio · notes")]
-    API --> GEM["Vertex AI Gemini<br/>(europe-west4 enterprise endpoints)"]
-    WRK --> GEM
-    API -->|sandboxed Python| SBX["Agent Platform<br/>Code Execution Sandbox"]
-```
+<details>
+<summary><strong>Explore the monorepo and architecture decisions</strong></summary>
 
 ### Repository structure
 
 ```text
 everlast-lm/
 ├── README.md                          ← project overview, architecture & engineering journey
-├── LESSONS_LEARNED.md                 ← developer journal: multi-agent drift & AST guardrail design
+├── LESSONS_LEARNED.md                 ← engineering journal, from architecture drift to Weaver
 ├── AGENTS.md / CLAUDE.md              ← shared operating manual for all coding agents (worktree-first, CC-09)
 ├── apps/
-│   ├── api/                           ← HTTP/SSE BFF, ADK grounded chat agent, auth & notebook services
-│   ├── web/                           ← 3-panel Notebook workspace SPA (Sources, Chat, Studio & Inspector)
+│   ├── api/                           ← NestJS HTTP/SSE API, ADK grounded chat agent, auth & notebook services
+│   ├── web/                           ← Next.js SPA (Sources, Chat, Studio & Inspector)
 │   ├── worker/                        ← async ingestion, Source Guide & C-03 Studio plugins (reports, mindmaps, tables)
 │   └── render/                        ← isolated OOXML sanitizer (.docx/.pptx) & multimodal normalization service
 ├── packages/
-│   ├── contracts/                     ← shared Zod schemas: C-01..C-03, API payloads & v1–v3 domain contracts
+│   ├── contracts/                     ← shared Zod schemas: C-01..C-03, API payloads & domain contracts
 │   ├── db/                            ← PostgreSQL repositories, baseline migration, C-02 ScopedContextProvider & RRF search
 │   ├── cloud/                         ← Vertex AI Gemini, Document AI OCR, Drive, Speech & Agent Platform sandbox adapters
-│   ├── evals/                         ← 222-case golden dataset, deterministic PR checks & Vertex AI LLM-as-a-judge runner
+│   ├── evals/                         ← golden dataset, deterministic PR checks & Vertex AI LLM-as-a-judge runner
+│   ├── notes/                         ← shared note workflows
+│   ├── studio/                        ← shared Studio workflows and generators
+│   ├── telemetry/                     ← OpenTelemetry SDK setup and generated signal helpers
 │   └── testkit/                       ← shared test fixtures and deterministic doubles
-├── specs/                             ← 13 Spec Kit feature directories (completion and evidence vary) (001-workspace-foundation .. 013-v2-persistence-postgres)
+├── specs/                             ← Spec Kit features 001–021, including the v4.5 rebuild and telemetry
 ├── spec/
-│   ├── System_Requirements_Specification_Gemeni_Notebook.md   ← SRS: 55 IDs, contracts C-01..C-03, release gates & DEV-01..07
-│   └── requirements/                  ← 53 EARS + Gherkin FR cards across v1/ .. v6/ + cross-package rules
+│   ├── System_Requirements_Specification_Gemeni_Notebook.md   ← SRS: contracts C-01..C-03, release gates & DEV-01..10
+│   └── requirements/                  ← EARS + Gherkin FR cards across v1/ .. v6/ + cross-package rules
 ├── docs/
-│   ├── solution-architecture.md       ← binding architecture decisions D1–D24, component design & risk register
+│   ├── solution-architecture.md       ← binding architecture decisions D1–D29, component design & risk register
 │   ├── architecture-refactoring-baseline.md ← static review identifying R1–R3 boundary drift
 │   ├── agent-architecture-guardrails.md     ← CC-09 dependency matrix, exception rules & verification procedure
 │   ├── gate-v1-live-evaluation.md     ← live Vertex AI evaluation report for Gate v1.0
@@ -181,7 +150,7 @@ everlast-lm/
 │   └── gate-v3-live-evaluation.md     ← Gate v3.0 verification & D24/DEV-07 clearance record
 ├── infra/                             ← OpenTofu IaC modules & environments (dev, staging, prod)
 ├── scripts/                           ← spec integrity, AST architecture checker, KPI sanity & eval runners
-└── .specify/                          ← Constitution v2.3.0, template overrides & pipeline verification overlay
+└── .specify/                          ← Constitution v3.0.0, template overrides & pipeline verification overlay
 ```
 
 ### Core architectural contracts & design choices
@@ -191,11 +160,6 @@ everlast-lm/
   - `C-02 ScopedContextProvider`: The **only** permitted read path to source content (`getScopedContext(notebook_id, active_source_ids)`), enforcing submission-time `(source_id, revision)` snapshots, server-side authorization re-checks, and zero leakage (`NFR-EVAL-04`).
   - `C-03 StudioGeneratorPlugin`: Open-closed plugin contract governing all Studio artifacts (`Queued → Running → Completed | Failed | Cancelled`) with pre-publication citation validation (`D13`).
 - **Agentic loops vs. deterministic pipelines (`CC-05`):** Google ADK `LlmAgent` loops are restricted to components that dynamically choose tools (grounded chat, note assistant, deep research). Ingestion, Source Guides, and Studio generators run as deterministic pipelines with structured outputs—keeping latency, cost, and non-determinism low.
-
-<details>
-<summary><strong>All 24 Architecture Decisions (<code>D1</code>–<code>D24</code>) & 7 Spec Deviations (<code>DEV-01</code>–<code>DEV-07</code>)</strong></summary>
-
-<br>
 
 | ID | Topic | Binding decision |
 | :- | :- | :- |
@@ -219,25 +183,29 @@ everlast-lm/
 | `D18` | Code sandbox resources | Adopts Google Agent Platform's managed **2 vCPU / 1.5 GB RAM** default profile with zero network access. |
 | `D19` | Managed sandbox acceptance | Adopts Agent Platform Code Execution directly and retires the separate R6 qualification spike. |
 | `D20` | Sandbox runtime limits | Enforces a 15.0 s application deadline per attempt, fresh ephemeral sandboxes, copy-only inputs (≤ 100 MB), and automatic teardown. |
-| `D21` | Incremental architecture enforcement | Enforces `CC-09` via `scripts/check-architecture.mjs` (pinned TypeScript compiler AST) and a fingerprinted, self-expiring migration inventory (`scripts/architecture-policy.json`, expires `2027-02-05`; burned down `293 -> 88` remaining `T035` exceptions). |
+| `D21` | Incremental architecture enforcement | Fingerprinted exceptions allowed gradual removal of legacy imports. The [inventory](scripts/architecture-policy.json) is now empty. |
 | `D22` | Admin-created accounts (`DEV-06`) | Disables open Identity Platform client self-registration while preserving admin-provisioned accounts and existing user sign-in. |
 | `D23` | Gemini EU processing exception | Routes Flash / Flash-Lite generative model workloads to approved EU enterprise Vertex endpoints (`gemini-3.8-flash` in `eu`, `gemini-3.5-flash-lite` in `europe-west4`). |
 | `D24` | Hobby-project scope & KPI calibration (`DEV-07`) | Calibrates KPIs to realistic single-developer hobby targets (`100,000` active tokens, `<= 10.0 s` TTFT, `<= 33.3 ms` / `30 fps` viewer frames, `N >= 5` cohorts, `< 10%` hallucination / `>= 90%` rejection) and clears release gates via local deterministic/PostgreSQL/Playwright verification. |
+| `D25` | Test harnesses | Tests consume public interfaces while production code stays independent of harnesses. |
+| `D26` | Platform rebuild | Standalone Next.js SPA and NestJS API with [end-to-end type checks](docs/v4.5-platform-rebuild-design.md). |
+| `D27` | Performance measurement | Retire the private benchmark bridge. |
+| `D28` | Observability | [Collector sidecars and Weaver](docs/adr/ADR-001-observability-architecture-nestjs-cloud-run.md) for telemetry across services. |
+| `D29` | Development diagnostics | Redacted by default, with full content available only in development. |
 
 </details>
 
----
-
-## Specification depth & Constitution v2.3.0
+<details>
+<summary><strong>Specification depth and Constitution v3.0.0</strong></summary>
 
 Agents operate under a strict four-tier **Source of Truth** hierarchy so conflicts are never resolved by guesswork:
 
 | Rank | Document | Authority |
 | :-: | :- | :- |
-| **1** | **[`.specify/memory/constitution.md`](.specify/memory/constitution.md)** (v2.3.0) | Supreme governance: Principles I–VI, bidirectional spec flow-back, and gates `CC-01`..`CC-09` |
-| **2** | **[SRS](spec/System_Requirements_Specification_Gemeni_Notebook.md)** | Index of all 55 `FR-*`/`NFR-*` IDs, contracts `C-01`..`C-03`, release gates, and `DEV-01`..`DEV-07` |
-| **3** | **[FR cards & rules](spec/requirements/README.md)** | 53 detailed EARS + Gherkin requirement cards (`v1/`..`v6/`) and binding cross-package invariants |
-| **4** | **[Solution architecture](docs/solution-architecture.md)** | Binding technical decisions `D1`..`D24`, component topology, and risk controls |
+| **1** | **[`.specify/memory/constitution.md`](.specify/memory/constitution.md)** (v3.0.0) | Supreme governance: Principles I–VI, bidirectional spec flow-back, and gates `CC-01`..`CC-09` |
+| **2** | **[SRS](spec/System_Requirements_Specification_Gemeni_Notebook.md)** | Index of all `FR-*`/`NFR-*` IDs, contracts `C-01`..`C-03`, release gates, and `DEV-01`..`DEV-10` |
+| **3** | **[FR cards & rules](spec/requirements/README.md)** | Detailed EARS + Gherkin requirement cards (`v1/`..`v6/`) and binding cross-package invariants |
+| **4** | **[Solution architecture](docs/solution-architecture.md)** | Binding technical decisions `D1`..`D29`, component topology, and risk controls |
 
 ### The 9 Constitution Check Gates (`CC-01`..`CC-09`)
 
@@ -255,11 +223,15 @@ Every feature `plan.md` (before research and after design), every `/speckit-anal
 | `CC-08` | **Platform & Cost Discipline** | Adheres to the pnpm TypeScript / Cloud Run / single Cloud SQL Postgres stack without unapproved frameworks or fixed-idle-cost resources. |
 | `CC-09` | **IV. Architectural Boundaries** | Declares module ownership, public exports, dependency directions, and composition roots in `plan.md`; enforced by `pnpm check:architecture` and `pnpm check:architecture-artifacts`. |
 
+</details>
+
 ---
 
 ## Multi-agent orchestration & Spec Kit workflow
 
-This repository was built without manual application coding by orchestrating multiple specialized agents through one shared operating manual ([`AGENTS.md`](AGENTS.md)):
+The [release orchestrator](scripts/release-orchestrator/) coordinates verification across worktrees. It can run local checks such as the Weaver registry check and record which candidate each result covers. [Operations that require an operator](.agents/skills/release-orchestrator/references/project-integration.md), including cloud rollout and database changes, have separate evidence and approval steps.
+
+The coding agents share [one operating manual](AGENTS.md).
 
 | Agent / Environment | Integration | Primary role across the project |
 | :- | :- | :- |
@@ -279,18 +251,17 @@ This repository was built without manual application coding by orchestrating mul
 
 ---
 
-## Release status & roadmap (v1.0 – v6.0)
+## Release status & roadmap
 
-Progress is tracked in the **[Everlast LM – Produkt-Roadmap](https://github.com/users/lukas-zech-software/projects/2)** GitHub Project (89 issues across 19 package epics, 57 requirement issues, 3 contract issues, and 6 release gates, synchronized via `pnpm sync:project`).
+[Product roadmap](https://github.com/users/lukas-zech-software/projects/2) · [v4.5 release plan](docs/release-plan-v4.5.md)
 
 | Release | Milestone focus | Spec Kit packages | Status |
 | :- | :- | :- | :- |
 | **v1.0 MVP** | Workspace foundation, PDF/text ingestion, Source Inspector, Grounded Chat & Citation Engine, 3-panel UI & eval harness | `001` (`1.1`), `002` (`1.2`), `003` (`1.3`), `004` (`1.4`) | **Implemented & [Gate v1.0 Passed Live](docs/gate-v1-live-evaluation.md)** |
 | **v2.0** | UI comfort & language prefs, automatic Source Guides, chat style controls, Notes pinboard & AI actions, `C-03` Studio text reports + Postgres persistence | `005` (`2.1`), `006` (`2.2`), `007` (`2.3`), `008` (`2.4`), `013` (Postgres migration) | **Implemented & [Gate v2 accepted](docs/gate-v2-live-evaluation.md); `#7`/`#40`/`#43` reconciled under [`D24`/`DEV-07`](docs/gate-v3-live-evaluation.md)** |
 | **v3.0** | Multimodal ingestion (audio/video transcript sync, Office, Drive, safe Web), Agent Platform Python code sandbox, interactive SVG Mindmaps & Data Tables, 100k-token context scaling (`D24`) | `009` (`3.1`), `010` (`3.2`), `011` (`3.3`), `012` (`3.4`) | **Implemented (4/4 packages) & [Gate v3.0 Cleared](docs/gate-v3-live-evaluation.md)** |
-| **Pre-v4 Refactoring** | Burn down the 293 fingerprinted `D21` migration records (`88` `T035` records remaining; `T036` retired): extract shared API/worker workflows (`R1`), tighten public package exports (`R3`), and unify notebook route services (`R2`) | Governed by [`CC-09` & `D21`](docs/architecture-refactoring-baseline.md) | **Guardrails active in CI (`PR #187`, `PR #191`); `205` retired, `88` `T035` remaining** |
 | **v4.0** | Studio Active Learning Suite (Flashcards, Quizzes, Learning Overview) & Deterministic Visuals (`.pptx`/`.pdf` Slide Decks, SVG Infographics) | Packages `4.1` – `4.2` | **Implemented & [Gate v4.0 passed on `dev`](docs/gate-v4-live-evaluation.md)** |
-| **v4.5** | Platform rebuild: NestJS API, Next.js SPA, typed contracts, one baseline migration, re-delivery of v1–v4 | Packages `4.5.1` – `4.5.6` | **`4.5.1`–`4.5.5` built on `release/v4.5`; [Gate v4.5](docs/deploy-v4.5-cutover.md) awaits the live `dev` run; `4.5.6` (PWA) optional** |
+| **v4.5** | Next.js SPA, NestJS API, typed contracts, one database baseline, v1–v4 feature rebuild and Weaver telemetry | `016`–`020` (4.5.1–4.5.5) and [`021`](specs/021-observability-telemetry/) (4.5.7) | **[Released on main](https://github.com/lukas-zech-software/everlast-lm/pull/239)** · Installable PWA (4.5.6) remains optional |
 | **v5.0** | Dialogic Audio Overviews, single-host Gemini Live "Join-In" voice (`D7`/`DEV-01`), and narrated Video Overviews | Packages `5.1` – `5.2` | **FR cards audited & ready for `/speckit-specify`** |
 | **v6.0** | Enterprise RBAC (`Owner`, `Editor`, `Viewer Full`, `Viewer Chat-Only`), audio share links (`D10`), usage analytics, and autonomous Deep Research agents | Packages `6.1` – `6.2` (`6.3` deferred per `D5`) | **FR cards audited & ready for `/speckit-specify`** |
 
@@ -373,3 +344,5 @@ All settings are listed at the top of [`scripts/test-cloud-dev.mjs`](scripts/tes
 ## License and contributing
 
 Licensed under the [Apache License 2.0](LICENSE). See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the workflow, [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities, and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+<sub>Everlast LM is an independent software engineering project. It is not affiliated with, endorsed by, or sponsored by Google, Everlast, or any other trademark owner. "Gemini Notebook" and "NotebookLM" are used only to describe the reference behaviour. All trademarks, copyrights and other intellectual property referenced in this repository belong to their respective owners and are used for identification and descriptive purposes only.</sub>

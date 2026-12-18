@@ -1,9 +1,11 @@
 # Developer Journal: Lessons Learned in Spec-Driven Multi-Agent Development
 
 **Context:** Everlast LM — Spec-driven, multi-agent re-implementation of Gemini Notebook on Google Cloud  
-**Primary Reference Milestone:** [PR #187](https://github.com/lukas-zech-software/everlast-lm/pull/187) (`5f44947`), Constitution v2.1.0 (`CC-09`), Decision `D21`, [Architecture Refactoring Baseline](docs/architecture-refactoring-baseline.md), and [Agent Architecture Guardrails](docs/agent-architecture-guardrails.md).
+**Original audit:** [PR #187](https://github.com/lukas-zech-software/everlast-lm/pull/187) (`5f44947`), Constitution v2.1.0 (`CC-09`), Decision `D21`, [Architecture Refactoring Baseline](docs/architecture-refactoring-baseline.md), and [Agent Architecture Guardrails](docs/agent-architecture-guardrails.md).
 
 This journal documents architectural errors, governance gaps, and engineering lessons discovered while scaling a multi-package codebase with autonomous coding agents under the Spec Kit workflow. Its purpose is to preserve the *why* behind our validations before distilling future skills or rules.
+
+[Jump to the v4.5 rebuild](#the-v45-rebuild)
 
 ---
 
@@ -74,7 +76,7 @@ To close these gaps without halting feature delivery for a risky big-bang rewrit
 
 ## Entry 2026-11-12 — The Enterprise KPI Ratchet: How Aspirational Spec Numbers Paralyzed a Single-Developer Hobby Project (`D24` / `DEV-07`)
 
-**Primary Reference Milestone:** [PR #191](https://github.com/lukas-zech-software/everlast-lm/pull/191) (`ae68099`), [PR #192](https://github.com/lukas-zech-software/everlast-lm/pull/192) (`8f77a4d`), Constitution v2.3.0, Decision [`D24`](docs/solution-architecture.md#d24--single-developer-hobby-project-scope--kpi-calibration-2026-11-12) (`SRS DEV-07`), and [`docs/gate-v3-live-evaluation.md`](docs/gate-v3-live-evaluation.md). Notice also that retiring `004` `T036` reduced remaining `D21` migration exceptions to **`88`** (`T035` only), while `node scripts/check-kpi-sanity.mjs --include-specs --strict` enforces `0` failures and `0` warnings across all code and spec artifacts.
+**Original audit:** [PR #191](https://github.com/lukas-zech-software/everlast-lm/pull/191) (`ae68099`), [PR #192](https://github.com/lukas-zech-software/everlast-lm/pull/192) (`8f77a4d`), Constitution v2.3.0, Decision [`D24`](docs/solution-architecture.md#d24--single-developer-hobby-project-scope--kpi-calibration-2026-11-12) (`SRS DEV-07`), and [`docs/gate-v3-live-evaluation.md`](docs/gate-v3-live-evaluation.md). Notice also that retiring `004` `T036` reduced remaining `D21` migration exceptions to **`88`** (`T035` only), while `node scripts/check-kpi-sanity.mjs --include-specs --strict` enforces `0` failures and `0` warnings across all code and spec artifacts.
 
 ### 1. What Happened (The Gate v3.0 Deadlock)
 
@@ -159,7 +161,7 @@ Our Constitution had nine rigorous gates (`CC-01`..`CC-09`) enforcing traceabili
 
 ## Entry 2026-11-26 — Retrofitting Tier-2 Clean-Code Conventions Across a Multi-Agent TypeScript 7 Monorepo
 
-**Primary Reference Milestone:** [PR #211](https://github.com/lukas-zech-software/everlast-lm/pull/211) (`d6ebbc4`), Tier-2 Clean-Code Conventions (`eslint.config.mjs`, `.prettierrc.json`, `docs/code-conventions.md`, `scripts/lint.mjs`), and `CC-09` (`D21`).
+**Original audit:** [PR #211](https://github.com/lukas-zech-software/everlast-lm/pull/211) (`d6ebbc4`), Tier-2 Clean-Code Conventions (`eslint.config.mjs`, `.prettierrc.json`, `docs/code-conventions.md`, `scripts/lint.mjs`), and `CC-09` (`D21`).
 
 ### 1. What Happened (The Baseline Quality Debt)
 
@@ -199,3 +201,42 @@ Forbidding `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, and `as any` duri
 2. **Never detach repository or service methods into local `const fn = obj.method` variables** unless `this` is not used; prefer `obj.method?.(...)` or `.bind(obj)`.
 3. **Guard token-fingerprinted policy exceptions (`D21`) with `// prettier-ignore` before running repo-wide formatters**, and always run `node scripts/check-architecture.mjs --base-ref main` afterward.
 4. **Never rely solely on `eslint` + unit tests after mechanical cleanups**: run `tsc -b --noEmit`, PostgreSQL integration tests, and Playwright E2E tests (`pnpm test:e2e`) before declaring a refactoring PR green.
+
+---
+
+## The v4.5 rebuild
+
+[Release PR #239](https://github.com/lukas-zech-software/everlast-lm/pull/239) · [Platform design](docs/v4.5-platform-rebuild-design.md) · [Telemetry validation record](specs/021-observability-telemetry/validation.md)
+
+### Give each agent a user journey to preserve
+
+Rebuilding the backend first would have left the new API without its real browser client until late in the project. I chose to start with a thin path from PostgreSQL through NestJS to a Next.js screen. Each subsequent package brought back a set of user journeys, from grounded chat through Studio and active learning. That gave me something concrete to review after each package.
+
+A useful review question was “What happens when I deselect a source?” The SPA controls the selection, the API authorizes the request, and the scoped context provider restricts retrieval to the selected revisions. The citation verifier checks the result before publication. Those responsibilities survived the framework change because the [contracts](packages/contracts/src/) and the source isolation requirement (`NFR-EVAL-04`) stayed fixed.
+
+There was a cost. The rebuild replaced both applications and squashed the migrations into a single baseline. The project had no existing user data to preserve. A system with active notebooks would also need a data migration and a tested way back.
+
+### Specify where a change should break
+
+A green TypeScript build is weak evidence for a claim like “a contract change reaches the UI.” The [type proofs](scripts/type-proofs.mjs) start with a clean build in a disposable worktree and introduce one incompatible change at a time.
+
+| Deliberate change | Where the compiler must report the problem |
+| --- | --- |
+| [Rename a database column](scripts/type-proofs/P1-column-rename.patch) | [Notebook mapper](packages/db/src/workspace/notebook-mappers.ts) |
+| [Rename the response field `title` to `name`](scripts/type-proofs/P2-contract-field-rename.patch) | [Notebook card](apps/web/src/features/home/notebook-card.tsx) |
+
+The expected file matters. If only a backend test fails, I still have no evidence that the React component would catch the change. I now ask for the expected failure location when defining verification criteria for an agent.
+
+### A privacy filter hid the signal that Weaver needed
+
+The most instructive result in [the telemetry experiments](specs/021-observability-telemetry/validation.md) was a passing check. A test deliberately added an unknown span attribute to the notebook-open operation. The static check rejected the literal. Weaver’s first live-check accepted the trace.
+
+The test harness started the SDK with an empty environment. That kept the normal export allowlist active, so the unknown attribute disappeared before Weaver could inspect it. The filter did its job. The test was observing the wrong stage of the pipeline.
+
+In the isolated live-check, Weaver now receives raw test spans while the in-memory copy stays filtered. This also exposed 17 library attributes that the application deliberately drops, including `db.query.text` and `exception.message`. The [registry](telemetry/registry/everlast.yaml) documents those exclusions separately from the generated export allowlist.
+
+I took two review questions from this. **Can the check see the fault we introduced?** And **can we prove that the normal export still removes it?** They need different observations, even when both checks use the same registry.
+
+### Close the loop on the original audit
+
+The original audit counted 293 boundary violations. Incremental cleanup reduced the inventory, and replacing the old API and web application retired the last nine cross-application records under [D26](docs/solution-architecture.md#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). The [exception inventory](scripts/architecture-policy.json) is empty in v4.5. That establishes a baseline for dependency checks. Reviewing who owns authorization, cancellation and transactions still requires reading the workflow.
