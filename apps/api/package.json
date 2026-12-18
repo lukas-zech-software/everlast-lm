@@ -24,7 +24,7 @@
     "@everlast-lm/notes": "workspace:*",
     "@everlast-lm/studio": "workspace:*",
     "@everlast-lm/telemetry": "workspace:*",
-    "@google/adk": "2.5.0",
+    "@google/adk": "2.6.0",
     "@google/genai": "^3.6.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
