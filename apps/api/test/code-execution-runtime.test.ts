@@ -13,6 +13,7 @@ import {
   MAX_FILE_IO_BYTES,
   REQUIRED_LIBRARIES,
   runAttempt,
+  SANDBOX_CREATE_TIMEOUT_MS,
   SANDBOX_PROFILE,
   SandboxError,
 } from "../src/chat/execution/runtime.ts";
@@ -193,6 +194,38 @@ describe("T006 managed profile, region and request shape (FR-003, D18/D20, NFR-S
       "matplotlib",
       "scipy",
     ]);
+    expect(SANDBOX_CREATE_TIMEOUT_MS).toBe(60_000);
+  });
+
+  it("RT-01b: FR-GC-08 default createTimeoutMs waits through cold >20 s LRO provisioning", async () => {
+    vi.useFakeTimers();
+    let polls = 0;
+    const baseFake = fakeAgentPlatform();
+    const sandbox = new AgentPlatformSandboxRuntime({
+      reasoningEngine: ENGINE,
+      location: "europe-west4",
+      accessToken: () => Promise.resolve(TOKEN),
+      pollIntervalMs: 5_000,
+      fetch: async (input: string | URL | Request, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes("/operations/op1")) {
+          polls += 1;
+          if (polls < 6) {
+            return new Response(JSON.stringify({ name: `${ENGINE}/operations/op1`, done: false }), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+          }
+        }
+        return baseFake.fetchImpl(input, init);
+      },
+    });
+    const assertion = expect(sandbox.create(randomUUID())).resolves.toMatchObject({
+      name: SANDBOX,
+    });
+    await vi.advanceTimersByTimeAsync(30_005);
+    await assertion;
+    expect(polls).toBe(6);
   });
 
   it("RT-02: create uses the EU regional endpoint, Python, the default profile and a short explicit TTL; no credentials in payload", async () => {

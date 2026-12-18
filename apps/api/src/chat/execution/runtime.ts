@@ -25,6 +25,11 @@ export const SANDBOX_PROFILE = Object.freeze({
   machine_config: "default" as const,
 });
 export const EXECUTION_DEADLINE_MS = 15_000;
+/**
+ * Upper bound on Agent Engine sandbox creation LRO polling: cold provisioning in `europe-west4` can exceed 20 s
+ * while the controller heartbeat renews the execution lease every `EXECUTION_LEASE_MS / 3` (FR-GC-08, D18/D20).
+ */
+export const SANDBOX_CREATE_TIMEOUT_MS = 60_000;
 /** Provider limit: ≤ 100 MB of files per request or response (D20). Decimal MB, enforced conservatively. */
 export const MAX_FILE_IO_BYTES = 100_000_000;
 /** Short explicit TTL: cleanup defense only, never the timeout mechanism (D20). */
@@ -235,7 +240,7 @@ export class AgentPlatformSandboxRuntime implements SandboxRuntime {
     }
     this.options = {
       pollIntervalMs: 250,
-      createTimeoutMs: 20_000,
+      createTimeoutMs: SANDBOX_CREATE_TIMEOUT_MS,
       destroyTimeoutMs: 5_000,
       ttlSeconds: SANDBOX_TTL_SECONDS,
       ...options,
