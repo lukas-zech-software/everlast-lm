@@ -33,3 +33,23 @@ Manual adapters accept one exact **subject** string. Record detailed target/envi
 For v4.5, model the source's applicable dev cutover, exact commit and immutable artifacts, both work queues, NFR-EVAL-01..04, telemetry and manual browser/health evidence. Development-only full-content telemetry stays behind the production release blocker. Preserve D16 process placement and current D24/DEV-07 cost bounds.
 
 The plan must attach typed project prerequisites to risky manual operations. Use **candidate-ci** for GitHub cutover. Use **protected-environment** for dev mutation, plus **reviewed-infra-plan** for rollout, **backup-restore** and **writer-fence** for database reset/migration, **backup-restore** for rollback and **release-budget** for judged evaluation. Declare these in **prerequisites[].kind** and reference the prerequisite IDs on affected tasks. Use the same target and a manual read-only evidence adapter. Mark an execution prerequisite with **recheckAtFinal** when the original condition still applies after execution.
+
+## Multi-package Spec Kit work
+
+For a release-level request, resolve the package list and FR IDs in SRS §5. Find the cards in
+`spec/requirements/v<N>/` and order work using the [package prerequisites](../../../../spec/requirements/README.md#package-prerequisites).
+Treat a supplied release plan and completed package evidence as inputs to this decision. Use one FR
+package, feature directory and branch per Spec Kit run.
+
+For interdependent packages, delegate exactly one package per subagent and run them sequentially.
+Start each dependent worktree from the preceding completed branch and wait for accepted evidence
+before launching its successor. Independent packages can run in parallel when they have separate
+worktrees and no shared uncommitted prerequisites. Follow the constitution's shared-file ownership
+rule in either case.
+
+Give each subagent the feature directory, package/FR scope, allowed paths and governing instructions.
+After creating its worktree, the subagent immediately pins the supplied directory in
+`.specify/feature.json` before invoking Spec Kit, and unsets any supplied
+`SPECIFY_FEATURE_DIRECTORY`. Each subagent loads the applicable skills and hands back the verified
+feature branch and evidence. For tasks involving Google Cloud, require the
+[Google Cloud workflow](../../google-cloud-workflow/SKILL.md) before any target operation.

@@ -133,7 +133,8 @@ rule is a configuration defect to resolve before feature implementation.
 
 - `pnpm test:architecture`: isolated positive/negative fixture tests using Node's test runner.
 - `pnpm check:architecture`: full apps/packages scan against exact migration records.
-- `pnpm check:architecture-artifacts`: validate locally changed/new feature evidence.
+- `pnpm check:architecture-artifacts`: validate locally changed/new feature evidence. The
+  application/package source gate requires an updated plan and tasks for the same feature.
 - `node scripts/check-architecture.mjs --base-ref BASE_SHA`: additionally prohibit new or
   widened exceptions relative to the trusted PR base. Initial adoption has no base inventory
   and explicitly reports bootstrap; its inventory requires owner review.

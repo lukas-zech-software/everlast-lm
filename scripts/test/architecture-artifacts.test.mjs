@@ -44,3 +44,18 @@ test("C-01 non-package JSON changes still require a feature plan update", (t) =>
   assert.ok(validateArtifacts(fixture(t), ["apps/api/tsconfig.json"]).length);
   assert.ok(validateArtifacts(fixture(t), ["apps/api/src/my-package.json"]).length);
 });
+test("CC-09 implementation requires updated plan and tasks for the same feature", (t) => {
+  const root = fixture(
+    t,
+    "CC-09\n## Architecture Boundary Evidence\n| C-01 | scripts/check.mjs | owner |",
+  );
+  const source = "apps/api/src/new.ts";
+  const plan = "specs/001-fixture/plan.md";
+  const tasks = "specs/001-fixture/tasks.md";
+  const otherTasks = "specs/002-other/tasks.md";
+  assert.ok(validateArtifacts(root, [source, plan]).some((f) => f.includes("plan and tasks")));
+  assert.ok(
+    validateArtifacts(root, [source, plan, otherTasks]).some((f) => f.includes("plan and tasks")),
+  );
+  assert.deepEqual(validateArtifacts(root, [source, plan, tasks]), []);
+});

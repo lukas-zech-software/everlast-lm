@@ -34,6 +34,8 @@ Rows 1–6 are the minimum for a card to be usable.
   Release v4.5 uses `v4.5/package_4_5_<M>_<short_name>.md`.
 - **Evidence** goes in `../evidence/<FR-ID>/` and is referenced by relative path.
 - **The SRS stays the index**: keep the one-sentence FR there and add a link to its card.
+- **Multiple packages**: Use the [release orchestrator](../../.agents/skills/release-orchestrator/SKILL.md)
+  to resolve release/package scope and isolate dependent Spec Kit runs.
 - **Language**: German or English; generated specs are written in English.
 - **Open questions**: at most 3 may remain per package; resolve the rest before specifying.
 - **Specify**: run `/speckit-specify spec/requirements/v1/<package-file>.md` once per package.

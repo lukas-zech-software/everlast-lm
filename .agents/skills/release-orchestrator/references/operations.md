@@ -1,6 +1,6 @@
 # Operating the Everlast LM release orchestrator
 
-Open the dedicated Everlast LM candidate worktree in Codex Desktop local mode or start Codex CLI in its root. Use the same physical checkout on continuation. The Node scripts use the repository's Node 26 and pnpm 12 tooling. Use the pinned frozen install in a trusted worktree when relevant. Inspect runtime paths, permissions and installed dependencies in each client. Check tool and credential availability separately without showing values.
+Open the dedicated Everlast LM candidate worktree in the active client or start its CLI in the worktree root. Use the same physical checkout on continuation. The Node scripts use the repository's Node 26 and pnpm 12 tooling. Use the pinned frozen install in a trusted worktree when relevant. Inspect runtime paths, permissions and installed dependencies in each client. Check tool and credential availability separately without showing values.
 
 ```text
 $release-orchestrator prepare the release plan at <explicit repository Markdown path>.
@@ -10,7 +10,7 @@ $release-orchestrator validate <run-id> without further release mutations.
 $release-orchestrator dry-run using the skill's isolated fixture.
 ```
 
-Codex presents the approval sentence from the saved request. The exact sentence identifies the run, plan digest, scope digest and request ID. Review the project targets, risk, conditions and irreversible operations first. Send that sentence as a new user turn. The orchestrator records the typed confirmation received from the user. Native sandbox requests, GitHub environment review and owner approvals remain distinct. A prepared run stays paused when the user declines or leaves the session.
+The orchestrator presents the approval sentence from the saved request. The exact sentence identifies the run, plan digest, scope digest and request ID. Review the project targets, risk, conditions and irreversible operations first. Send that sentence as a new user turn. The orchestrator records the typed confirmation received from the user. Native sandbox requests, GitHub environment review and owner approvals remain distinct. A prepared run stays paused when the user declines or leaves the session.
 
 ## Deterministic commands
 
@@ -67,7 +67,7 @@ node --test scripts/test/release-orchestrator*.test.mjs
 pnpm test:scripts
 ```
 
-Create a temporary repository with an invalid remote using **node scripts/release-orchestrator/fixture.mjs**. It prints the repository root, prebuilt simulation input and absolute CLI path. For a native smoke test, open a fresh Desktop local worktree, invoke **$release-orchestrator dry-run**, give it those three paths, and ask it to use the isolated fixture and stop at the simulated approval checkpoint. Record the run path and revision, reopen the exact checkout via CLI and invoke **$release-orchestrator status RUN**. Resume simulation only and verify the journal advances without using real approval or operation adapters. For a CLI-only probe, use a checkout with the installed skill, isolated fixture and credentials absent from the sandbox.
+Create a temporary repository with an invalid remote using **node scripts/release-orchestrator/fixture.mjs**. It prints the repository root, prebuilt simulation input and absolute CLI path. For a Codex smoke test, open a fresh Codex Desktop local worktree, invoke **$release-orchestrator dry-run**, give it those three paths, and ask it to use the isolated fixture and stop at the simulated approval checkpoint. Record the run path and revision, reopen the exact checkout via CLI and invoke **$release-orchestrator status RUN**. Resume simulation only and verify the journal advances without using real approval or operation adapters. For a Codex CLI-only probe, use a checkout with the installed skill, isolated fixture and credentials absent from the sandbox.
 
 ```sh
 codex exec --ephemeral --sandbox workspace-write --json \

@@ -42,9 +42,17 @@ export function validateArtifacts(root, paths) {
   const hasAppOrPkgChange = paths.some(
     (p) => /^(apps|packages)\/.*\.(?:[cm]?[jt]sx?|json)$/.test(p) && !/\/package\.json$/.test(p),
   );
-  if (hasAppOrPkgChange && !paths.some((p) => /^specs\/[^/]+\/plan\.md$/.test(p))) {
+  const changed = new Set(paths);
+  const updatedFeature = [...features].some(
+    (feature) =>
+      changed.has(`specs/${feature}/plan.md`) &&
+      changed.has(`specs/${feature}/tasks.md`) &&
+      existsSync(join(root, "specs", feature, "plan.md")) &&
+      existsSync(join(root, "specs", feature, "tasks.md")),
+  );
+  if (hasAppOrPkgChange && !updatedFeature) {
     findings.push(
-      "Application/package changes require an updated feature plan with CC-09 evidence.",
+      "Application/package changes require an updated plan and tasks for the same feature with CC-09 evidence.",
     );
   }
   for (const feature of features) {
