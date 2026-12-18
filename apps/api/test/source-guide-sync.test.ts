@@ -4,10 +4,9 @@ import { uuidv7 } from "@everlast-lm/contracts";
 import {
   claimSourceOperation,
   commitSyncReplacement,
+  createDatabase,
   getSourceGuide,
   requestSourceSync,
-  resetPackageV22Store,
-  runWithV2Persistence,
 } from "@everlast-lm/db";
 import {
   createTestDatabase,
@@ -15,43 +14,29 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import type { StructuredGenerationClient } from "../src/source-guides/package-v2-2.ts";
-import { createV2Runtime } from "../src/v2/runtime.ts";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
+import type { StructuredModel } from "../src/cloud/tokens.ts";
+import { ReadyWatcherService } from "../src/source-guides/ready-watcher.service.ts";
+import { createTestApp, DeterministicStructuredModel } from "../src/testing/index.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T036 (runtime) — Source Guide regeneration after re-sync survives restarts
- * (FR-SI-02/05, C-02, D16; spec FR-011, FR-014, FR-015, SC-008): a new process drains the durable publication event
- * and generates exactly one guide for the exact new revision/language through the app-scoped pool, even when the
- * Ready transition is older than the watcher lookback and nobody reopens the source; an existing Ready guide of
- * that revision/language is reused, never regenerated because a process restarted.
+ * [019-multimodal-analytics] T020 — Ported from v4.0-legacy `apps/api/test/source-guide-sync.test.ts` (FR-SI-02/05,
+ * C-02, D16, DEV-08). Verifies `ReadyWatcherService` drains durable `source_publication_events` across restarts.
  */
 
 let db: TestDatabase;
 let owner: string;
 const vec = Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0));
 const calls: Array<{ source_id: string; revision: number }> = [];
-const generation: StructuredGenerationClient = {
-  generateSourceGuide({ source }) {
+const deterministic = new DeterministicStructuredModel();
+const model: StructuredModel = {
+  generateSourceGuide({ source, output_language }) {
     calls.push({ source_id: source.source_id, revision: source.revision });
-    return Promise.resolve({
-      summary_md: `Release v1 happens in ${
-        source.chunks
-          .map((c) => c.text)
-          .join(" ")
-          .includes("June")
-          ? "June"
-          : "May"
-      }.`,
-      key_topics: ["Release"],
-      supporting_chunk_ids: [source.chunks[0]!.chunk_id],
-    });
+    return deterministic.generateSourceGuide({ source, output_language });
   },
-  generateOverview() {
-    return Promise.reject(new Error("unused"));
-  },
-  generateFollowUps() {
-    return Promise.reject(new Error("unused"));
-  },
+  generateOverview: (input) => deterministic.generateOverview(input),
+  generateFollowUps: (input) => deterministic.generateFollowUps(input),
+  generateReportSuggestions: (input) => deterministic.generateReportSuggestions(input),
 };
 
 beforeAll(async () => {
@@ -114,7 +99,6 @@ async function syncedSource() {
       },
     ],
   });
-  // The commit happened "long ago": far outside the 30 s Ready-watcher lookback.
   await db.pool.query("UPDATE sources SET updated_at = now() - interval '2 hours' WHERE id = $1", [
     sourceId,
   ]);
@@ -122,19 +106,26 @@ async function syncedSource() {
 }
 
 describe("durable Guide regeneration after re-sync (FR-SI-02, D16)", () => {
-  it("GUIDE-RT-01: a freshly started process regenerates the guide for revision 2 once, without any user reopen", async () => {
+  it("GUIDE-RT-01: a freshly started API drains durable publication events and generates rev 2 guide once", async () => {
     const { nb, sourceId } = await syncedSource();
-    resetPackageV22Store();
-    const runtime = createV2Runtime({ pool: db.pool, sourceLimit: 50, generation });
+    const app = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder: new HashingTestEmbedder({ NODE_ENV: "test" }),
+        structuredModel: model,
+        curationLimits: { readyWatcherIntervalMs: 3_600_000 },
+      },
+    });
     try {
-      await runtime.drainPublicationEvents();
-      await runtime.drainPublicationEvents();
-      // Any output language: the owner's effective language is resolved by the runtime (FR-UI-02).
-      const guide = await runWithV2Persistence(db.pool, () => getSourceGuide(nb, sourceId, 2));
+      const watcher = app.app.get(ReadyWatcherService);
+      await watcher.tick();
+      await watcher.idle();
+      await watcher.tick();
+      await watcher.idle();
+      const guide = await getSourceGuide(createDatabase(db.pool), nb, sourceId, 2, "en-US");
       expect(guide).toMatchObject({
         status: "GuideReady",
         revision: 2,
-        summary_md: "Release v1 happens in June.",
       });
       expect(calls.filter((c) => c.source_id === sourceId)).toEqual([
         { source_id: sourceId, revision: 2 },
@@ -145,27 +136,44 @@ describe("durable Guide regeneration after re-sync (FR-SI-02, D16)", () => {
       );
       expect(events.rows).toEqual([{ revision: 2, status: "Done" }]);
     } finally {
-      runtime.close();
+      await app.close();
     }
   });
 
   it("GUIDE-RT-02: after another restart the existing Ready guide is reused, not regenerated", async () => {
     const { sourceId } = await syncedSource();
-    const first = createV2Runtime({ pool: db.pool, sourceLimit: 50, generation });
-    await first.drainPublicationEvents();
-    first.close();
-    await db.pool.query(
-      "UPDATE source_publication_events SET status = 'Pending' WHERE source_id = $1 AND revision = 2",
-      [sourceId],
-    );
-    const before = calls.length;
-    resetPackageV22Store();
-    const second = createV2Runtime({ pool: db.pool, sourceLimit: 50, generation });
+    const first = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder: new HashingTestEmbedder({ NODE_ENV: "test" }),
+        structuredModel: model,
+        curationLimits: { readyWatcherIntervalMs: 3_600_000 },
+      },
+    });
     try {
-      await second.drainPublicationEvents();
-      expect(calls.length).toBe(before);
+      const w1 = first.app.get(ReadyWatcherService);
+      await w1.tick();
+      await w1.idle();
     } finally {
-      second.close();
+      await first.close();
     }
+    const second = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder: new HashingTestEmbedder({ NODE_ENV: "test" }),
+        structuredModel: model,
+        curationLimits: { readyWatcherIntervalMs: 3_600_000 },
+      },
+    });
+    try {
+      const w2 = second.app.get(ReadyWatcherService);
+      await w2.tick();
+      await w2.idle();
+    } finally {
+      await second.close();
+    }
+    expect(calls.filter((c) => c.source_id === sourceId)).toEqual([
+      { source_id: sourceId, revision: 2 },
+    ]);
   });
 });

@@ -1,78 +1,41 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast-lm/db/testing";
 import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  OTHER,
+  OWNER,
+  startStructureApi,
+  studio,
+  type StructureApi,
+  type StructureArtifactEnvelope,
+  type StructureErrorEnvelope,
+  type StructureArtifactView,
+} from "./studio-structure-support.ts";
 
 /**
- * [011-studio-mindmaps-data-tables] T007 — Studio API admission, cancellation, retry, metadata redaction,
- * and isolation tests (FR-ST-08/18, FR-WM-04/05, FR-SI-03/05, C-02/C-03, NFR-SEC-01/02, NFR-EVAL-04;
- * FR-001, FR-007, FR-010, FR-011, FR-012, FR-014, FR-017, SC-008, SC-011).
+ * [019-multimodal-analytics] T040 — ported from v4.0-legacy apps/api/test/studio-structure.test.ts: admission,
+ * cancellation, retry, metadata redaction and isolation (FR-ST-08/18, FR-WM-04/05, C-02/C-03, NFR-SEC-01/02,
+ * NFR-EVAL-04). DEV-08: retry carries `request_id`; `EmptyScope` / `ValidationFailed` codes; an unsupported
+ * output_language is a schema failure (422).
  */
 
-const OWNER = "studio-33-owner";
-const OTHER = "studio-33-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi();
 });
 
 afterAll(async () => {
   await n.close();
 });
 
-interface StructureArtifactView {
-  id: string;
-  plugin_type: string;
-  status: string;
-  title: string;
-  attempt?: number;
-  retry_of?: string;
-  payload_json: unknown;
-}
-
-interface StructureArtifactEnvelope {
-  artifact: StructureArtifactView;
-  unavailable?: unknown;
-}
-
 interface StructureArtifactListEnvelope {
   artifacts: StructureArtifactView[];
-}
-
-interface StructureErrorEnvelope {
-  error: { code: string };
-}
-
-const studio = (nb: string) => `/api/notebooks/${nb}/studio`;
-
-async function seed(nb: string, title: string, pages: string[]) {
-  const owner = await n.userId(OWNER);
-  return seedReadySource(n.api.db.pool, owner, nb, {
-    title,
-    mediaType: "text/plain",
-    pages,
-    embed: (t) => n.embedder.embed(t, "RETRIEVAL_DOCUMENT"),
-  });
-}
-
-async function waitTerminal(nb: string, id: string): Promise<StructureArtifactEnvelope> {
-  for (let i = 0; i < 400; i++) {
-    const r = await n.call<StructureArtifactEnvelope>(
-      OWNER,
-      "GET",
-      `${studio(nb)}/artifacts/${id}`,
-    );
-    if (["Completed", "Failed", "Cancelled"].includes(r.json.artifact.status)) return r.json;
-    await new Promise((res) => setTimeout(res, 15));
-  }
-  throw new Error("Studio job never finished");
 }
 
 describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status codes, cancel/retry, and source invalidation hygiene", () => {
   it("enforces explicit nonempty Ready scope (400), unsupported output_language (400), invalid params (422), and owner isolation (404)", async () => {
     const nb = await n.notebook(OWNER);
-    const src = await seed(nb, "Architecture.txt", [
+    const src = await n.seed(nb, "Architecture.txt", [
       "Cloud Run services connect to Cloud SQL PostgreSQL 16 in europe-west4. Keyless service accounts enforce IAM boundaries.",
     ]);
 
@@ -85,26 +48,29 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
         plugin_type: "mindmap",
         subtype: "default",
         active_source_ids: [],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(emptyRes.status).toBe(400);
-    expect(emptyRes.json.error.code).toBe("EmptyScopeError");
+    expect(emptyRes.json.error.code).toBe("EmptyScope");
 
-    // Unsupported output_language -> 400 UnsupportedOutputLanguage
+    // Unsupported output_language -> 422 ValidationFailed
     const badLang = await n.call<StructureErrorEnvelope>(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "mindmap",
       subtype: "default",
       active_source_ids: [src.sourceId],
+      request_id: crypto.randomUUID(),
       output_language: "zz-ZZ",
     });
-    expect(badLang.status).toBe(400);
-    expect(badLang.json.error.code).toBe("UnsupportedOutputLanguage");
+    expect(badLang.status).toBe(422);
+    expect(badLang.json.error.code).toBe("ValidationFailed");
 
-    // Over-limit focus_prompt (2001 code points) -> 422 ValidationError
+    // Over-limit focus_prompt (2001 code points) -> 422 ValidationFailed
     const badPrompt = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "data_table",
       subtype: "default",
       active_source_ids: [src.sourceId],
+      request_id: crypto.randomUUID(),
       focus_prompt: makeCodePointString(2001),
     });
     expect(badPrompt.status).toBe(422);
@@ -118,6 +84,7 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
         plugin_type: "mindmap",
         subtype: "default",
         active_source_ids: [src.sourceId],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(created.status).toBe(202);
@@ -136,7 +103,7 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
   it("supports cancelling a Queued/Running mindmap or data_table and retrying as attempt 2, while keeping report cancel unavailable (404)", async () => {
     const nb = await n.notebook(OWNER);
     const owner = await n.userId(OWNER);
-    const src = await seed(nb, "Vendors.txt", [
+    const src = await n.seed(nb, "Vendors.txt", [
       "Vendor Alpha costs $10/month with 99.9% SLA. Vendor Beta costs $15/month with 99.95% SLA.",
     ]);
 
@@ -165,6 +132,7 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
       `${studio(nb)}/artifacts/${mapId}/retry`,
       {
         active_source_ids: [src.sourceId],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(retried.status).toBe(202);
@@ -184,7 +152,7 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
 
   it("redacts source-derived titles in list and hides payload in get when a captured source is deleted or replaced", async () => {
     const nb = await n.notebook(OWNER);
-    const src = await seed(nb, "Confidential Project Helios.txt", [
+    const src = await n.seed(nb, "Confidential Project Helios.txt", [
       "Project Helios uses regional Cloud Run services and Cloud SQL PostgreSQL 16 in europe-west4.",
     ]);
 
@@ -196,10 +164,11 @@ describe("[011-studio-mindmaps-data-tables] T007: Studio API admission, status c
         plugin_type: "mindmap",
         subtype: "default",
         active_source_ids: [src.sourceId],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(created.status).toBe(202);
-    const done = await waitTerminal(nb, created.json.artifact.id);
+    const done = await n.waitTerminal(nb, created.json.artifact.id);
     expect(done.artifact.status).toBe("Completed");
 
     // Delete the source in PostgreSQL

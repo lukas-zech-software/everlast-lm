@@ -1,3 +1,4 @@
+import { describeError, FULL_TELEMETRY_CONTENT, writeLogEntry } from "@everlast-lm/telemetry";
 import { randomBytes, randomUUID } from "node:crypto";
 import { GoogleAuth } from "google-auth-library";
 import {
@@ -227,13 +228,12 @@ async function registerDriveWebhook(
       expiresAt: new Date(channel.expiration),
     });
   } catch (err) {
-    console.error(
-      JSON.stringify({
-        severity: "WARNING",
-        source_id: ctx.source.id,
-        error: (err as Error).name,
-      }),
-    );
+    writeLogEntry("WARNING", "Drive change notification channel registration failed", {
+      source_id: ctx.source.id,
+      error_name: err instanceof Error ? err.name : "NonError",
+      // DEV-10 R14: the complete error in the development content mode (D29); remove with the deviation.
+      ...(FULL_TELEMETRY_CONTENT ? describeError(err) : {}),
+    });
   }
 }
 

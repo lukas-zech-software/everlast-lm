@@ -157,7 +157,8 @@ delivered on a separate NestJS backend and a separate Next.js single-page fronte
   it. Every v4.5 package branch starts from the current `release/v4.5` and merges
   back into it.
 - `main` stays on v4.0, unchanged and with every constitutional check intact, until package 4.5.5 merges the
-  finished release into `main` after Gate v4.5 passes.
+  finished release into `main` after Gate v4.5 passes. Since `D28` (2026-12-14) that cut-over waits for package 4.5.7
+  (observability), which is part of Gate v4.5.
 - On `release/v4.5`, the suites removed together with the legacy apps (deterministic evals, Playwright
   journeys, API tests) return with the package that rebuilds their feature (`DEV-08`). CI runs on pushes to
   and pull requests into `release/v4.5` (added at the kickoff).
@@ -174,7 +175,7 @@ impossible requirement that each side be fully implemented first.
 | v2 | 2.1 language preferences precede language-sensitive generators; 2.2 response actions and 2.3 saved notes share one save-note contract (`POST /api/notebooks/{notebook_id}/chat/messages/{message_id}/note`). 2.4 defines C-03. Source Guide is asynchronous; overview generation can read chunks without waiting for it. |
 | v3 | 3.1 extends C-01 adapters without changing the locator union; 3.2 and 3.3 consume existing contracts; 3.4 benchmarks the integrated v3 result. |
 | v4 | 4.1 flashcards/quizzes and 4.2 infographics precede the composite FR-ST-12 Learning Overview. Each generator remains an independent C-03 plugin. |
-| v4.5 | Strictly sequential 4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5 on `release/v4.5`; 4.5.6 (optional PWA) any time after 4.5.2; Gate v4.5 before any v5 implementation. |
+| v4.5 | Strictly sequential 4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5 → 4.5.7 on `release/v4.5`; the 4.5.5 cut-over steps (`dev` deploy, Gate v4.5 live evaluation, merge into `main`) run after 4.5.7 has merged (`D28`); 4.5.6 (optional PWA) any time after 4.5.2; Gate v4.5 before any v5 implementation. |
 | v5 | 5.1 TTS and v4 slide rendering precede 5.2 narrated video. Join-In also depends on the player in FR-ST-04. |
 | v6 | 6.1 identity/document authorization and quota policies precede 6.2 research. Package 6.3 and Gate v6.0 #3 remain deferred by D5; no feature spec is generated for 6.3. |
 

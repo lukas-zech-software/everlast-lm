@@ -19,11 +19,9 @@ import {
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T026 — transcript Inspector DTO and authorized media delivery (FR-SI-01/04/05,
- * FR-GC-03, C-01/C-02; spec FR-004, FR-005, FR-013, FR-014, FR-016, SC-001, SC-006): `display_time` is derived
- * (floor minutes, zero-padded seconds) in the view DTO only, the Inspector reads a singleton C-02 scope, and media is
- * streamed by a revision-bound proxy that re-checks authorization on every (range) request — deletion or a new
- * revision invalidates an issued player URL immediately; no reusable bearer URL bypasses the check.
+ * [019-multimodal-analytics] T010 — Ported from v4.0-legacy `apps/api/test/media-content.test.ts` (FR-SI-01/04/05,
+ * FR-GC-03, FR-PL-01, C-01/C-02, DEV-08). Verifies real-endpoint `FR-PL-01` media headers
+ * (`Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`, `Vary: Origin`).
  */
 
 interface UploadAdmissionItem {
@@ -49,14 +47,34 @@ interface MediaContentResponse {
   } | null;
 }
 
+class LateBoundLocalStorage extends LocalObjectStorage {
+  resolvedBaseUrl = "";
+
+  override async createUploadUrl(
+    name: string,
+    options: { contentType: string; maxBytes: number; expiresAt: Date },
+  ) {
+    const cap = await super.createUploadUrl(name, options);
+    return {
+      ...cap,
+      url: cap.url.replace("http://placeholder.local", this.resolvedBaseUrl),
+    };
+  }
+}
+
 let api: TestApi;
 let dir: string;
+let storage: LateBoundLocalStorage;
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "everlast-media-"));
-  api = await startTestApi({}, { embedder });
-  api.deps.storage = new LocalObjectStorage({ root: dir, publicBaseUrl: api.baseUrl });
+  storage = new LateBoundLocalStorage({ root: dir, publicBaseUrl: "http://placeholder.local" });
+  api = await startTestApi({
+    env: { CORS_ORIGIN: "https://app.example.test" },
+    overrides: { embedder, storage },
+  });
+  storage.resolvedBaseUrl = api.baseUrl;
 });
 
 afterAll(async () => {
@@ -93,12 +111,11 @@ async function audioSource(as: string) {
   });
   expect(receipt.ok).toBe(true);
 
-  // Use the public publication port to seed the precise C-01 transcript that
-  // the Inspector reads. Worker and browser tests exercise audio processing.
   const sourceId = item.source.id;
   const received = await getSourceById(api.db.pool, sourceId);
-  if (!received?.object_name || !received.object_generation)
+  if (!received?.object_name || !received.object_generation) {
     throw new Error("Fixture audio upload was not received");
+  }
   const pages = [
     {
       page_number: 1,
@@ -197,23 +214,29 @@ describe("transcript Inspector (FR-SI-04, Gate v3.0 #1)", () => {
   });
 });
 
-describe("authorized media proxy (FR-SI-05, NFR-SEC-02)", () => {
-  it("MEDIA-API-03: the player URL streams full and ranged bytes; tampered tokens and other users' capabilities are refused", async () => {
+describe("authorized media proxy & FR-PL-01 headers (FR-SI-05, NFR-SEC-02, FR-PL-01)", () => {
+  it("MEDIA-API-03: the player URL streams full and ranged bytes with FR-PL-01 headers; tampered tokens are refused", async () => {
     const as = "media-3";
     const { nb, sourceId, bytes } = await audioSource(as);
     const { player } = await readJson<MediaContentResponse>(
       await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}/content`, { as }),
     );
-    const full = await api.fetch(player.url);
+    const full = await api.fetch(player.url, { headers: { origin: "https://app.example.test" } });
     expect(full.status).toBe(200);
     expect(full.headers.get("content-type")).toBe("audio/wav");
     expect(full.headers.get("accept-ranges")).toBe("bytes");
-    expect(full.headers.get("cache-control")).toMatch(/no-store/);
+    expect(full.headers.get("cache-control")).toBe("private, no-store");
+    expect(full.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+    expect(full.headers.get("vary")).toMatch(/origin/i);
     expect(Buffer.from(await full.arrayBuffer()).length).toBe(bytes.length);
+
     const ranged = await api.fetch(player.url, { headers: { range: "bytes=10-19" } });
     expect(ranged.status).toBe(206);
     expect(ranged.headers.get("content-range")).toBe(`bytes 10-19/${bytes.length}`);
+    expect(ranged.headers.get("cache-control")).toBe("private, no-store");
+    expect(ranged.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
     expect(Buffer.from(await ranged.arrayBuffer())).toEqual(bytes.subarray(10, 20));
+
     expect((await api.fetch(`${player.url}x`)).status).toBe(403);
     expect(
       (
@@ -252,40 +275,38 @@ describe("authorized media proxy (FR-SI-05, NFR-SEC-02)", () => {
     await api.db.pool.query("UPDATE sources SET status = 'Processing' WHERE id = $1", [sourceId]);
     expect([403, 404, 410]).toContain((await api.fetch(url)).status);
   });
-});
 
-// PR #160: storage I/O must not outlive source authorization (FR-SI-05, NFR-SEC-02).
-it.each([false, true])(
-  "revokes buffered media after source deletion during storage read (range=%s)",
-  async (ranged) => {
-    const as = `media-race-${ranged}`;
-    const { nb, sourceId } = await audioSource(as);
-    const { url } = await readJson<{ url: string }>(
-      await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}/media`, { as }),
-    );
-    const storage = api.deps.storage!;
-    const originalRead = storage.read.bind(storage);
-    const originalReadRange = storage.readRange?.bind(storage);
-    if (ranged && originalReadRange) {
-      storage.readRange = async (objectName, generation, start, end) => {
-        const result = await originalReadRange(objectName, generation, start, end);
-        await api.db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
-        return result;
-      };
-    } else {
-      storage.read = async (objectName, generation) => {
-        const result = await originalRead(objectName, generation);
-        await api.db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
-        return result;
-      };
-    }
-    try {
-      const response = await api.fetch(url, ranged ? { headers: { range: "bytes=0-3" } } : {});
-      expect([403, 404, 410]).toContain(response.status);
-      expect(response.headers.get("content-type")).not.toBe("audio/wav");
-    } finally {
-      storage.read = originalRead;
-      if (originalReadRange) storage.readRange = originalReadRange;
-    }
-  },
-);
+  it.each([false, true])(
+    "revokes buffered media after source deletion during storage read (range=%s)",
+    async (ranged) => {
+      const as = `media-race-${ranged}`;
+      const { nb, sourceId } = await audioSource(as);
+      const { url } = await readJson<{ url: string }>(
+        await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}/media`, { as }),
+      );
+      const originalRead = storage.read.bind(storage);
+      const originalReadRange = storage.readRange.bind(storage);
+      if (ranged) {
+        storage.readRange = async (objectName, generation, start, end) => {
+          const result = await originalReadRange(objectName, generation, start, end);
+          await api.db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
+          return result;
+        };
+      } else {
+        storage.read = async (objectName, generation) => {
+          const result = await originalRead(objectName, generation);
+          await api.db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
+          return result;
+        };
+      }
+      try {
+        const response = await api.fetch(url, ranged ? { headers: { range: "bytes=0-3" } } : {});
+        expect([403, 404, 410]).toContain(response.status);
+        expect(response.headers.get("content-type")).not.toBe("audio/wav");
+      } finally {
+        storage.read = originalRead;
+        storage.readRange = originalReadRange;
+      }
+    },
+  );
+});

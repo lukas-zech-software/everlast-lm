@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { countOccupiedSources, getSourceById, reserveSources } from "../src/quota.ts";
 import { captureScopeSnapshot, verifyScopeSnapshot } from "../src/scope-guard.ts";
 import {
@@ -42,7 +43,8 @@ afterAll(async () => {
   await dropDb?.();
 });
 
-const notebook = async (as = owner) => (await createNotebook(db.pool, as, {})).notebook.id;
+const notebook = async (as = owner) =>
+  (await createNotebook(createDatabase(db.pool), as, {})).notebook.id;
 const webImport = (url = "https://news.example.test/a") => ({
   attempt_id: randomUUID(),
   kind: "web" as const,

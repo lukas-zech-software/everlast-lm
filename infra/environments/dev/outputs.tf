@@ -57,3 +57,24 @@ output "code_execution_reasoning_engine" {
   description = "Selected public bare Agent Engine parent resource name; no readiness or live sandbox result is implied (FR-GC-08)."
   value       = module.v1_foundation.code_execution_reasoning_engine
 }
+
+output "web_service_uri" {
+  value = module.v1_foundation.web_service_uri
+}
+
+output "api_origin" {
+  value = module.v1_foundation.api_origin
+}
+
+output "web_origin" {
+  value = module.v1_foundation.web_origin
+}
+
+output "browser_origins" {
+  value = module.v1_foundation.browser_origins
+}
+
+output "telemetry" {
+  description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend (specs/021)."
+  value       = module.v1_foundation.telemetry
+}

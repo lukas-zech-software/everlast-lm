@@ -1,7 +1,8 @@
+// Ported from v4.0-legacy:apps/api/test/notes-quota.integration.test.ts (DEV-08, specs/018 T028/T029).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { NoteSource } from "@everlast-lm/contracts";
-import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-pg-support.ts";
+import type { SourceDto as NoteSource } from "@everlast-lm/contracts";
+import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-support.ts";
 
 /**
  * [007-notes-pinboard-lifecycle] T032 — one source admission for uploads and note-sources (Constitution VI,
@@ -13,7 +14,7 @@ let n: NotesApi;
 const OWNER = "quota-owner";
 
 beforeAll(async () => {
-  n = await startNotesApi({ sourceLimit: 50 });
+  n = await startNotesApi();
 });
 afterAll(async () => {
   await n.close();
@@ -32,6 +33,7 @@ const convert = async (
 ): Promise<{ status: number; json: { source: NoteSource; error: ApiErrorBody } }> => {
   const res = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
     note_ids: ids,
+    request_id: randomUUID(),
   });
   return { status: res.status, json: res.json as { source: NoteSource; error: ApiErrorBody } };
 };
@@ -50,7 +52,7 @@ const occupied = async (nb: string) =>
   ).rows[0]!.c;
 
 describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
-  it("two concurrent conversions at 49/50 create exactly one source and one 409 SourceLimitReached", async () => {
+  it("two concurrent conversions at 49/50 create exactly one source and one 409 SourceQuotaExceeded", async () => {
     const nb = await n.notebook(OWNER);
     await n.seedSources(OWNER, nb, 49);
     const a = await note(nb, "A", "Alpha finding");
@@ -60,8 +62,8 @@ describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
     expect(statuses).toEqual([201, 409]);
     const rejected = results.find((r) => r.status === 409)!;
     expect(rejected.json.error).toEqual({
-      code: "SourceLimitReached",
-      message: "Source limit reached",
+      code: "SourceQuotaExceeded",
+      message: "Source limit of 50 reached",
     });
     expect(await occupied(nb)).toBe(50);
     const listed = (
@@ -90,7 +92,7 @@ describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
     expect((upload.json as { items: Array<{ admitted: boolean }> }).items[0]!.admitted).toBe(true);
     const second = await convert(nb, [b]);
     expect(second.status).toBe(409);
-    expect(second.json.error.code).toBe("SourceLimitReached");
+    expect(second.json.error.code).toBe("SourceQuotaExceeded");
     n.embedder.open();
     const first = await pending;
     expect(first.status).toBe(201);
@@ -123,8 +125,8 @@ describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
     const again = await convert(nb, [a]);
     expect(again.status).toBe(409);
     expect(again.json.error).toEqual({
-      code: "SourceLimitReached",
-      message: "Source limit reached",
+      code: "SourceQuotaExceeded",
+      message: "Source limit of 50 reached",
     });
   });
 
@@ -134,8 +136,8 @@ describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
     n.embedder.failDocuments = true;
     try {
       const r = await convert(nb, [a]);
-      expect(r.status).toBe(502);
-      expect(r.json.error.code).toBe("IngestionFailed");
+      expect(r.status).toBe(503);
+      expect(r.json.error.code).toBe("RetryableFailure");
       expect(JSON.stringify(r.json)).not.toContain("secret upstream detail");
     } finally {
       n.embedder.failDocuments = false;
@@ -166,5 +168,36 @@ describe("FR-WM-07, FR-NM-03: note-sources share the v1 source slots", () => {
       sources_used: number;
     };
     expect(quota.sources_used).toBe(3);
+  });
+});
+
+describe("FR-NM-03 concurrent request replay", () => {
+  it("joins the original conversion until Ready without ingesting twice", async () => {
+    const nb = await n.notebook(OWNER);
+    const a = await note(nb, "Replay", "Replay finding");
+    const request_id = randomUUID();
+    const path = `/api/notebooks/${nb}/notes/convert-to-source`;
+    n.embedder.hold();
+    const first = n.call(OWNER, "POST", path, { note_ids: [a], request_id });
+    let replay: ReturnType<NotesApi["call"]> | undefined;
+    let replaySettled = false;
+    try {
+      for (let i = 0; i < 100 && (await occupied(nb)) === 0; i++)
+        await new Promise((r) => setTimeout(r, 10));
+      replay = n.call(OWNER, "POST", path, { note_ids: [a], request_id }).then((result) => {
+        replaySettled = true;
+        return result;
+      });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(replaySettled).toBe(false);
+    } finally {
+      n.embedder.open();
+      await first;
+      await replay;
+    }
+    const result = await first;
+    expect(result.status).toBe(201);
+    expect((await replay).json).toEqual(result.json);
+    expect(await occupied(nb)).toBe(1);
   });
 });

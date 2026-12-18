@@ -1,0 +1,6 @@
+interface:
+  display_name: "Release Orchestrator"
+  short_description: "Prepare and verify Everlast LM releases"
+  default_prompt: "Use $release-orchestrator to prepare the explicitly supplied Everlast LM release plan."
+policy:
+  allow_implicit_invocation: false

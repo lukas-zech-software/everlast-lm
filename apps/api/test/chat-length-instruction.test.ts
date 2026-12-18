@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { AdkGroundedModel } from "../src/chat/model.ts";
 
-/** FR-GC-07, C-02: only the validated per-request length enum may affect trusted instructions. */
+/**
+ * [018-curation-text-studio] T064 — ported verbatim from v4.0-legacy (FR-GC-07, NFR-SEC-02, C-02): only the
+ * validated per-request length enum may affect trusted (system) instructions; custom and source text stay data.
+ */
 describe("trusted response-length instructions", () => {
   it("applies Shorter to its own request without promoting source/custom text or leaking into concurrent Default", async () => {
     const model = new AdkGroundedModel({

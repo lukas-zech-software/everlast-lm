@@ -3,6 +3,7 @@ import {
   createNotebook,
   PostgresStudioArtifactRepository,
   sweepInterruptedStudioArtifacts,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -33,7 +34,8 @@ afterAll(async () => {
 describe("[015-studio-visuals-presentations] T004: Migration 0014 durable slide_deck & infographic constraints", () => {
   it("admits slide_deck and infographic with outbox jobs, lease fencing, and excludes them from legacy report startup sweep", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, { title: "v4.2 Visuals NB" })).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, { title: "v4.2 Visuals NB" }))
+      .notebook.id;
     const seeded = await seedReadySource(db.pool, owner, nb, {
       title: "Runbook.txt",
       mediaType: "text/plain",

@@ -265,7 +265,7 @@ Scenario: Summarize notes without inventing a separate grounding path
 - Repeating an action on unchanged notes reuses the existing note-source and takes no new slot.
 
 **Measurable criteria**
-- After the note snapshot reaches Ready, validated answer TTFT for a standard note operation is $\le 2.5\text{ s}$; conversion uses the FR-NM-03 timing criterion and is shown as a separate progress phase.
+- No separate answer-latency target for note operations (clarified 2026-12-11, specs/018; `D24`/`DEV-07`): the former $\le 2.5\text{ s}$ validated-answer TTFT is dropped; only the general chat TTFT is checked. Conversion uses the FR-NM-03 timing criterion and is shown as a separate progress phase.
 
 **Deviations from reference:** In newer Gemini Notebook UI iterations, some note-combining actions moved into Studio Report prompts; we retain the explicit 4-action bar (`FR-NM-04`) so users can act directly on subsets of notes.
 

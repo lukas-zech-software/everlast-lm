@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import {
   clearThread,
@@ -20,7 +21,7 @@ import { runMigrations } from "../src/migrate.ts";
 import * as ce from "../src/code-execution.ts";
 
 /**
- * [010-code-execution-sandbox] T005 — migration 0010, durable execution admission/lease fencing, ordered trace
+ * [010-code-execution-sandbox] T005 — code execution schema, durable execution admission/lease fencing, ordered trace
  * publication, cleanup ledger and clear-chat invalidation (FR-GC-08, FR-GC-06, NFR-EVAL-04; spec FR-007, FR-010,
  * FR-011, SC-005). Real PostgreSQL; the app pool is passed explicitly (no process-default pool).
  */
@@ -42,7 +43,7 @@ afterAll(async () => {
 });
 
 async function setup(user = owner) {
-  const notebookId = (await createNotebook(db.pool, user, {})).notebook.id;
+  const notebookId = (await createNotebook(createDatabase(db.pool), user, {})).notebook.id;
   const source = await seedReadySource(db.pool, user, notebookId, {
     title: "Latency.pdf",
     pages: ["Jan 2025: 1 ms"],
@@ -86,15 +87,8 @@ function successTrace(
   };
 }
 
-describe("T005 migration 0010 (FR-GC-08 FR-007)", () => {
-  it("CE-DB-01: 0010_code_execution is applied after 0009, additive and idempotent", async () => {
-    const versions = (
-      await db.pool.query<{ version: string }>(
-        "SELECT version FROM schema_migrations ORDER BY version",
-      )
-    ).rows.map((r) => r.version);
-    const at = versions.indexOf("0009_multimodal_ingestion_sync.sql");
-    expect(versions[at + 1]).toBe("0010_code_execution.sql");
+describe("T005 code execution schema (FR-GC-08 FR-007)", () => {
+  it("CE-DB-01: the baseline has the code execution tables and the nullable trace column", async () => {
     const tables = (
       await db.pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",

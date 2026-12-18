@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { streamSnapshotChunks } from "../src/scoped-context.ts";
 import { buildScopedCorpusLedger } from "../src/scoped-corpus.ts";
@@ -24,7 +25,7 @@ afterAll(async () => {
 describe("NFR-PERF-01 C-02 original corpus streaming", () => {
   async function fixture() {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const s = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["alpha beta\n\ngamma delta", "epsilon zeta"],
       embed: (t) => embedder.embed(t),
@@ -84,7 +85,7 @@ describe("NFR-PERF-01 C-02 original corpus streaming", () => {
     await expect(
       captureScopeSnapshot(db.pool, intruder, scope.notebook_id, [s.sourceId]),
     ).rejects.toMatchObject({ status: 403 });
-    const { notebook: foreign } = await createNotebook(db.pool, scope.owner_id, {});
+    const { notebook: foreign } = await createNotebook(createDatabase(db.pool), scope.owner_id, {});
     await expect(
       captureScopeSnapshot(db.pool, scope.owner_id, foreign.id, [s.sourceId]),
     ).rejects.toMatchObject({ code: "InvalidScope" });

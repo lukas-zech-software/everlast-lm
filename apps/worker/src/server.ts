@@ -20,10 +20,17 @@ import { processSyncJob } from "./ingestion/sync.ts";
 import { createV3IngestionFromEnv } from "./ingestion/v3-adapters.ts";
 import { drainJobs, type JobHandler } from "./jobs.ts";
 import { processNotebookCleanup } from "./notebook-cleanup.ts";
-import { createDurableStudioRunner } from "./studio/durable-runner.ts";
+import { createDurableStudioRunner, type StudioJobRunner } from "@everlast-lm/studio";
 import { createStudioOutboxHandler } from "./studio/handler.ts";
-import type { StudioJobRunner } from "./studio/runner.ts";
 import type { JobKind } from "@everlast-lm/db";
+import { logFailure } from "@everlast-lm/cloud/log";
+import { writeLogEntry } from "@everlast-lm/telemetry";
+import {
+  forceFlushTelemetry,
+  setHttpRoute,
+  SHUTDOWN_TIMEOUT_MS,
+  shutdownTelemetry,
+} from "@everlast-lm/telemetry/sdk";
 
 /**
  * Worker service (FR-WM-01, FR-SI-01). Internal ingress only; on Cloud Run the `roles/run.invoker` IAM
@@ -128,10 +135,7 @@ export function createWorkerHandler(
     sync: syncHandler(deps),
     // Durable Studio jobs (specs/011 FR-017): without an injected runner the worker uses its own, so an
     // interrupted mindmap/data_table attempt is always recovered from the outbox (PR #161 review).
-    studio: createStudioOutboxHandler(
-      deps.studioRunner ?? createDurableStudioRunner(deps.pool),
-      deps.pool,
-    ),
+    studio: createStudioOutboxHandler(deps.studioRunner ?? createDurableStudioRunner(deps.pool)),
     ...deps.handlers,
   };
   let draining: Promise<unknown> | null = null;
@@ -148,21 +152,20 @@ export function createWorkerHandler(
         return;
       }
       if (url.pathname === "/tasks/drain" && req.method === "POST") {
+        setHttpRoute("/tasks/drain");
         if (!env.K_SERVICE && req.headers["x-everlast-dev-worker"] !== "1") {
           res.writeHead(403).end();
           return;
         }
+        // FR-019/FR-034: export the drain's spans before answering; Cloud Run throttles CPU after the response.
         drain()
-          .then((result) =>
-            res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result)),
-          )
-          .catch((err: unknown) => {
-            console.error(
-              JSON.stringify({
-                severity: "ERROR",
-                message: `drain failed: ${err instanceof Error ? err.message : String(err)}`,
-              }),
-            );
+          .then(async (result) => {
+            await forceFlushTelemetry();
+            res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+          })
+          .catch(async (err: unknown) => {
+            logFailure("worker.drain", {}, err, "ERROR", { messages: "none" });
+            await forceFlushTelemetry();
             res.writeHead(500).end();
           });
         return;
@@ -227,8 +230,21 @@ export async function startWorker(
   void worker.drain();
   const interval = setInterval(() => void worker.drain(), readPollIntervalMs(env));
   server.on("close", () => clearInterval(interval));
-  console.log(JSON.stringify({ severity: "INFO", message: `Worker listening on :${port}` }));
+  process.once("SIGTERM", () => void stopWorker(server, interval));
+  writeLogEntry("INFO", `Worker listening on :${port}`);
   return { server, deps, worker };
+}
+
+/**
+ * SIGTERM (Cloud Run stops an instance): stop polling and accepting requests, export what is buffered — bounded to
+ * 5 s so an unreachable collector never delays shutdown — and exit (FR-008, FR-034; [021-observability-telemetry]
+ * T036).
+ */
+async function stopWorker(server: http.Server, interval: NodeJS.Timeout): Promise<void> {
+  clearInterval(interval);
+  server.close();
+  await shutdownTelemetry(SHUTDOWN_TIMEOUT_MS);
+  process.exit(0);
 }
 
 /** Outbox poll interval (FR-SI-01); a non-positive or non-integer value fails startup instead of a 1 ms loop (F22). */
@@ -241,8 +257,10 @@ export function readPollIntervalMs(env: NodeJS.ProcessEnv): number {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  startWorker().catch((err: unknown) => {
-    console.error(err);
+  startWorker().catch(async (err: unknown) => {
+    // Start-up errors are configuration or connection errors of our own; their messages are safe to log.
+    logFailure("worker.start", {}, err);
+    await shutdownTelemetry(SHUTDOWN_TIMEOUT_MS);
     process.exit(1);
   });
 }

@@ -1,0 +1,11 @@
+// generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
+// [021-observability-telemetry] T014 (FR-030, research R8): the only attributes the export filter keeps.
+
+/** Attributes declared on a span group. */
+export const SPAN_ATTRIBUTES: ReadonlySet<string> = new Set({{ ctx.span | tojson }});
+
+/** Attributes declared on an event group (span events and the usage log line). */
+export const EVENT_ATTRIBUTES: ReadonlySet<string> = new Set({{ ctx.event | tojson }});
+
+/** Exported resource attributes. */
+export const RESOURCE_ATTRIBUTES: ReadonlySet<string> = new Set({{ ctx.resource | tojson }});

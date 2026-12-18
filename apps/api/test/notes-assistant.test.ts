@@ -1,445 +1,315 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createPocNotebook, createNote, resetNoteStore, resetPocBridge } from "@everlast-lm/db";
-import type { Note, NoteSource, SavedResponseNote } from "@everlast-lm/contracts";
-import {
-  NotesService,
-  type NotesServiceError,
-  type NoteAssistantContext,
-  type NoteSourceStore,
-} from "../src/notes/service.ts";
-import {
-  citeAll,
-  startNotesApi,
-  type ApiErrorBody,
-  type NotesApi,
-  type TurnMessage,
-} from "./notes-pg-support.ts";
-import { allowV2MemoryStores } from "@everlast-lm/db";
-
-// TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
-allowV2MemoryStores();
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NoteDto } from "@everlast-lm/contracts";
+import type { GroundedDraft, GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
+import { startNotesApi, type NotesApi, type TurnMessage } from "./notes-support.ts";
 
 /**
- * [007-notes-pinboard-lifecycle] T023 rewritten for PostgreSQL, T039, T040, T041 — Note Assistant (FR-NM-04
- * FR-014..FR-018, FR-GC-06, C-02, SRS §5.6 2026-10-20 reuse). Real PostgreSQL, v1 ingestion, scripted grounded
- * model and the production verifier.
+ * [018-curation-text-studio] T058 — ported from v4.0-legacy apps/api/test/notes-assistant.test.ts (FR-NM-04,
+ * FR-NM-03, C-02, D13, NFR-SEC-01). Real PostgreSQL, v1 ingestion of the note snapshot, a scripted grounded model
+ * and the production verifier. Ported changes (DEV-08): the route is the SSE `runNoteAssistant`
+ * (`status converting → synthesizing → final { messages, note_source_id }`), body fields `note_ids`, `action`,
+ * `active_source_ids`, `request_id`; the empty comparison scope is `400 EmptyScope`; failures after the stream
+ * started arrive as an `error` event.
  */
 
-interface AssistantResponse {
-  note_source: NoteSource;
-  citation_kinds: Record<string, string>;
-  note_assertion_source_ids: string[];
-  snapshot: Array<{ source_id: string; revision: number }>;
-  message: TurnMessage;
+const NOTE_SECRET = "Deployment requires zero downtime";
+
+/** Cites every chunk it receives; scriptable per test. */
+class ScriptedModel implements GroundedModel {
+  readonly id = "scripted-note-assistant";
+  calls: GroundedModelInput[] = [];
+  script: (input: GroundedModelInput) => Promise<GroundedDraft> = (input) =>
+    Promise.resolve({
+      status: "answered",
+      sentences: input.chunks.map((c) => ({
+        text: c.text.trim(),
+        citations: [c.chunk_id],
+        kind: "claim" as const,
+      })),
+    });
+  generate(input: GroundedModelInput): Promise<GroundedDraft> {
+    this.calls.push(input);
+    return this.script(input);
+  }
+}
+
+interface SseFrame {
+  event: string;
+  data: unknown;
+}
+interface FinalFrame {
   messages: TurnMessage[];
-  reused: boolean;
-  error: ApiErrorBody;
+  note_source_id: string | null;
 }
 
 let n: NotesApi;
+const model = new ScriptedModel();
 const OWNER = "assistant-owner";
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startNotesApi({ groundedModel: model });
 });
 afterAll(async () => {
   await n.close();
 });
 beforeEach(() => {
-  n.model.calls = [];
-  n.model.script = citeAll;
+  model.calls = [];
+  model.script = new ScriptedModel().script;
 });
 
-const note = async (nb: string, title: string, content: string): Promise<Note> => {
+function parseFrames(text: string): SseFrame[] {
+  return text
+    .split("\n\n")
+    .filter((b) => b.startsWith("event: "))
+    .map((b) => ({
+      event: /^event: (.+)$/m.exec(b)?.[1] ?? "",
+      data: JSON.parse(/^data: (.+)$/m.exec(b)?.[1] ?? "null") as unknown,
+    }));
+}
+
+async function run(
+  nb: string,
+  body: Record<string, unknown>,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; frames: SseFrame[]; json: unknown; text: string }> {
+  const res = await n.api.fetch(`/api/notebooks/${nb}/notes/assistant`, {
+    method: "POST",
+    as: OWNER,
+    headers,
+    json: { request_id: randomUUID(), active_source_ids: [], ...body },
+  });
+  const text = await res.text();
+  const sse = res.headers.get("content-type")?.startsWith("text/event-stream") ?? false;
+  return {
+    status: res.status,
+    frames: sse ? parseFrames(text) : [],
+    json: sse || !text ? null : (JSON.parse(text) as unknown),
+    text,
+  };
+}
+
+const finalOf = (frames: SseFrame[]) =>
+  frames.find((f) => f.event === "final")?.data as FinalFrame | undefined;
+const errorOf = (frames: SseFrame[]) =>
+  (frames.find((f) => f.event === "error")?.data as { error: { code: string } } | undefined)?.error
+    .code;
+const codeOf = (json: unknown) => (json as { error: { code: string } }).error.code;
+
+async function note(nb: string, title: string, content: string): Promise<NoteDto> {
   const res = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes`, {
     title,
     content_md: content,
   });
-  return (res.json as { note: Note }).note;
-};
-const run = async (
-  nb: string,
-  body: unknown,
-): Promise<{ status: number; json: AssistantResponse }> => {
-  const res = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/assistant`, body);
-  return { status: res.status, json: res.json as AssistantResponse };
-};
-const slots = async (nb: string) =>
-  (
-    (await n.call(OWNER, "GET", `/api/notebooks/${nb}/notes`)).json as {
-      source_slots: { used: number; limit: number };
-    }
-  ).source_slots;
-const chatMessages = async (nb: string) =>
-  (
-    (await n.call(OWNER, "GET", `/api/notebooks/${nb}/chat`)).json as {
-      messages: TurnMessage[];
-    }
-  ).messages;
+  return (res.json as { note: NoteDto }).note;
+}
+
+async function slots(nb: string) {
+  const res = await n.call(OWNER, "GET", `/api/notebooks/${nb}/notes`);
+  return (res.json as { source_slots: { used: number; limit: number } }).source_slots;
+}
+
+async function chatMessages(nb: string) {
+  const res = await n.call(OWNER, "GET", `/api/notebooks/${nb}/chat`);
+  return (res.json as { messages: TurnMessage[] }).messages;
+}
 
 async function setup() {
   const nb = await n.notebook(OWNER);
   const ext = await n.addText(OWNER, nb, "Migration requires a 4-hour maintenance window.");
-  const a = await note(nb, "A", "Deployment requires zero downtime.");
+  const a = await note(nb, "A", `${NOTE_SECRET}.`);
   const b = await note(nb, "B", "Beta idea about rollouts.");
   return { nb, ext, ids: [a.id, b.id] };
 }
 
-describe("FR-NM-04: Note Assistant actions", () => {
-  it("summarizes using only the note-source and flags note assertions", async () => {
-    const { nb, ids } = await setup();
-    const r = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(r.status).toBe(200);
-    expect(n.model.calls).toHaveLength(1);
-    expect(n.model.calls[0]!.chunks.every((c) => c.source_id === r.json.note_source.id)).toBe(true);
-    expect(new Set(Object.values(r.json.citation_kinds))).toEqual(new Set(["note_assertion"]));
-    expect(r.json.note_assertion_source_ids).toEqual([r.json.note_source.id]);
-    expect(r.json.snapshot).toEqual([{ source_id: r.json.note_source.id, revision: 1 }]);
-    expect(r.json.message).toMatchObject({ role: "assistant", kind: "answer" });
-    expect(r.json.message.citations.every((c) => c.source_media_type === "note_markdown")).toBe(
-      true,
-    );
-  });
-
-  it("critique requires a comparison source and converts nothing and calls no model without one", async () => {
-    const { nb, ids } = await setup();
-    const before = await slots(nb);
-    const r = await run(nb, {
-      action_type: "critique",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(r.status).toBe(400);
-    expect(r.json.error).toEqual({
-      code: "ComparisonSourceRequired",
-      message: "Select a comparison source first",
-    });
-    expect(n.model.calls).toHaveLength(0);
-    expect(await slots(nb)).toEqual(before);
-  });
-
-  it("critique adds the selected source and distinguishes note assertions from source facts", async () => {
+describe("FR-NM-04: Note Assistant actions over the note snapshot", () => {
+  it("summarize converts, synthesizes and publishes a validated chat turn cited to the note-source", async () => {
     const { nb, ext, ids } = await setup();
-    const r = await run(nb, {
-      action_type: "critique",
-      selected_note_ids: ids,
-      selected_source_ids: [ext],
-    });
+    const r = await run(nb, { action: "summarize", note_ids: ids, active_source_ids: [ext] });
     expect(r.status).toBe(200);
-    expect(new Set(Object.values(r.json.citation_kinds))).toEqual(
-      new Set(["note_assertion", "source_fact"]),
-    );
-    expect(r.json.snapshot.map((p) => p.source_id).sort()).toEqual(
-      [ext, r.json.note_source.id].sort(),
-    );
+    expect(r.frames.map((f) => f.event)).toEqual(["status", "status", "final"]);
+    expect(r.frames.slice(0, 2).map((f) => (f.data as { phase: string }).phase)).toEqual([
+      "converting",
+      "synthesizing",
+    ]);
+    const final = finalOf(r.frames);
+    expect(final?.note_source_id).toEqual(expect.any(String));
+    expect(model.calls).toHaveLength(1);
+    // Summarize/Outline read the note-source alone, even when sources are selected (FR-016).
+    expect(model.calls[0]?.chunks.every((c) => c.source_id === final?.note_source_id)).toBe(true);
+    expect(model.calls[0]?.task).toMatch(/summar/i);
+    const [question, answer] = final?.messages ?? [];
+    expect(question).toMatchObject({ role: "user" });
+    expect(answer).toMatchObject({ role: "assistant", kind: "answer" });
+    expect(answer?.citations.length).toBeGreaterThan(0);
+    expect(answer?.citations.every((c) => c.source_media_type === "note_markdown")).toBe(true);
+    expect((await chatMessages(nb)).map((m) => m.id)).toEqual(final?.messages.map((m) => m.id));
+    expect((await slots(nb)).used).toBe(2);
   });
 
+  it("outline also reads only the note-source", async () => {
+    const { nb, ext, ids } = await setup();
+    const r = await run(nb, { action: "outline", note_ids: ids, active_source_ids: [ext] });
+    const final = finalOf(r.frames);
+    expect(model.calls[0]?.chunks.every((c) => c.source_id === final?.note_source_id)).toBe(true);
+    expect(model.calls[0]?.task).toMatch(/outline/i);
+  });
+
+  it("related ideas and critique add the explicitly selected sources", async () => {
+    const { nb, ext, ids } = await setup();
+    for (const action of ["related_ideas", "critique"]) {
+      model.calls = [];
+      const r = await run(nb, { action, note_ids: ids, active_source_ids: [ext] });
+      const final = finalOf(r.frames);
+      const sources = new Set(model.calls[0]?.chunks.map((c) => c.source_id));
+      expect(sources).toEqual(new Set([ext, final?.note_source_id]));
+      const kinds = new Set(final?.messages[1]?.citations.map((c) => c.source_media_type));
+      expect(kinds).toEqual(new Set(["note_markdown", "copied_text"]));
+    }
+  });
+
+  it("related ideas and critique without a selected source answer 400 EmptyScope with no conversion or model call", async () => {
+    const { nb, ids } = await setup();
+    for (const action of ["related_ideas", "critique"]) {
+      const r = await run(nb, { action, note_ids: ids, active_source_ids: [] });
+      expect(r.status).toBe(400);
+      expect(codeOf(r.json)).toBe("EmptyScope");
+    }
+    expect(model.calls).toHaveLength(0);
+    expect((await slots(nb)).used).toBe(1);
+  });
+
+  it("answers in the effective output language", async () => {
+    const { nb, ids } = await setup();
+    await run(nb, { action: "summarize", note_ids: ids }, { "accept-language": "de-DE" });
+    expect(model.calls[0]?.preferences?.output_language).toBe("de-DE");
+  });
+
+  it("a request_id replay returns the published turn without a second model call", async () => {
+    const { nb, ids } = await setup();
+    const request_id = randomUUID();
+    const first = finalOf(
+      (await run(nb, { action: "summarize", note_ids: ids, request_id })).frames,
+    );
+    const again = finalOf(
+      (await run(nb, { action: "summarize", note_ids: ids, request_id })).frames,
+    );
+    expect(model.calls).toHaveLength(1);
+    expect(again?.messages.map((m) => m.id)).toEqual(first?.messages.map((m) => m.id));
+  });
+
+  it("a refusal is published as a refusal", async () => {
+    const { nb, ids } = await setup();
+    model.script = () =>
+      Promise.resolve({ status: "not_in_sources", missing_topic: "x", sentences: [] });
+    const final = finalOf((await run(nb, { action: "summarize", note_ids: ids })).frames);
+    expect(final?.messages[1]).toMatchObject({ role: "assistant", kind: "refusal" });
+  });
+});
+
+describe("FR-NM-04: note-source reuse", () => {
+  it("reuses the note-source for the same notes at the same revisions without a new slot", async () => {
+    const { nb, ids } = await setup();
+    const first = finalOf((await run(nb, { action: "summarize", note_ids: ids })).frames);
+    const used = (await slots(nb)).used;
+    const second = finalOf(
+      (await run(nb, { action: "outline", note_ids: [...ids].reverse() })).frames,
+    );
+    expect(first?.note_source_id).toEqual(expect.any(String));
+    expect(second?.note_source_id).toBe(first?.note_source_id);
+    expect((await slots(nb)).used).toBe(used);
+  });
+
+  it("an edited note creates one new note-source and takes one slot", async () => {
+    const { nb, ids } = await setup();
+    const first = finalOf((await run(nb, { action: "summarize", note_ids: ids })).frames);
+    const used = (await slots(nb)).used;
+    await n.call(OWNER, "PATCH", `/api/notebooks/${nb}/notes/${ids[0]}`, {
+      content_md: "Edited body.",
+      revision: 1,
+    });
+    const second = finalOf((await run(nb, { action: "summarize", note_ids: ids })).frames);
+    expect(second?.note_source_id).not.toBe(first?.note_source_id);
+    expect((await slots(nb)).used).toBe(used + 1);
+  });
+});
+
+describe("FR-NM-04: validation and failures", () => {
   it("validates selection size, action and note ownership before any conversion", async () => {
     const { nb, ids } = await setup();
     const many = Array.from({ length: 51 }, () => randomUUID());
-    expect(
-      (
-        await run(nb, {
-          action_type: "summarize",
-          selected_note_ids: many,
-          selected_source_ids: [],
-        })
-      ).status,
-    ).toBe(422);
-    expect(
-      (await run(nb, { action_type: "rewrite", selected_note_ids: ids, selected_source_ids: [] }))
-        .status,
-    ).toBe(422);
-    expect(
-      (
-        await run(nb, {
-          action_type: "summarize",
-          selected_note_ids: [randomUUID()],
-          selected_source_ids: [],
-        })
-      ).status,
-    ).toBe(404);
-    expect(n.model.calls).toHaveLength(0);
+    expect((await run(nb, { action: "summarize", note_ids: many })).status).toBe(422);
+    expect((await run(nb, { action: "summarize", note_ids: [] })).status).toBe(422);
+    expect((await run(nb, { action: "rewrite", note_ids: ids })).status).toBe(422);
+    const missing = await run(nb, { action: "summarize", note_ids: [randomUUID()] });
+    expect(missing.status).toBe(404);
+    expect(codeOf(missing.json)).toBe("NoteNotFound");
+    const other = await n.notebook(OWNER);
+    const foreignNote = await note(other, "Other", "Other notebook body.");
+    expect((await run(nb, { action: "summarize", note_ids: [foreignNote.id] })).status).toBe(404);
+    expect(model.calls).toHaveLength(0);
     expect((await slots(nb)).used).toBe(1);
   });
 
-  it("makes no model call when conversion fails, and releases the slot", async () => {
+  it("a foreign notebook answers 403", async () => {
+    const { nb, ids } = await setup();
+    const res = await n.api.fetch(`/api/notebooks/${nb}/notes/assistant`, {
+      method: "POST",
+      as: "someone-else",
+      json: { action: "summarize", note_ids: ids, active_source_ids: [], request_id: randomUUID() },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("an exhausted quota fails the conversion with no model call", async () => {
+    const { nb, ids } = await setup();
+    await n.seedSources(OWNER, nb, 49);
+    const r = await run(nb, { action: "summarize", note_ids: ids });
+    expect(errorOf(r.frames)).toBe("SourceQuotaExceeded");
+    expect(model.calls).toHaveLength(0);
+    expect((await slots(nb)).used).toBe(50);
+  });
+
+  it("a failed conversion makes no model call and releases the slot", async () => {
     const { nb, ids } = await setup();
     n.embedder.failDocuments = true;
     try {
-      const r = await run(nb, {
-        action_type: "summarize",
-        selected_note_ids: ids,
-        selected_source_ids: [],
-      });
-      expect(r.status).toBe(502);
+      const r = await run(nb, { action: "summarize", note_ids: ids });
+      expect(errorOf(r.frames)).toBe("RetryableFailure");
     } finally {
       n.embedder.failDocuments = false;
     }
-    expect(n.model.calls).toHaveLength(0);
+    expect(model.calls).toHaveLength(0);
     expect((await slots(nb)).used).toBe(1);
   });
 
-  it("fails without publishing when a captured source is deleted mid-run", async () => {
+  it("a comparison source deleted mid-run publishes nothing", async () => {
     const { nb, ext, ids } = await setup();
-    n.model.script = async (input) => {
+    model.script = async (input) => {
       await n.api.db.pool.query("DELETE FROM sources WHERE id = $1", [ext]);
-      return citeAll(input);
+      return new ScriptedModel().script(input);
     };
-    const r = await run(nb, {
-      action_type: "related_ideas",
-      selected_note_ids: ids,
-      selected_source_ids: [ext],
-    });
-    expect(r.status).toBe(409);
-    expect(r.json.error.code).toBe("SourceSnapshotInvalid");
-    expect(await chatMessages(nb)).toHaveLength(0);
-  });
-});
-
-describe("FR-NM-04 FR-015: note-source reuse (T039, SRS §5.6)", () => {
-  it("reuses the Ready note-source for the same notes at the same revisions, even at 50/50", async () => {
-    const { nb, ids } = await setup();
-    const first = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(first.json.reused).toBe(false);
-    const used = (await slots(nb)).used;
-    await n.seedSources(OWNER, nb, 50 - used);
-    expect(await slots(nb)).toEqual({ used: 50, limit: 50 });
-    const again = await run(nb, {
-      action_type: "create_outline",
-      selected_note_ids: [...ids].reverse(),
-      selected_source_ids: [],
-    });
-    expect(again.status).toBe(200);
-    expect(again.json.reused).toBe(true);
-    expect(again.json.note_source.id).toBe(first.json.note_source.id);
-    expect(await slots(nb)).toEqual({ used: 50, limit: 50 });
-  });
-
-  it("an edited note or a changed selection creates one new note-source and takes one slot", async () => {
-    const { nb, ids } = await setup();
-    const first = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    const base = (await slots(nb)).used;
-    await n.call(OWNER, "PATCH", `/api/notebooks/${nb}/notes/${ids[0]}`, {
-      content_md: "Deployment now allows a short window.",
-    });
-    const edited = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(edited.json.reused).toBe(false);
-    expect(edited.json.note_source.id).not.toBe(first.json.note_source.id);
-    expect((await slots(nb)).used).toBe(base + 1);
-    const c = await note(nb, "C", "Gamma idea.");
-    const widened = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: [...ids, c.id],
-      selected_source_ids: [],
-    });
-    expect(widened.json.reused).toBe(false);
-    expect((await slots(nb)).used).toBe(base + 2);
-  });
-
-  it("does not reuse a deleted note-source", async () => {
-    const { nb, ids } = await setup();
-    const first = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    await n.api.db.pool.query("DELETE FROM sources WHERE id = $1", [first.json.note_source.id]);
-    const again = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(again.status).toBe(200);
-    expect(again.json.reused).toBe(false);
-    expect(again.json.note_source.id).not.toBe(first.json.note_source.id);
-  });
-
-  it("convert-to-source with reuse: true returns the existing snapshot (assistant bar snapshot phase)", async () => {
-    const { nb, ids } = await setup();
-    const created = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
-      note_ids: ids,
-      reuse: true,
-    });
-    const createdBody = created.json as { reused: boolean; source: NoteSource };
-    expect(created.status).toBe(201);
-    expect(createdBody.reused).toBe(false);
-    const reused = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
-      note_ids: ids,
-      reuse: true,
-    });
-    const reusedBody = reused.json as { reused: boolean; source: NoteSource };
-    expect(reused.status).toBe(200);
-    expect(reusedBody).toMatchObject({ reused: true, source: { id: createdBody.source.id } });
-    const plain = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
-      note_ids: ids,
-    });
-    expect((plain.json as { source: NoteSource }).source.id).not.toBe(createdBody.source.id);
-  });
-});
-
-describe("FR-NM-04 FR-016: scope per action (T040)", () => {
-  it("summarize and create_outline read only the note-source even when sources are selected", async () => {
-    const { nb, ext, ids } = await setup();
-    for (const action_type of ["summarize", "create_outline"] as const) {
-      n.model.calls = [];
-      const r = await run(nb, { action_type, selected_note_ids: ids, selected_source_ids: [ext] });
-      expect(r.status).toBe(200);
-      expect(n.model.calls[0]!.chunks.every((c) => c.source_id === r.json.note_source.id)).toBe(
-        true,
-      );
-      expect(r.json.snapshot).toEqual([{ source_id: r.json.note_source.id, revision: 1 }]);
-      expect(r.json.message.citations.every((c) => c.source_id === r.json.note_source.id)).toBe(
-        true,
-      );
-    }
-  });
-
-  it("related_ideas and critique add the selected existing sources", async () => {
-    const { nb, ext, ids } = await setup();
-    for (const action_type of ["related_ideas", "critique"] as const) {
-      n.model.calls = [];
-      const r = await run(nb, { action_type, selected_note_ids: ids, selected_source_ids: [ext] });
-      expect(r.status).toBe(200);
-      expect(n.model.calls[0]!.chunks.some((c) => c.source_id === ext)).toBe(true);
-    }
-  });
-});
-
-describe("FR-NM-04 FR-017, FR-GC-06: Note Assistant turns live in the PostgreSQL chat (T041)", () => {
-  it("writes question and validated answer with provenance, shows them in GET /chat, saves and clears them", async () => {
-    const { nb, ids } = await setup();
-    const r = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(r.json.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
-    const rows = await n.api.db.pool.query<{
-      role: string;
-      kind: string;
-      provenance: Array<{ source_id: string; revision: number }>;
-    }>("SELECT role, kind, provenance FROM chat_messages WHERE notebook_id = $1 ORDER BY seq", [
-      nb,
-    ]);
-    expect(rows.rows.map((m) => [m.role, m.kind])).toEqual([
-      ["user", "question"],
-      ["assistant", "answer"],
-    ]);
-    expect(rows.rows[1]!.provenance).toEqual([{ source_id: r.json.note_source.id, revision: 1 }]);
-    const history = await chatMessages(nb);
-    expect(history.map((m) => m.id)).toEqual(r.json.messages.map((m) => m.id));
-
-    const saved = await n.saveNote(OWNER, nb, r.json.message.id);
-    expect(saved.status).toBe(200);
-    expect((saved.json as { note: SavedResponseNote }).note.citations_json[0]!.source_id).toBe(
-      r.json.note_source.id,
-    );
-
-    expect((await n.call(OWNER, "DELETE", `/api/notebooks/${nb}/chat`)).status).toBe(200);
+    const r = await run(nb, { action: "related_ideas", note_ids: ids, active_source_ids: [ext] });
+    expect(errorOf(r.frames)).toBe("SourceSnapshotInvalid");
     expect(await chatMessages(nb)).toHaveLength(0);
   });
 
-  it("stores a refusal as a refusal", async () => {
+  it("logs and error events never contain note content or model output", async () => {
     const { nb, ids } = await setup();
-    n.model.script = () => ({ status: "not_in_sources", sentences: [] });
-    const r = await run(nb, {
-      action_type: "summarize",
-      selected_note_ids: ids,
-      selected_source_ids: [],
-    });
-    expect(r.status).toBe(200);
-    expect(r.json.message.kind).toBe("refusal");
-    const rows = await n.api.db.pool.query<{ kind: string }>(
-      "SELECT kind FROM chat_messages WHERE notebook_id = $1 AND role = 'assistant'",
-      [nb],
-    );
-    expect(rows.rows).toEqual([{ kind: "refusal" }]);
-  });
-});
-
-describe("FR-NM-04 FR-018: authorization is rechecked before publication", () => {
-  beforeEach(() => {
-    resetPocBridge();
-    resetNoteStore();
-  });
-
-  it("fails without publishing when ownership is revoked before publication", async () => {
-    const nb = createPocNotebook("owner-x", "NB").id;
-    const a = await createNote(nb, "owner-x", { title: "A", content_md: "Alpha" });
-    const source: NoteSource = {
-      id: randomUUID(),
-      notebook_id: nb,
-      title: "A",
-      media_type: "note_markdown",
-      status: "Ready",
-      revision_id: 1,
-      byte_size: 5,
-      word_count: 1,
-      origin_notes: [{ note_id: a.id, revision: 1, title: "A" }],
-      origin_citations: [],
-      created_at: new Date().toISOString(),
-    };
-    const store: NoteSourceStore = {
-      slots: () => Promise.resolve({ used: 1, limit: 50 }),
-      findReusable: () => Promise.resolve(source),
-      create: () => Promise.resolve(source),
-    };
-    const published: unknown[] = [];
-    const context: NoteAssistantContext = {
-      read: () =>
-        Promise.resolve({
-          snapshot: [{ source_id: source.id, revision: 1 }],
-          chunks: [
-            {
-              chunk_id: randomUUID(),
-              source_id: source.id,
-              revision: 1,
-              locator: { page_number: 1, start_offset: 0, end_offset: 5 },
-              token_count: 1,
-              text: "Alpha",
-            },
-          ],
-        }),
-      verify: () => Promise.resolve(undefined),
-      publish: (input) => {
-        published.push(input);
-        return Promise.resolve([]);
-      },
-    };
-    let checks = 0;
-    const service = new NotesService({
-      noteSources: store,
-      context,
-      assistant: {
-        answer: () => Promise.resolve({ kind: "refusal", content: "no", citations: [] }),
-      },
-      verifyOwnership: () => ++checks < 2,
-    });
-    await expect(
-      service.runAssistant(nb, "owner-x", {
-        action_type: "summarize",
-        selected_note_ids: [a.id],
-        selected_source_ids: [],
+    const logs: string[] = [];
+    const spies = (["log", "info", "warn", "error"] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation((...args: unknown[]) => {
+        logs.push(args.map(String).join(" "));
       }),
-    ).rejects.toMatchObject({ httpStatus: 403 } satisfies Partial<NotesServiceError>);
-    expect(published).toHaveLength(0);
+    );
+    model.script = (input) => Promise.reject(new Error(`model echoed: ${input.chunks[0]?.text}`));
+    try {
+      const r = await run(nb, { action: "summarize", note_ids: ids });
+      expect(errorOf(r.frames)).toBeDefined();
+      expect(r.text).not.toContain(NOTE_SECRET);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+    expect(logs.join("\n")).not.toContain(NOTE_SECRET);
   });
 });

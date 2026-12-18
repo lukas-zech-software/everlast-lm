@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto";
+// Ported from v4.0-legacy:apps/api/test/notes-roundtrip.integration.test.ts (DEV-08, specs/018 T028/T029).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Note, NoteSource, SavedResponseNote } from "@everlast-lm/contracts";
-import { startNotesApi, type NotesApi, type TurnMessage } from "./notes-pg-support.ts";
+import type {
+  NoteDto as Note,
+  SourceDto as NoteSource,
+  SavedResponseNote,
+} from "@everlast-lm/contracts";
+import { startNotesApi, type NotesApi, type TurnMessage } from "./notes-support.ts";
 
 /**
  * [007-notes-pinboard-lifecycle] T033, T044 — Gate v2.0 #2 round trip through the v1 routes (FR-NM-02, FR-NM-03
@@ -33,7 +39,7 @@ describe("Gate v2.0 #2: chat answer → Save to note → Convert to source → c
     // 2. Save to note through the one shared route (FR-GC-09, FR-NM-02).
     const saved = await n.saveNote(OWNER, nb, answer.id);
     const savedNote = (saved.json as { note: SavedResponseNote }).note;
-    expect(saved.status).toBe(200);
+    expect(saved.status).toBe(201);
     expect(savedNote).toMatchObject({
       source_message_id: answer.id,
       origin_type: "saved_response",
@@ -45,6 +51,7 @@ describe("Gate v2.0 #2: chat answer → Save to note → Convert to source → c
     const started = performance.now();
     const converted = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
       note_ids: [savedNote.id],
+      request_id: randomUUID(),
     });
     expect(performance.now() - started).toBeLessThan(2000);
     expect(converted.status).toBe(201);
@@ -111,6 +118,7 @@ describe("Gate v2.0 #2: chat answer → Save to note → Convert to source → c
     const t = performance.now();
     const r = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
       note_ids: [(created.json as { note: Note }).note.id],
+      request_id: randomUUID(),
     });
     const elapsed = performance.now() - t;
     const rSource = (r.json as { source: NoteSource }).source;

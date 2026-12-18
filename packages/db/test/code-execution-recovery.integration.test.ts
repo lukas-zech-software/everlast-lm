@@ -7,7 +7,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { getOrCreateThread } from "../src/chat-history.ts";
 import * as ce from "../src/code-execution.ts";
@@ -32,7 +33,7 @@ beforeAll(async () => {
 afterAll(async () => dropDb?.());
 
 async function admitted() {
-  const notebookId = (await createNotebook(db.pool, owner, {})).notebook.id;
+  const notebookId = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   const source = await seedReadySource(db.pool, owner, notebookId, {
     title: "L.pdf",
     pages: ["Jan 2025: 1 ms"],

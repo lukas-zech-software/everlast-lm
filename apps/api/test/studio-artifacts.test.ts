@@ -1,363 +1,430 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  InvalidScopeError,
-  SourceSnapshotInvalidError,
-  StudioPluginRegistry,
-  StudioParamsError,
-  type ReportSuggestionsResult,
-  type SourceRevisionPair,
-  type StudioGeneratorPlugin,
+  requiredReportSections,
+  StudioArtifactDtoSchema,
+  StudioArtifactSummaryDtoSchema,
+  type StudioReportPayload,
 } from "@everlast-lm/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
-import { handleStudioRoute, type StudioRouteDeps } from "../src/routes/studio.ts";
-import { readJson } from "./support.ts";
+import { PostgresStudioArtifactRepository } from "@everlast-lm/db";
+import { startTestApi } from "./support.ts";
+import {
+  HISTORY_TEXT,
+  SECRET_MODEL_TEXT,
+  startStudioApi,
+  UNDATED_TEXT,
+  type StudioApi,
+} from "./studio-support.ts";
 
-interface ArtifactDto {
-  id: string;
-  status: string;
-  attempt?: number;
-  retry_of?: string;
-  output_language?: string;
-  source_revisions_snapshot: SourceRevisionPair[];
-  payload_json?: { content_md?: string } | null;
+/**
+ * [018-curation-text-studio] T047 — ported from v4.0-legacy apps/api/test/studio-artifacts.test.ts and the report
+ * cases of studio-runtime.integration.test.ts / studio-pr161-list.test.ts (FR-ST-10, C-02, C-03, D12, D13, D16,
+ * NFR-SEC-01). Ported changes (DEV-08): the real NestJS API over PostgreSQL replaces the hand-built route; the
+ * envelope is `{ error: { code } }` with `EmptyScope` (400), `ValidationFailed` (422), `ArtifactNotFound` (404),
+ * `RetryNotAllowed` (409); only `plugin_type: report` is accepted; `request_id` replays return the same artifact;
+ * retry is allowed only from `Failed`. The `20 s` attempt deadline with at most two fast retries is characterized
+ * by the moved `packages/studio/test/studio-vertex-report-model.test.ts` (Vertex adapter), not re-tested here.
+ */
+
+let s: StudioApi;
+const OWNER = "studio-owner";
+const INTRUDER = "studio-intruder";
+
+beforeAll(async () => {
+  s = await startStudioApi();
+});
+afterAll(async () => {
+  await s.close();
+});
+
+async function notebookWith(...texts: string[]) {
+  const nb = await s.notebook(OWNER);
+  const ids: string[] = [];
+  for (const [i, text] of texts.entries())
+    ids.push(await s.addText(OWNER, nb, text, `Source ${i}`));
+  return { nb, ids };
 }
 
-interface ArtifactEnvelope {
-  artifact: ArtifactDto;
-  unavailable?: { code: string };
-}
+const reportOf = (artifact: { payload_json: unknown }) =>
+  artifact.payload_json as StudioReportPayload;
 
-interface ArtifactListEnvelope {
-  artifacts: ArtifactDto[];
-}
-
-interface StudioErrorEnvelope {
-  error: { code: string };
-}
-
-const NB = "11111111-1111-4111-8111-111111111111";
-const S1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const S2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const OWNER = "owner-1";
-
-let server: Server;
-let base: string;
-let deps: StudioRouteDeps & {
-  enqueued: string[];
-  revisions: Map<string, number>;
-  converted: unknown[];
-  suggestionLanguages: Array<string | undefined>;
-};
-let currentUser = OWNER;
-
-beforeEach(async () => {
-  const registry = new StudioPluginRegistry();
-  const plugin: StudioGeneratorPlugin = {
-    manifest: {
+describe("FR-ST-10: submit, list, get, delete", () => {
+  it("returns 202 Queued with the captured snapshot; the inline job completes with every required section", async () => {
+    s.report.mode = "ok";
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const requestId = randomUUID();
+    const created = await s.createReport(OWNER, nb, {
+      subtype: "briefing_doc",
+      active_source_ids: ids,
+      request_id: requestId,
+    });
+    expect(created.status).toBe(202);
+    expect(StudioArtifactDtoSchema.parse(created.json.artifact)).toBeTruthy();
+    expect(created.json.artifact).toMatchObject({
+      status: "Queued",
       plugin_type: "report",
-      display_name: "Reports",
-      subtypes: ["briefing_doc", "custom"],
-    },
-    triggerJob: (r) => {
-      if (r.subtype === "custom" && !r.params.custom_prompt)
-        throw new StudioParamsError("prompt required");
-      return {
-        title: "Briefing doc",
-        params_json: r.params.custom_prompt ? { custom_prompt: r.params.custom_prompt } : {},
-      };
-    },
-    generate: () =>
-      Promise.resolve({ status: "refused", code: "InsufficientEvidence", message: "n/a" }),
-  };
-  registry.register(plugin);
-  const revisions = new Map([
-    [S1, 1],
-    [S2, 1],
-  ]);
-  const enqueued: string[] = [];
-  const converted: unknown[] = [];
-  const suggestionLanguages: Array<string | undefined> = [];
-  const access = {
-    resolveSnapshot(owner: string, nb: string, ids: string[]): Promise<SourceRevisionPair[]> {
-      if (owner !== OWNER || nb !== NB) return Promise.reject(new InvalidScopeError("not yours"));
-      try {
-        return Promise.resolve(
-          ids.map((source_id) => {
-            const revision = revisions.get(source_id);
-            if (revision === undefined) throw new InvalidScopeError("unknown source");
-            return { source_id, revision };
-          }),
-        );
-      } catch (err) {
-        return Promise.reject(err instanceof Error ? err : new Error(String(err)));
-      }
-    },
-    verifySnapshot(_o: string, _n: string, snap: SourceRevisionPair[]): Promise<void> {
-      for (const p of snap)
-        if (revisions.get(p.source_id) !== p.revision)
-          return Promise.reject(new SourceSnapshotInvalidError("Source was replaced"));
-      return Promise.resolve();
-    },
-  };
-  deps = {
-    repo: new InMemoryStudioArtifactRepository(),
-    registry,
-    access,
-    dispatcher: {
-      enqueue: (id) => {
-        enqueued.push(id);
-        return Promise.resolve();
-      },
-    },
-    convertToSource: (i) => {
-      converted.push(i);
-      return Promise.resolve({ source_id: "new-source" });
-    },
-    suggestions: {
-      getSuggestions: (r): Promise<ReportSuggestionsResult> => {
-        suggestionLanguages.push(r.output_language);
-        return Promise.resolve({ state: "SuggestionsLoading" });
-      },
-    },
-    // FR-UI-02: effective output language (notebook > user > en-US) when a request omits it.
-    resolveOutputLanguage: (owner: string, nb: string) =>
-      Promise.resolve(owner === OWNER && nb === NB ? "de-DE" : "en-US"),
-    enqueued,
-    revisions,
-    converted,
-    suggestionLanguages,
-  };
-  server = createServer((req, res) => {
-    void handleStudioRoute(req, res, deps, currentUser).then((handled) => {
-      if (!handled) {
-        res.statusCode = 404;
-        res.end();
-      }
+      subtype: "briefing_doc",
+      attempt: 1,
+      retry_of: null,
+      payload_json: null,
+      source_revisions_snapshot: [{ source_id: ids[0], revision: 1 }],
     });
-  });
-  await new Promise<void>((r) => server.listen(0, r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/notebooks/${NB}/studio`;
-  currentUser = OWNER;
-  return () => void server.close();
-});
+    expect(created.json.artifact).not.toHaveProperty("owner_id");
 
-const post = (path: string, body: unknown) =>
-  fetch(base + path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-const create = (extra: Record<string, unknown> = {}) =>
-  post("/artifacts", {
-    plugin_type: "report",
-    subtype: "briefing_doc",
-    active_source_ids: [S1, S2],
-    ...extra,
-  });
+    const replay = await s.createReport(OWNER, nb, {
+      subtype: "briefing_doc",
+      active_source_ids: ids,
+      request_id: requestId,
+    });
+    expect(replay.status).toBe(202);
+    expect(replay.json.artifact.id).toBe(created.json.artifact.id);
 
-describe("Studio artifact API (FR-ST-10, NFR-SEC-02)", () => {
-  it("rejects empty or omitted scope with 400", async () => {
-    expect((await create({ active_source_ids: [] })).status).toBe(400);
-    const r = await post("/artifacts", { plugin_type: "report", subtype: "briefing_doc" });
-    expect(r.status).toBe(400);
-  });
-  it("rejects invalid subtype with 422", async () => {
-    expect((await create({ subtype: "poster" })).status).toBe(422);
-  });
-  it("returns 202 Queued with snapshot and enqueues without awaiting generation", async () => {
-    const r = await create();
-    expect(r.status).toBe(202);
-    const { artifact } = await readJson<ArtifactEnvelope>(r);
-    expect(artifact.status).toBe("Queued");
-    expect(artifact.source_revisions_snapshot).toEqual([
-      { source_id: S1, revision: 1 },
-      { source_id: S2, revision: 1 },
-    ]);
-    expect(deps.enqueued).toEqual([artifact.id]);
-  });
-  it("403 for a foreign source and for another owner's notebook; 404 for other owners' artifacts", async () => {
-    expect(
-      (await create({ active_source_ids: ["cccccccc-cccc-4ccc-8ccc-cccccccccccc"] })).status,
-    ).toBe(403);
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    currentUser = "intruder";
-    expect((await fetch(`${base}/artifacts/${artifact.id}`)).status).toBe(404);
-    expect((await create()).status).toBe(403);
-    const listRes = await readJson<ArtifactListEnvelope>(await fetch(`${base}/artifacts`));
-    expect(listRes.artifacts).toHaveLength(0);
-  });
-  it("lists without payload and gets a completed artifact with payload", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    await deps.repo.markRunning(artifact.id);
-    await deps.repo.complete(artifact.id, {
-      content_md: "# x [1]",
-      citations: [
-        {
-          badge_number: 1,
-          chunk_id: "01890000-0000-7000-8000-000000000001",
-          source_id: S1,
-          revision: 1,
-          snippet: "x",
-        },
-      ],
-      sections: [{ key: "report", heading: "Report" }],
-    });
-    const list = await readJson<ArtifactListEnvelope>(await fetch(`${base}/artifacts`));
-    expect(list.artifacts[0]).not.toHaveProperty("payload_json");
-    const got = await readJson<ArtifactEnvelope>(await fetch(`${base}/artifacts/${artifact.id}`));
-    expect(got.artifact.payload_json?.content_md).toBe("# x [1]");
-  });
-  it("returns an unavailable placeholder without payload after a source change", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    await deps.repo.markRunning(artifact.id);
-    await deps.repo.complete(artifact.id, {
-      content_md: "# x [1]",
-      citations: [
-        {
-          badge_number: 1,
-          chunk_id: "01890000-0000-7000-8000-000000000001",
-          source_id: S1,
-          revision: 1,
-          snippet: "x",
-        },
-      ],
-      sections: [{ key: "report", heading: "Report" }],
-    });
-    deps.revisions.set(S1, 2);
-    const got = await readJson<ArtifactEnvelope>(await fetch(`${base}/artifacts/${artifact.id}`));
-    expect(got.artifact.payload_json).toBeNull();
-    expect(got.unavailable?.code).toBe("SourceChanged");
-  });
-  it("retry requires explicit scope and only from Failed", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    expect(
-      (await post(`/artifacts/${artifact.id}/retry`, { active_source_ids: [S1] })).status,
-    ).toBe(409);
-    await deps.repo.markRunning(artifact.id);
-    await deps.repo.fail(artifact.id, { code: "SourceChanged", message: "Source was replaced." });
-    expect((await post(`/artifacts/${artifact.id}/retry`, {})).status).toBe(400);
-    const r = await post(`/artifacts/${artifact.id}/retry`, { active_source_ids: [S1] });
-    expect(r.status).toBe(202);
-    const body = await readJson<ArtifactEnvelope>(r);
-    expect(body.artifact).toMatchObject({ attempt: 2, retry_of: artifact.id });
-    expect(body.artifact.source_revisions_snapshot).toEqual([{ source_id: S1, revision: 1 }]);
-    expect(deps.enqueued).toContain(body.artifact.id);
-  });
-  it("converts completed artifacts to a source; 409 otherwise; 501 without port", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    expect((await post(`/artifacts/${artifact.id}/convert-to-source`, {})).status).toBe(409);
-    await deps.repo.markRunning(artifact.id);
-    await deps.repo.complete(artifact.id, {
-      content_md: "# x [1]",
-      citations: [
-        {
-          badge_number: 1,
-          chunk_id: "01890000-0000-7000-8000-000000000001",
-          source_id: S1,
-          revision: 1,
-          snippet: "x",
-        },
-      ],
-      sections: [{ key: "report", heading: "Report" }],
-    });
-    const r = await post(`/artifacts/${artifact.id}/convert-to-source`, {});
-    expect(r.status).toBe(201);
-    expect(await readJson<{ source_id: string }>(r)).toEqual({ source_id: "new-source" });
-    delete (deps as { convertToSource?: unknown }).convertToSource;
-    expect((await post(`/artifacts/${artifact.id}/convert-to-source`, {})).status).toBe(501);
-  });
-  it("deletes an artifact (204) then 404", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    expect((await fetch(`${base}/artifacts/${artifact.id}`, { method: "DELETE" })).status).toBe(
-      204,
+    const done = await s.settle(OWNER, nb, created.json.artifact.id);
+    expect(done.status).toBe("Completed");
+    const payload = reportOf(done);
+    expect(payload.sections.map((x) => x.key)).toEqual(
+      expect.arrayContaining([...requiredReportSections("briefing_doc")]),
     );
-    expect((await fetch(`${base}/artifacts/${artifact.id}`, { method: "DELETE" })).status).toBe(
-      404,
-    );
-  });
-});
+    expect(payload.citations.every((c) => c.source_id === ids[0] && c.revision === 1)).toBe(true);
 
-/** [008-studio-text-reports] T045 — the effective output language is resolved server-side (FR-UI-02, FR-ST-10/11). */
-describe("Studio output language (FR-UI-02)", () => {
-  it("create and retry without output_language store the resolved effective language; an explicit one wins", async () => {
-    const a = (await readJson<ArtifactEnvelope>(await create())).artifact;
-    expect(a.output_language).toBe("de-DE");
-    const b = (await readJson<ArtifactEnvelope>(await create({ output_language: "fr-FR" })))
-      .artifact;
-    expect(b.output_language).toBe("fr-FR");
-    await deps.repo.markRunning(a.id);
-    await deps.repo.fail(a.id, {
-      code: "GenerationError",
-      message: "Report generation failed unexpectedly.",
-    });
-    deps.resolveOutputLanguage = () => Promise.resolve("es-ES");
-    const retried = (
-      await readJson<ArtifactEnvelope>(
-        await post(`/artifacts/${a.id}/retry`, { active_source_ids: [S1] }),
-      )
-    ).artifact;
-    expect(retried.output_language).toBe("es-ES");
+    const list = await s.listArtifacts(OWNER, nb);
+    expect(list).toHaveLength(1);
+    expect(StudioArtifactSummaryDtoSchema.parse(list[0])).toEqual(list[0]);
+    expect(list[0]).not.toHaveProperty("payload_json");
   });
-  it("suggestions without output_language use the resolved language (cache key, guide lookup)", async () => {
-    expect((await post("/report-suggestions", { active_source_ids: [S1] })).status).toBe(200);
+
+  it("withholds a completed report after a source is deleted, including on request replay (C-02)", async () => {
+    s.report.mode = "ok";
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const body = { subtype: "briefing_doc", active_source_ids: ids, request_id: randomUUID() };
+    const created = await s.createReport(OWNER, nb, body);
+    const done = await s.settle(OWNER, nb, created.json.artifact.id);
+    expect(done.status).toBe("Completed");
     expect(
-      (await post("/report-suggestions", { active_source_ids: [S1], output_language: "fr-FR" }))
-        .status,
-    ).toBe(200);
-    expect(deps.suggestionLanguages).toEqual(["de-DE", "fr-FR"]);
+      (await s.api.fetch(`/api/notebooks/${nb}/sources/${ids[0]}`, { method: "DELETE", as: OWNER }))
+        .ok,
+    ).toBe(true);
+    const detail = await s.api.fetch(`/api/notebooks/${nb}/studio/artifacts/${done.id}`, {
+      as: OWNER,
+    });
+    expect(await detail.json()).toMatchObject({
+      artifact: { title: done.title, payload_json: null },
+      unavailable: { code: "SourceChanged" },
+    });
+    const replay = await s.createReport(OWNER, nb, body);
+    expect(replay.json).toMatchObject({ artifact: { id: done.id, payload_json: null } });
   });
-});
 
-/** Security review 2026-10-20: client-supplied output_language must be one of the FR-UI-02 supported tags. */
-describe("unsupported output_language is rejected (FR-UI-02)", () => {
-  it("create, retry and suggestions reject an unsupported or garbage tag with 400 and never reach the suggestions port", async () => {
-    for (const tag of ["xx-INVALID", "../../etc", "de", "en-GB"]) {
-      const r = await create({ output_language: tag });
-      expect(r.status, tag).toBe(400);
-      expect((await readJson<StudioErrorEnvelope>(r)).error.code).toBe("UnsupportedOutputLanguage");
-      expect(
-        (await post("/report-suggestions", { active_source_ids: [S1], output_language: tag }))
-          .status,
-        tag,
-      ).toBe(400);
+  it("all four templates complete with their stable section keys (Gate v2.0 #3 shape)", async () => {
+    s.report.mode = "ok";
+    const { nb, ids } = await notebookWith(HISTORY_TEXT, UNDATED_TEXT);
+    for (const subtype of ["briefing_doc", "study_guide", "faq", "timeline"]) {
+      const created = await s.createReport(OWNER, nb, { subtype, active_source_ids: ids });
+      expect(created.status, subtype).toBe(202);
+      const done = await s.settle(OWNER, nb, created.json.artifact.id);
+      expect(done.status, subtype).toBe("Completed");
+      const keys = reportOf(done).sections.map((x) => x.key);
+      expect(keys, subtype).toEqual(expect.arrayContaining([...requiredReportSections(subtype)]));
     }
-    expect(deps.suggestionLanguages).toEqual([]);
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    await deps.repo.markRunning(artifact.id);
-    await deps.repo.fail(artifact.id, {
-      code: "GenerationError",
-      message: "Report generation failed unexpectedly.",
+  });
+
+  it("a Timeline over sources without dated events completes with the explicit notice and no invented dates", async () => {
+    s.report.mode = "ok";
+    const { nb, ids } = await notebookWith(UNDATED_TEXT);
+    const created = await s.createReport(OWNER, nb, {
+      subtype: "timeline",
+      active_source_ids: ids,
     });
-    expect(
-      (
-        await post(`/artifacts/${artifact.id}/retry`, {
-          active_source_ids: [S1],
-          output_language: "zz-ZZ",
-        })
-      ).status,
-    ).toBe(400);
-    expect(deps.enqueued).toHaveLength(1);
+    const done = await s.settle(OWNER, nb, created.json.artifact.id);
+    expect(done.status).toBe("Completed");
+    const payload = reportOf(done);
+    expect(payload.sections.map((x) => x.key)).toEqual(
+      expect.arrayContaining(["events", "cast_of_characters"]),
+    );
+    expect(payload.content_md).toMatch(/no dated events/i);
+    expect(payload.content_md).not.toMatch(/\b(1[0-9]{3}|20[0-9]{2})\b/);
+  });
+
+  it("deletes an artifact (204), then answers 404 ArtifactNotFound", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const created = await s.createReport(OWNER, nb, { subtype: "faq", active_source_ids: ids });
+    await s.settle(OWNER, nb, created.json.artifact.id);
+    const path = `/api/notebooks/${nb}/studio/artifacts/${created.json.artifact.id}`;
+    expect((await s.call(OWNER, "DELETE", path)).status).toBe(204);
+    const again = await s.call(OWNER, "DELETE", path);
+    expect(again.status).toBe(404);
+    expect((again.json as { error: { code: string } }).error.code).toBe("ArtifactNotFound");
+    expect((await s.call(OWNER, "GET", path)).status).toBe(404);
   });
 });
 
-/** [008-studio-text-reports] T046 — v2 exposes no cancel action; Cancelled stays a C-03 state (FR-ST-10, C-03). */
-describe("no cancel action in v2 (FR-ST-10 card, C-03)", () => {
-  it("POST …/cancel is not routed (404) and leaves the job untouched", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    expect((await post(`/artifacts/${artifact.id}/cancel`, {})).status).toBe(404);
-    expect(
-      (await readJson<ArtifactEnvelope>(await fetch(`${base}/artifacts/${artifact.id}`))).artifact
-        .status,
-    ).toBe("Queued");
+describe("FR-ST-10, C-02: scope and request validation", () => {
+  it("rejects an omitted or empty scope with 400 EmptyScope and queues nothing", async () => {
+    const { nb } = await notebookWith(HISTORY_TEXT);
+    for (const body of [{ subtype: "faq" }, { subtype: "faq", active_source_ids: [] }]) {
+      const r = await s.createReport(OWNER, nb, body);
+      expect(r.status).toBe(400);
+      expect(r.json.error?.code).toBe("EmptyScope");
+    }
+    expect(await s.listArtifacts(OWNER, nb)).toEqual([]);
   });
-  it("Cancelled remains a valid C-03 repository state, and retry from it still needs an explicit scope", async () => {
-    const { artifact } = await readJson<ArtifactEnvelope>(await create());
-    expect((await deps.repo.cancel(artifact.id)).status).toBe("Cancelled");
-    expect((await post(`/artifacts/${artifact.id}/retry`, {})).status).toBe(400);
-    expect(
-      (await post(`/artifacts/${artifact.id}/retry`, { active_source_ids: [S2] })).status,
-    ).toBe(202);
+
+  it("rejects unknown plugins, unknown subtypes and custom_prompt on a template with 422", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    for (const body of [
+      { plugin_type: "podcast", subtype: "default", active_source_ids: ids },
+      { subtype: "poster", active_source_ids: ids },
+      { subtype: "faq", active_source_ids: ids, custom_prompt: "Focus on dates" },
+      { subtype: "custom", active_source_ids: ids },
+      { subtype: "faq", active_source_ids: ids, output_language: "xx-INVALID" },
+    ]) {
+      const r = await s.createReport(OWNER, nb, body);
+      expect(r.status, JSON.stringify(body)).toBe(422);
+      expect(r.json.error?.code).toBe("ValidationFailed");
+    }
+    expect(await s.listArtifacts(OWNER, nb)).toEqual([]);
+  });
+
+  it("a foreign notebook answers 403 before validation; a source of another notebook 403 InvalidScope", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const foreign = await s.createReport(INTRUDER, nb, { subtype: "nonsense" });
+    expect(foreign.status).toBe(403);
+    expect(foreign.json.error?.code).toBe("Forbidden");
+    const other = await notebookWith(HISTORY_TEXT);
+    const crossed = await s.createReport(OWNER, other.nb, {
+      subtype: "faq",
+      active_source_ids: ids,
+    });
+    expect(crossed.status).toBe(403);
+    expect(crossed.json.error?.code).toBe("InvalidScope");
+  });
+
+  it("an artifact of another notebook answers 404 (no existence leak)", async () => {
+    const a = await notebookWith(HISTORY_TEXT);
+    const b = await notebookWith(HISTORY_TEXT);
+    const created = await s.createReport(OWNER, a.nb, { subtype: "faq", active_source_ids: a.ids });
+    const r = await s.getArtifact(OWNER, b.nb, created.json.artifact.id);
+    expect(r.status).toBe(404);
+    expect(r.json.error?.code).toBe("ArtifactNotFound");
+  });
+});
+
+describe("D13, C-03: validation failures publish no payload", () => {
+  // A composed report without a required section is refused by the moved report pipeline as InsufficientEvidence
+  // (never padded); a published payload missing one fails the runner validator as CitationValidationFailed
+  // (packages/studio/test/studio-validation.test.ts). Either way the job is Failed without payload.
+  for (const [mode, code] of [
+    ["invalid_citation", "CitationValidationFailed"],
+    ["missing_section", "InsufficientEvidence"],
+    ["insufficient", "InsufficientEvidence"],
+  ] as const) {
+    it(`${mode} → Failed ${code} without payload`, async () => {
+      s.report.mode = mode;
+      try {
+        const { nb, ids } = await notebookWith(HISTORY_TEXT);
+        const created = await s.createReport(OWNER, nb, {
+          subtype: "briefing_doc",
+          active_source_ids: ids,
+        });
+        const done = await s.settle(OWNER, nb, created.json.artifact.id);
+        expect(done.status).toBe("Failed");
+        expect(done.failure?.code).toBe(code);
+        expect(done.payload_json).toBeNull();
+      } finally {
+        s.report.mode = "ok";
+      }
+    });
+  }
+
+  it("a model error is a GenerationError whose message, logs and body carry neither prompt nor model text (NFR-SEC-01)", async () => {
+    const logs: string[] = [];
+    const spies = (["log", "info", "warn", "error"] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation((...args: unknown[]) => {
+        logs.push(args.map(String).join(" "));
+      }),
+    );
+    const prompt = "PRIVATE-PROMPT-0815 compare the treaties";
+    s.report.mode = "throw_secret";
+    try {
+      const { nb, ids } = await notebookWith(HISTORY_TEXT);
+      const created = await s.createReport(OWNER, nb, {
+        subtype: "custom",
+        custom_prompt: prompt,
+        active_source_ids: ids,
+      });
+      expect(created.status).toBe(202);
+      const done = await s.settle(OWNER, nb, created.json.artifact.id);
+      expect(done.status).toBe("Failed");
+      expect(done.failure?.code).toBe("GenerationError");
+      const body = JSON.stringify(done.failure);
+      expect(body).not.toContain(SECRET_MODEL_TEXT);
+      expect(body).not.toContain("PRIVATE-PROMPT");
+      expect(JSON.stringify(await s.listArtifacts(OWNER, nb))).not.toContain(SECRET_MODEL_TEXT);
+    } finally {
+      s.report.mode = "ok";
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(logs.join("\n")).not.toContain(SECRET_MODEL_TEXT);
+    expect(logs.join("\n")).not.toContain("PRIVATE-PROMPT");
+  });
+});
+
+describe("C-02, C-03: snapshot fencing", () => {
+  it("a captured source deleted before publication fails the job with SourceChanged and no payload", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT, UNDATED_TEXT);
+    const parked = s.report.hold();
+    const created = await s.createReport(OWNER, nb, { subtype: "faq", active_source_ids: ids });
+    await parked;
+    await s.api.db.pool.query("DELETE FROM sources WHERE id = $1", [ids[1]]);
+    s.report.open();
+    const done = await s.settle(OWNER, nb, created.json.artifact.id);
+    expect(done.status).toBe("Failed");
+    expect(done.failure?.code).toBe("SourceChanged");
+    expect(done.payload_json).toBeNull();
+  });
+
+  it("revoked notebook access before publication fails the job with Unauthorized", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const parked = s.report.hold();
+    const created = await s.createReport(OWNER, nb, { subtype: "faq", active_source_ids: ids });
+    await parked;
+    const other = await s.userId(INTRUDER);
+    const owner = await s.userId(OWNER);
+    await s.api.db.pool.query("UPDATE notebooks SET owner_id = $1 WHERE id = $2", [other, nb]);
+    s.report.open();
+    await new Promise((r) => setTimeout(r, 100));
+    const repo = new PostgresStudioArtifactRepository(s.api.db.pool);
+    let row = await repo.getById(created.json.artifact.id);
+    for (let i = 0; i < 200 && (row?.status === "Queued" || row?.status === "Running"); i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      row = await repo.getById(created.json.artifact.id);
+    }
+    expect(row?.status).toBe("Failed");
+    expect(row?.failure?.code).toBe("Unauthorized");
+    expect(row?.payload_json).toBeNull();
+    await s.api.db.pool.query("UPDATE notebooks SET owner_id = $1 WHERE id = $2", [owner, nb]);
+  });
+});
+
+describe("C-03: retry", () => {
+  it("retries only a Failed artifact (409 RetryNotAllowed otherwise) with a fresh explicit scope", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT, UNDATED_TEXT);
+    s.report.mode = "insufficient";
+    const created = await s.createReport(OWNER, nb, {
+      subtype: "briefing_doc",
+      active_source_ids: ids,
+    });
+    const failed = await s.settle(OWNER, nb, created.json.artifact.id);
+    s.report.mode = "ok";
+    expect(failed.status).toBe("Failed");
+    const path = `/api/notebooks/${nb}/studio/artifacts/${failed.id}/retry`;
+
+    const empty = await s.call(OWNER, "POST", path, { request_id: randomUUID() });
+    expect(empty.status).toBe(400);
+    expect((empty.json as { error: { code: string } }).error.code).toBe("EmptyScope");
+
+    const requestId = randomUUID();
+    const retried = await s.call(OWNER, "POST", path, {
+      active_source_ids: [ids[0]],
+      request_id: requestId,
+    });
+    expect(retried.status).toBe(202);
+    const next = (retried.json as { artifact: { id: string } }).artifact;
+    expect(next).toMatchObject({
+      attempt: 2,
+      retry_of: failed.id,
+      source_revisions_snapshot: [{ source_id: ids[0], revision: 1 }],
+    });
+    const replay = await s.call(OWNER, "POST", path, {
+      active_source_ids: [ids[0]],
+      request_id: requestId,
+    });
+    expect((replay.json as { artifact: { id: string } }).artifact.id).toBe(next.id);
+    const done = await s.settle(OWNER, nb, next.id);
+    expect(done.status).toBe("Completed");
+
+    const notFailed = await s.call(
+      OWNER,
+      "POST",
+      `/api/notebooks/${nb}/studio/artifacts/${done.id}/retry`,
+      { active_source_ids: ids, request_id: randomUUID() },
+    );
+    expect(notFailed.status).toBe(409);
+    expect((notFailed.json as { error: { code: string } }).error.code).toBe("RetryNotAllowed");
+  });
+
+  it("exposes no cancel action (404) and leaves the job untouched", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const created = await s.createReport(OWNER, nb, { subtype: "faq", active_source_ids: ids });
+    const cancel = await s.call(
+      OWNER,
+      "POST",
+      `/api/notebooks/${nb}/studio/artifacts/${created.json.artifact.id}/cancel`,
+      {},
+    );
+    expect(cancel.status).toBe(404);
+    expect((await s.settle(OWNER, nb, created.json.artifact.id)).status).toBe("Completed");
+  });
+});
+
+describe("FR-UI-02: effective output language captured at submission", () => {
+  it("uses Accept-Language without stored preferences; an explicit output_language wins; the model receives it", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    s.report.extractCalls = [];
+    const de = await s.createReport(
+      OWNER,
+      nb,
+      { subtype: "faq", active_source_ids: ids },
+      { "accept-language": "de-DE,de;q=0.9" },
+    );
+    expect(de.json.artifact.output_language).toBe("de-DE");
+    await s.settle(OWNER, nb, de.json.artifact.id);
+    expect(s.report.extractCalls.at(-1)?.output_language).toBe("de-DE");
+    const fr = await s.createReport(
+      OWNER,
+      nb,
+      { subtype: "faq", active_source_ids: ids, output_language: "fr-FR" },
+      { "accept-language": "de-DE" },
+    );
+    expect(fr.json.artifact.output_language).toBe("fr-FR");
+    await s.settle(OWNER, nb, fr.json.artifact.id);
+  });
+});
+
+describe("D16: restart sweep before listening", () => {
+  it("marks reports left Queued/Running Failed (GenerationError) on the next start; Retry stays possible", async () => {
+    const { nb, ids } = await notebookWith(HISTORY_TEXT);
+    const owner = await s.userId(OWNER);
+    const repo = new PostgresStudioArtifactRepository(s.api.db.pool);
+    const snapshot = [{ source_id: ids[0]!, revision: 1 }];
+    const base = {
+      notebook_id: nb,
+      owner_id: owner,
+      subtype: "faq" as const,
+      title: "FAQ",
+      params_json: {},
+      snapshot,
+    };
+    const queued = await repo.createQueued(base);
+    const running = await repo.createQueued(base);
+    await repo.markRunning(running.id);
+    const restarted = await startTestApi({ db: s.api.db });
+    try {
+      for (const id of [queued.id, running.id]) {
+        const row = await repo.getById(id);
+        expect(row).toMatchObject({ status: "Failed", failure: { code: "GenerationError" } });
+      }
+      const retry = await restarted.fetch(
+        `/api/notebooks/${nb}/studio/artifacts/${queued.id}/retry`,
+        {
+          method: "POST",
+          as: OWNER,
+          json: { active_source_ids: [ids[0]], request_id: randomUUID() },
+        },
+      );
+      expect(retry.status).toBe(202);
+    } finally {
+      await restarted.close();
+    }
   });
 });

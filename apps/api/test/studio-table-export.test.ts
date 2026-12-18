@@ -1,26 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { seedReadySource } from "@everlast-lm/db/testing";
 import { FORMULA_PREFIX_ADVERSARIES } from "@everlast-lm/testkit/studio-structure-fixtures";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  OTHER,
+  OWNER,
+  startStructureApi,
+  studio,
+  type StructureApi,
+} from "./studio-structure-support.ts";
 
 /**
- * [011-studio-mindmaps-data-tables] T040 — Data Table CSV & XLSX export tests:
- * - RFC 4180 UTF-8 BOM (`\uFEFF`), CRLF (`\r\n`), equal fields per row, doubled quotes, non-ASCII preservation
- * - OOXML `.xlsx` binary (`PK\x03\x04` ZIP archive), text-only cells (`t="inlineStr"` or `t="s"`), zero `<f>` formula tags, zero macros/external links
- * - Formula prefix neutralization (`=`, `+`, `-`, `@` and leading whitespace/control chars) with leading apostrophe `'` on cell values, column headers, and row item labels
- * - Full-permutation `ordered_row_ids` sorting (rejects filtered subsets or duplicates with 422)
- * - Conflict values and missing markers preserved with citation references
- * - Current authorization & immediate source invalidation (409)
- * (FR-ST-18, NFR-SEC-02, NFR-EVAL-04; FR-008, FR-009, FR-010, FR-011, FR-014, FR-016, SC-005, SC-006, SC-008, SC-010)
+ * [019-multimodal-analytics] T050 — ported from v4.0-legacy apps/api/test/studio-table-export.test.ts: RFC 4180
+ * UTF-8-BOM CSV, text-only XLSX, formula neutralization, full-permutation sort and source invalidation (FR-ST-18,
+ * NFR-SEC-02, NFR-EVAL-04). DEV-08: the route is `POST …/export-table`.
  */
 
-const OWNER = "table-export-33-owner";
-const OTHER = "table-export-33-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi();
 });
 
 afterAll(async () => {
@@ -37,31 +35,6 @@ interface TableExportArtifact {
 
 interface TableExportArtifactResponse {
   artifact: TableExportArtifact;
-}
-
-const studio = (nb: string) => `/api/notebooks/${nb}/studio`;
-
-async function seed(nb: string, title: string, pages: string[]) {
-  const owner = await n.userId(OWNER);
-  return seedReadySource(n.api.db.pool, owner, nb, {
-    title,
-    mediaType: "text/plain",
-    pages,
-    embed: (t) => n.embedder.embed(t, "RETRIEVAL_DOCUMENT"),
-  });
-}
-
-async function waitTerminal(nb: string, id: string): Promise<TableExportArtifactResponse> {
-  for (let i = 0; i < 400; i++) {
-    const r = await n.call<TableExportArtifactResponse>(
-      OWNER,
-      "GET",
-      `${studio(nb)}/artifacts/${id}`,
-    );
-    if (["Completed", "Failed", "Cancelled"].includes(r.json.artifact.status)) return r.json;
-    await new Promise((res) => setTimeout(res, 15));
-  }
-  throw new Error("Studio job never finished");
 }
 
 /** Strict RFC 4180 parser to independently verify equal field count per record, CRLF line endings, and quote unescaping. */
@@ -111,7 +84,7 @@ function parseRfc4180Csv(rawWithBom: string): { hasBom: boolean; records: string
 describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, formula neutralization, full-permutation sort & source invalidation", () => {
   it("exports RFC 4180 UTF-8 BOM CSV and text-only OOXML XLSX with neutralized formulas, full-permutation sorting, and source invalidation", async () => {
     const nb = await n.notebook(OWNER);
-    const s1 = await seed(nb, "Vendors.txt", [
+    const s1 = await n.seed(nb, "Vendors.txt", [
       `Vendor Alpha Enterprise Plan costs $10/month per seat and guarantees a 99.9% Uptime SLA. FormulaNote: ${FORMULA_PREFIX_ADVERSARIES.equalsFormula}.`,
       `Vendor Beta Cloud Suite costs $15/month per seat and guarantees a 99.95% Uptime SLA. FormulaNote: ${FORMULA_PREFIX_ADVERSARIES.plusFormula}.`,
       `Vendor Gamma Starter Edition costs $20/month per seat. SpecialText: ${FORMULA_PREFIX_ADVERSARIES.csvSpecialChars}.`,
@@ -124,20 +97,24 @@ describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, fo
       `${studio(nb)}/artifacts`,
       {
         plugin_type: "data_table",
+        request_id: crypto.randomUUID(),
         subtype: "default",
         active_source_ids: [s1.sourceId],
         schema_id: "vendor_comparison",
       },
     );
     expect(created.status).toBe(202);
-    const done = await waitTerminal(nb, created.json.artifact.id);
+    const done = (await n.waitTerminal(
+      nb,
+      created.json.artifact.id,
+    )) as unknown as TableExportArtifactResponse;
     expect(done.artifact.status).toBe("Completed");
     const artifactId = done.artifact.id;
     const rows = done.artifact.payload_json.rows;
     expect(rows.length).toBeGreaterThanOrEqual(3);
 
     // 1. Filtering / incomplete ordered_row_ids -> 422 ValidationError
-    const filteredRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const filteredRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-table`, {
       method: "POST",
       as: OWNER,
       json: { format: "csv", ordered_row_ids: [rows[0]!.item_id] },
@@ -146,7 +123,7 @@ describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, fo
 
     // 2. Reversed full permutation ordered_row_ids -> 200 RFC 4180 CSV with UTF-8 BOM
     const reversedIds = rows.map((r) => r.item_id).reverse();
-    const csvRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const csvRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-table`, {
       method: "POST",
       as: OWNER,
       json: { format: "csv", ordered_row_ids: reversedIds },
@@ -181,7 +158,7 @@ describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, fo
     expect(csvText).toContain("N/A (Not in sources)");
 
     // 3. XLSX export returns valid ZIP/OOXML binary with text-only cells and zero formula elements
-    const xlsxRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const xlsxRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-table`, {
       method: "POST",
       as: OWNER,
       json: { format: "xlsx", ordered_row_ids: reversedIds },
@@ -215,7 +192,7 @@ describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, fo
     expect(citeSheet!.rowCount).toBeGreaterThanOrEqual(2);
 
     // 4. Non-owner cannot export
-    const otherRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const otherRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-table`, {
       method: "POST",
       as: OTHER,
       json: { format: "csv", ordered_row_ids: reversedIds },
@@ -224,7 +201,7 @@ describe("[011-studio-mindmaps-data-tables] T040: Data Table CSV/XLSX export, fo
 
     // 5. Deleting a source invalidates export immediately (409)
     await n.api.db.pool.query("DELETE FROM sources WHERE id = $1", [s1.sourceId]);
-    const revokedRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const revokedRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-table`, {
       method: "POST",
       as: OWNER,
       json: { format: "csv", ordered_row_ids: reversedIds },

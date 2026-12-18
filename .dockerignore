@@ -12,3 +12,4 @@ infra/
 *.log
 .env*
 coverage/
+apps/web/test/

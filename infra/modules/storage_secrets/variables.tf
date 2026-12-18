@@ -51,3 +51,9 @@ variable "render_service_account_email" {
   type        = string
   default     = ""
 }
+
+variable "enable_v3_ingestion" {
+  description = "Creates the delegated Drive OAuth client secret (specs/009 approval)."
+  type        = bool
+  default     = false
+}

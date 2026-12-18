@@ -9,9 +9,9 @@ import {
 import {
   GoogleSecureTokenKeys,
   IdentityToolkitRevocationChecker,
-  LocalIdentityIssuer,
   TokenVerifier,
 } from "../src/auth/identity.ts";
+import { LocalIdentityIssuer } from "../src/auth/local-identity.ts";
 
 /**
  * [001-workspace-foundation] T046/T060 — FR-WM-04, NFR-SEC-01/02.

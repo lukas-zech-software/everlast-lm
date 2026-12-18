@@ -80,6 +80,14 @@ resource "google_storage_bucket_iam_member" "render_object_viewer" {
   }
 }
 
+# [009-multimodal-ingestion-sync] T072, FR-SI-01. Extract from the remaining
+# path so an ID named "sources" or "normalized" cannot act as a directory.
+locals {
+  render_notebook_path = "resource.name.extract(\"/notebooks/{path}\")"
+  render_source_path   = "${local.render_notebook_path}.extract(\"/sources/{tail}\")"
+  render_output_file   = "${local.render_source_path}.extract(\"/normalized/{file}\")"
+}
+
 resource "google_storage_bucket_iam_member" "render_object_creator" {
   count  = var.render_service_account_email == "" ? 0 : 1
   bucket = google_storage_bucket.workspace.name
@@ -89,7 +97,19 @@ resource "google_storage_bucket_iam_member" "render_object_creator" {
   condition {
     title       = "render-write-normalized-outputs"
     description = "Only notebooks/{notebook}/sources/{source}/normalized/* outputs"
-    expression  = "resource.name.matches(\"^projects/_/buckets/${google_storage_bucket.workspace.name}/objects/notebooks/[^/]+/sources/[^/]+/normalized/[^/]+$\")"
+    # IAM Conditions has no regex match. Comparing each ID with the text up to
+    # the next required directory rejects extra path segments and empty IDs.
+    expression = trimspace(<<-CEL
+      resource.name.startsWith("projects/_/buckets/${google_storage_bucket.workspace.name}/objects/notebooks/") &&
+      resource.name.extract("/notebooks/{n}/") != "" &&
+      resource.name.extract("/notebooks/{n}/") == resource.name.extract("/notebooks/{n}/sources/") &&
+      ${local.render_notebook_path}.extract("/sources/{s}/") != "" &&
+      ${local.render_notebook_path}.extract("/sources/{s}/") == ${local.render_notebook_path}.extract("/sources/{s}/normalized/") &&
+      ${local.render_output_file} != "" &&
+      !${local.render_output_file}.startsWith("/") &&
+      ${local.render_source_path}.extract("/normalized/{dir}/") == ""
+    CEL
+    )
   }
 }
 
@@ -159,6 +179,35 @@ resource "google_secret_manager_secret_iam_member" "worker_secret_accessor" {
   secret_id = each.value.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${var.worker_service_account_email}"
+}
+
+# Delegated Drive OAuth client secret (D11, FR-SI-01). Kept out of `managed_secrets`: it is mounted only once a
+# version exists (`mount_delegated_oauth_secret`). Per-user refresh tokens are created at runtime, not here.
+resource "google_secret_manager_secret" "delegated_oauth_client" {
+  count     = var.enable_v3_ingestion ? 1 : 0
+  project   = var.project_id
+  secret_id = "${local.name_prefix}-delegated-oauth-client-secret"
+  labels    = var.labels
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "delegated_oauth_client" {
+  for_each = var.enable_v3_ingestion ? {
+    api    = var.api_service_account_email
+    worker = var.worker_service_account_email
+  } : {}
+
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.delegated_oauth_client[0].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${each.value}"
 }
 
 # 4. Document AI Layout Parser Processor for Scanned/Tabular PDFs (FR-SI-01 Subset A, Gate v1.0 #1)

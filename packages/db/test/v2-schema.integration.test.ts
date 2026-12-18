@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createNotebook } from "../src/index.ts";
+import { createNotebook, createDatabase } from "../src/index.ts";
 import {
   createTestDatabase,
   createTestUser,
@@ -9,7 +9,7 @@ import {
 } from "../src/testing.ts";
 
 /**
- * [013-v2-persistence-postgres] T002 — v2 tables (migrations 0005–0008) and the notebook cascade
+ * [013-v2-persistence-postgres] T002 — v2 tables and the notebook cascade
  * (DEV-04, FR-WM-01, FR-008, FR-013). Replaces the SQLite checks of the former v3-draft schema.
  */
 
@@ -39,6 +39,7 @@ const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 const snapshot = (sourceId: string) => JSON.stringify([{ source_id: sourceId, revision: 1 }]);
 
+// [018-curation-text-studio] T014: seeds use the typed v2 columns (record blobs removed).
 async function seedAll(owner: string, nb: string) {
   const q = (sql: string, params: unknown[]) => db.pool.query(sql, params);
   const { sourceId } = await seedReadySource(db.pool, owner, nb, {
@@ -60,29 +61,26 @@ async function seedAll(owner: string, nb: string) {
     [message, thread, nb, owner, randomUUID(), randomUUID()],
   );
   await q("INSERT INTO notebook_v2_metadata (notebook_id) VALUES ($1)", [nb]);
-  await q("INSERT INTO user_preferences (user_id, record) VALUES ($1, '{}')", [owner]);
+  await q("INSERT INTO user_preferences (user_id) VALUES ($1)", [owner]);
+  await q("INSERT INTO notebook_user_preferences (user_id, notebook_id) VALUES ($1, $2)", [
+    owner,
+    nb,
+  ]);
   await q(
-    "INSERT INTO notebook_user_preferences (user_id, notebook_id, record) VALUES ($1, $2, '{}')",
-    [owner, nb],
-  );
-  await q(
-    "INSERT INTO source_guides (source_id, revision, output_language, notebook_id, status, record) VALUES ($1, 1, 'en-US', $2, 'GuideReady', '{}')",
+    "INSERT INTO source_guides (source_id, revision, output_language, notebook_id, status, summary_md) VALUES ($1, 1, 'en-US', $2, 'GuideReady', 'S')",
     [sourceId, nb],
   );
   await q(
-    "INSERT INTO notebook_overviews (cache_key, notebook_id, authorization_key, record) VALUES ($1, $2, 'k', '{}')",
+    "INSERT INTO notebook_overviews (cache_key, notebook_id, authorization_key, output_language, source_revisions, overview_md, starter_prompts, supporting_chunk_ids, generated_at) VALUES ($1, $2, 'k', 'en-US', '[]', 'O', '[]', '[]', now())",
     [randomUUID(), nb],
   );
-  await q("INSERT INTO chat_configurations (notebook_id, user_id, record) VALUES ($1, $2, '{}')", [
-    nb,
-    owner,
-  ]);
+  await q("INSERT INTO chat_configurations (notebook_id, user_id) VALUES ($1, $2)", [nb, owner]);
   await q(
-    "INSERT INTO message_feedback (notebook_id, user_id, message_id, record) VALUES ($1, $2, $3, '{}')",
+    "INSERT INTO message_feedback (notebook_id, user_id, message_id, rating) VALUES ($1, $2, $3, 'up')",
     [nb, owner, message],
   );
   await q(
-    "INSERT INTO message_followups (notebook_id, user_id, message_id, output_language, record) VALUES ($1, $2, $3, 'en-US', '{}')",
+    "INSERT INTO message_followups (notebook_id, user_id, message_id, output_language, source_revisions, followups, generated_at) VALUES ($1, $2, $3, 'en-US', '[]', '[]', now())",
     [nb, owner, message],
   );
   await q(
@@ -107,22 +105,8 @@ const count = async (table: string, nb: string): Promise<number> =>
         )
       ).rows[0]?.c ?? 0);
 
-describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
-  it("applies 0005–0008 in order after 0004 and creates every v2 table", async () => {
-    const versions = (
-      await db.pool.query<{ version: string }>(
-        "SELECT version FROM schema_migrations ORDER BY version",
-      )
-    ).rows.map((r) => r.version);
-    // Later releases append migrations (0009+, specs/009); 0004–0008 must still apply in this exact order.
-    const from = versions.indexOf("0004_note_sources.sql");
-    expect(versions.slice(from, from + 5)).toEqual([
-      "0004_note_sources.sql",
-      "0005_v2_workspace.sql",
-      "0006_v2_context.sql",
-      "0007_notes.sql",
-      "0008_studio_artifacts.sql",
-    ]);
+describe("DEV-04 / FR-013: v2 tables of the baseline", () => {
+  it("creates every v2 table", async () => {
     const tables = (
       await db.pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
@@ -133,7 +117,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-WM-01 / FR-008: deleting a notebook removes every v2 row of it", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     await seedAll(owner, nb);
     for (const table of V2_TABLES.filter((name) => name !== "user_preferences"))
       expect(await count(table, nb)).toBe(1);
@@ -144,7 +128,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("CC-04: deleting a source removes its guides", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const { sourceId } = await seedAll(owner, nb);
     await db.pool.query("DELETE FROM sources WHERE id = $1", [sourceId]);
     expect(await count("source_guides", nb)).toBe(0);
@@ -152,7 +136,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-NM-01/02: note defaults; unknown origin types and duplicate saved responses are rejected", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const id = randomUUID();
     await db.pool.query(
       "INSERT INTO notes (id, notebook_id, owner_id, title, display_order) VALUES ($1, $2, $3, 'T', 1)",
@@ -178,7 +162,7 @@ describe("DEV-04 / FR-013: v2 migrations 0005–0008", () => {
 
   it("FR-ST-10 / C-03: Studio status, subtype, payload-iff-Completed and non-empty snapshot are enforced", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const ins = (status: string, subtype: string, payload: string | null, snap: string) =>
       db.pool.query(
         `INSERT INTO studio_artifacts (id, notebook_id, owner_id, plugin_type, subtype, status, title, payload_json, source_revisions_snapshot)

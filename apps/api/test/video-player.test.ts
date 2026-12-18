@@ -15,9 +15,8 @@ import {
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T056 — seekable players for video sources (FR-SI-01/04, FR-GC-03; spec FR-005):
- * a transcribed video stream is played back through the authorized media proxy (seek to start_ms in the Inspector);
- * a captions-only video keeps a link to the original page (the Inspector adds the cited `#t=` timestamp).
+ * [019-multimodal-analytics] T010 — Ported from v4.0-legacy `apps/api/test/video-player.test.ts` (FR-SI-01/04,
+ * FR-GC-03, DEV-08).
  */
 
 let api: TestApi;
@@ -52,9 +51,10 @@ const transport: Transport = {
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "everlast-video-"));
   const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
-  api = await startTestApi({}, { embedder, notifyJobs: () => undefined });
-  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: api.baseUrl });
-  api.deps.storage = storage;
+  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://127.0.0.1:9" });
+  api = await startTestApi({
+    overrides: { storage, embedder, notifyJobs: () => undefined },
+  });
   const transcriber = {
     name: "fixture-asr",
     transcribe: () =>
@@ -103,7 +103,7 @@ async function video(as: string, url: string): Promise<VideoContentResponse> {
   const nbRes = await api.fetch("/api/notebooks", { method: "POST", as, json: {} });
   const { notebook } = await readJson<{ notebook: { id: string } }>(nbRes);
   const nb = notebook.id;
-  const impRes = await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+  const impRes = await api.fetch(`/api/notebooks/${nb}/sources/import`, {
     method: "POST",
     as,
     json: { attempt_id: randomUUID(), kind: "video", url },
@@ -114,7 +114,7 @@ async function video(as: string, url: string): Promise<VideoContentResponse> {
   return readJson<VideoContentResponse>(contentRes);
 }
 
-describe("video players (FR-005)", () => {
+describe("video players (FR-SI-01/04)", () => {
   it("VIDEO-01: a transcribed stream gets a proxied, rangeable video player", async () => {
     const content = await video("video-1", "https://media.example.test/v/stream");
     expect(content.player).toMatchObject({ type: "video" });

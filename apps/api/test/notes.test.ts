@@ -1,86 +1,175 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import type { Note } from "@everlast-lm/contracts";
-import { newNotebook, resetAll, startApi } from "./notes-fixtures.ts";
-import { allowV2MemoryStores } from "@everlast-lm/db";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { NoteDto, NoteSummaryDto } from "@everlast-lm/contracts";
+import { startNotesApi, type NotesApi } from "./notes-support.ts";
 
-// TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
-allowV2MemoryStores();
+/**
+ * [018-curation-text-studio] T057 — ported from v4.0-legacy apps/api/test/notes.test.ts (FR-NM-01, FR-WM-04,
+ * NFR-SEC-01) on real PostgreSQL. Ported changes (DEV-08): the stale-revision field is `revision` (was
+ * `base_revision`), delete answers `204` without a `confirm` query (confirmation is a UI step), a saved response
+ * answers `409 NoteReadOnly`, a foreign notebook `403` and a note of another notebook `404 NoteNotFound`.
+ */
 
-describe("FR-NM-01: notes CRUD routes", () => {
-  let api: Awaited<ReturnType<typeof startApi>>;
-  let nb: string;
+const OWNER = "notes-owner";
+const SECRET_TITLE = "Confidential merger plan";
+const SECRET_BODY = "Acquire Contoso for 4.2 billion";
 
-  beforeEach(async () => {
-    resetAll();
-    nb = await newNotebook();
-    api = await startApi({});
-  });
-  afterEach(() => api.close());
+let n: NotesApi;
+beforeAll(async () => {
+  n = await startNotesApi();
+});
+afterAll(async () => {
+  await n.close();
+});
 
-  it("creates a note with the default title, auto-saves, lists in order, reopens", async () => {
-    const created = await api.call("POST", `/api/notebooks/${nb}/notes`, {});
+const path = (nb: string, rest = "") => `/api/notebooks/${nb}/notes${rest}`;
+const codeOf = (json: unknown) => (json as { error: { code: string } }).error.code;
+const noteOf = (json: unknown) => (json as { note: NoteDto }).note;
+
+describe("FR-NM-01: notes CRUD", () => {
+  it("creates 'New note', auto-saves with a new revision, lists in display order and reopens", async () => {
+    const nb = await n.notebook(OWNER);
+    const created = await n.call(OWNER, "POST", path(nb), {});
     expect(created.status).toBe(201);
-    const createdNote = (created.json as { note: Note }).note;
-    expect(createdNote.title).toBe("New note");
-    const id = createdNote.id;
+    const note = noteOf(created.json);
+    expect(note).toMatchObject({
+      title: "New note",
+      content_md: "",
+      revision: 1,
+      read_only: false,
+    });
 
-    const patched = await api.call("PATCH", `/api/notebooks/${nb}/notes/${id}`, {
+    const patched = await n.call(OWNER, "PATCH", path(nb, `/${note.id}`), {
       title: "Key Audit Findings",
       content_md: "## Risk 1\nMissing mTLS on port 8080",
+      revision: 1,
     });
     expect(patched.status).toBe(200);
-    expect((patched.json as { note: Note }).note.revision).toBe(2);
+    expect(noteOf(patched.json).revision).toBe(2);
 
-    await api.call("POST", `/api/notebooks/${nb}/notes`, { title: "Second" });
-    const list = await api.call("GET", `/api/notebooks/${nb}/notes`);
-    const listBody = list.json as { notes: Note[]; source_slots: { used: number; limit: number } };
-    expect(listBody.notes.map((n) => n.title)).toEqual(["Key Audit Findings", "Second"]);
-    expect(listBody.source_slots).toEqual({ used: 0, limit: 50 });
+    await n.call(OWNER, "POST", path(nb), { title: "Second" });
+    const list = (await n.call(OWNER, "GET", path(nb))).json as {
+      notes: NoteSummaryDto[];
+      source_slots: { used: number; limit: number };
+    };
+    expect(list.notes.map((x) => x.title)).toEqual(["Key Audit Findings", "Second"]);
+    expect(list.source_slots).toEqual({ used: 0, limit: 50 });
+    const open = await n.call(OWNER, "GET", path(nb, `/${note.id}`));
+    expect(noteOf(open.json).content_md).toBe("## Risk 1\nMissing mTLS on port 8080");
+  });
 
-    const open = await api.call("GET", `/api/notebooks/${nb}/notes/${id}`);
-    expect((open.json as { note: Note }).note.content_md).toBe(
-      "## Risk 1\nMissing mTLS on port 8080",
+  it("accepts titles of 1–200 code points and bodies up to 100,000 words", async () => {
+    const nb = await n.notebook(OWNER);
+    for (const title of ["", "   ", "x".repeat(201)]) {
+      const res = await n.call(OWNER, "POST", path(nb), { title });
+      expect(res.status).toBe(422);
+    }
+    expect((await n.call(OWNER, "POST", path(nb), { title: "😀".repeat(200) })).status).toBe(201);
+    const words = (count: number) => Array.from({ length: count }, () => "w").join(" ");
+    expect((await n.call(OWNER, "POST", path(nb), { content_md: words(100_000) })).status).toBe(
+      201,
+    );
+    expect((await n.call(OWNER, "POST", path(nb), { content_md: words(100_001) })).status).toBe(
+      422,
     );
   });
 
-  it("validates title bounds and sanitizes unsafe content", async () => {
-    const bad = await api.call("POST", `/api/notebooks/${nb}/notes`, {
-      title: "x".repeat(201),
+  it("removes raw HTML and javascript: links on save", async () => {
+    const nb = await n.notebook(OWNER);
+    const res = await n.call(OWNER, "POST", path(nb), {
+      content_md:
+        "hi <script>x()</script>[click](javascript:alert(1)) **bold** [ok](https://example.test)",
     });
-    expect(bad.status).toBe(422);
-    expect((bad.json as { error: { code: string } }).error.code).toBe("ValidationError");
-    const ok = await api.call("POST", `/api/notebooks/${nb}/notes`, {
-      content_md: "hi <script>x()</script>",
+    const body = noteOf(res.json).content_md;
+    expect(body).not.toContain("<script>");
+    expect(body).not.toContain("javascript:");
+    expect(body).toContain("**bold**");
+    expect(body).toContain("[ok](https://example.test)");
+    const patched = await n.call(OWNER, "PATCH", path(nb, `/${noteOf(res.json).id}`), {
+      content_md: "<img src=x onerror=alert(1)>text",
+      revision: 1,
     });
-    expect((ok.json as { note: Note }).note.content_md).toBe("hi ");
+    expect(noteOf(patched.json).content_md).not.toContain("<img");
   });
 
-  it("requires confirmation to delete and permanently removes the note", async () => {
-    const { json } = await api.call("POST", `/api/notebooks/${nb}/notes`, {});
-    const id = (json as { note: Note }).note.id;
-    expect((await api.call("DELETE", `/api/notebooks/${nb}/notes/${id}`)).status).toBe(400);
-    expect(
-      (await api.call("DELETE", `/api/notebooks/${nb}/notes/${id}?confirm=true`)).json,
-    ).toEqual({ deleted: true });
-    expect((await api.call("GET", `/api/notebooks/${nb}/notes/${id}`)).status).toBe(404);
+  it("a stale revision answers 409 RevisionConflict", async () => {
+    const nb = await n.notebook(OWNER);
+    const id = noteOf((await n.call(OWNER, "POST", path(nb), {})).json).id;
+    await n.call(OWNER, "PATCH", path(nb, `/${id}`), { title: "a", revision: 1 });
+    const stale = await n.call(OWNER, "PATCH", path(nb, `/${id}`), { title: "b", revision: 1 });
+    expect(stale.status).toBe(409);
+    expect(codeOf(stale.json)).toBe("RevisionConflict");
   });
 
-  it("detects stale revisions", async () => {
-    const { json } = await api.call("POST", `/api/notebooks/${nb}/notes`, {});
-    const id = (json as { note: Note }).note.id;
-    await api.call("PATCH", `/api/notebooks/${nb}/notes/${id}`, { title: "a" });
-    const r = await api.call("PATCH", `/api/notebooks/${nb}/notes/${id}`, {
-      title: "b",
-      base_revision: 1,
-    });
-    expect(r.status).toBe(409);
-    expect((r.json as { error: { code: string } }).error.code).toBe("RevisionConflict");
+  it("a saved response cannot be edited (409 NoteReadOnly)", async () => {
+    const nb = await n.notebook(OWNER);
+    const src = await n.addText(OWNER, nb, "Project codename is TITAN-77.");
+    const turn = await n.turn(OWNER, nb, "What is the project codename?", [src]);
+    const answer = turn.messages.find((m) => m.role === "assistant");
+    const saved = await n.saveNote(OWNER, nb, answer?.id ?? "");
+    const id = noteOf(saved.json).id;
+    const res = await n.call(OWNER, "PATCH", path(nb, `/${id}`), { title: "x", revision: 1 });
+    expect(res.status).toBe(409);
+    expect(codeOf(res.json)).toBe("NoteReadOnly");
   });
 
-  it("rejects non-owners", async () => {
-    const denied = await startApi({ verifyOwnership: () => false });
-    const r = await denied.call("GET", `/api/notebooks/${nb}/notes`);
-    expect(r.status).toBe(403);
-    await denied.close();
+  it("deletes a note permanently", async () => {
+    const nb = await n.notebook(OWNER);
+    const id = noteOf((await n.call(OWNER, "POST", path(nb), {})).json).id;
+    expect((await n.call(OWNER, "DELETE", path(nb, `/${id}`))).status).toBe(204);
+    const gone = await n.call(OWNER, "GET", path(nb, `/${id}`));
+    expect(gone.status).toBe(404);
+    expect(codeOf(gone.json)).toBe("NoteNotFound");
+  });
+
+  it("a foreign notebook answers 403 and a note of another notebook 404", async () => {
+    const nb = await n.notebook(OWNER);
+    const other = await n.notebook(OWNER);
+    const id = noteOf((await n.call(OWNER, "POST", path(other), {})).json).id;
+    expect((await n.call("intruder", "GET", path(nb))).status).toBe(403);
+    expect((await n.call("intruder", "POST", path(nb), {})).status).toBe(403);
+    const cross = await n.call(OWNER, "GET", path(nb, `/${id}`));
+    expect(cross.status).toBe(404);
+    expect((await n.call(OWNER, "DELETE", path(nb, `/${randomUUID()}`))).status).toBe(404);
+  });
+
+  it("logs and error bodies never contain note titles or bodies (NFR-SEC-01)", async () => {
+    const nb = await n.notebook(OWNER);
+    const logs: string[] = [];
+    const spies = (["log", "info", "warn", "error"] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation((...args: unknown[]) => {
+        logs.push(args.map(String).join(" "));
+      }),
+    );
+    const bodies: string[] = [];
+    try {
+      const created = await n.call(OWNER, "POST", path(nb), {
+        title: SECRET_TITLE,
+        content_md: SECRET_BODY,
+      });
+      const id = noteOf(created.json).id;
+      await n.call(OWNER, "PATCH", path(nb, `/${id}`), { title: SECRET_TITLE, revision: 9 });
+      bodies.push(
+        JSON.stringify(
+          (
+            await n.call(OWNER, "PATCH", path(nb, `/${id}`), {
+              content_md: `${SECRET_BODY} `.repeat(1),
+              revision: 9,
+            })
+          ).json,
+        ),
+      );
+      bodies.push(
+        JSON.stringify(
+          (await n.call(OWNER, "POST", path(nb), { title: `${SECRET_TITLE}${"x".repeat(200)}` }))
+            .json,
+        ),
+      );
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+    const captured = [...logs, ...bodies].join("\n");
+    expect(captured).not.toContain(SECRET_TITLE);
+    expect(captured).not.toContain(SECRET_BODY);
   });
 });

@@ -25,6 +25,13 @@ resource "google_service_account" "render" {
   display_name = "Everlast LM render job (${var.environment})"
 }
 
+# everlast-web (FR-PL-02, D26): serves the frontend only; no data, database or secret access.
+resource "google_service_account" "web" {
+  project      = var.project_id
+  account_id   = "${local.name_prefix}-web-sa"
+  display_name = "Everlast LM web app (${var.environment})"
+}
+
 resource "google_service_account" "tasks_invoker" {
   project      = var.project_id
   account_id   = "${local.name_prefix}-tasks-sa"
@@ -48,9 +55,8 @@ locals {
     "roles/cloudtasks.enqueuer",   # Enqueue ingestion & Studio tasks (FR-SI-01, C-03)
     "roles/logging.logWriter",     # Structured JSON logs (§5.3)
     "roles/cloudtrace.agent",      # OpenTelemetry trace export (§5.3)
-    "roles/monitoring.metricWriter",
-    "roles/firebaseauth.viewer", # Identity Platform token revocation check (accounts:lookup; FR-WM-04, D6)
-  ], var.enable_model_armor ? ["roles/modelarmor.user"] : []))
+    "roles/firebaseauth.viewer",   # Identity Platform token revocation check (accounts:lookup; FR-WM-04, D6)
+  ], local.telemetry_roles, var.enable_model_armor ? ["roles/modelarmor.user"] : []))
 
   worker_project_roles = toset(concat([
     "roles/aiplatform.user",       # Gemini, Embeddings & TTS on Agent Platform (NFR-SEC-01)
@@ -59,8 +65,14 @@ locals {
     "roles/cloudsql.instanceUser", # IAM database authentication
     "roles/logging.logWriter",     # Structured JSON logs (§5.3)
     "roles/cloudtrace.agent",      # OpenTelemetry trace export (§5.3)
-    "roles/monitoring.metricWriter",
-  ], var.enable_model_armor ? ["roles/modelarmor.user"] : [], var.enable_v3_ingestion ? ["roles/speech.client"] : []))
+  ], local.telemetry_roles, var.enable_model_armor ? ["roles/modelarmor.user"] : [], var.enable_v3_ingestion ? ["roles/speech.client"] : []))
+
+  # [021-observability-telemetry] T073 (FR-033, CC-07, D28): the collector sidecars write traces and metrics to
+  # telemetry.googleapis.com; only the managed_prometheus fallback (research R2) writes time series directly.
+  telemetry_roles = concat(
+    ["roles/telemetry.writer"],
+    var.otel_metrics_backend == "managed_prometheus" ? ["roles/monitoring.metricWriter"] : [],
+  )
 }
 
 resource "google_project_iam_member" "api_roles" {
@@ -174,4 +186,58 @@ resource "google_project_iam_member" "render_roles" {
   project  = var.project_id
   role     = each.value
   member   = "serviceAccount:${google_service_account.render.email}"
+}
+
+resource "google_project_iam_member" "web_roles" {
+  for_each = toset(["roles/logging.logWriter"])
+  project  = var.project_id
+  role     = each.value
+  member   = "serviceAccount:${google_service_account.web.email}"
+}
+
+# Delegated Drive tokens (D11, FR-SI-01): the backend creates one `delegated-google-*` secret per connection and the
+# worker reads it. IAM evaluates secret creation on the project, so a name condition cannot apply to it: the backend
+# gets a role that only creates (empty) secrets, and adding or reading versions is limited to the name prefix.
+resource "google_project_iam_custom_role" "delegated_secret_creator" {
+  count       = var.enable_v3_ingestion ? 1 : 0
+  project     = var.project_id
+  role_id     = "everlast_${var.environment}_delegated_secret_creator"
+  title       = "Everlast LM delegated secret creator (${var.environment})"
+  permissions = ["secretmanager.secrets.create"]
+}
+
+resource "google_project_iam_member" "api_delegated_secret_creator" {
+  count   = var.enable_v3_ingestion ? 1 : 0
+  project = var.project_id
+  role    = google_project_iam_custom_role.delegated_secret_creator[0].name
+  member  = "serviceAccount:${google_service_account.api.email}"
+}
+
+locals {
+  delegated_secret_grants = var.enable_v3_ingestion ? {
+    "api-add"     = { role = "roles/secretmanager.secretVersionAdder", member = google_service_account.api.email }
+    "api-read"    = { role = "roles/secretmanager.secretAccessor", member = google_service_account.api.email }
+    "worker-read" = { role = "roles/secretmanager.secretAccessor", member = google_service_account.worker.email }
+  } : {}
+}
+
+resource "google_project_iam_member" "delegated_secrets" {
+  for_each = local.delegated_secret_grants
+
+  project = var.project_id
+  role    = each.value.role
+  member  = "serviceAccount:${each.value.member}"
+
+  condition {
+    title       = "delegated-google-secrets-only"
+    description = "Only per-user delegated token secrets"
+    expression  = "resource.name.startsWith(\"projects/${var.project_number}/secrets/delegated-google-\")"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.project_number != ""
+      error_message = "project_number is required to limit delegated secret access to delegated-google-* (NFR-SEC-01)."
+    }
+  }
 }

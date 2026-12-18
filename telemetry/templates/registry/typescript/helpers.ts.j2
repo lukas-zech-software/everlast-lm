@@ -1,0 +1,23 @@
+// generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
+// [021-observability-telemetry] T014 (NFR-OBS-02, NFR-OBS-04, FR-027): the metrics the SDK itself records.
+
+export interface MetricDefinition {
+  readonly name: string;
+  readonly instrument: "counter" | "histogram" | "gauge" | "updowncounter";
+  readonly unit: string;
+  readonly description: string;
+  /** Declared attributes; `required` ones must be present on every point. */
+  readonly attributes: ReadonlyArray<{ readonly name: string; readonly required: boolean }>;
+}
+
+export const METRICS = {
+{% for m in ctx %}
+  {{ m.name | camel_case }}: {
+    name: {{ m.name | tojson }},
+    instrument: {{ m.instrument | tojson }},
+    unit: {{ m.unit | tojson }},
+    description: {{ m.description | trim | tojson }},
+    attributes: {{ m.attributes | tojson }},
+  },
+{% endfor %}
+} as const satisfies Record<string, MetricDefinition>;

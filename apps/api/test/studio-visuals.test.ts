@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { seedReadySource } from "@everlast-lm/db/testing";
 import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  DeterministicFlashcardsModel,
+  DeterministicInfographicModel,
+  DeterministicLearningOverviewModel,
+  DeterministicQuizModel,
+  DeterministicSlideDeckModel,
+} from "@everlast-lm/studio/testing";
+import { startStructureApi, type StructureApi } from "./studio-structure-support.ts";
 
 /**
  * [015-studio-visuals-presentations] T008 (integration) & T016 (integration) —
@@ -14,10 +21,19 @@ import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 const OWNER = "studio-42-owner";
 const OTHER = "studio-42-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi({
+    quizGrader: null,
+    learningModels: {
+      flashcardsModel: new DeterministicFlashcardsModel(),
+      quizModel: new DeterministicQuizModel(),
+      learningOverviewModel: new DeterministicLearningOverviewModel(),
+      slideDeckModel: new DeterministicSlideDeckModel(),
+      infographicModel: new DeterministicInfographicModel(),
+    },
+  });
 });
 
 afterAll(async () => {
@@ -117,16 +133,18 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const emptyRes = await n.call<StudioErrorEnvelope>(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "slide_deck",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [],
     });
     expect(emptyRes.status).toBe(400);
-    expect(emptyRes.json.error.code).toBe("EmptyScopeError");
+    expect(emptyRes.json.error.code).toBe("EmptyScope");
 
     // Out-of-bounds slide_count (4 and 21) -> 422 ValidationError
     for (const badCount of [4, 21]) {
       const r = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
         plugin_type: "slide_deck",
         subtype: "default",
+        request_id: crypto.randomUUID(),
         active_source_ids: [src.sourceId],
         slide_count: badCount,
       });
@@ -137,6 +155,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const badSlidePrompt = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "slide_deck",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [src.sourceId],
       focus_prompt: makeCodePointString(2001),
     });
@@ -145,6 +164,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const badInfoPrompt = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "infographic",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [src.sourceId],
       focus_prompt: makeCodePointString(1001),
     });
@@ -173,6 +193,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const created = await n.call<StudioArtifactEnvelope>(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "slide_deck",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [s1.sourceId, s2.sourceId],
       slide_count: 8,
       focus_prompt: "Architecture and Q3 reliability summary",
@@ -186,7 +207,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const artifactId = done.artifact.id;
 
     // 1. Export PPTX -> valid OOXML zip with 8 slides & speaker notes + no-store header
-    const pptxRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const pptxRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-slides`, {
       method: "POST",
       as: OWNER,
       json: { format: "pptx" },
@@ -206,7 +227,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     }
 
     // 2. Export PDF -> valid 8-page 16:9 PDF parseable via pdfjs-dist
-    const pdfRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export`, {
+    const pdfRes = await n.api.fetch(`${studio(nb)}/artifacts/${artifactId}/export-slides`, {
       method: "POST",
       as: OWNER,
       json: { format: "pdf" },
@@ -233,9 +254,14 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     }
 
     // 3. Google Slides export unsupported (D8/DEV-02) -> 422
-    const gslidesRes = await n.call(OWNER, "POST", `${studio(nb)}/artifacts/${artifactId}/export`, {
-      format: "google_slides",
-    });
+    const gslidesRes = await n.call(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${artifactId}/export-slides`,
+      {
+        format: "google_slides",
+      },
+    );
     expect(gslidesRes.status).toBe(422);
 
     // 4. Failed slide deck offers retry and refuses export (409)
@@ -245,9 +271,14 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
        VALUES ($1, $2, $3, 'slide_deck', 'default', 'Failed', 'Slide Deck', '{"slide_count":8}'::jsonb, $4, '{"code":"ModelUnavailable","message":"Upstream model timed out."}'::jsonb)`,
       [failedId, nb, owner, JSON.stringify([{ source_id: s1.sourceId, revision: 1 }])],
     );
-    const failedExport = await n.call(OWNER, "POST", `${studio(nb)}/artifacts/${failedId}/export`, {
-      format: "pptx",
-    });
+    const failedExport = await n.call(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${failedId}/export-slides`,
+      {
+        format: "pptx",
+      },
+    );
     expect(failedExport.status).toBe(409);
 
     const retried = await n.call<StudioArtifactEnvelope>(
@@ -256,6 +287,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
       `${studio(nb)}/artifacts/${failedId}/retry`,
       {
         active_source_ids: [s1.sourceId, s2.sourceId],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(retried.status).toBe(202);
@@ -265,7 +297,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     // 5. Non-owner cannot export -> 403/404
     expect([403, 404]).toContain(
       (
-        await n.call(OTHER, "POST", `${studio(nb)}/artifacts/${artifactId}/export`, {
+        await n.call(OTHER, "POST", `${studio(nb)}/artifacts/${artifactId}/export-slides`, {
           format: "pptx",
         })
       ).status,
@@ -276,7 +308,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const staleExport = await n.call(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${artifactId}/export`,
+      `${studio(nb)}/artifacts/${artifactId}/export-slides`,
       { format: "pptx" },
     );
     expect(staleExport.status).toBe(409);
@@ -295,6 +327,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const created = await n.call<StudioArtifactEnvelope>(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "infographic",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [src.sourceId],
       style: "process_flow",
       focus_prompt: "4-stage incident response workflow",
@@ -309,7 +342,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const svgScene = await n.call<StudioExportSceneResponse>(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${done.artifact.id}/export`,
+      `${studio(nb)}/artifacts/${done.artifact.id}/export-infographic`,
       {
         format: "svg",
       },
@@ -323,7 +356,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const pngScene = await n.call<StudioExportSceneResponse>(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${done.artifact.id}/export`,
+      `${studio(nb)}/artifacts/${done.artifact.id}/export-infographic`,
       {
         format: "png",
       },
@@ -355,9 +388,14 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
        VALUES ($1, $2, $3, 'infographic', 'default', 'Failed', 'Infographic', '{"style":"auto"}'::jsonb, $4, '{"code":"SvgFailed","message":"Layout failed."}'::jsonb)`,
       [failedInfoId, nb, owner, JSON.stringify([{ source_id: src.sourceId, revision: 1 }])],
     );
-    const blocked = await n.call(OWNER, "POST", `${studio(nb)}/artifacts/${failedInfoId}/export`, {
-      format: "png",
-    });
+    const blocked = await n.call(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${failedInfoId}/export-infographic`,
+      {
+        format: "png",
+      },
+    );
     expect(blocked.status).toBe(409);
 
     // Delete source -> 409 on export
@@ -365,7 +403,7 @@ describe("[015-studio-visuals-presentations] T008/T016: Slide Deck & Infographic
     const deletedExport = await n.call(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${done.artifact.id}/export`,
+      `${studio(nb)}/artifacts/${done.artifact.id}/export-infographic`,
       {
         format: "svg",
       },

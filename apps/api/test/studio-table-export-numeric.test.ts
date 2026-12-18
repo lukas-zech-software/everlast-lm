@@ -7,7 +7,7 @@ import {
   serializeDataTableXlsx,
 } from "../src/studio/table-export.ts";
 
-/** [011-studio-mindmaps-data-tables] T062: FR-ST-18, C-03, NFR-SEC-02, SC-005/010. */
+/** [019-multimodal-analytics] T050 (ported from v4.0-legacy): FR-ST-18, C-03, NFR-SEC-02, SC-005/010. */
 const cite = (n: number) => ({
   badge_number: n,
   source_id: `01965b10-0000-7000-8000-${String(n).padStart(12, "0")}`,

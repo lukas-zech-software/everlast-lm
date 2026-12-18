@@ -1,0 +1,57 @@
+/* Preferences UI (FR-WM-02, FR-UI-02; [018-curation-text-studio] T082). */
+.menuAnchor {
+  position: relative;
+  display: inline-block;
+}
+.menu,
+.picker {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 16rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+}
+.picker {
+  left: 0;
+  right: auto;
+}
+.fieldset {
+  display: flex;
+  gap: 0.35rem;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.fieldset button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.emojiGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 2.2rem);
+  gap: 0.25rem;
+}
+.emoji {
+  font-size: 1.25rem;
+  border: none;
+  background: transparent;
+}
+.row {
+  display: flex;
+  gap: 0.35rem;
+}
+.row input {
+  width: 6rem;
+}

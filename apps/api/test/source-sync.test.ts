@@ -13,10 +13,8 @@ import { roadmapHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T035 — manual and webhook re-sync admission (FR-SI-05, NFR-SEC-02; spec FR-011,
- * FR-012, FR-016, SC-008): linked sources only; authenticated provider channels; same-key replay returns the same
- * operation; a distinct overlapping request (manual or webhook) is 409 "Sync already in progress" with nothing queued;
- * a request after completion starts normally; operation status exposes no secrets or fencing internals.
+ * [019-multimodal-analytics] T020 — Ported from v4.0-legacy `apps/api/test/source-sync.test.ts` (FR-SI-05,
+ * NFR-SEC-02, DEV-08).
  */
 
 let api: TestApi;
@@ -40,9 +38,10 @@ const transport: Transport = {
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "everlast-sync-"));
   const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
-  api = await startTestApi({}, { embedder, notifyJobs: () => undefined });
-  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: api.baseUrl });
-  api.deps.storage = storage;
+  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://127.0.0.1:9" });
+  api = await startTestApi({
+    overrides: { storage, embedder, notifyJobs: () => undefined },
+  });
   const worker = createWorkerHandler(
     {
       pool: api.db.pool,
@@ -77,7 +76,7 @@ async function linkedSource(as: string) {
     )
   ).notebook.id;
   month = "May";
-  const res = await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+  const res = await api.fetch(`/api/notebooks/${nb}/sources/import`, {
     method: "POST",
     as,
     json: { attempt_id: randomUUID(), kind: "web", url: "https://intranet.example.test/roadmap" },
@@ -93,6 +92,29 @@ const sync = (as: string, nb: string, id: string, attempt = randomUUID()) =>
     as,
     json: { attempt_id: attempt },
   });
+
+describe("source rename and delete (FR-SI-05)", () => {
+  it("RENAME-API-01: accepts 1..200 trimmed code points and rejects empty or 201 code points", async () => {
+    const as = "rename-1";
+    const { nb, sourceId } = await linkedSource(as);
+    const ok = await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}`, {
+      method: "PATCH",
+      as,
+      json: { title: `  ${"😀".repeat(200)}  ` },
+    });
+    expect(ok.status).toBe(200);
+    expect((await readJson<{ source: { title: string } }>(ok)).source.title).toBe("😀".repeat(200));
+
+    for (const bad of ["", "   ", "x".repeat(201)]) {
+      const res = await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}`, {
+        method: "PATCH",
+        as,
+        json: { title: bad },
+      });
+      expect(res.status).toBe(422);
+    }
+  });
+});
 
 describe("manual re-sync (FR-SI-05)", () => {
   it("SYNC-API-01: 202 {operation_id, source_id, committed_revision}; same-key replay returns the same operation", async () => {
@@ -135,7 +157,7 @@ describe("manual re-sync (FR-SI-05)", () => {
     expect(jobs.rows[0]!.n).toBe(1);
     month = "June";
     await drain();
-    const { operation: op } = await readJson<{ operation: unknown }>(
+    const op = await readJson<unknown>(
       await api.fetch(`/api/notebooks/${nb}/sources/${sourceId}/operations/${first.operation_id}`, {
         as,
       }),
@@ -191,7 +213,7 @@ describe("webhook re-sync (FR-SI-05, NFR-SEC-02)", () => {
     };
     expect((await hook({ ...headers, "x-goog-resource-state": "sync" })).status).toBe(204);
     expect((await hook(headers)).status).toBe(202);
-    expect((await hook(headers)).status).toBe(202); // same message number → replay, not a second operation
+    expect((await hook(headers)).status).toBe(202);
     const ops = await api.db.pool.query(
       "SELECT trigger, state FROM source_operations WHERE source_id = $1 AND kind = 'sync'",
       [sourceId],

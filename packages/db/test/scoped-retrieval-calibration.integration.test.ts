@@ -6,7 +6,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook } from "../src/notebooks.ts";
+import { createNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { retrieveScopedChunks } from "../src/scoped-context.ts";
 import { toVectorLiteral } from "../src/ingestion.ts";
@@ -27,7 +28,7 @@ afterAll(async () => {
 describe("NFR-PERF-01 C-01/C-02 scoped retrieval calibration", () => {
   async function setupFixture() {
     const owner = await createTestUser(db.pool);
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const needle = await seedReadySource(db.pool, owner, notebook.id, {
       pages: ["Reactor coolant pressure must be 142.8 bar. Operational limits apply."],
       embed: (t) => embedder.embed(t),

@@ -1,93 +1,126 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createPocNotebook,
-  getNotebookRaw,
-  getNotebookMetadata,
-  resetPocBridge,
-  resetWorkspacePreferenceStore,
-} from "@everlast-lm/db";
-import { applyTopicIcon } from "../../src/source-guides/ready-hooks.ts";
-import { selectTopicEmoji, type TopicEmojiClient } from "@everlast-lm/cloud/topic-emoji";
-import { allowV2MemoryStores } from "@everlast-lm/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { HashingTestEmbedder } from "@everlast-lm/cloud";
+import type { TopicEmojiInput, TopicEmojiSelector } from "@everlast-lm/cloud/topic-emoji";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { DeterministicStructuredModel } from "../../src/testing/index.ts";
+import { ReadyWatcherService } from "../../src/source-guides/ready-watcher.service.ts";
+import { readJson, startTestApi, type TestApi } from "../support.ts";
 
-// TEST-ONLY: this DB-free suite exercises the in-memory v2 double (D16, grill F8a).
-allowV2MemoryStores();
+/**
+ * [018-curation-text-studio] T077 — ported from v4.0-legacy apps/api/test/source-guides/topic-emoji.test.ts
+ * (FR-WM-02, D16, D23): the first `Ready` source of a notebook asks `TOPIC_EMOJI_SELECTOR` once (title and media
+ * type only; `topic_selection_attempted` is claimed atomically), a custom icon is never asked about or overwritten,
+ * and a failing selector leaves the icon and the Ready source unchanged. Ported changes (DEV-08): the Ready hook runs
+ * in the API's `ReadyWatcherService` over PostgreSQL instead of the in-memory v2 bridge.
+ */
 
+class ScriptedSelector implements TopicEmojiSelector {
+  calls: TopicEmojiInput[] = [];
+  next: () => Promise<string | null> = () => Promise.resolve("🧬");
+  suggest(input: TopicEmojiInput): Promise<string | null> {
+    this.calls.push(input);
+    return this.next();
+  }
+}
+
+const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+const selector = new ScriptedSelector();
+let api: TestApi;
+let watcher: ReadyWatcherService;
+
+beforeAll(async () => {
+  api = await startTestApi({
+    overrides: {
+      embedder,
+      structuredModel: new DeterministicStructuredModel(),
+      topicEmoji: selector,
+      curationLimits: { readyWatcherIntervalMs: 3_600_000 },
+    },
+  });
+  watcher = api.app.app.get(ReadyWatcherService);
+});
+afterAll(async () => {
+  await api.close();
+});
 beforeEach(() => {
-  resetPocBridge();
-  resetWorkspacePreferenceStore();
+  selector.calls = [];
+  selector.next = () => Promise.resolve("🧬");
 });
 
-describe("Solution Architecture §2.1 Flash-Lite topic emoji enrichment (FR-WM-02)", () => {
-  it("sends only source title and media type and accepts a single emoji result", async () => {
-    const selectEmoji = vi.fn(() => Promise.resolve("🧬"));
-    const client: TopicEmojiClient = { selectEmoji };
-    expect(
-      await selectTopicEmoji({ title: "Cell Biology", mediaType: "application/pdf" }, client),
-    ).toBe("🧬");
-    expect(selectEmoji).toHaveBeenCalledWith({
-      title: "Cell Biology",
-      mediaType: "application/pdf",
-    });
-  });
+async function owned(as: string) {
+  const res = await api.fetch("/api/notebooks", { method: "POST", as, json: {} });
+  const nb = (await readJson<{ notebook: { id: string } }>(res)).notebook.id;
+  const owner = (
+    await api.db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [
+      `local:${as}`,
+    ])
+  ).rows[0]!.id;
+  return { nb, owner };
+}
 
-  it("rejects invalid model output and treats model errors as absent suggestions", async () => {
-    expect(
-      await selectTopicEmoji(
-        { title: "Text", mediaType: "text/plain" },
-        { selectEmoji: () => Promise.resolve("🧬🧬") },
-      ),
-    ).toBeNull();
-    expect(
-      await selectTopicEmoji(
-        { title: "Text", mediaType: "text/plain" },
-        {
-          selectEmoji: () => Promise.reject(new Error("unavailable")),
-        },
-      ),
-    ).toBeNull();
+async function ready(owner: string, nb: string, title: string) {
+  await seedReadySource(api.db.pool, owner, nb, {
+    title,
+    pages: [`About ${title}`],
+    embed: (t) => embedder.embed(t),
+    mediaType: "application/pdf",
   });
+  await watcher.tick();
+  await watcher.idle();
+}
 
-  it("applies a first-Ready topic icon without allowing enrichment failure to fail ingestion", async () => {
-    const notebook = createPocNotebook("owner", "Biology");
-    const initialUpdatedAt = notebook.updated_at;
-    await new Promise((r) => setTimeout(r, 2));
-    const selector = { suggest: () => Promise.resolve("🧬") };
-    await applyTopicIcon(
-      {
-        notebook_id: notebook.id,
-        source_id: "source-1",
-        revision_id: 1,
-        title: "Cell Biology.pdf",
-        media_type: "application/pdf",
-      },
-      selector,
+async function icon(as: string, nb: string) {
+  const res = await api.fetch(`/api/notebooks/${nb}`, { as });
+  return (await readJson<{ notebook: { icon_emoji: string; icon_source: string } }>(res)).notebook;
+}
+
+describe("FR-WM-02 / D23: topic emoji on the first Ready source", () => {
+  it("selects a topic emoji once from title and media type only", async () => {
+    const { nb, owner } = await owned("topic-once");
+    await ready(owner, nb, "Cell Biology.pdf");
+    expect(selector.calls).toEqual([{ title: "Cell Biology.pdf", mediaType: "application/pdf" }]);
+    expect(await icon("topic-once", nb)).toEqual(
+      expect.objectContaining({ icon_emoji: "🧬", icon_source: "topic" }),
     );
-    expect(await getNotebookMetadata(notebook.id)).toMatchObject({
-      icon_emoji: "🧬",
-      icon_source: "topic",
-    });
-    expect(getNotebookRaw(notebook.id)?.updated_at).not.toBe(initialUpdatedAt);
+    await ready(owner, nb, "Genetics.pdf");
+    expect(selector.calls).toHaveLength(1);
+    const attempted = await api.db.pool.query<{ topic_selection_attempted: boolean }>(
+      "SELECT topic_selection_attempted FROM notebook_v2_metadata WHERE notebook_id = $1",
+      [nb],
+    );
+    expect(attempted.rows[0]?.topic_selection_attempted).toBe(true);
   });
 
-  it("keeps ingestion Ready and the default icon when topic selection fails", async () => {
-    const notebook = createPocNotebook("owner", "Biology");
-    const selector = {
-      suggest: () => Promise.reject(new Error("model unavailable")),
-    };
-    await applyTopicIcon(
-      {
-        notebook_id: notebook.id,
-        source_id: "source-2",
-        revision_id: 1,
-        title: "Cell Biology.pdf",
-        media_type: "application/pdf",
-      },
-      selector,
-    );
-    expect(await getNotebookMetadata(notebook.id)).toMatchObject({
-      icon_emoji: "📓",
-      icon_source: "default",
+  it("never asks about or overwrites a custom icon", async () => {
+    const { nb, owner } = await owned("topic-custom");
+    await api.fetch(`/api/notebooks/${nb}/icon`, {
+      method: "PATCH",
+      as: "topic-custom",
+      json: { icon_emoji: "🎻" },
     });
+    await ready(owner, nb, "Music.pdf");
+    expect(selector.calls).toHaveLength(0);
+    expect(await icon("topic-custom", nb)).toEqual(
+      expect.objectContaining({ icon_emoji: "🎻", icon_source: "custom" }),
+    );
+  });
+
+  it("a failing or empty selector leaves the default icon and the source Ready", async () => {
+    for (const [as, next] of [
+      ["topic-throw", () => Promise.reject(new Error("model unavailable"))],
+      ["topic-null", () => Promise.resolve(null)],
+    ] as const) {
+      selector.next = next;
+      const { nb, owner } = await owned(as);
+      await ready(owner, nb, "Physics.pdf");
+      expect(await icon(as, nb)).toEqual(
+        expect.objectContaining({ icon_emoji: "📓", icon_source: "default" }),
+      );
+      const status = await api.db.pool.query<{ status: string }>(
+        "SELECT status FROM sources WHERE notebook_id = $1",
+        [nb],
+      );
+      expect(status.rows.map((r) => r.status)).toEqual(["Ready"]);
+    }
   });
 });

@@ -1,19 +1,19 @@
+// Ported from v4.0-legacy:packages/evals/test/notes-roundtrip.eval.test.ts (T029; FR-NM-03, NFR-EVAL-02/04).
 import { mkdtemp, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
-import { captureScopeSnapshot, createNotebook } from "@everlast-lm/db";
+import { captureScopeSnapshot, createDatabase, createNotebook } from "@everlast-lm/db";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
-import type { GroundedModel } from "@everlast-lm/api/chat/model";
-import { createPostgresNoteSources } from "@everlast-lm/notes/note-sources";
+import { createTestApp, type TurnObservation, type GroundedModel } from "@everlast-lm/api/testing";
+import { createPostgresNoteSources } from "@everlast-lm/notes";
 
 /**
  * Deterministic NFR-EVAL-02 (citation ID precision) and NFR-EVAL-04 (scope leakage) for note-sources
@@ -49,9 +49,25 @@ afterAll(async () => {
 
 describe("NFR-EVAL-02, NFR-EVAL-04: note-source scope", () => {
   it("retrieves only the selected note-source (leakage = 0) and every badge resolves (precision = 1.0)", async () => {
-    const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const observations: TurnObservation[] = [];
     const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://127.0.0.1:9" });
+    const app = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder,
+        storage,
+        groundedModel: citesEverything,
+        onTurnObserved: (o) => observations.push(o),
+      },
+    });
+    const subject = `notes-eval-${randomUUID()}`;
+    await fetch(`${app.baseUrl}/api/notebooks`, {
+      headers: { authorization: `Bearer ${app.token(subject)}` },
+    });
+    const owner = (
+      await db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [subject])
+    ).rows[0]!.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const notes = createPostgresNoteSources({ pool: db.pool, storage, embedder, sourceLimit: 50 });
     await seedReadySource(db.pool, owner, nb, {
       title: "Decoy.txt",
@@ -67,21 +83,23 @@ describe("NFR-EVAL-02, NFR-EVAL-04: note-source scope", () => {
     });
     expect(source.status).toBe("Ready");
 
-    const observations: TurnObservation[] = [];
-    const chat = new ChatService({
-      pool: db.pool,
-      embedder,
-      model: citesEverything,
-      observer: (o) => observations.push(o),
-    });
-    for await (const _event of chat.runTurn({
-      ownerId: owner,
-      notebookId: nb,
-      message: "What is the project codename?",
-      activeSourceIds: [source.id],
-      requestId: randomUUID(),
-    })) {
-      // Drain turn stream so observer records the completed turn.
+    try {
+      const response = await fetch(`${app.baseUrl}/api/notebooks/${nb}/chat/turns`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${app.token(subject)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          message: "What is the project codename?",
+          active_source_ids: [source.id],
+          request_id: randomUUID(),
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("event: final");
+    } finally {
+      await app.close();
     }
 
     const [observation] = observations;
@@ -98,8 +116,8 @@ describe("NFR-EVAL-02, NFR-EVAL-04: note-source scope", () => {
 
   it("rejects a note-source id from another notebook", async () => {
     const owner = await createTestUser(db.pool);
-    const nb1 = (await createNotebook(db.pool, owner, {})).notebook.id;
-    const nb2 = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb1 = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
+    const nb2 = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://127.0.0.1:9" });
     const notes = createPostgresNoteSources({ pool: db.pool, storage, embedder, sourceLimit: 50 });
     const source = await notes.create(owner, nb1, {

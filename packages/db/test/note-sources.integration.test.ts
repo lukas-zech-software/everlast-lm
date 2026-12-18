@@ -7,6 +7,7 @@ import {
   noteSourceOriginKey,
   recordNoteSourceProvenance,
   reserveSources,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -17,7 +18,7 @@ import {
 
 /**
  * [007-notes-pinboard-lifecycle] owner decision 2026-10-20 — note-source provenance and reuse in PostgreSQL
- * (migration 0004_note_sources.sql; FR-NM-03, FR-NM-04 FR-015, SRS §5.6).
+ * (FR-NM-03, FR-NM-04 FR-015, SRS §5.6).
  */
 
 let db: TestDatabase;
@@ -33,10 +34,10 @@ afterAll(async () => {
 const embed = (texts: string[]): Promise<number[][]> =>
   Promise.resolve(texts.map(() => Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0))));
 
-describe("0004_note_sources: note_markdown sources and provenance", () => {
+describe("note_markdown sources and provenance", () => {
   it("accepts note_markdown sources and still rejects unknown media types", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const [ok] = await reserveSources(db.pool, owner, nb, [
       { attempt_id: randomUUID(), title: "Note", media_type: "note_markdown", declared_bytes: 4 },
     ]);
@@ -49,8 +50,8 @@ describe("0004_note_sources: note_markdown sources and provenance", () => {
   it("finds a Ready note-source by its (note_id, revision) set, scoped to notebook and owner, and cascades on delete", async () => {
     const owner = await createTestUser(db.pool);
     const other = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, {})).notebook.id;
-    const nb2 = (await createNotebook(db.pool, owner, {})).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
+    const nb2 = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
     const { sourceId } = await seedReadySource(db.pool, owner, nb, {
       title: "Combined notes",
       mediaType: "note_markdown",

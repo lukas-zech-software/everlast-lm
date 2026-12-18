@@ -6,16 +6,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SourceImportAcceptedSchema, WEB_EXTRACTION_FAILED_MESSAGE } from "@everlast-lm/contracts";
 import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
 import { createWorkerHandler } from "@everlast-lm/worker";
-// Preserve exact D21 legacy exception fingerprint (specs/004 T035)
-// prettier-ignore
-import { createWebAdapter, type Transport, type TransportRequest } from "@everlast-lm/worker/ingestion/web";
+import {
+  createWebAdapter,
+  type Transport,
+  type TransportRequest,
+} from "@everlast-lm/worker/ingestion/web";
 import { WEB_GOLDEN, articleHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T021 — Website import through the real API/PostgreSQL/worker (FR-SI-01,
- * FR-WM-04/05, NFR-SEC-02; spec FR-003, FR-006, FR-008, FR-016): 202 admission, Owner-only, progress, canonical URL,
- * exact failure text, and forbidden destinations never contacted. The network is a labelled transport double.
+ * [019-multimodal-analytics] T010 — Ported from v4.0-legacy `apps/api/test/web-import.test.ts` (FR-SI-01,
+ * FR-WM-04, NFR-SEC-02, DEV-08).
  */
 
 interface WebSourceStatus {
@@ -56,13 +57,15 @@ const transport: Transport = {
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "everlast-web-"));
   const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://127.0.0.1:9" });
   let pending: Promise<unknown> = Promise.resolve();
-  api = await startTestApi(
-    {},
-    { embedder, notifyJobs: () => void (pending = pending.then(() => drain())) },
-  );
-  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: api.baseUrl });
-  api.deps.storage = storage;
+  api = await startTestApi({
+    overrides: {
+      storage,
+      embedder,
+      notifyJobs: () => void (pending = pending.then(() => drain())),
+    },
+  });
   const resolver = {
     lookup: (host: string) =>
       Promise.resolve([
@@ -100,7 +103,7 @@ async function notebook(as: string) {
 }
 
 async function importWeb(as: string, nb: string, url: string) {
-  const res = await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+  const res = await api.fetch(`/api/notebooks/${nb}/sources/import`, {
     method: "POST",
     as,
     json: { attempt_id: randomUUID(), kind: "web", url },
@@ -132,7 +135,6 @@ describe("Website import (FR-SI-01)", () => {
     SourceImportAcceptedSchema.parse(body);
     const firstRes = await api.fetch(`/api/notebooks/${nb}/sources/${body.source_id}`, { as });
     const first = (await readJson<{ source: WebSourceStatus }>(firstRes)).source;
-    // The in-process worker may already have finished; while Processing a progress substate is always shown.
     expect(first.link_kind).toBe("web");
     if (first.status === "Processing") expect(["Fetching", "Parsing"]).toContain(first.progress);
     else expect(first.status).toBe("Ready");

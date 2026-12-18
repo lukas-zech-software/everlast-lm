@@ -135,17 +135,25 @@ variable "deletion_protection" {
   default     = false
 }
 
-# NFR-PERF-01 / D16-D17 / Package 012 T068: explicit temporary owner-approved private window.
-variable "private_benchmark_bridge_enabled" {
-  type    = bool
-  default = false
+variable "web_image" {
+  description = "Container image URI for everlast-web."
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
 }
-variable "private_benchmark_env_vars" {
-  description = "Pinned non-secret private benchmark configuration; NEVER a signing private key or credentials."
-  type        = map(string)
-  default     = {}
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker ([021-observability-telemetry], FR-033); false is the rollback (FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
+  type        = string
+  default     = "telemetry_api"
+
   validation {
-    condition     = alltrue([for key in keys(var.private_benchmark_env_vars) : contains(["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "BENCHMARK_BRIDGE_FIXTURES", "BENCHMARK_APPROVED_NOTEBOOKS"], key)])
-    error_message = "Only fixed private bridge bootstrap configuration is allowed."
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }

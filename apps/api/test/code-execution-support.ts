@@ -8,6 +8,10 @@ import type {
   SandboxRuntime,
 } from "../src/chat/execution/runtime.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
+import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
+import type { TestDatabase } from "@everlast-lm/db/testing";
+import type { GroundedModel, StructuredModel } from "../src/cloud/tokens.ts";
+import { startTestApi, type TestApi } from "./support.ts";
 
 /**
  * TEST DOUBLE (specs/010): a scripted stand-in for the managed Agent Platform sandbox. It never runs Python. It
@@ -263,4 +267,30 @@ export function latencyComputeDraft(
       code: `# FIXTURE:${op}\nimport json, statistics\nimport matplotlib.pyplot as plt\nrows = json.load(open('data.json'))['values']\nvals = [r['value'] for r in rows]\nemit('Population standard deviation', statistics.pstdev(vals), unit='ms', sources=[r['chunk_id'] for r in rows])\nplt.plot(vals); plt.savefig('chart_1.png')\n`,
     },
   };
+}
+
+/** The real backend with the scripted model and sandbox bound through the explicit overrides (specs/019 T030). */
+export function startCodeExecutionApi(options: {
+  model: GroundedModel;
+  embedder: Embedder;
+  storage?: ObjectStorage | undefined;
+  sandbox?: SandboxRuntime | undefined;
+  deadlineMs?: number | undefined;
+  leaseMs?: number | undefined;
+  retrievalLimit?: number | undefined;
+  db?: TestDatabase | undefined;
+  structuredModel?: StructuredModel | undefined;
+}): Promise<TestApi> {
+  const { model, embedder, storage, sandbox, deadlineMs, leaseMs, retrievalLimit, db } = options;
+  return startTestApi({
+    ...(db ? { db } : {}),
+    overrides: {
+      groundedModel: model,
+      embedder,
+      storage,
+      structuredModel: options.structuredModel,
+      codeExecutionSandbox: sandbox ?? null,
+      codeExecutionOptions: { deadlineMs, leaseMs, retrievalLimit },
+    },
+  });
 }

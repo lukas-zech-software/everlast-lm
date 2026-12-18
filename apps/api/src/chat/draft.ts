@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { GroundedDraft } from "../cloud/tokens.ts";
 
 /**
  * Structured model output for grounded answers (FR-GC-01, FR-GC-02, D13). The model never streams text to the
@@ -33,7 +34,7 @@ export const ComputationSchema = z
   .strict();
 export type Computation = z.infer<typeof ComputationSchema>;
 
-export const GroundedDraftSchema = z
+export const GroundedDraftSchema: z.ZodType<GroundedDraft> = z
   .object({
     status: z.enum(["answered", "not_in_sources", "compute", "clarify"]),
     /** Short noun phrase naming what the sources do not cover (refusals and partial answers). */
@@ -52,7 +53,7 @@ export const GroundedDraftSchema = z
       )
       .max(60),
     /** FR-014: one focused question when the statistical intent is ambiguous (status "clarify"). */
-    clarification_question: z.string().min(1).max(500).optional(),
+    clarification_question: z.string().max(500).optional(),
     /** FR-001: values + code for the sandbox (status "compute"). */
     computation: ComputationSchema.optional(),
   })
@@ -64,7 +65,7 @@ export const GroundedDraftSchema = z
         message: "compute needs a computation",
         path: ["computation"],
       });
-    if (d.status === "clarify" && !d.clarification_question)
+    if (d.status === "clarify" && !d.clarification_question?.trim())
       ctx.addIssue({
         code: "custom",
         message: "clarify needs a question",
@@ -72,7 +73,7 @@ export const GroundedDraftSchema = z
       });
   });
 
-export type GroundedDraft = z.infer<typeof GroundedDraftSchema>;
+export type { GroundedDraft } from "../cloud/tokens.ts";
 
 /** Equivalent response schema for the model's structured output (Gemini `responseSchema`). */
 export const GROUNDED_DRAFT_RESPONSE_SCHEMA = {

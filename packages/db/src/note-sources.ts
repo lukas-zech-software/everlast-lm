@@ -1,4 +1,5 @@
-import type { Citation, NoteSourceOrigin } from "@everlast-lm/contracts";
+import { AppError, type Citation, type NoteSourceOrigin } from "@everlast-lm/contracts";
+import type { Database } from "./kysely.ts";
 import type { Queryable } from "./transaction.ts";
 import { requireOwnedNotebook } from "./notebooks.ts";
 
@@ -82,4 +83,22 @@ export async function getNoteSourceProvenance(
       { origin_notes: r.origin_notes, origin_citations: r.origin_citations },
     ]),
   );
+}
+
+/** FR-NM-03 request replay lookup. SQL stays in the persistence adapter (CC-09, T033). */
+export async function findNoteConversionAttempt(
+  db: Database,
+  notebookId: string,
+  attemptId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom("sources")
+    .select(["id", "notebook_id", "status", "media_type"])
+    .where("attempt_id", "=", attemptId)
+    .executeTakeFirst();
+  if (!row) return null;
+  if (row.notebook_id !== notebookId || row.media_type !== "note_markdown") {
+    throw new AppError("ValidationFailed", 422, "request_id belongs to another operation");
+  }
+  return row.status === "Failed" ? null : row.id;
 }

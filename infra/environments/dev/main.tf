@@ -1,32 +1,33 @@
 module "v1_foundation" {
   source = "../../stacks/v1_foundation"
 
-  project_id                       = var.project_id
-  environment                      = "dev"
-  region                           = var.region
-  tasks_location                   = var.tasks_location
-  enable_project_services          = var.enable_project_services
-  enable_model_armor               = var.enable_model_armor
-  enable_identity_platform         = var.enable_identity_platform
-  enable_github_wif                = var.enable_github_wif
-  github_repository                = var.github_repository
-  authorized_domains               = var.authorized_domains
-  cors_allowed_origins             = var.cors_allowed_origins
-  db_tier                          = var.db_tier
-  db_availability_type             = var.db_availability_type
-  db_disk_size_gb                  = var.db_disk_size_gb
-  db_activation_policy             = var.db_activation_policy
-  api_image                        = var.api_image
-  worker_image                     = var.worker_image
-  private_benchmark_bridge_enabled = var.private_benchmark_bridge_enabled
-  private_benchmark_env_vars       = var.private_benchmark_env_vars
-  api_min_instances                = var.api_min_instances
-  api_max_instances                = var.api_max_instances
-  worker_max_instances             = var.worker_max_instances
-  mount_secrets                    = var.mount_secrets
-  max_sources_per_notebook         = var.max_sources_per_notebook
-  max_notebooks_per_user           = var.max_notebooks_per_user
-  deletion_protection              = var.deletion_protection
+  project_id                   = var.project_id
+  environment                  = "dev"
+  region                       = var.region
+  tasks_location               = var.tasks_location
+  enable_project_services      = var.enable_project_services
+  enable_model_armor           = var.enable_model_armor
+  enable_identity_platform     = var.enable_identity_platform
+  enable_github_wif            = var.enable_github_wif
+  github_repository            = var.github_repository
+  authorized_domains           = var.authorized_domains
+  cors_allowed_origins         = var.cors_allowed_origins
+  db_tier                      = var.db_tier
+  db_availability_type         = var.db_availability_type
+  db_disk_size_gb              = var.db_disk_size_gb
+  db_activation_policy         = var.db_activation_policy
+  api_image                    = var.api_image
+  worker_image                 = var.worker_image
+  web_image                    = var.web_image
+  web_max_instances            = var.web_max_instances
+  mount_delegated_oauth_secret = var.mount_delegated_oauth_secret
+  api_min_instances            = var.api_min_instances
+  api_max_instances            = var.api_max_instances
+  worker_max_instances         = var.worker_max_instances
+  mount_secrets                = var.mount_secrets
+  max_sources_per_notebook     = var.max_sources_per_notebook
+  max_notebooks_per_user       = var.max_notebooks_per_user
+  deletion_protection          = var.deletion_protection
 
   enable_email_password_sign_in = var.enable_email_password_sign_in
 
@@ -44,4 +45,10 @@ module "v1_foundation" {
   enable_v3_code_execution             = var.enable_v3_code_execution
   code_execution_reasoning_engine      = var.code_execution_reasoning_engine
   create_code_execution_parent_runtime = var.create_code_execution_parent_runtime
+
+  # Package 4.5.7 (FR-033, D28, specs/021): collector sidecars on by default; false is the rollback.
+  otel_enabled = var.otel_enabled
+  # DEV-10 (D29): development content mode; remove when the deviation closes (SRS §5.4).
+  telemetry_content_mode = var.telemetry_content_mode
+  otel_metrics_backend   = var.otel_metrics_backend
 }

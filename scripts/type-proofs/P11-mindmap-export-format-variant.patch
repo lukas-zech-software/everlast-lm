@@ -1,0 +1,12 @@
+diff --git a/packages/contracts/src/package-v3-3.ts b/packages/contracts/src/package-v3-3.ts
+--- a/packages/contracts/src/package-v3-3.ts
++++ b/packages/contracts/src/package-v3-3.ts
+@@ -494,7 +494,7 @@
+   .strict();
+ export type StudioDataTableParams = z.infer<typeof StudioDataTableParamsSchema>;
+ 
+-export const MindmapExportFormatSchema = z.enum(["svg", "png"]);
++export const MindmapExportFormatSchema = z.enum(["svg", "png", "pdf"]);
+ export type MindmapExportFormat = z.infer<typeof MindmapExportFormatSchema>;
+ 
+ export const MindmapExportRequestSchema = z

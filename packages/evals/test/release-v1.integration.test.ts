@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
+import type { GroundedModel, TurnObservation } from "@everlast-lm/api/testing";
 import { HashingTestEmbedder, NoOcrEngine } from "@everlast-lm/cloud";
-import { createNotebook } from "@everlast-lm/db";
-import type { TurnObservation } from "@everlast-lm/api/chat/service";
+import { createDatabase, createNotebook } from "@everlast-lm/db";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
 import { buildGoldenDataset } from "../src/dataset.ts";
 import { AdversarialCitingModel, LexicalCitingModel } from "../src/deterministic-models.ts";
 import { runCase, runEvaluation, type NotebookContext } from "../src/runner.ts";
 
-/** T014/T022 — the runner measures real pipeline behavior and its detectors are sensitive (NFR-EVAL-02/04). */
+/** specs/017 T029 — real production pipeline via @everlast-lm/api/testing (NFR-EVAL-02/04). */
 
 let db: TestDatabase;
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
@@ -33,6 +33,7 @@ describe("deterministic evaluation over the production pipeline", () => {
     const result = await runEvaluation(
       {
         pool: db.pool,
+        databaseUrl: db.url,
         embedder,
         model: new LexicalCitingModel(),
         ocr: new NoOcrEngine(),
@@ -65,13 +66,72 @@ describe("deterministic evaluation over the production pipeline", () => {
     expect(his.turns[1]!.modelInput?.history ?? []).toEqual([]);
   }, 120_000);
 
+  it("FR-GC-07 measures all three length settings through the production chat route", async () => {
+    const caseToMeasure = buildGoldenDataset().find(
+      (c) => c.answerable && c.category === "synthesis",
+    )!;
+    const text = {
+      default: "one verified answer with useful details",
+      shorter: "one answer",
+      longer: "one verified answer with all of the useful source details included",
+    };
+    const model: GroundedModel = {
+      id: "response-length-double",
+      generate: async ({ chunks, preferences }) => {
+        await Promise.resolve();
+        return {
+          status: "answered",
+          sentences: [
+            {
+              kind: "claim",
+              text: text[preferences?.response_length ?? "default"],
+              citations: [chunks[0]!.chunk_id],
+            },
+          ],
+        };
+      },
+    };
+    const result = await runEvaluation(
+      {
+        pool: db.pool,
+        databaseUrl: db.url,
+        embedder,
+        ocr: new NoOcrEngine(),
+        judge: null,
+        model,
+        concurrency: 1,
+        measureResponseLength: true,
+      },
+      [caseToMeasure],
+    );
+    expect(result.responseLength).toMatchObject({
+      status: "pass",
+      samples: [
+        {
+          case_id: caseToMeasure.id,
+          default_tokens: 6,
+          shorter_tokens: 2,
+          longer_tokens: 11,
+        },
+      ],
+    });
+  }, 30_000);
+
   it("EVI-02: an adversarial model citing out-of-prompt chunks never gets an answer published", async () => {
     const foreign = (
       await db.pool.query<{ chunk_id: string }>("SELECT chunk_id FROM chunks")
     ).rows.map((r) => r.chunk_id);
     const model = new AdversarialCitingModel(() => foreign);
     const result = await runEvaluation(
-      { pool: db.pool, embedder, model, ocr: new NoOcrEngine(), judge: null, concurrency: 1 },
+      {
+        pool: db.pool,
+        databaseUrl: db.url,
+        embedder,
+        model,
+        ocr: new NoOcrEngine(),
+        judge: null,
+        concurrency: 1,
+      },
       stratified(3).filter((c) => c.category !== "unanswerable"),
     );
     expect(model.attempts).toBeGreaterThan(0);
@@ -85,7 +145,7 @@ describe("deterministic evaluation over the production pipeline", () => {
         [randomUUID(), randomUUID()],
       )
     ).rows[0]!.id;
-    const { notebook } = await createNotebook(db.pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
     const activeId = randomUUID();
     const inactiveId = randomUUID();
     const observations: TurnObservation[] = [];
@@ -97,42 +157,37 @@ describe("deterministic evaluation over the production pipeline", () => {
       locator: { page_number: 1, start_offset: 0, end_offset: 5 },
       token_count: 3,
     };
-    const fakeChat = {
-      async *runTurn() {
+    const ctx: NotebookContext = {
+      pool: db.pool,
+      notebookId: notebook.id,
+      ownerId: owner,
+      sources: new Map([["travel", activeId]]),
+      observations,
+      executeTurn: async () => {
         await Promise.resolve();
         observations.push({
           requestId: randomUUID(),
+          notebookId: notebook.id,
           snapshot: [{ source_id: activeId, revision: 1 }],
           retrieved: [leakyChunk],
           modelInput: { question: "q", chunks: [leakyChunk], history: [] },
           draft: null,
           result: { kind: "refusal", content: "x", reason: "not_in_sources" },
         });
-        yield {
-          type: "final" as const,
-          replayed: false,
-          messages: [
-            {
-              id: randomUUID(),
-              turn_id: randomUUID(),
-              role: "assistant" as const,
-              kind: "refusal" as const,
-              content: "The budget is €9.99M.",
-              unavailable_reason: null,
-              citations: [],
-              created_at: new Date().toISOString(),
-            },
-          ],
-        };
+        return [
+          {
+            id: randomUUID(),
+            turn_id: randomUUID(),
+            role: "assistant",
+            kind: "refusal",
+            content: "The budget is €9.99M.",
+            unavailable_reason: null,
+            citations: [],
+            code_execution_trace: null,
+            created_at: new Date().toISOString(),
+          },
+        ];
       },
-    };
-    const ctx: NotebookContext = {
-      pool: db.pool,
-      notebookId: notebook.id,
-      ownerId: owner,
-      sources: new Map([["travel", activeId]]),
-      chat: fakeChat as never,
-      observations,
     };
     const result = await runCase(ctx, {
       id: "DES-999",

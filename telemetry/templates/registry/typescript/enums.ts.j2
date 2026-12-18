@@ -1,0 +1,11 @@
+// generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
+// [021-observability-telemetry] T014 (NFR-OBS-05, FR-027): closed value sets of the `everlast.*` attributes.
+
+{% for e in ctx.enums %}
+export const {{ e.name | screaming_snake_case }}_VALUES = {{ e["values"] | tojson }} as const;
+export type {{ e.name | pascal_case }} = (typeof {{ e.name | screaming_snake_case }}_VALUES)[number];
+
+{% endfor %}
+/** `gcp.client.service` values of the Google host classifier (research R9). */
+export const GCP_CLIENT_SERVICE_VALUES = {{ ctx.gcp_services | tojson }} as const;
+export type GcpClientService = (typeof GCP_CLIENT_SERVICE_VALUES)[number];

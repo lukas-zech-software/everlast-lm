@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+    },
+    "planDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+    },
+    "attemptId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+    },
+    "status": {
+      "enum": ["SUCCEEDED", "FAILED", "BLOCKED"]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "commands": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "changedPaths": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "commits": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600,
+        "pattern": "^[0-9a-f]{40,64}$"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "deviations": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "effects": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["id", "path", "digest"]
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+          },
+          "status": {
+            "enum": ["PASSED", "FAILED", "BLOCKED", "NOT_APPLICABLE"]
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "validator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^[0-9a-f]{40,64}$"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "exitCode": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "required": ["id", "status", "method", "reason", "validator", "revision", "target"]
+      }
+    },
+    "handoff": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    }
+  },
+  "required": [
+    "runId",
+    "planDigest",
+    "taskId",
+    "attemptId",
+    "status",
+    "summary",
+    "workspace",
+    "commands",
+    "changedPaths",
+    "commits",
+    "errors",
+    "deviations",
+    "effects",
+    "artifacts",
+    "evidence",
+    "handoff"
+  ]
+}

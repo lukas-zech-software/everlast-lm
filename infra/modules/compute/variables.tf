@@ -14,7 +14,7 @@ variable "region" {
 }
 
 variable "api_image" {
-  description = "Container image URI for everlast-api (serves SPA static assets + BFF + ADK Chat Agent)."
+  description = "Container image URI for everlast-api (apps/api/Dockerfile)."
   type        = string
 }
 
@@ -214,17 +214,88 @@ variable "code_execution_env_vars" {
   default     = {}
 }
 
-# NFR-PERF-01 / D16-D17 / Package 012 T068: explicit temporary owner-approved private window.
-variable "private_benchmark_bridge_enabled" {
-  type    = bool
-  default = false
+# [020-active-learning-cutover] FR-PL-02, FR-SI-01, D26: the split frontend and delegated Drive.
+variable "web_image" {
+  description = "Container image URI for everlast-web (apps/web/Dockerfile)."
+  type        = string
 }
-variable "private_benchmark_env_vars" {
-  description = "Pinned non-secret private benchmark configuration; NEVER a signing private key or credentials."
-  type        = map(string)
-  default     = {}
+
+variable "web_service_account_email" {
+  description = "Runtime service account email for everlast-web (may only write logs)."
+  type        = string
+}
+
+variable "web_max_instances" {
+  description = "Maximum instances for everlast-web."
+  type        = number
+  default     = 3
+}
+
+variable "api_origin" {
+  description = "Public origin of everlast-api (deterministic run.app URL)."
+  type        = string
+}
+
+variable "web_origin" {
+  description = "Public origin of everlast-web (deterministic run.app URL); the API allows only this browser origin."
+  type        = string
+}
+
+variable "delegated_oauth_secret_id" {
+  description = "Secret Manager ID of the delegated Drive OAuth client secret; empty until it has a version."
+  type        = string
+  default     = ""
+}
+
+# --- Telemetry collector sidecar ([021-observability-telemetry] T072; FR-033, FR-034, D28, research R1–R3) ---------
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker. false removes the sidecars and the OTEL_* environment, so the SDK stays a no-op (rollback, FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): EVERLAST_TELEMETRY_CONTENT on api, worker and render. redacted (default) is content-free telemetry (FR-030); full logs and traces complete error details and GenAI content, is allowed on dev only and blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "redacted"
   validation {
-    condition     = alltrue([for key in keys(var.private_benchmark_env_vars) : contains(["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "BENCHMARK_BRIDGE_FIXTURES", "BENCHMARK_APPROVED_NOTEBOOKS"], key)])
-    error_message = "Only fixed private bridge bootstrap configuration is allowed."
+    condition     = contains(["redacted", "full"], var.telemetry_content_mode)
+    error_message = "telemetry_content_mode must be \"redacted\" or \"full\"."
   }
 }
+
+variable "otel_collector_image" {
+  description = "Google-Built OpenTelemetry Collector image, pinned by digest (research R1). Upgrades change this value and rerun `pnpm telemetry:collector-validate`."
+  type        = string
+  default     = "us-docker.pkg.dev/cloud-ops-agents-artifacts/google-cloud-opentelemetry-collector/otelcol-google:0.166.0@sha256:0636f9e9b777de1ac52107ee3d527ba01ac58667b609638cccaa80d7e9c916f8"
+
+  validation {
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.otel_collector_image))
+    error_message = "The collector image must be pinned by digest."
+  }
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend for the spanmetrics-derived metrics: telemetry_api (default) or managed_prometheus (exemplar fallback, research R2)."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
+  }
+}
+
+variable "otel_collector_cpu" {
+  description = "CPU limit of each collector sidecar (plan default; tune after the cut-over if Cloud Run rejects the instance total)."
+  type        = string
+  default     = "0.5"
+}
+
+variable "otel_collector_memory" {
+  description = "Memory limit of each collector sidecar; memory_limiter caps the collector at 128 MiB."
+  type        = string
+  default     = "256Mi"
+}
+

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { currentTraceparent } from "@everlast-lm/telemetry";
 import type { Queryable } from "./transaction.ts";
 
 /**
@@ -18,6 +19,10 @@ export interface JobRecord {
 
 export const MAX_JOB_ATTEMPTS = 8;
 
+/**
+ * Inside an active span the payload also carries that span's W3C `traceparent` (an identifier, never content), so the
+ * worker continues the originating trace (FR-003, research R10; [021-observability-telemetry] T035).
+ */
 export async function enqueueJob(
   db: Queryable,
   kind: JobKind,
@@ -25,10 +30,12 @@ export async function enqueueJob(
   options: { delaySeconds?: number } = {},
 ): Promise<string> {
   const id = randomUUID();
+  const traceparent = payload.traceparent ?? currentTraceparent();
+  const stored = traceparent === undefined ? payload : { ...payload, traceparent };
   await db.query(
     `INSERT INTO jobs (id, kind, payload, status, next_attempt_at)
      VALUES ($1, $2, $3, 'Pending', now() + make_interval(secs => $4))`,
-    [id, kind, JSON.stringify(payload), options.delaySeconds ?? 0],
+    [id, kind, JSON.stringify(stored), options.delaySeconds ?? 0],
   );
   return id;
 }

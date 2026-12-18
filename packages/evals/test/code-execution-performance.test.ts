@@ -1,9 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BOOT_EXECUTION_P95_TARGET_MS,
   COHORT_NAMES,
@@ -31,6 +26,9 @@ import {
  * 6. Missing or mismatched sample count for a cohort -> cohort status `"UNAVAILABLE"` (never a pass).
  * 7. Retries are tracked separately (`retryAttempts`, `retryEndToEndMs`), never reset the submission clock, and
  *    `running_code` progress never counts as validated answer TTFT (`countsAsAnswerTtft: false`).
+ *
+ * specs/016 T088 (FR-053, D27, DEV-09): CE-PERF-12..14 exercised `scripts/eval-v3-code-execution.mjs`, which 4.5.1
+ * removed with the private producer capture; the aggregation rules above stay covered.
  */
 
 const basePlan: CodeExecutionBenchmarkPlan = {
@@ -324,86 +322,6 @@ describe("code-execution performance benchmark aggregation (FR-GC-08, NFR-PERF-0
       "observations",
       allPassingObservations(),
     );
-  });
-
-  function runCli(args: string[], extraEnv: Record<string, string> = {}) {
-    return spawnSync(process.execPath, ["scripts/eval-v3-code-execution.mjs", ...args], {
-      cwd: fileURLToPath(new URL("../../../", import.meta.url)),
-      env: {
-        ...process.env,
-        CODE_EXECUTION_IT: "",
-        CODE_EXECUTION_REASONING_ENGINE: "",
-        ...extraEnv,
-      },
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-  }
-
-  it("CE-PERF-12: configured runtime without a collector writes an explicit UNAVAILABLE report and exits 2", () => {
-    const out = mkdtempSync(join(tmpdir(), "everlast-code-eval-"));
-    try {
-      const result = runCli(["--out", out], {
-        CODE_EXECUTION_IT: "1",
-        CODE_EXECUTION_REASONING_ENGINE:
-          "projects/test/locations/europe-west4/reasoningEngines/123",
-      });
-      expect(result.error).toBeUndefined();
-      expect(result.status).toBe(2);
-      expect(result.stderr).toContain("UNAVAILABLE");
-      expect(
-        JSON.parse(readFileSync(join(out, "v3-code-execution-benchmark.json"), "utf8")),
-      ).toMatchObject({ status: "UNAVAILABLE", pass: false });
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-
-  it("CE-PERF-13: importing observations without an explicit predeclared plan cannot manufacture a passing run", () => {
-    const out = mkdtempSync(join(tmpdir(), "everlast-code-eval-"));
-    try {
-      const input = join(out, "observations.json");
-      writeFileSync(input, JSON.stringify(allPassingObservations()));
-      const result = runCli(["--observations", input, "--out", out]);
-      expect(result.status).toBe(2);
-      expect(result.stderr).toMatch(/predeclared.*plan|plan.*predeclared/i);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-
-  it("CE-PERF-14: explicit evidence import preserves observations and hashes; invalid evidence writes a FAIL report", () => {
-    const out = mkdtempSync(join(tmpdir(), "everlast-code-eval-"));
-    try {
-      const plan = join(out, "plan.json");
-      const input = join(out, "observations.json");
-      writeFileSync(plan, JSON.stringify(basePlan));
-      writeFileSync(input, JSON.stringify(allPassingObservations()));
-      const args = ["--plan", plan, "--observations", input, "--out", out];
-      const result = runCli(args);
-      expect(result.status).toBe(0);
-      const report = JSON.parse(
-        readFileSync(join(out, "v3-code-execution-benchmark.json"), "utf8"),
-      ) as {
-        observations: CodeExecutionBenchmarkObservation[];
-        provenance: Record<string, unknown>;
-      };
-      expect(report.observations).toEqual(allPassingObservations());
-      expect(report.provenance).toMatchObject({
-        collector: "external-observations",
-        planSha256: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
-        observationsSha256: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
-      });
-      writeFileSync(input, JSON.stringify([{ ...allPassingObservations()[0], attempts: 0 }]));
-      expect(runCli(args).status).toBe(1);
-      const invalid = JSON.parse(
-        readFileSync(join(out, "v3-code-execution-benchmark.json"), "utf8"),
-      ) as { status: string; pass: boolean; detail: string };
-      expect(invalid).toMatchObject({ status: "FAIL", pass: false });
-      expect(invalid.detail).toMatch(/attempt/i);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
   });
 });
 

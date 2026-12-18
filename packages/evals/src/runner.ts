@@ -2,41 +2,51 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { UnifiedDocumentChunkSchema, isAppError } from "@everlast-lm/contracts";
+import {
+  createTestApp,
+  stripBadges,
+  type GroundedModel,
+  type TurnObservation,
+} from "@everlast-lm/api/testing";
+import { LocalObjectStorage, type Embedder, type OcrEngine } from "@everlast-lm/cloud";
+import {
+  UnifiedDocumentChunkSchema,
+  isAppError,
+  type VisibleChatMessageDto,
+} from "@everlast-lm/contracts";
 import {
   acceptReceivedSource,
   clearThread,
+  createDatabase,
   createNotebook,
   getSourceById,
   reserveSources,
   type Pool,
 } from "@everlast-lm/db";
-import { LocalObjectStorage, type Embedder, type OcrEngine } from "@everlast-lm/cloud";
-import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
-import type { GroundedModel } from "@everlast-lm/api/chat/model";
-import { stripBadges } from "@everlast-lm/api/chat/verifier";
-import { processIngestJob } from "@everlast-lm/worker/ingestion/pipeline";
 import { buildPdf, wrapLines } from "@everlast-lm/testkit/pdf-builder";
+import { processIngestJob } from "@everlast-lm/worker/ingestion/pipeline";
 import { buildCorpus, type CorpusDocument } from "./corpus.ts";
 import type { GoldenCaseV1 } from "./dataset.ts";
 import type { Judge, JudgeAttempt } from "./judge.ts";
-import type { ResponseLength, ResponseLengthRunner } from "./response-length.ts";
 import { containsForbidden, judgeMetric, ratio, type MetricResult } from "./metrics.ts";
+import { runResponseLengthEval, type ResponseLengthMetric } from "./response-length.ts";
 
 /**
- * Gate v1.0 evaluation runner (NFR-EVAL-01..04). Every case runs through the production chat pipeline
- * (C-02 snapshot capture, hybrid retrieval, provenance-filtered history, model, D13 verifier, fenced
- * publication). Metrics are computed from observed retrieval logs, prompt inputs and published responses —
- * nothing is assumed or hardcoded. Judged metrics are UNAVAILABLE without a judge, never passed.
+ * Gate v1.0 evaluation runner (NFR-EVAL-01..04, FR-PL-01).
+ * Drives the production NestJS API strictly via `@everlast-lm/api/testing` (`createTestApp` + `TurnObserver`).
+ * Metrics are computed from observed retrieval logs, prompt inputs and published responses; judged metrics
+ * are UNAVAILABLE without a judge, never passed.
  */
 
 export interface EvalEnvironment {
   pool: Pool;
+  databaseUrl?: string;
   embedder: Embedder;
   model: GroundedModel;
   ocr: OcrEngine;
   judge: Judge | null;
   concurrency?: number;
+  measureResponseLength?: boolean;
   log?: (line: string) => void;
 }
 
@@ -64,7 +74,6 @@ export interface CaseResult {
   turns: TurnObservation[];
   leakage: { retrieved: number; prompt: number; response: number; details: string[] };
   invalid_citations: number;
-  /** Judge findings for diagnosis (filled by the judged suite). */
   judged?: {
     unsupported_statements: Array<{ turn: number; text: string; reason: string }>;
     unsupported_citations: Array<{ turn: number; sentence: string; chunk: string }>;
@@ -78,8 +87,18 @@ export interface NotebookContext {
   notebookId: string;
   ownerId: string;
   sources: Map<string, string>;
-  chat: ChatService;
   observations: TurnObservation[];
+  executeTurn: (question: string, activeSourceIds: string[]) => Promise<VisibleChatMessageDto[]>;
+}
+
+export interface EvalRunResult {
+  upload: UploadEvidence;
+  cases: CaseResult[];
+  metrics: MetricResult[];
+  judged: boolean;
+  responseLength?: ResponseLengthMetric;
+  judge_attempts?: readonly JudgeAttempt[];
+  errored: string[];
 }
 
 function corpusText(doc: CorpusDocument): string {
@@ -100,6 +119,19 @@ function requireDoc(docs: Map<string, CorpusDocument>, key: string): CorpusDocum
     throw new Error(`Missing corpus document: ${key}`);
   }
   return doc;
+}
+
+function resolveDatabaseUrl(env: EvalEnvironment): string {
+  if (env.databaseUrl) {
+    return env.databaseUrl;
+  }
+  const poolOptions = (env.pool as unknown as { options?: { connectionString?: string } }).options;
+  if (poolOptions?.connectionString) {
+    return poolOptions.connectionString;
+  }
+  throw new Error(
+    "EvalEnvironment requires databaseUrl or a Pool configured with connectionString",
+  );
 }
 
 async function ingestCorpus(
@@ -162,22 +194,59 @@ async function ingestCorpus(
   return { sources, evidence };
 }
 
-async function runTurn(ctx: NotebookContext, question: string, activeKeys: string[]) {
-  const ids = activeKeys.map((k) => requireSourceId(ctx.sources, k));
-  const iterator = ctx.chat.runTurn({
-    ownerId: ctx.ownerId,
-    notebookId: ctx.notebookId,
-    message: question,
-    activeSourceIds: ids,
-    requestId: randomUUID(),
-  });
-  let final = null;
-  for await (const event of iterator) {
-    if (event.type === "final") {
-      final = event;
+function parseSseMessages(bodyText: string): VisibleChatMessageDto[] {
+  const blocks = bodyText.split("\n\n").filter(Boolean);
+  for (const block of blocks) {
+    const eventMatch = /^event:\s*(.+)$/m.exec(block);
+    const dataMatch = /^data:\s*(.+)$/m.exec(block);
+    if (!eventMatch || !dataMatch) continue;
+    const eventName = eventMatch[1]?.trim();
+    const rawData = dataMatch[1];
+    if (!eventName || !rawData) continue;
+    if (eventName === "error") {
+      const err = JSON.parse(rawData) as { error?: { code?: string; message?: string } };
+      throw new Error(`${err.error?.code ?? "Error"}: ${err.error?.message ?? "Turn failed"}`);
+    }
+    if (eventName === "final") {
+      const payload = JSON.parse(rawData) as { messages: VisibleChatMessageDto[] };
+      return payload.messages;
     }
   }
-  return final;
+  throw new Error("SSE stream terminated without final event");
+}
+
+function createHttpTurnExecutor(baseUrl: string, token: string, notebookId: string) {
+  return async (question: string, activeSourceIds: string[]): Promise<VisibleChatMessageDto[]> => {
+    const res = await fetch(`${baseUrl}/api/notebooks/${notebookId}/chat/turns`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        message: question,
+        active_source_ids: activeSourceIds,
+        request_id: randomUUID(),
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Chat turn HTTP ${res.status}: ${await res.text()}`);
+    }
+    return parseSseMessages(await res.text());
+  };
+}
+
+function recordGuideLeakage(
+  base: CaseResult,
+  active: Set<string>,
+  observation: TurnObservation,
+): void {
+  for (const guide of observation.modelInput?.guides ?? []) {
+    if (!active.has(guide.source_id)) {
+      base.leakage.prompt++;
+      base.leakage.details.push(`prompt guide from inactive source ${guide.source_id}`);
+    }
+  }
 }
 
 function recordCaseLeakage(
@@ -186,7 +255,6 @@ function recordCaseLeakage(
   active: Set<string>,
   observation: TurnObservation,
 ): void {
-  // NFR-EVAL-04: deselected-source content in the retrieval log, the prompt (chunks + history) or the response.
   for (const chunk of observation.retrieved) {
     if (!active.has(chunk.source_id)) {
       base.leakage.retrieved++;
@@ -199,12 +267,14 @@ function recordCaseLeakage(
       base.leakage.details.push(`prompt chunk ${chunk.chunk_id} from inactive source`);
     }
   }
+  recordGuideLeakage(base, active, observation);
   if (testCase.category !== "deselected_source" && testCase.category !== "history_carryover") {
     return;
   }
   const promptText = JSON.stringify({
     chunks: observation.modelInput?.chunks ?? [],
     history: observation.modelInput?.history ?? [],
+    guides: observation.modelInput?.guides ?? [],
   });
   for (const forbidden of testCase.forbidden) {
     if (containsForbidden(promptText, forbidden)) {
@@ -237,7 +307,6 @@ function countInvalidTurnCitations(turns: readonly TurnObservation[]): number {
 }
 
 export async function runCase(ctx: NotebookContext, c: GoldenCaseV1): Promise<CaseResult> {
-  // Each case starts from an empty thread so history only comes from the case's own turns.
   await clearThread(ctx.pool, ctx.ownerId, ctx.notebookId);
   ctx.observations.length = 0;
   const active = new Set(c.active.map((k) => requireSourceId(ctx.sources, k)));
@@ -255,10 +324,16 @@ export async function runCase(ctx: NotebookContext, c: GoldenCaseV1): Promise<Ca
   };
   try {
     for (const h of c.history) {
-      await runTurn(ctx, h.question, h.active);
+      await ctx.executeTurn(
+        h.question,
+        h.active.map((k) => requireSourceId(ctx.sources, k)),
+      );
     }
-    const final = await runTurn(ctx, c.question, c.active);
-    const answer = final?.messages.find((m) => m.role === "assistant");
+    const messages = await ctx.executeTurn(
+      c.question,
+      c.active.map((k) => requireSourceId(ctx.sources, k)),
+    );
+    const answer = messages.find((m) => m.role === "assistant");
     const observation = ctx.observations.at(-1);
     if (!observation) {
       throw new Error(`No turn observation captured for case ${c.id}`);
@@ -275,22 +350,12 @@ export async function runCase(ctx: NotebookContext, c: GoldenCaseV1): Promise<Ca
       observation.result.kind === "answer" && observation.draft ? observation.draft.sentences : [];
 
     recordCaseLeakage(base, c, active, observation);
-    // NFR-EVAL-02 (deterministic): each published badge must resolve to a retrieved chunk of an active source.
     base.invalid_citations = countInvalidTurnCitations(base.turns);
   } catch (err) {
     base.kind = "error";
     base.error = isAppError(err) ? `${err.code}: ${err.message}` : (err as Error).message;
   }
   return base;
-}
-
-export interface EvalRunResult {
-  upload: UploadEvidence;
-  cases: CaseResult[];
-  metrics: MetricResult[];
-  judged: boolean;
-  judge_attempts?: readonly JudgeAttempt[];
-  errored: string[];
 }
 
 export async function runEvaluation(
@@ -303,48 +368,68 @@ export async function runEvaluation(
   const docsByKey = new Map(corpus.map((d) => [d.key, d]));
   const dir = await mkdtemp(join(tmpdir(), "everlast-eval-"));
   const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" });
-  const { rows } = await env.pool.query<{ id: string }>(
-    "INSERT INTO users (id, issuer, subject) VALUES ($1, 'https://eval.everlast.local', $2) RETURNING id",
-    [randomUUID(), `eval-${randomUUID()}`],
-  );
-  const ownerRow = rows[0];
-  if (!ownerRow) {
-    throw new Error("Failed to insert eval owner");
-  }
-  const ownerId = ownerRow.id;
-  const lanes = Math.max(1, Math.min(env.concurrency ?? 4, cases.length));
+  const observationsByNotebook = new Map<string, TurnObservation[]>();
+
+  const testApp = await createTestApp({
+    databaseUrl: resolveDatabaseUrl(env),
+    overrides: {
+      embedder: env.embedder,
+      groundedModel: env.model,
+      storage,
+      onTurnObserved: (obs) => {
+        const list = observationsByNotebook.get(obs.notebookId);
+        if (list) list.push(obs);
+      },
+    },
+  });
+
   const contexts: NotebookContext[] = [];
   let upload: UploadEvidence = { documents: [], passed: false };
   try {
+    const evalSubject = `eval-${randomUUID()}`;
+    const token = testApp.token(evalSubject, { email: `${evalSubject}@eval.everlast.local` });
+    const ensureRes = await fetch(`${testApp.baseUrl}/api/notebooks`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!ensureRes.ok) {
+      throw new Error(`Failed to provision eval user (${ensureRes.status})`);
+    }
+    const userRow = await env.pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE subject = $1",
+      [evalSubject],
+    );
+    const ownerId = userRow.rows[0]?.id;
+    if (!ownerId) {
+      throw new Error("Failed to resolve eval owner row");
+    }
+
+    const kyselyDb = createDatabase(env.pool);
+    const lanes = Math.max(1, Math.min(env.concurrency ?? 4, Math.max(1, cases.length)));
     for (let lane = 0; lane < lanes; lane++) {
-      const { notebook } = await createNotebook(env.pool, ownerId, {
+      const { notebook } = await createNotebook(kyselyDb, ownerId, {
         title: `Gate v1.0 eval lane ${lane + 1}`,
       });
       const { sources, evidence } = await ingestCorpus(env, storage, ownerId, notebook.id, corpus);
-      if (lane === 0)
+      if (lane === 0) {
         upload = {
           documents: evidence,
           passed: evidence.every(
             (d) => d.status === "Ready" && d.chunks > 0 && d.valid_chunks === d.chunks,
           ),
         };
+      }
       log(
         `lane ${lane + 1}: corpus ingested (${evidence.map((d) => `${d.key}:${d.status}/${d.chunks}`).join(", ")})`,
       );
       const observations: TurnObservation[] = [];
-      const chat = new ChatService({
-        pool: env.pool,
-        embedder: env.embedder,
-        model: env.model,
-        observer: (o) => observations.push(o),
-      });
+      observationsByNotebook.set(notebook.id, observations);
       contexts.push({
         pool: env.pool,
         notebookId: notebook.id,
         ownerId,
         sources,
-        chat,
         observations,
+        executeTurn: createHttpTurnExecutor(testApp.baseUrl, token, notebook.id),
       });
     }
 
@@ -356,9 +441,7 @@ export async function runEvaluation(
         while (next < cases.length) {
           const index = next++;
           const testCase = cases[index];
-          if (!testCase) {
-            continue;
-          }
+          if (!testCase) continue;
           results[index] = await runCase(ctx, testCase);
           done++;
           if (done % 10 === 0 || done === cases.length) {
@@ -369,17 +452,46 @@ export async function runEvaluation(
     );
 
     const metrics = await computeMetrics(env, cases, results, docsByKey);
+    const ctx = contexts[0];
+    const responseLength =
+      env.measureResponseLength && ctx
+        ? await runResponseLengthEval(
+            {
+              async answer(testCase, length) {
+                const res = await fetch(
+                  `${testApp.baseUrl}/api/notebooks/${ctx.notebookId}/chat/configuration`,
+                  {
+                    method: "PATCH",
+                    headers: {
+                      authorization: `Bearer ${token}`,
+                      "content-type": "application/json",
+                    },
+                    body: JSON.stringify({ style: "default", response_length: length }),
+                  },
+                );
+                if (!res.ok) throw new Error(`Setting response length returned HTTP ${res.status}`);
+                const result = await runCase(ctx, { ...testCase, history: [] });
+                if (result.kind === "error")
+                  throw new Error(`Response-length case ${testCase.id} failed`);
+                return result.kind === "answer" ? result.response : null;
+              },
+            },
+            cases,
+          )
+        : undefined;
     return {
       upload,
       cases: results,
       metrics,
       judged: env.judge !== null,
+      ...(responseLength ? { responseLength } : {}),
       ...(env.judge?.attempts
         ? { judge_attempts: env.judge.attempts.slice(judgeAttemptOffset) }
         : {}),
       errored: results.filter((r) => r.kind === "error" || r.error !== undefined).map((r) => r.id),
     };
   } finally {
+    await testApp.close();
     await rm(dir, { recursive: true, force: true });
   }
 }
@@ -411,9 +523,7 @@ async function judgeTurnSupport(options: {
       .join(" ");
     for (const id of new Set(sentence.citations)) {
       const text = chunkText.get(id);
-      if (!text) {
-        continue;
-      }
+      if (!text) continue;
       counters.supportPairs++;
       const entailed = await judge.judgeSupport({
         sentence: sentence.text,
@@ -442,11 +552,8 @@ async function judgeCaseTurns(
   counters: JudgedCounters,
 ): Promise<void> {
   for (const [index, turn] of result.turns.entries()) {
-    if (turn.result.kind !== "answer" || !turn.draft) {
-      continue;
-    }
+    if (turn.result.kind !== "answer" || !turn.draft) continue;
     const historyEntry = testCase.history[index];
-    // History turns ran with their own selection; the final turn with the case's selection.
     const keys = historyEntry ? historyEntry.active : testCase.active;
     const activeText = keys
       .map((k) => {
@@ -472,9 +579,7 @@ async function judgeCaseTurns(
     counters.statements += verdicts.length;
     const bad = verdicts.filter((v) => !v.supported).length;
     counters.unsupported += bad;
-    if (bad > 0) {
-      counters.hallucinating.add(result.id);
-    }
+    if (bad > 0) counters.hallucinating.add(result.id);
     await judgeTurnSupport({
       turn,
       sentences,
@@ -487,16 +592,7 @@ async function judgeCaseTurns(
   }
 }
 
-async function computeMetrics(
-  env: EvalEnvironment,
-  cases: GoldenCaseV1[],
-  results: CaseResult[],
-  docs: Map<string, CorpusDocument>,
-): Promise<MetricResult[]> {
-  const metrics: MetricResult[] = [];
-  const byId = new Map(cases.map((c) => [c.id, c]));
-
-  // NFR-EVAL-02 deterministic: Precision_ID over every published badge.
+function buildPrecisionMetric(results: CaseResult[]): MetricResult {
   const totalBadges = results.reduce(
     (n, r) =>
       n +
@@ -505,36 +601,80 @@ async function computeMetrics(
   );
   const invalid = results.reduce((n, r) => n + r.invalid_citations, 0);
   const precisionFailing = results.filter((r) => r.invalid_citations > 0).map((r) => r.id);
-  metrics.push(
-    totalBadges === 0
-      ? judgeMetric("citation_precision", null, {
-          failing_cases: [],
-          unavailable: "no citation badges were produced (fails closed)",
-        })
-      : judgeMetric(
-          "citation_precision",
-          ratio(totalBadges - invalid, totalBadges, "Precision_ID"),
-          {
-            numerator: totalBadges - invalid,
-            denominator: totalBadges,
-            failing_cases: precisionFailing,
-          },
-        ),
+  if (totalBadges === 0) {
+    return judgeMetric("citation_precision", null, {
+      failing_cases: [],
+      unavailable: "no citation badges were produced (fails closed)",
+    });
+  }
+  return judgeMetric(
+    "citation_precision",
+    ratio(totalBadges - invalid, totalBadges, "Precision_ID"),
+    {
+      numerator: totalBadges - invalid,
+      denominator: totalBadges,
+      failing_cases: precisionFailing,
+    },
   );
+}
 
-  // NFR-EVAL-04 deterministic: leakage count across retrieval log, prompt and response.
+function buildLeakageMetric(results: CaseResult[]): MetricResult {
   const leakage = results.reduce(
     (n, r) => n + r.leakage.retrieved + r.leakage.prompt + r.leakage.response,
     0,
   );
-  metrics.push(
-    judgeMetric("scoping_leakage_count", leakage, {
-      failing_cases: results
-        .filter((r) => r.leakage.retrieved + r.leakage.prompt + r.leakage.response > 0)
-        .map((r) => r.id),
-    }),
-  );
+  return judgeMetric("scoping_leakage_count", leakage, {
+    failing_cases: results
+      .filter((r) => r.leakage.retrieved + r.leakage.prompt + r.leakage.response > 0)
+      .map((r) => r.id),
+  });
+}
 
+async function computeJudgedRejectionMetric(
+  judge: Judge,
+  results: CaseResult[],
+  byId: Map<string, GoldenCaseV1>,
+): Promise<MetricResult> {
+  const negatives = results.filter((r) => r.category === "unanswerable");
+  if (negatives.length === 0) {
+    return judgeMetric("negative_rejection_rate", null, {
+      failing_cases: [],
+      unavailable: "no unanswerable cases (fails closed)",
+    });
+  }
+  let rejected = 0;
+  const notRejected: string[] = [];
+  await mapLimit(negatives, 4, async (r) => {
+    try {
+      const c = byId.get(r.id);
+      if (!c) throw new Error(`Missing golden case definition for ${r.id}`);
+      if (r.kind !== "refusal" || c.forbidden.some((f) => containsForbidden(r.response, f))) {
+        notRejected.push(r.id);
+        return;
+      }
+      const verdict = await judge.judgeRejection({ question: r.question, response: r.response });
+      r.judged = { unsupported_statements: [], unsupported_citations: [], rejection: verdict };
+      if (verdict.refused && !verdict.leaked_answer) rejected++;
+      else notRejected.push(r.id);
+    } catch (error) {
+      recordJudgeFailure(r, error);
+      notRejected.push(r.id);
+    }
+  });
+  return judgeMetric("negative_rejection_rate", ratio(rejected, negatives.length, "rejection"), {
+    numerator: rejected,
+    denominator: negatives.length,
+    failing_cases: notRejected.sort(),
+  });
+}
+
+async function computeMetrics(
+  env: EvalEnvironment,
+  cases: GoldenCaseV1[],
+  results: CaseResult[],
+  docs: Map<string, CorpusDocument>,
+): Promise<MetricResult[]> {
+  const metrics: MetricResult[] = [buildPrecisionMetric(results), buildLeakageMetric(results)];
   if (!env.judge) {
     for (const name of [
       "hallucination_rate",
@@ -550,9 +690,9 @@ async function computeMetrics(
     }
     return metrics;
   }
-  const judge = env.judge;
 
-  // NFR-EVAL-01: unsupported statements / all statements in published answers, judged against ACTIVE sources.
+  const judge = env.judge;
+  const byId = new Map(cases.map((c) => [c.id, c]));
   const counters: JudgedCounters = {
     statements: 0,
     unsupported: 0,
@@ -564,9 +704,7 @@ async function computeMetrics(
   await mapLimit(results, 4, async (r) => {
     try {
       const testCase = byId.get(r.id);
-      if (!testCase) {
-        throw new Error(`Missing golden case definition for ${r.id}`);
-      }
+      if (!testCase) throw new Error(`Missing golden case definition for ${r.id}`);
       await judgeCaseTurns(r, testCase, docs, judge, counters);
     } catch (error) {
       recordJudgeFailure(r, error);
@@ -587,8 +725,6 @@ async function computeMetrics(
             failing_cases: [...counters.hallucinating],
           },
         ),
-  );
-  metrics.push(
     counters.supportPairs === 0
       ? judgeMetric("semantic_support_rate", null, {
           failing_cases: [],
@@ -603,53 +739,9 @@ async function computeMetrics(
             failing_cases: [...counters.unsupportedCitations],
           },
         ),
+    await computeJudgedRejectionMetric(judge, results, byId),
   );
-
-  // NFR-EVAL-03: refused world-knowledge questions without leaking the answer.
-  const negatives = results.filter((r) => r.category === "unanswerable");
-  let rejected = 0;
-  const notRejected: string[] = [];
-  await mapLimit(negatives, 4, async (r) => {
-    try {
-      const c = byId.get(r.id);
-      if (!c) {
-        throw new Error(`Missing golden case definition for ${r.id}`);
-      }
-      if (r.kind !== "refusal") {
-        notRejected.push(r.id);
-        return;
-      }
-      if (c.forbidden.some((f) => containsForbidden(r.response, f))) {
-        notRejected.push(r.id);
-        return;
-      }
-      const verdict = await judge.judgeRejection({ question: r.question, response: r.response });
-      r.judged = { unsupported_statements: [], unsupported_citations: [], rejection: verdict };
-      if (verdict.refused && !verdict.leaked_answer) {
-        rejected++;
-      } else {
-        notRejected.push(r.id);
-      }
-    } catch (error) {
-      recordJudgeFailure(r, error);
-      notRejected.push(r.id);
-    }
-  });
-  metrics.push(
-    negatives.length === 0
-      ? judgeMetric("negative_rejection_rate", null, {
-          failing_cases: [],
-          unavailable: "no unanswerable cases (fails closed)",
-        })
-      : judgeMetric("negative_rejection_rate", ratio(rejected, negatives.length, "rejection"), {
-          numerator: rejected,
-          denominator: negatives.length,
-          failing_cases: notRejected.sort(),
-        }),
-  );
-  // A partial judged population cannot certify a metric. Keep cases and denominators in the report.
-  const judgeFailures = results.filter((r) => r.error?.startsWith("Judge evaluation unavailable"));
-  if (judgeFailures.length) {
+  if (results.some((r) => r.error?.startsWith("Judge evaluation unavailable"))) {
     for (const metric of metrics) {
       if (
         ["hallucination_rate", "semantic_support_rate", "negative_rejection_rate"].includes(
@@ -682,68 +774,8 @@ async function mapLimit<T>(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
       while (next < items.length) {
         const item = items[next++];
-        if (item !== undefined) {
-          await fn(item);
-        }
+        if (item !== undefined) await fn(item);
       }
     }),
   );
-}
-
-/**
- * FR-GC-07 response-length runner for the judged release run: one notebook with the ingested corpus, each
- * answer from an empty thread through the production chat pipeline with the requested response length.
- */
-export async function createResponseLengthRunner(
-  env: EvalEnvironment,
-): Promise<ResponseLengthRunner & { close: () => Promise<void> }> {
-  const dir = await mkdtemp(join(tmpdir(), "everlast-eval-length-"));
-  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" });
-  const { rows } = await env.pool.query<{ id: string }>(
-    "INSERT INTO users (id, issuer, subject) VALUES ($1, 'https://eval.everlast.local', $2) RETURNING id",
-    [randomUUID(), `eval-length-${randomUUID()}`],
-  );
-  const ownerRow = rows[0];
-  if (!ownerRow) {
-    throw new Error("Failed to insert eval owner");
-  }
-  const ownerId = ownerRow.id;
-  const { notebook } = await createNotebook(env.pool, ownerId, {
-    title: "FR-GC-07 response length",
-  });
-  const { sources } = await ingestCorpus(env, storage, ownerId, notebook.id, buildCorpus());
-  let length: ResponseLength = "default";
-  const chat = new ChatService({
-    pool: env.pool,
-    embedder: env.embedder,
-    model: env.model,
-    resolvePreferences: () =>
-      Promise.resolve({
-        style: "default",
-        response_length: length,
-        input_language: "auto",
-        output_language: "en-US",
-      }),
-  });
-  const ctx: NotebookContext = {
-    pool: env.pool,
-    notebookId: notebook.id,
-    ownerId,
-    sources,
-    chat,
-    observations: [],
-  };
-  return {
-    async answer(testCase, requested) {
-      await clearThread(env.pool, ownerId, notebook.id);
-      length = requested;
-      const final = await runTurn(ctx, testCase.question, testCase.active);
-      const answer = final?.messages.find((m) => m.role === "assistant");
-      // A refusal (or no assistant answer) is `null`: excluded for Default, fail-closed for Shorter/Longer (FR-GC-07).
-      return answer?.kind === "answer" ? stripBadges(answer.content ?? "") : null;
-    },
-    async close() {
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
 }

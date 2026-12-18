@@ -1,0 +1,353 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "enum": [1]
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+    },
+    "simulation": {
+      "type": "boolean"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "planDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "planRevision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "source": {
+      "type": "object"
+    },
+    "baseline": {
+      "type": "object"
+    },
+    "expectedHead": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "phase": {
+      "enum": ["PREPARING", "AWAITING_APPROVAL", "EXECUTING", "FINAL_VALIDATION", "TERMINAL"]
+    },
+    "status": {
+      "enum": [
+        "PREPARING",
+        "AWAITING_APPROVAL",
+        "EXECUTING",
+        "FINAL_VALIDATION",
+        "BLOCKED",
+        "FAILED",
+        "CANCELLED",
+        "SUCCEEDED",
+        "COMPLETED_WITH_AUTHORIZED_EXCEPTIONS",
+        "INCOMPLETE"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "readiness": {
+      "type": "object"
+    },
+    "blockers": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 600,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600
+      }
+    },
+    "prerequisites": {
+      "type": "object"
+    },
+    "tasks": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1600,
+        "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "PENDING",
+              "READY",
+              "RESERVED",
+              "RUNNING",
+              "AWAITING_VALIDATION",
+              "COMPLETED",
+              "FAILED",
+              "BLOCKED",
+              "INTERRUPTED",
+              "SKIPPED",
+              "INVALIDATED"
+            ]
+          },
+          "attempts": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 600,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600,
+                  "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+                },
+                "reservedAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "workspace": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "workspaceHead": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600,
+                  "pattern": "^[0-9a-f]{40,64}$"
+                },
+                "workspaceBranch": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "workspaceEnvironment": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600,
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "agent": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "dispatchedAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "specialApproval": {
+                  "type": "object"
+                },
+                "operation": {
+                  "type": "object"
+                },
+                "receipt": {
+                  "type": "object"
+                },
+                "result": {
+                  "type": "object"
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "validation": {
+                  "type": "object"
+                },
+                "completedAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "failure": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1600
+                },
+                "reconciliation": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "reservedAt",
+                "workspace",
+                "workspaceHead",
+                "workspaceBranch",
+                "workspaceEnvironment"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          }
+        },
+        "required": ["status", "attempts"]
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+        },
+        "planDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "scopeDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "recordedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "simulation": {
+          "type": "boolean"
+        },
+        "confirmation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "revokedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "runId",
+        "planDigest",
+        "scopeDigest",
+        "recordedAt",
+        "simulation",
+        "confirmation"
+      ]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+        },
+        "planDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "scopeDigest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["id", "at", "runId", "planDigest", "scopeDigest"]
+    },
+    "final": {
+      "type": "object"
+    },
+    "exceptions": {
+      "type": "object"
+    },
+    "release": {
+      "type": "object"
+    },
+    "checkpoint": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "simulation",
+    "revision",
+    "planDigest",
+    "planRevision",
+    "source",
+    "baseline",
+    "expectedHead",
+    "phase",
+    "status",
+    "createdAt",
+    "updatedAt",
+    "blockers",
+    "prerequisites",
+    "tasks",
+    "final",
+    "exceptions",
+    "checkpoint"
+  ]
+}

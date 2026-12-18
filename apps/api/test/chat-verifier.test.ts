@@ -3,7 +3,7 @@ import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { verifyDraft, notInSourcesMessage, REFUSAL_UNVERIFIED } from "../src/chat/verifier.ts";
 import { GROUNDING_INSTRUCTION, buildUserPayload } from "../src/chat/prompt.ts";
 
-/** T039 — deterministic D13 citation verification (FR-GC-01, FR-GC-02, NFR-EVAL-02). */
+/** specs/017 T027 — deterministic D13 citation verification (FR-GC-01, FR-GC-02, NFR-EVAL-02). */
 
 const SOURCE = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 function chunk(text: string): UnifiedDocumentChunk {
@@ -121,6 +121,21 @@ describe("D13 citation verifier", () => {
       kind: "answer",
       content: "Q3 revenue was 15M.[[1]] The selected sources do not cover Q4 revenue.",
     });
+  });
+
+  it("refuses an answered draft with multiple uncited scope notes (FR-GC-02, D13)", () => {
+    const result = verifyDraft(
+      {
+        status: "answered",
+        sentences: [
+          { text: "Q3 revenue was 15M.", citations: [c3.chunk_id], kind: "claim" },
+          { text: "The selected sources omit the quarter's costs.", citations: [], kind: "meta" },
+          { text: "The selected sources omit the quarter's taxes.", citations: [], kind: "meta" },
+        ],
+      },
+      retrieved,
+    );
+    expect(result).toMatchObject({ kind: "refusal", reason: "unverifiable" });
   });
 
   it("VER-07: eight supporting chunks map to eight sequential citations (UI shows 3 + '+5')", () => {

@@ -2,30 +2,26 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import { seedReadySource } from "@everlast-lm/db/testing";
-import { ChatService } from "../src/chat/service.ts";
 import { readJson, startTestApi, type TestApi } from "./support.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T005 — API admission/scope regressions for v3 routes: Owner-only notebook/document
- * access (403 foreign notebook, 404 absent per `requireOwnedNotebook`), explicit Ready scope, trusted-only
- * note_markdown (FR-SI-03/05, FR-WM-04/05/07, FR-NM-03, C-02; spec FR-014, FR-016).
+ * [019-multimodal-analytics] T010 — Ported from v4.0-legacy `apps/api/test/multimodal-scope.test.ts` (FR-SI-03/05,
+ * FR-WM-04/07, FR-NM-03, C-02, DEV-08).
  */
 
 let api: TestApi;
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
 
 beforeAll(async () => {
-  api = await startTestApi({}, (db) => ({
-    embedder,
-    chat: new ChatService({
-      pool: db.pool,
+  api = await startTestApi({
+    overrides: {
       embedder,
-      model: {
+      groundedModel: {
         id: "refusing-test-model",
         generate: () => Promise.resolve({ status: "not_in_sources", sentences: [] }),
-      } as never,
-    }),
-  }));
+      },
+    },
+  });
 });
 
 afterAll(async () => {
@@ -46,13 +42,13 @@ async function ownerId(as: string): Promise<string> {
   return rows[0]!.id;
 }
 
-describe("v3 source routes are Owner-only (FR-WM-04/05, NFR-SEC-02)", () => {
+describe("v3 source routes are Owner-only (FR-WM-04, NFR-SEC-02)", () => {
   it("SCOPE-A01: imports into a foreign notebook are 403, into an absent notebook 404", async () => {
     const nb = await notebook("scope-owner-1");
     const body = { attempt_id: randomUUID(), kind: "web", url: "https://news.example.test/a" };
     expect(
       (
-        await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+        await api.fetch(`/api/notebooks/${nb}/sources/import`, {
           method: "POST",
           as: "scope-stranger-1",
           json: body,
@@ -61,7 +57,7 @@ describe("v3 source routes are Owner-only (FR-WM-04/05, NFR-SEC-02)", () => {
     ).toBe(403);
     expect(
       (
-        await api.fetch(`/api/notebooks/${randomUUID()}/sources/imports`, {
+        await api.fetch(`/api/notebooks/${randomUUID()}/sources/import`, {
           method: "POST",
           as: "scope-owner-1",
           json: body,
@@ -69,7 +65,7 @@ describe("v3 source routes are Owner-only (FR-WM-04/05, NFR-SEC-02)", () => {
       ).status,
     ).toBe(404);
     expect(
-      (await api.fetch(`/api/notebooks/${nb}/sources/imports`, { method: "POST", json: body }))
+      (await api.fetch(`/api/notebooks/${nb}/sources/import`, { method: "POST", json: body }))
         .status,
     ).toBe(401);
   });

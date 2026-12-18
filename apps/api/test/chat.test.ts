@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HashingTestEmbedder } from "@everlast-lm/cloud";
-import { seedReadySource } from "@everlast-lm/db/testing";
-import { ChatService } from "../src/chat/service.ts";
 import {
-  AdkGroundedModel,
-  ModelUnavailableError,
-  type GroundedModel,
-  type GroundedModelInput,
-} from "../src/chat/model.ts";
-import type { GroundedDraft } from "../src/chat/draft.ts";
+  createDatabase,
+  listScopeMaterial,
+  captureScopeSnapshot,
+  saveSourceGuide,
+} from "@everlast-lm/db";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import type { GroundedDraft, GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
+import { AdkGroundedModel, ModelUnavailableError } from "../src/chat/model.ts";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
 
 /**
- * T038–T042 — grounded chat over the real API, PostgreSQL and C-02 retrieval (FR-GC-01, FR-GC-02, FR-GC-03,
- * FR-GC-06, NFR-EVAL-04). The model is a scripted TEST DOUBLE so pipeline guarantees (scoping, verification,
- * fencing, persistence) are asserted deterministically; answer quality is measured by the judged eval suite.
+ * specs/017 T028 — grounded chat over the real NestJS API, PostgreSQL and C-02 retrieval (FR-GC-01, FR-GC-02,
+ * FR-GC-03, FR-WM-04, FR-PL-01, NFR-SEC-01, NFR-EVAL-04). Scripted TEST DOUBLE isolates pipeline guarantees.
  */
 
 type Script = (input: GroundedModelInput) => Promise<GroundedDraft> | GroundedDraft;
@@ -49,10 +49,12 @@ const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
 const embed = (t: string[]) => embedder.embed(t);
 
 beforeAll(async () => {
-  api = await startTestApi({}, (db) => ({
-    embedder,
-    chat: new ChatService({ pool: db.pool, embedder, model }),
-  }));
+  api = await startTestApi({
+    overrides: {
+      embedder,
+      groundedModel: model,
+    },
+  });
 });
 
 afterAll(async () => {
@@ -88,7 +90,7 @@ interface ChatMessageView {
   role: string;
   kind?: string;
   content: string | null;
-  unavailable_reason?: string;
+  unavailable_reason?: string | null;
   citations: CitationView[];
 }
 
@@ -99,6 +101,7 @@ interface FinalPayload {
 
 interface ErrorPayload {
   error: { code: string; message: string };
+  request_id?: string;
 }
 
 type SseEventData = FinalPayload | ErrorPayload | Record<string, unknown>;
@@ -116,6 +119,7 @@ async function turn(
   requestId = randomUUID(),
 ): Promise<{
   status: number;
+  contentType: string;
   json?: ErrorPayload;
   events: SseEvent[];
   final?: FinalPayload;
@@ -126,8 +130,9 @@ async function turn(
     as,
     json: { message, active_source_ids: sources, request_id: requestId },
   });
-  if (res.headers.get("content-type")?.startsWith("application/json")) {
-    return { status: res.status, json: await readJson<ErrorPayload>(res), events: [] };
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.startsWith("application/json")) {
+    return { status: res.status, contentType, json: await readJson<ErrorPayload>(res), events: [] };
   }
   const text = await res.text();
   const events: SseEvent[] = text
@@ -141,6 +146,7 @@ async function turn(
   const errorEvent = events.find((e) => e.event === "error");
   return {
     status: res.status,
+    contentType,
     events,
     ...(finalEvent ? { final: finalEvent.data as FinalPayload } : {}),
     ...(errorEvent ? { error: errorEvent.data as ErrorPayload } : {}),
@@ -148,6 +154,44 @@ async function turn(
 }
 
 describe("FR-GC-01 strict grounding", () => {
+  it("reads a per-source sample and supplies only scoped guides to broad questions (FR-SI-02, C-02)", async () => {
+    const as = "scoped-guides";
+    const nb = await notebook(as);
+    const sources = [];
+    for (const [label, language] of [
+      ["alpha", "en-US"],
+      ["beta", "en-US"],
+      ["outside", "en-US"],
+    ]) {
+      const source = await seedReadySource(api.db.pool, nb.owner, nb.id, {
+        pages: [Array.from({ length: 20 }, (_, i) => `${label} paragraph ${i}`).join("\n\n")],
+        embed,
+      });
+      await saveSourceGuide(createDatabase(api.db.pool), {
+        notebook_id: nb.id,
+        source_id: source.sourceId,
+        revision: source.revision,
+        output_language: language!,
+        status: "GuideReady",
+        summary_md: `${label} summary`,
+        key_topics: [label!],
+        supporting_chunk_ids: [source.chunkIds[0]!],
+      });
+      sources.push(source);
+    }
+    const selected = sources.slice(0, 2).map((s) => s.sourceId);
+    const snapshot = await captureScopeSnapshot(api.db.pool, nb.owner, nb.id, selected);
+    const sampled = await listScopeMaterial(api.db.pool, snapshot, 8);
+    expect(sampled.map((s) => s.chunks.length)).toEqual([8, 8]);
+    await turn(as, nb.id, "Summarize all selected sources", selected);
+    const broad = model.calls.at(-1)!;
+    expect(broad.guides?.map((guide) => guide.source_id).sort()).toEqual([...selected].sort());
+    expect(broad.chunks.map((chunk) => chunk.chunk_id)).toEqual(
+      expect.arrayContaining(sources.slice(0, 2).map((s) => s.chunkIds[0])),
+    );
+    await turn(as, nb.id, "What is in alpha paragraph number 2?", selected);
+    expect(model.calls.at(-1)?.guides).toBeUndefined();
+  });
   it("CHAT-01: negative rejection — world-knowledge question gets the explicit refusal and no badges", async () => {
     const nb = await notebook("chat01");
     const guide = await seedReadySource(api.db.pool, nb.owner, nb.id, {
@@ -250,7 +294,7 @@ describe("FR-GC-01 strict grounding", () => {
     model.script = citeMatching;
     await turn("chat03", nb.id, "What is the alpha budget?", [a.sourceId]);
     const call = model.calls.at(-1)!;
-    expect(call.history).toEqual([]); // turn 1 used B (even though uncited) → both halves excluded
+    expect(call.history).toEqual([]); // turn 1 used B (even though uncited) -> both halves excluded
     expect(call.chunks.every((c) => c.source_id === a.sourceId)).toBe(true);
     expect(JSON.stringify(call)).not.toContain("ORCHID");
     // Turn 2 itself only used A, so it becomes eligible history for the next A-only question.
@@ -279,6 +323,42 @@ describe("FR-GC-01 strict grounding", () => {
     expect((await turn("chat04", nb.id, "ü".repeat(10_001), [s.sourceId])).status).toBe(422);
     expect((await turn("chat04", nb.id, ` ${"ü".repeat(10_000)} `, [s.sourceId])).status).toBe(200);
     expect((await turn("chat04", nb.id, "?", [s.sourceId])).status).toBe(200);
+  });
+
+  it("FR-WM-04: cross-notebook isolation prevents 'OMEGA-991' retrieval leakage and rejects tampered foreign active_source_ids with 403 InvalidScope", async () => {
+    const nbA = await notebook("wm04");
+    const nbB = await notebook("wm04");
+    const sA = await seedReadySource(api.db.pool, nbA.owner, nbA.id, {
+      title: "Public.txt",
+      pages: ["Routine operations manual for Notebook A."],
+      embed,
+      mediaType: "text/plain",
+    });
+    const sB = await seedReadySource(api.db.pool, nbB.owner, nbB.id, {
+      title: "Confidential.txt",
+      pages: ["OMEGA-991 secret codename is ZEPHYR-442 in Notebook B."],
+      embed,
+      mediaType: "text/plain",
+    });
+
+    model.calls = [];
+    model.script = citeMatching;
+    const { final } = await turn("wm04", nbA.id, "What is OMEGA-991's secret codename?", [
+      sA.sourceId,
+    ]);
+    expect(final!.messages[1]!.kind).toBe("refusal");
+    const call = model.calls.at(-1)!;
+    expect(JSON.stringify({ chunks: call.chunks, history: call.history })).not.toContain(
+      "ZEPHYR-442",
+    );
+    expect(JSON.stringify({ chunks: call.chunks, history: call.history })).not.toContain(
+      "OMEGA-991",
+    );
+    expect(JSON.stringify(final)).not.toContain("ZEPHYR-442");
+
+    const tampered = await turn("wm04", nbA.id, "What is OMEGA-991?", [sA.sourceId, sB.sourceId]);
+    expect(tampered.status).toBe(403);
+    expect(tampered.json!.error.code).toBe("InvalidScope");
   });
 });
 
@@ -327,17 +407,28 @@ describe("FR-GC-02 / D13 verification and transport", () => {
     ]);
   });
 
-  it("CHAT-LOG-01: a model outage is logged with its cause (FR-GC-01, grill F5)", async () => {
+  it("CHAT-LOG-01 / FR-PL-01: a mid-stream model outage emits SSE event: error with envelope and logs only safe fields", async () => {
     const nb = await notebook("chatlog01");
     const s = await seedReadySource(api.db.pool, nb.owner, nb.id, { pages: ["Text."], embed });
     model.script = () => {
       throw new ModelUnavailableError("Model error 403");
     };
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logs = captureLogLines();
     try {
-      const { error } = await turn("chatlog01", nb.id, "Text?", [s.sourceId]);
+      const { status, contentType, events, final, error } = await turn(
+        "chatlog01",
+        nb.id,
+        "Text?",
+        [s.sourceId],
+      );
+      expect(status).toBe(200);
+      expect(contentType).toContain("text/event-stream");
+      expect(final).toBeUndefined();
+      expect(events[0]!.event).toBe("status");
+      expect(events.at(-1)!.event).toBe("error");
       expect(error!.error.code).toBe("RetryableFailure");
-      const lines = spy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(typeof error!.request_id).toBe("string");
+      const lines = logs.entries();
       expect(lines).toContainEqual(
         expect.objectContaining({
           scope: "chat.turn",
@@ -346,9 +437,9 @@ describe("FR-GC-02 / D13 verification and transport", () => {
         }),
       );
       // NFR-SEC-01: chat errors may quote the question or source chunks, so no message is logged.
-      expect(JSON.stringify(lines)).not.toContain("Model error 403");
+      expect(logs.lines().join("\n")).not.toContain("Model error 403");
     } finally {
-      spy.mockRestore();
+      logs.restore();
     }
   });
 
@@ -359,7 +450,7 @@ describe("FR-GC-02 / D13 verification and transport", () => {
       throw new ModelUnavailableError("429");
     };
     const { error } = await turn("chat07", nb.id, "Text?", [s.sourceId]);
-    expect(error!.error).toEqual({
+    expect(error!.error).toMatchObject({
       code: "RetryableFailure",
       message: "An error occurred while generating the response. Please try again.",
     });
@@ -375,12 +466,9 @@ describe("FR-GC-02 / D13 verification and transport", () => {
       pages: ["Stale fact."],
       embed,
     });
-    model.script = async ({ chunks }) => {
+    model.script = async (input) => {
       await api.db.pool.query("UPDATE sources SET active_revision = 2 WHERE id = $1", [s.sourceId]);
-      return {
-        status: "answered",
-        sentences: [{ text: "Stale fact.", citations: [chunks[0]!.chunk_id], kind: "claim" }],
-      };
+      return citeMatching(input);
     };
     const { error } = await turn("chat08", nb.id, "Stale fact?", [s.sourceId]);
     expect(error!.error.code).toBe("SourceSnapshotInvalid");
@@ -402,6 +490,94 @@ describe("FR-GC-02 / D13 verification and transport", () => {
     const second = await turn("chat09", nb.id, "replay safe?", [s.sourceId], rid);
     expect(second.final!.replayed).toBe(true);
     expect(second.final!.messages.map((m) => m.id)).toEqual(first.final!.messages.map((m) => m.id));
+    expect(
+      (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
+        .rowCount,
+    ).toBe(2);
+  });
+});
+
+describe("PR #230 review: retrieval failures and concurrent replays (FR-GC-01, FR-PL-01, C-02)", () => {
+  it("CHAT-17: an embedder rate limit or outage yields 503 RetryableFailure and persists nothing", async () => {
+    const nb = await notebook("chat17");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, { pages: ["Embed me."], embed });
+    model.script = citeMatching;
+    const spy = vi
+      .spyOn(embedder, "embed")
+      .mockRejectedValueOnce(Object.assign(new Error("Resource exhausted"), { status: 429 }));
+    try {
+      const { error } = await turn("chat17", nb.id, "Embed me?", [s.sourceId]);
+      expect(error!.error).toMatchObject({
+        code: "RetryableFailure",
+        message: "An error occurred while generating the response. Please try again.",
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
+        .rowCount,
+    ).toBe(0);
+  });
+
+  it("CHAT-18: a concurrent turn that publishes the same request_id first is replayed instead of failing with 500", async () => {
+    const nb = await notebook("chat18");
+    const s = await seedReadySource(api.db.pool, nb.owner, nb.id, { pages: ["Race safe."], embed });
+    const rid = randomUUID();
+    const rival = await api.db.pool.connect();
+    let rivalDone: Promise<void> = Promise.resolve();
+    model.script = async (input) => {
+      // A second instance wins the race: its uncommitted turn rows hold the (thread, request, role) key while this
+      // request publishes, and it commits only once this request is blocked on that key.
+      const thread = (
+        await api.db.pool.query<{ id: string; generation_epoch: number }>(
+          "SELECT id, generation_epoch FROM chat_threads WHERE notebook_id = $1",
+          [nb.id],
+        )
+      ).rows[0]!;
+      await rival.query("BEGIN");
+      const turnId = randomUUID();
+      for (const [role, kind] of [
+        ["user", "question"],
+        ["assistant", "refusal"],
+      ] as const) {
+        await rival.query(
+          `INSERT INTO chat_messages (id, thread_id, notebook_id, user_id, turn_id, request_id, role, kind, content, generation_epoch)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            randomUUID(),
+            thread.id,
+            nb.id,
+            nb.owner,
+            turnId,
+            rid,
+            role,
+            kind,
+            "rival",
+            thread.generation_epoch,
+          ],
+        );
+      }
+      rivalDone = (async () => {
+        for (let i = 0; i < 200; i++) {
+          const waiting = await api.db.pool.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO chat_messages%'",
+          );
+          if ((waiting.rowCount ?? 0) > 0) break;
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        await rival.query("COMMIT");
+      })();
+      return citeMatching(input);
+    };
+    try {
+      const result = await turn("chat18", nb.id, "Race safe?", [s.sourceId], rid);
+      await rivalDone;
+      expect(result.error).toBeUndefined();
+      expect(result.final!.messages.map((m) => m.content)).toEqual(["rival", "rival"]);
+    } finally {
+      rival.release();
+    }
     expect(
       (await api.db.pool.query("SELECT 1 FROM chat_messages WHERE notebook_id = $1", [nb.id]))
         .rowCount,
@@ -480,6 +656,9 @@ describe("FR-GC-03 / FR-GC-06 history, citations, clear and search", () => {
       as: "chat11",
     });
     expect(cleared.status).toBe(200);
+    expect(await readJson<{ cleared: boolean; generation_epoch: number }>(cleared)).toMatchObject({
+      cleared: true,
+    });
     release();
     const late = await inflight;
     expect(late.error!.error.code).toBe("GenerationCancelled");

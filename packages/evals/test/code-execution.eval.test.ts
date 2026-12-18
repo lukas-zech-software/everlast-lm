@@ -5,13 +5,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
-import { createNotebook, deleteSource } from "@everlast-lm/db";
-import {
-  createTestDatabase,
-  createTestUser,
-  seedReadySource,
-  type TestDatabase,
-} from "@everlast-lm/db/testing";
+import { createDatabase, createNotebook, deleteSource } from "@everlast-lm/db";
+import type { VisibleChatMessageDto } from "@everlast-lm/contracts";
+import { createTestDatabase, seedReadySource, type TestDatabase } from "@everlast-lm/db/testing";
 import {
   AMBIGUOUS_STDDEV_QUESTION,
   CAGR_2021_2025,
@@ -28,14 +24,19 @@ import {
   TINY_PNG_BASE64,
   UNKNOWN_CHUNK_ID,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
-import type { GroundedDraft } from "@everlast-lm/api/chat/draft";
-// Preserve exact D21 legacy exception fingerprint (specs/004 T035)
-// prettier-ignore
-import type { CodeCorrectionInput, GroundedModel, GroundedModelInput } from "@everlast-lm/api/chat/model";
-// Preserve exact D21 legacy exception fingerprint (specs/004 T035)
-// prettier-ignore
-import type { RawExecution, SandboxFile, SandboxHandle, SandboxRuntime } from "@everlast-lm/api/chat/execution/runtime";
+import {
+  createTestApp,
+  type CodeCorrectionInput,
+  type GroundedDraft,
+  type GroundedModel,
+  type GroundedModelInput,
+  type RawSandboxExecution as RawExecution,
+  type SandboxFile,
+  type SandboxHandle,
+  type SandboxRuntimePort as SandboxRuntime,
+  type TestApp,
+  type TurnObservation,
+} from "@everlast-lm/api/testing";
 import {
   assertDatasetMinimums,
   buildGoldenDataset,
@@ -259,6 +260,8 @@ let dir: string;
 let storage: LocalObjectStorage;
 let owner: string;
 let foreignOwner: string;
+let app: TestApp;
+const subject = `ce-eval-${randomUUID()}`;
 let nb: string;
 let foreignNb: string;
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
@@ -266,7 +269,15 @@ const embed = (t: string[]) => embedder.embed(t);
 const model = new EvalScriptedModel();
 const sandbox = new ScriptedSandbox();
 const observations: TurnObservation[] = [];
-let chat: ChatService;
+
+/** Signs in once so the local user row exists, then returns its id. */
+async function signIn(user: string): Promise<string> {
+  await fetch(`${app.baseUrl}/api/notebooks`, {
+    headers: { authorization: `Bearer ${app.token(user)}` },
+  });
+  return (await db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [user]))
+    .rows[0]!.id;
+}
 
 const sources: {
   latency: string;
@@ -288,10 +299,21 @@ beforeAll(async () => {
   db = await createTestDatabase();
   dir = await mkdtemp(join(tmpdir(), "everlast-ce-eval-"));
   storage = new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" });
-  owner = await createTestUser(db.pool);
-  foreignOwner = await createTestUser(db.pool);
-  nb = (await createNotebook(db.pool, owner, { title: "Package 3.2 Eval Notebook" })).notebook.id;
-  foreignNb = (await createNotebook(db.pool, foreignOwner, { title: "Foreign Eval Notebook" }))
+  app = await createTestApp({
+    databaseUrl: db.url,
+    overrides: {
+      embedder,
+      storage,
+      groundedModel: model,
+      codeExecutionSandbox: sandbox,
+      onTurnObserved: (obs) => observations.push(obs),
+    },
+  });
+  owner = await signIn(subject);
+  foreignOwner = await signIn(`${subject}-foreign`);
+  const database = createDatabase(db.pool);
+  nb = (await createNotebook(database, owner, { title: "Package 3.2 Eval Notebook" })).notebook.id;
+  foreignNb = (await createNotebook(database, foreignOwner, { title: "Foreign Eval Notebook" }))
     .notebook.id;
 
   sources.latency = (
@@ -337,17 +359,10 @@ beforeAll(async () => {
       embed,
     })
   ).sourceId;
-
-  chat = new ChatService({
-    pool: db.pool,
-    embedder,
-    model,
-    observer: (obs) => observations.push(obs),
-    codeExecution: { runtime: sandbox, storage },
-  });
 });
 
 afterAll(async () => {
+  await app.close();
   await db.drop();
   await rm(dir, { recursive: true, force: true });
 });
@@ -359,25 +374,27 @@ beforeEach(() => {
   observations.length = 0;
 });
 
-type ChatTurnEvent = ReturnType<ChatService["runTurn"]> extends AsyncIterable<infer E> ? E : never;
-
 async function runTurn(question: string, activeSourceIds: string[]) {
-  const events: ChatTurnEvent[] = [];
-  for await (const event of chat.runTurn({
-    ownerId: owner,
-    notebookId: nb,
-    message: question,
-    activeSourceIds,
-    requestId: randomUUID(),
-  })) {
-    events.push(event);
-  }
-  const final = events.find((e) => e.type === "final");
-  const assistant = final?.messages.find((m) => m.role === "assistant");
-  if (!assistant) {
-    throw new Error("Expected assistant message in final event");
-  }
-  return { events, final, assistant, observation: observations.at(-1)! };
+  const res = await fetch(`${app.baseUrl}/api/notebooks/${nb}/chat/turns`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${app.token(subject)}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      message: question,
+      active_source_ids: activeSourceIds,
+      request_id: randomUUID(),
+    }),
+  });
+  const block = (await res.text()).split("\n\n").find((b) => b.startsWith("event: final"));
+  if (!block) throw new Error("Expected a final event");
+  const data = JSON.parse(/^data: (.+)$/m.exec(block)![1]!) as {
+    messages: VisibleChatMessageDto[];
+  };
+  const assistant = data.messages.find((m) => m.role === "assistant");
+  if (!assistant) throw new Error("Expected assistant message in final event");
+  return { assistant, observation: observations.at(-1)! };
 }
 
 describe("code-execution deterministic & semantic evals (FR-GC-08, NFR-EVAL-01..04; T042)", () => {

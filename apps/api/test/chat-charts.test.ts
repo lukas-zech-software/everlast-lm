@@ -12,15 +12,15 @@ import {
   SAFE_SVG,
   TINY_PNG_BASE64,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
-import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type { GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
+import { readJson, type TestApi } from "./support.ts";
 import {
   latencyComputeDraft,
   pngFile,
   resultFile,
   ScriptedSandbox,
+  startCodeExecutionApi,
 } from "./code-execution-support.ts";
 
 /**
@@ -59,16 +59,7 @@ beforeAll(async () => {
     root: await mkdtemp(join(tmpdir(), "everlast-charts-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => ({
-    embedder,
-    storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model,
-      codeExecution: { runtime: sandbox, storage },
-    }),
-  }));
+  api = await startCodeExecutionApi({ model, embedder, storage, sandbox });
 });
 afterAll(async () => (api as TestApi | undefined)?.close());
 beforeEach(() => sandbox.reset());
@@ -110,6 +101,7 @@ describe("T034 private publication-only delivery (FR-005, NFR-SEC-02)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-security-policy")).toContain("sandbox");
     expect(res.headers.get("content-disposition")).toMatch(/^inline; filename="chart-1\.png"$/);
@@ -175,13 +167,13 @@ describe("T034 private publication-only delivery (FR-005, NFR-SEC-02)", () => {
         })
       ).status,
     ).toBe(204);
-    expect((await api.fetch(a.url, { as: "ch04" })).status).toBe(404);
+    expect((await api.fetch(a.url, { as: "ch04" })).status).toBe(410);
     const b = await publishedChart("ch04b");
     expect(
       (await api.fetch(`/api/notebooks/${b.notebookId}/chat`, { method: "DELETE", as: "ch04b" }))
         .status,
     ).toBe(200);
-    expect((await api.fetch(b.url, { as: "ch04b" })).status).toBe(404);
+    expect((await api.fetch(b.url, { as: "ch04b" })).status).toBe(410);
   });
 
   it("CH-05: unpublished candidates (e.g. a failed attempt's chart) are never served", async () => {
@@ -264,7 +256,7 @@ it.each(["source", "chat"])(
         { method: "DELETE", as: `ch07-${target}` },
       );
       release();
-      expect((await pending).status).toBe(404);
+      expect((await pending).status).toBe(410);
     } finally {
       release();
       storage.read = read;

@@ -7,7 +7,7 @@ import {
   type GenerateContentRequest,
 } from "@everlast-lm/cloud";
 import type * as CloudNamespace from "@everlast-lm/cloud";
-import { createNotebook, PostgresStudioArtifactRepository } from "@everlast-lm/db";
+import { createNotebook, PostgresStudioArtifactRepository, createDatabase } from "@everlast-lm/db";
 import { createTestDatabase, createTestUser, seedReadySource } from "@everlast-lm/db/testing";
 import { expect, it, vi } from "vitest";
 import { startWorker } from "../src/server.ts";
@@ -76,7 +76,9 @@ it("[011-studio-mindmaps-data-tables] T065 actual worker startup drains both plu
   let running: Awaited<ReturnType<typeof startWorker>> | undefined;
   try {
     const owner = await createTestUser(db.pool);
-    const notebook = (await createNotebook(db.pool, owner, { title: "Startup evidence" })).notebook;
+    const notebook = (
+      await createNotebook(createDatabase(db.pool), owner, { title: "Startup evidence" })
+    ).notebook;
     const source = await seedReadySource(db.pool, owner, notebook.id, {
       title: "Scoped measurements",
       pages: ["Water froze at 0 Celsius in one trial and 1 Celsius in another."],

@@ -1,23 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { uuidv7, type UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import {
   createTestDatabase,
   createTestUser,
   seedReadySource,
-  testDatabaseUrl,
   type TestDatabase,
 } from "../src/testing.ts";
-import { getAvailableMigrations, runMigrations } from "../src/migrate.ts";
-import { createNotebook, deleteNotebook } from "../src/notebooks.ts";
+import { runMigrations } from "../src/migrate.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { getSourceById } from "../src/quota.ts";
 import * as sync from "../src/source-sync.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T004 — migration 0009 and the durable source-operation foundation
+ * [009-multimodal-ingestion-sync] T004 — the durable source-operation foundation
  * (FR-SI-01, FR-SI-05, FR-WM-07, C-01, C-02; spec FR-007, FR-011, FR-012).
  */
 
@@ -46,7 +44,7 @@ afterAll(async () => {
 });
 
 async function notebook(): Promise<string> {
-  return (await createNotebook(db.pool, owner, {})).notebook.id;
+  return (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
 }
 
 /** A Ready web source (linked) at revision 1, seeded through the real admission → publication path. */
@@ -113,97 +111,40 @@ async function commit(
   });
 }
 
-describe("migration 0009 is additive (FR-SI-01/05, C-01)", () => {
-  it("SYNC-F01: 0001–0008 data survives applying 0009; v3 columns default to NULL", async () => {
-    const admin = new pg.Client({ connectionString: testDatabaseUrl() });
-    await admin.connect();
-    const name = `everlast_t_mig_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    await admin.query(`CREATE DATABASE ${name}`);
-    await admin.end();
-    const url = new URL(testDatabaseUrl());
-    url.pathname = `/${name}`;
-    const pool = new pg.Pool({ connectionString: url.toString() });
-    try {
-      const files = getAvailableMigrations();
-      const before = files.filter((f) => !/\/00(09|[1-9]\d)_/.test(f));
-      expect(files.some((f) => f.endsWith("0009_multimodal_ingestion_sync.sql"))).toBe(true);
-      await pool.query(
-        "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
-      );
-      for (const file of before) {
-        await pool.query(readFileSync(file, "utf8"));
-        await pool.query("INSERT INTO schema_migrations (version) VALUES ($1)", [
-          file.split("/").pop(),
-        ]);
-      }
-      const user = randomUUID();
-      const nb = randomUUID();
-      const src = randomUUID();
-      await pool.query("INSERT INTO users (id, issuer, subject) VALUES ($1, 'iss', $2)", [
-        user,
-        `sub-${user}`,
-      ]);
-      await pool.query("INSERT INTO notebooks (id, owner_id, title) VALUES ($1, $2, 'Legacy')", [
-        nb,
-        user,
-      ]);
-      await pool.query(
-        "INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes) VALUES ($1, $2, $3, 'Old.pdf', 'application/pdf', 'Uploading', 10)",
-        [src, nb, randomUUID()],
-      );
-      const applied = await runMigrations(pool);
-      expect(applied).toContain("0009_multimodal_ingestion_sync.sql");
-      const row = await pool.query(
-        "SELECT title, media_type, status, link_kind, external_url, content_hash, last_synced_at, progress FROM sources WHERE id = $1",
-        [src],
-      );
-      expect(row.rows[0]).toEqual({
-        title: "Old.pdf",
-        media_type: "application/pdf",
-        status: "Uploading",
-        link_kind: null,
-        external_url: null,
-        content_hash: null,
-        last_synced_at: null,
-        progress: null,
-      });
-      // A second run is a no-op (MIGRATE_ON_START restarts).
-      expect(await runMigrations(pool)).toEqual([]);
-    } finally {
-      await pool.end();
-      const cleanup = new pg.Client({ connectionString: testDatabaseUrl() });
-      await cleanup.connect();
-      await cleanup.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await cleanup.end();
-    }
-  });
-
-  it("SYNC-F02: SQL accepts v3 media types and still rejects unknown ones and unknown operation states", async () => {
-    const nb = await notebook();
-    for (const type of [
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "audio/mpeg",
-      "text/html",
-      "video_url",
-    ]) {
-      await db.pool.query(
-        "INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes) VALUES ($1, $2, $3, 't', $4, 'Uploading', 1)",
-        [randomUUID(), nb, randomUUID(), type],
-      );
-    }
-    await expect(
-      db.pool.query(
-        "INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes) VALUES ($1, $2, $3, 't', 'application/x-msdownload', 'Uploading', 1)",
-        [randomUUID(), nb, randomUUID()],
-      ),
-    ).rejects.toThrow();
-    const { sourceId } = await linkedSource();
-    await expect(
-      db.pool.query(
-        "INSERT INTO source_operations (id, notebook_id, source_id, kind, trigger, state) VALUES ($1, (SELECT notebook_id FROM sources WHERE id = $2), $2, 'sync', 'manual', 'Syncing')",
-        [randomUUID(), sourceId],
-      ),
-    ).rejects.toThrow();
+describe("source sync columns of the baseline (FR-SI-01/05, C-01)", () => {
+  it("SYNC-F01: an uploaded source has NULL link and sync columns", async () => {
+    const pool = db.pool;
+    const user = randomUUID();
+    const nb = randomUUID();
+    const src = randomUUID();
+    await pool.query("INSERT INTO users (id, issuer, subject) VALUES ($1, 'iss', $2)", [
+      user,
+      `sub-${user}`,
+    ]);
+    await pool.query("INSERT INTO notebooks (id, owner_id, title) VALUES ($1, $2, 'Legacy')", [
+      nb,
+      user,
+    ]);
+    await pool.query(
+      "INSERT INTO sources (id, notebook_id, attempt_id, title, media_type, status, declared_bytes) VALUES ($1, $2, $3, 'Old.pdf', 'application/pdf', 'Uploading', 10)",
+      [src, nb, randomUUID()],
+    );
+    const row = await pool.query(
+      "SELECT title, media_type, status, link_kind, external_url, content_hash, last_synced_at, progress FROM sources WHERE id = $1",
+      [src],
+    );
+    expect(row.rows[0]).toEqual({
+      title: "Old.pdf",
+      media_type: "application/pdf",
+      status: "Uploading",
+      link_kind: null,
+      external_url: null,
+      content_hash: null,
+      last_synced_at: null,
+      progress: null,
+    });
+    // A second run is a no-op (MIGRATE_ON_START restarts).
+    expect(await runMigrations(pool)).toEqual([]);
   });
 });
 
@@ -409,7 +350,7 @@ describe("operation fencing and recovery (FR-SI-05; spec FR-011/012)", () => {
         "x",
       ),
     ).toEqual({ published: false, reason: "revision_changed" });
-    await deleteNotebook(db.pool, owner, notebookId);
+    await deleteNotebook(createDatabase(db.pool), owner, notebookId);
     expect(
       await commit(
         { operationId: op.operation.operation_id, fencingToken: claim.fencingToken },

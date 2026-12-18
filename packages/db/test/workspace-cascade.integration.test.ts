@@ -8,7 +8,8 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook, deleteNotebook } from "../src/notebooks.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import { getOrCreateThread, publishTurn } from "../src/chat-history.ts";
 
@@ -53,7 +54,7 @@ async function counts(notebookId: string) {
 describe("FR-WM-01 notebook deletion cascade", () => {
   it("CASCADE-02: deleting a notebook with 2 sources, 15 chunks and 1 thread removes every row immediately", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const a = await seedReadySource(pool, owner, notebook.id, {
       pages: [paragraphs(8, "A")],
       embed,
@@ -81,7 +82,7 @@ describe("FR-WM-01 notebook deletion cascade", () => {
     });
 
     const started = performance.now();
-    await deleteNotebook(pool, owner, notebook.id);
+    await deleteNotebook(createDatabase(pool), owner, notebook.id);
     const elapsed = performance.now() - started;
     expect(await counts(notebook.id)).toEqual({
       sources: 0,
@@ -96,11 +97,11 @@ describe("FR-WM-01 notebook deletion cascade", () => {
 
   it("CASCADE-03: identical uploads in another notebook keep their sources and chunks", async () => {
     const owner = await createTestUser(pool);
-    const { notebook: nbA } = await createNotebook(pool, owner, {});
-    const { notebook: nbB } = await createNotebook(pool, owner, {});
+    const { notebook: nbA } = await createNotebook(createDatabase(pool), owner, {});
+    const { notebook: nbB } = await createNotebook(createDatabase(pool), owner, {});
     await seedReadySource(pool, owner, nbA.id, { pages: [paragraphs(5, "Same")], embed });
     await seedReadySource(pool, owner, nbB.id, { pages: [paragraphs(5, "Same")], embed });
-    await deleteNotebook(pool, owner, nbA.id);
+    await deleteNotebook(createDatabase(pool), owner, nbA.id);
     expect((await counts(nbB.id)).chunks).toBe(5);
   });
 
@@ -108,7 +109,7 @@ describe("FR-WM-01 notebook deletion cascade", () => {
     const owner = await createTestUser(pool);
     const samples: number[] = [];
     for (let i = 0; i < 5; i++) {
-      const { notebook } = await createNotebook(pool, owner, {});
+      const { notebook } = await createNotebook(createDatabase(pool), owner, {});
       for (let s = 0; s < 5; s++)
         await seedReadySource(pool, owner, notebook.id, {
           pages: [paragraphs(400, `S${s}`)],
@@ -116,7 +117,7 @@ describe("FR-WM-01 notebook deletion cascade", () => {
         });
       expect((await counts(notebook.id)).chunks).toBe(2000);
       const started = performance.now();
-      await deleteNotebook(pool, owner, notebook.id);
+      await deleteNotebook(createDatabase(pool), owner, notebook.id);
       samples.push(performance.now() - started);
     }
     samples.sort((x, y) => x - y);

@@ -1,3 +1,4 @@
+import { writeLogEntry } from "@everlast-lm/telemetry";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
   invalidateChartsOfUnavailableSources,
@@ -86,19 +87,12 @@ export function startCodeExecutionReconciler(deps: ReconcileDeps, intervalMs = 6
     reconcileCodeExecutions(deps)
       .then((r) => {
         if (r.reconciled + r.destroyed + r.destroyFailed + r.purged > 0) {
-          process.stdout.write(
-            `${JSON.stringify({ severity: "INFO", message: "code execution reconcile", ...r })}\n`,
-          );
+          writeLogEntry("INFO", "code execution reconcile", { ...r });
         }
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        console.warn(
-          JSON.stringify({
-            severity: "WARNING",
-            message: `code execution reconcile failed: ${message}`,
-          }),
-        );
+        writeLogEntry("WARNING", `code execution reconcile failed: ${message}`);
       })
       .finally(() => {
         running = false;

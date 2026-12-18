@@ -4,7 +4,7 @@ Review verified: 2026-11-07. Code baseline: `87f87620d44e29ea4f9c62fdc7dfd9978d3
 
 This records the direct static review of Everlast LM and identifies candidate refactorings. It is not a runtime, security, or performance certification. Superpowers was suggested during the original review, but its installation and use were not confirmed; these findings are not plugin-generated. No implementation changes are included.
 
-This document is advisory. The constitution, SRS, FR cards and architecture decisions remain authoritative. References below are relative to this file and describe the reviewed commit, not later branches.
+This document is advisory. The constitution, SRS, FR cards and architecture decisions remain authoritative. References below are relative to this file and describe the reviewed commit, not later branches. Files of the v4.0 `apps/api` were removed by package 4.5.1 (`DEV-08`, `D26`); their paths stay as text marked "v4.0" and remain readable at tag `v4.0-legacy`.
 
 ## Summary and verdict
 
@@ -29,13 +29,13 @@ Layer separation does not require separate services or databases. It can be appl
 
 **Affected files:**
 
-- [API composition root](../apps/api/src/server.ts)
-- [API v2 runtime](../apps/api/src/v2/runtime.ts)
+- API composition root (`apps/api/src/server.ts`, v4.0)
+- API v2 runtime (`apps/api/src/v2/runtime.ts`, v4.0)
 - [Worker package exports](../apps/worker/package.json)
 - [API package dependencies](../apps/api/package.json)
-- [Shared runtime currently in worker](../apps/api/src/source-guides/package-v2-2-runtime.ts)
-- [Ready-source hooks](../apps/api/src/source-guides/ready-hooks.ts)
-- [Studio registry](../apps/worker/src/studio/registry.ts), [runner](../apps/worker/src/studio/runner.ts), and [dispatcher](../apps/worker/src/studio/dispatcher.ts)
+- Shared runtime currently in worker (`apps/api/src/source-guides/package-v2-2-runtime.ts`, v4.0)
+- Ready-source hooks (`apps/api/src/source-guides/ready-hooks.ts`, v4.0)
+- Studio registry, runner and dispatcher (`apps/worker/src/studio/{registry,runner,dispatcher}.ts`, v4.0; moved to [`packages/studio`](../packages/studio/src/index.ts) by specs/018-curation-text-studio)
 - Model interfaces and adapters under `apps/worker/src/studio/{reports,mindmaps,tables}/`, plus `apps/worker/src/package-v2-2-gemini.ts` and `apps/worker/src/ingestion/topic-emoji.ts`
 
 **Proposed direction:** Extract genuinely shared workflows and their public interfaces into a focused workspace package, selecting its name and ownership during planning. Keep API and worker entry points responsible for configuration and lifecycle wiring. Use explicit exports instead of exposing all internal files. Preserve the existing single definitions of C-01..C-03 in `packages/contracts`.
@@ -57,13 +57,13 @@ Layer separation does not require separate services or databases. It can be appl
 
 **Affected files:**
 
-- [Notebook routes](../apps/api/src/routes/notebooks.ts)
-- [Application dependency wiring](../apps/api/src/app.ts)
-- [API v2 runtime](../apps/api/src/v2/runtime.ts)
-- [Workspace preferences service](../apps/api/src/services/workspace-preferences.ts)
+- Notebook routes (`apps/api/src/routes/notebooks.ts`, v4.0)
+- Application dependency wiring (`apps/api/src/app.ts`, v4.0)
+- API v2 runtime (`apps/api/src/v2/runtime.ts`, v4.0)
+- Workspace preferences service (`apps/api/src/services/workspace-preferences.ts`, v4.0)
 - [Notebook persistence](../packages/db/src/notebooks.ts)
 
-Existing examples to reuse: [NotesService](../apps/api/src/notes/service.ts) and [StudioService](../apps/api/src/studio/service.ts). These are reference patterns, not an instruction to refactor both services.
+Existing examples to reuse: NotesService (`apps/api/src/notes/service.ts`, v4.0) and StudioService (`apps/api/src/studio/service.ts`, v4.0). These are reference patterns, not an instruction to refactor both services.
 
 **Proposed direction:** Move notebook use-case coordination into an application service with explicit dependencies. Keep parsing, HTTP status mapping and response serialization in routes. Keep SQL and transaction mechanics in persistence adapters. Avoid adding a forwarding method for every repository call without a clear responsibility benefit.
 
@@ -103,7 +103,7 @@ Existing examples to reuse: [NotesService](../apps/api/src/notes/service.ts) and
 
 - [Scope guards](../packages/db/src/scope-guard.ts): explicit Ready-source selection, captured revisions, ownership verification and publication fencing (C-02, NFR-EVAL-04).
 - [Shared contracts](../packages/contracts/src/index.ts): one canonical definition of cross-feature contracts (C-01..C-03).
-- [Studio registry](../apps/worker/src/studio/registry.ts) and [runner](../apps/worker/src/studio/runner.ts): replaceable generators and validation before publication (C-03, D13).
+- [Studio registry](../packages/studio/src/registry.ts) and [runner](../packages/studio/src/runner.ts): replaceable generators and validation before publication (C-03, D13).
 - Durable persistence and dispatch mechanisms already present in the runtime. The system must not be described as entirely in-memory or as lacking durable jobs.
 
 ## Suggested sequence and verification

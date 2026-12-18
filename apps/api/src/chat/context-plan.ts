@@ -1,9 +1,48 @@
-import { ContextPlanSchema } from "@everlast-lm/contracts";
+import {
+  ContextPlanSchema,
+  type SourceGuide,
+  type UnifiedDocumentChunk,
+} from "@everlast-lm/contracts";
 import type { z } from "zod";
 
 export type ContextPlan = z.infer<typeof ContextPlanSchema>;
 
+export const CHUNK_MARKER_TOKENS = 50;
+
+/** Retain retrieved evidence and add guides with original support while the complete prompt can fit (NFR-PERF-01). */
+export function fitGuideContext(
+  retrieved: UnifiedDocumentChunk[],
+  candidates: SourceGuide[],
+  guideEvidence: UnifiedDocumentChunk[],
+  budget: number,
+): { chunks: UnifiedDocumentChunk[]; guides: SourceGuide[]; guideTokens: number } {
+  const chunks = [...retrieved];
+  const guides: SourceGuide[] = [];
+  const selectedIds = new Set(retrieved.map((chunk) => chunk.chunk_id));
+  const supportById = new Map(guideEvidence.map((chunk) => [chunk.chunk_id, chunk]));
+  let remaining =
+    budget - retrieved.reduce((sum, chunk) => sum + chunk.token_count + CHUNK_MARKER_TOKENS, 0);
+  let guideTokens = 0;
+  for (const guide of candidates) {
+    const support = supportById.get(guide.supporting_chunk_ids[0] ?? "");
+    if (support?.source_id !== guide.source_id || support.revision !== guide.revision) continue;
+    const includeSupport = !selectedIds.has(support.chunk_id);
+    const summaryTokens = Math.ceil(guide.summary_md.length / 4) + CHUNK_MARKER_TOKENS;
+    const cost = summaryTokens + (includeSupport ? support.token_count + CHUNK_MARKER_TOKENS : 0);
+    if (cost > remaining) continue;
+    if (includeSupport) {
+      chunks.push(support);
+      selectedIds.add(support.chunk_id);
+    }
+    guides.push(guide);
+    guideTokens += summaryTokens;
+    remaining -= cost;
+  }
+  return { chunks, guides, guideTokens };
+}
+
 const BROAD_PATTERNS = [
+  /\bsummari[sz]e\s+(?:all\s+(?:selected\s+)?|(?:the\s+)?selected\s+)sources\b/i,
   /summarize\s+(the\s+)?(main\s+)?themes\s+across\s+(all|\d+)/i,
   /overview\s+across\s+(all|\d+)\s+sources/i,
   /themes\s+across\s+all/i,
@@ -13,8 +52,6 @@ const BROAD_PATTERNS = [
 ];
 
 function isBroadComparison(question: string): boolean {
-  // Whitespace immediately after "compare" may include line breaks. A later
-  // line break ends the comparison unless the "themes" phrase already started.
   const comparisonParts =
     /(compare\s+)|(themes\s+(?:of|across)\s+(?:all|\d+))|[\r\n\u2028\u2029]/gi;
   let hasCompare = false;

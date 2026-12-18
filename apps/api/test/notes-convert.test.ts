@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto";
+// Ported from v4.0-legacy:apps/api/test/notes-convert.test.ts (DEV-08, specs/018 T028/T029).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { countCodePoints, type Note, type NoteSource } from "@everlast-lm/contracts";
-import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-pg-support.ts";
+import {
+  countCodePoints,
+  type NoteDto as Note,
+  type SourceDto as NoteSource,
+} from "@everlast-lm/contracts";
+import { startNotesApi, type ApiErrorBody, type NotesApi } from "./notes-support.ts";
 
 /**
  * [007-notes-pinboard-lifecycle] T016 rewritten for the owner decision 2026-10-20, and T042 — convert notes into a
@@ -29,17 +35,29 @@ const note = async (nb: string, title: string, content: string): Promise<Note> =
 };
 const convert = async (
   nb: string,
-  body: unknown,
+  body: Record<string, unknown>,
 ): Promise<{
   status: number;
   json: { reused: boolean; source: NoteSource; error: ApiErrorBody };
 }> => {
-  const res = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, body);
+  const res = await n.call(OWNER, "POST", `/api/notebooks/${nb}/notes/convert-to-source`, {
+    ...body,
+    request_id: randomUUID(),
+  });
   return {
     status: res.status,
     json: res.json as { reused: boolean; source: NoteSource; error: ApiErrorBody },
   };
 };
+const provenance = async (id: string) =>
+  (
+    await n.api.db.pool.query<{
+      origin_notes: Array<{ note_id: string }>;
+      origin_citations: Array<{ source_id: string }>;
+    }>("SELECT origin_notes, origin_citations FROM note_source_provenance WHERE source_id = $1", [
+      id,
+    ])
+  ).rows[0]!;
 const sourceText = async (sourceId: string) =>
   (
     await n.api.db.pool.query<{ t: string }>(
@@ -61,14 +79,12 @@ describe("FR-NM-03: convert notes to a v1 source", () => {
     const a = await note(nb, "Raw Data", "TITAN-77 is the codename.");
     const r = await convert(nb, { note_ids: [a.id] });
     expect(r.status).toBe(201);
-    expect(r.json.reused).toBe(false);
+
     expect(r.json.source).toMatchObject({
       title: "Raw Data",
       status: "Ready",
       media_type: "note_markdown",
-      revision_id: 1,
-      origin_notes: [{ note_id: a.id, revision: 1, title: "Raw Data" }],
-      origin_citations: [],
+      revision: 1,
     });
     expect(await pagesText(r.json.source.id)).toBe("# Raw Data\n\nTITAN-77 is the codename.");
     const row = (
@@ -99,8 +115,15 @@ describe("FR-NM-03: convert notes to a v1 source", () => {
     expect(sel.json.source.title).toBe("Combined notes");
     expect(await pagesText(sel.json.source.id)).toBe("# A\n\none\n\n# C\n\nthree");
     const all = await convert(nb, { all: true });
-    expect(all.json.source.origin_notes.map((o) => o.note_id)).toEqual([a.id, b.id, c.id]);
-    await n.call(OWNER, "PATCH", `/api/notebooks/${nb}/notes/${a.id}`, { content_md: "changed" });
+    expect((await provenance(all.json.source.id)).origin_notes.map((o) => o.note_id)).toEqual([
+      a.id,
+      b.id,
+      c.id,
+    ]);
+    await n.call(OWNER, "PATCH", `/api/notebooks/${nb}/notes/${a.id}`, {
+      content_md: "changed",
+      revision: 1,
+    });
     expect(await pagesText(sel.json.source.id)).toBe("# A\n\none\n\n# C\n\nthree");
     expect(await sourceText(all.json.source.id)).not.toContain("changed");
   });
@@ -142,7 +165,7 @@ describe("FR-NM-03: convert notes to a v1 source", () => {
   it("rejects whitespace-only, unknown and cross-notebook notes without creating a source", async () => {
     const nb = await n.notebook(OWNER);
     const blank = await note(nb, "Blank", "  \n ");
-    expect((await convert(nb, { note_ids: [blank.id] })).json.error.code).toBe("NoteSourceEmpty");
+    expect((await convert(nb, { note_ids: [blank.id] })).json.error.code).toBe("EmptyNoteContent");
     const other = await n.notebook(OWNER);
     const foreign = await note(other, "F", "x");
     expect((await convert(nb, { note_ids: [foreign.id] })).status).toBe(404);
@@ -160,7 +183,7 @@ describe("FR-NM-03 FR-013: saved-response citation markers are provenance only (
     const spec = await n.addText(OWNER, nb, "Spec sheet. Port 8080 requires mTLS.");
     const turn = await n.turn(OWNER, nb, "Which port requires mTLS?", [spec]);
     const answer = turn.messages.find((m) => m.role === "assistant")!;
-    const saved = (await n.saveNote(OWNER, nb, answer.id)).json.note;
+    const saved = ((await n.saveNote(OWNER, nb, answer.id)).json as { note: Note }).note;
     expect(saved.content_md).toContain("[[1]]");
     // A manual note with an unverified bracket that must stay.
     const manual = await note(nb, "Manual", "See appendix [7] and [draft].");
@@ -172,8 +195,8 @@ describe("FR-NM-03 FR-013: saved-response citation markers are provenance only (
     expect(text).not.toMatch(/mTLS\.\s*\[1\]/);
     expect(text).toContain("Port 8080 requires mTLS.");
     expect(text).toContain("See appendix [7] and [draft].");
-    expect(r.json.source.origin_citations).toHaveLength(1);
-    expect(r.json.source.origin_citations[0]).toMatchObject({
+    expect((await provenance(r.json.source.id)).origin_citations).toHaveLength(1);
+    expect((await provenance(r.json.source.id)).origin_citations[0]).toMatchObject({
       badge_number: 1,
       source_id: spec,
       source_title: "Pasted text",
@@ -191,5 +214,40 @@ describe("FR-NM-03 FR-013: saved-response citation markers are provenance only (
     const next = await n.turn(OWNER, nb, "Which port requires mTLS?", [r.json.source.id]);
     const cited = next.messages.find((m) => m.role === "assistant")!;
     expect(cited.citations.every((c) => c.source_id === r.json.source.id)).toBe(true);
+  });
+});
+
+describe("FR-NM-03 request idempotency (T033)", () => {
+  it("retries failed ingestion with the same request ID and replays the Ready retry", async () => {
+    const nb = await n.notebook(OWNER);
+    const a = await note(nb, "Retry snapshot", "Snapshot content");
+    const body = { note_ids: [a.id], request_id: randomUUID() };
+    const path = `/api/notebooks/${nb}/notes/convert-to-source`;
+    n.embedder.failDocuments = true;
+    try {
+      expect((await n.call(OWNER, "POST", path, body)).status).toBe(503);
+    } finally {
+      n.embedder.failDocuments = false;
+    }
+    const ready = await n.call(OWNER, "POST", path, body);
+    expect(ready.status).toBe(201);
+    expect(ready.json).toMatchObject({ source: { status: "Ready" } });
+    expect((await n.call(OWNER, "POST", path, body)).json).toEqual(ready.json);
+  });
+  it("replays a request without a second source, and rejects an upload's attempt ID", async () => {
+    const nb = await n.notebook(OWNER);
+    const a = await note(nb, "Snapshot", "Snapshot content");
+    const request_id = randomUUID();
+    const path = `/api/notebooks/${nb}/notes/convert-to-source`;
+    const first = await n.call(OWNER, "POST", path, { note_ids: [a.id], request_id });
+    const replay = await n.call(OWNER, "POST", path, { note_ids: [a.id], request_id });
+    expect(first.status).toBe(201);
+    expect(replay.json).toEqual(first.json);
+    const uploadId = randomUUID();
+    await n.call(OWNER, "POST", `/api/notebooks/${nb}/sources/uploads`, {
+      files: [{ attempt_id: uploadId, file_name: "upload.txt", declared_bytes: 1 }],
+    });
+    const wrong = await n.call(OWNER, "POST", path, { note_ids: [a.id], request_id: uploadId });
+    expect(wrong.status).toBe(422);
   });
 });

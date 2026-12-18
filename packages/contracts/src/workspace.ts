@@ -39,7 +39,8 @@ export const NotebookSchema = z
 export type Notebook = z.infer<typeof NotebookSchema>;
 
 /** Public notebook DTO: owner identity stays server-side (FR-WM-04). */
-export const NotebookDtoSchema = z
+/** Core notebook fields; HTTP responses use `NotebookDtoSchema` (notebooks.ts) with the workspace metadata. */
+export const NotebookCoreDtoSchema = z
   .object({
     id: z.string().regex(UUID_V4_REGEX, "id must be a valid UUID v4"),
     title: NotebookTitleSchema,
@@ -48,7 +49,7 @@ export const NotebookDtoSchema = z
   })
   .strict();
 
-export type NotebookDto = z.infer<typeof NotebookDtoSchema>;
+export type NotebookCoreDto = z.infer<typeof NotebookCoreDtoSchema>;
 
 export const CreateNotebookInputSchema = z
   .object({

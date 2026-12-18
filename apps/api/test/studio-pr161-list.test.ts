@@ -1,61 +1,42 @@
 import { describe, expect, it } from "vitest";
-import {
-  SourceSnapshotInvalidError,
-  StudioPluginRegistry,
-  type StudioMindmapPayload,
-} from "@everlast-lm/contracts";
-import { InMemoryStudioArtifactRepository } from "@everlast-lm/db";
-import { StudioService } from "../src/studio/service.ts";
+import { SourceSnapshotInvalidError, type StudioMindmapPayload } from "@everlast-lm/contracts";
+import { redactUnavailableTitles } from "../src/studio/artifact-availability.ts";
 import { buildMindmapExportScene } from "../src/studio/map-export.ts";
 
-/** [011-studio-mindmaps-data-tables] PR #161 review — Studio list stays available and consistent with get (FR-017). */
-describe("[011-studio-mindmaps-data-tables] review: Studio list", () => {
+/**
+ * [019-multimodal-analytics] T040 — ported from v4.0-legacy apps/api/test/studio-pr161-list.test.ts (FR-017,
+ * FR-ST-09). DEV-08: the list redaction is a function of the NestJS studio module.
+ */
+describe("T040 Studio list stays available and consistent with get", () => {
   it("keeps report titles like get(), redacts new kinds, and one failing check does not fail the whole list", async () => {
-    const repo = new InMemoryStudioArtifactRepository();
-    const base = {
-      notebook_id: "nb",
-      owner_id: "u",
-      params_json: {},
-      snapshot: [{ source_id: "s", revision: 1 }],
-    };
-    await repo.createQueued({ ...base, plugin_type: "report", subtype: "faq", title: "My FAQ" });
-    await repo.createQueued({
-      ...base,
-      plugin_type: "mindmap",
-      subtype: "default",
-      title: "Secret source title",
-    });
-    await repo.createQueued({
-      ...base,
-      plugin_type: "data_table",
-      subtype: "default",
-      title: "Another secret",
-      snapshot: [{ source_id: "boom", revision: 1 }],
-    });
+    const snapshot = [{ source_id: "s", revision: 1 }];
     const calls: string[] = [];
-    const service = new StudioService({
-      repo,
-      registry: new StudioPluginRegistry(),
-      dispatcher: { enqueue: () => Promise.resolve(undefined) },
-      access: {
-        resolveSnapshot: () => Promise.resolve([]),
-        verifySnapshot: (_o: string, _n: string, snap: Array<{ source_id: string }>) => {
-          calls.push(snap[0]!.source_id);
-          if (snap[0]!.source_id === "boom") return Promise.reject(new Error("connection reset"));
-          return Promise.reject(new SourceSnapshotInvalidError("changed"));
-        },
+    const rows = [
+      { plugin_type: "report", title: "My FAQ", source_revisions_snapshot: snapshot },
+      { plugin_type: "mindmap", title: "Secret source title", source_revisions_snapshot: snapshot },
+      {
+        plugin_type: "data_table",
+        title: "Another secret",
+        source_revisions_snapshot: [{ source_id: "boom", revision: 1 }],
       },
-    });
-    const list = await service.list("u", "nb");
+    ] as const;
+    const list = await redactUnavailableTitles(
+      rows.map((r) => ({ ...r, source_revisions_snapshot: [...r.source_revisions_snapshot] })),
+      (snap) => {
+        calls.push(snap[0]!.source_id);
+        if (snap[0]!.source_id === "boom") return Promise.reject(new Error("connection reset"));
+        return Promise.reject(new SourceSnapshotInvalidError("changed"));
+      },
+    );
     const titles = Object.fromEntries(list.map((a) => [a.plugin_type, a.title]));
     expect(titles.report).toBe("My FAQ");
-    expect(titles.mindmap).not.toBe("Secret source title");
-    expect(titles.data_table).not.toBe("Another secret");
+    expect(titles.mindmap).toBe("Mindmap");
+    expect(titles.data_table).toBe("Data table");
     expect(calls).toContain("boom");
   });
 });
 
-describe("[011-studio-mindmaps-data-tables] review: exported node labels stay inside their boxes (FR-ST-09)", () => {
+describe("T040 exported node labels stay inside their boxes (FR-ST-09)", () => {
   it("long labels are shortened with an ellipsis, and kept whole in a <title>", () => {
     const long = "An exceptionally long mindmap node label that would overflow its box";
     const cite = { badge_number: 1, source_id: "s", chunk_id: "c", revision: 1, snippet: "x" };

@@ -4,30 +4,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
-import { createTestDatabase, seedReadySource, type TestDatabase } from "@everlast-lm/db/testing";
-import {
-  deleteSource,
-  getMessageFeedback,
-  getMessageFollowUps,
-  runWithV2Persistence,
-} from "@everlast-lm/db";
+import { seedReadySource } from "@everlast-lm/db/testing";
+import { deleteSource } from "@everlast-lm/db";
 import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
-import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type { GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { createV2Runtime } from "../src/v2/runtime.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
-import { latencyComputeDraft, ScriptedSandbox } from "./code-execution-support.ts";
+import { readJson, type TestApi } from "./support.ts";
+import {
+  latencyComputeDraft,
+  ScriptedSandbox,
+  startCodeExecutionApi,
+} from "./code-execution-support.ts";
 
 /**
  * [010-code-execution-sandbox] T035 (API/v2 part) — Release v2 compatibility with computed chat messages
  * (FR-GC-08, FR-GC-05, FR-GC-06, FR-GC-09, FR-NM-02, DEV-04; spec FR-007, FR-010, FR-011).
- * Verifies that `configureChatMessageReader` projects computed answers into `ChatMessage` for save-to-note,
+ * Verifies that the chat history projection turns computed answers into `ChatMessage` for save-to-note,
  * feedback, and follow-ups without leaking `code_execution_trace` into `Note` records, refuses actions on
- * source-deleted messages, clears all thread state on Clear chat, and isolates app pools via `runWithV2Persistence`.
+ * source-deleted messages, clears all thread state on Clear chat.
  */
 
 class ScriptedModel implements GroundedModel {
@@ -51,53 +48,38 @@ beforeAll(async () => {
     root: await mkdtemp(join(tmpdir(), "everlast-ce-v2-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => {
-    const v2 = createV2Runtime({
-      pool: db.pool,
-      sourceLimit: 50,
-      model,
-      storage,
-      embedder,
-      generation: {
-        generateSourceGuide({ source }) {
-          return Promise.resolve({
-            summary_md: `Summary of ${source.title}.`,
-            key_topics: ["latency"],
-            supporting_chunk_ids: [source.chunks[0]!.chunk_id],
-          });
-        },
-        generateOverview({ sources }) {
-          return Promise.resolve({
-            overview_md: "Overview",
-            starter_prompts: ["Prompt 1", "Prompt 2", "Prompt 3"],
-            supporting_chunk_ids: [sources[0]!.chunks[0]!.chunk_id],
-          });
-        },
-        generateFollowUps({ sources }) {
-          return Promise.resolve({
-            suggested_followups: [
-              {
-                text: "What is the sample standard deviation?",
-                supporting_chunk_ids: [sources[0]!.chunks[0]!.chunk_id],
-              },
-            ],
-          });
-        },
+  api = await startCodeExecutionApi({
+    model,
+    embedder,
+    storage,
+    sandbox,
+    structuredModel: {
+      generateSourceGuide({ source }) {
+        return Promise.resolve({
+          summary_md: `Summary of ${source.title}.`,
+          key_topics: ["latency"],
+          supporting_chunk_ids: [source.chunks[0]!.chunk_id],
+        });
       },
-    });
-    return {
-      embedder,
-      storage,
-      v2,
-      chat: new ChatService({
-        pool: db.pool,
-        embedder,
-        model,
-        codeExecution: { runtime: sandbox, storage },
-        resolvePreferences: (owner, notebook, locale) =>
-          v2.chatPreferences(owner, notebook, locale),
-      }),
-    };
+      generateOverview({ sources }) {
+        return Promise.resolve({
+          overview_md: "Overview",
+          starter_prompts: ["Prompt 1", "Prompt 2", "Prompt 3"],
+          supporting_chunk_ids: [sources[0]!.chunks[0]!.chunk_id],
+        });
+      },
+      generateFollowUps({ sources }) {
+        return Promise.resolve({
+          suggested_followups: [
+            {
+              text: "What is the sample standard deviation?",
+              supporting_chunk_ids: [sources[0]!.chunks[0]!.chunk_id],
+            },
+          ],
+        });
+      },
+      generateReportSuggestions: () => Promise.reject(new Error("not used")),
+    },
   });
 });
 
@@ -160,7 +142,7 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
         json: { notebook_id: notebookId, message_id: answer.id },
       },
     );
-    expect(saveRes.status).toBe(200);
+    expect(saveRes.status).toBe(201);
     const saved = (
       await readJson<{ note: { content_md: string } & Record<string, unknown> }>(saveRes)
     ).note;
@@ -185,7 +167,9 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
       },
     );
     expect(fbRes.status).toBe(200);
-    expect(await readJson(fbRes)).toMatchObject({ message_id: answer.id, rating: "up" });
+    expect(await readJson(fbRes)).toMatchObject({
+      feedback: { message_id: answer.id, rating: "up" },
+    });
 
     // 3. Generate follow-ups for the computed message
     const fuRes = await api.fetch(
@@ -193,18 +177,23 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
       {
         method: "POST",
         as: "v2-compat-1",
-        json: { source_revisions: [{ source_id: src.sourceId, revision: 1 }] },
+        json: { active_source_ids: [src.sourceId] },
       },
     );
     expect(fuRes.status).toBe(200);
-    const fu = await readJson<{ suggested_followups: unknown[] }>(fuRes);
-    expect(fu.suggested_followups).toEqual([
+    const fu = await readJson<{ follow_ups: unknown[] }>(fuRes);
+    expect(fu.follow_ups).toEqual([
       { text: "What is the sample standard deviation?", supporting_chunk_ids: [src.chunkIds[0]] },
     ]);
   });
 
   it("CE-V2-02: once a cited source of a computed message is deleted, projectVisibleMessages hides it from v2 readers so save-to-note, feedback and follow-ups cannot leak redacted content", async () => {
     const { notebookId, owner, src, answer } = await setupComputedTurn("v2-compat-2");
+    const other = await seedReadySource(api.db.pool, owner, notebookId, {
+      title: "Other.pdf",
+      pages: [LATENCY_TABLE_PAGE],
+      embed,
+    });
     await deleteSource(api.db.pool, owner, notebookId, src.sourceId);
 
     // Save to note must return 404 MessageNotFound (hidden messages are filtered out of configureChatMessageReader)
@@ -235,14 +224,14 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
       {
         method: "POST",
         as: "v2-compat-2",
-        json: { source_revisions: [{ source_id: src.sourceId, revision: 1 }] },
+        json: { active_source_ids: [other.sourceId] },
       },
     );
     expect(fuRes.status).toBe(404);
   });
 
   it("CE-V2-03: DELETE /api/notebooks/:id/chat clears messages, traces, charts, feedback and follow-ups together under the owning app pool", async () => {
-    const { notebookId, owner, src, answer } = await setupComputedTurn("v2-compat-3");
+    const { notebookId, src, answer } = await setupComputedTurn("v2-compat-3");
     await api.fetch(`/api/notebooks/${notebookId}/chat/messages/${answer.id}/feedback`, {
       method: "POST",
       as: "v2-compat-3",
@@ -251,7 +240,7 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
     await api.fetch(`/api/notebooks/${notebookId}/chat/messages/${answer.id}/follow-ups`, {
       method: "POST",
       as: "v2-compat-3",
-      json: { source_revisions: [{ source_id: src.sourceId, revision: 1 }] },
+      json: { active_source_ids: [src.sourceId] },
     });
 
     const clearRes = await api.fetch(`/api/notebooks/${notebookId}/chat`, {
@@ -263,19 +252,12 @@ describe("T035 Release v2 compatibility with computed chat messages (FR-GC-08, F
     const historyRes = await api.fetch(`/api/notebooks/${notebookId}/chat`, { as: "v2-compat-3" });
     expect((await readJson<{ messages: unknown[] }>(historyRes)).messages).toEqual([]);
 
-    await runWithV2Persistence(api.db.pool, async () => {
-      expect(await getMessageFeedback(notebookId, owner, answer.id)).toBeNull();
-      expect(await getMessageFollowUps(notebookId, owner, answer.id, "en-US")).toBeNull();
-    });
-
-    // Separate app pool sees nothing from this runtime (DEV-04 pool isolation)
-    const otherDb: TestDatabase = await createTestDatabase();
-    try {
-      await runWithV2Persistence(otherDb.pool, async () => {
-        expect(await getMessageFeedback(notebookId, owner, answer.id)).toBeNull();
-      });
-    } finally {
-      await otherDb.drop();
-    }
+    const remaining = await api.db.pool.query<{ n: number }>(
+      `SELECT (SELECT count(*) FROM chart_artifacts WHERE notebook_id = $1 AND state = 'published')::int AS n,
+              (SELECT count(*) FROM message_feedback WHERE notebook_id = $1)::int AS f,
+              (SELECT count(*) FROM message_followups WHERE notebook_id = $1)::int AS u`,
+      [notebookId],
+    );
+    expect(remaining.rows[0]).toEqual({ n: 0, f: 0, u: 0 });
   });
 });

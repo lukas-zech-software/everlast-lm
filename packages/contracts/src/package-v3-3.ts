@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { UUID_V7_REGEX } from "./document-chunk.ts";
-import { OutputLanguageSchema } from "./package-v2-1.ts";
-import type { PromptValidationResult } from "./package-v2-4.ts";
+import { OutputLanguageSchema } from "./preferences.ts";
+import type { PromptValidationResult } from "./studio.ts";
 import { countCodePoints } from "./text-limits.ts";
 
 /**

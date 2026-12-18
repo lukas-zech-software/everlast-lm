@@ -25,7 +25,7 @@ import {
 } from "@everlast-lm/db";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import type { SourceRevisionPair } from "@everlast-lm/contracts";
-import type { CodeCorrectionInput } from "../model.ts";
+import type { CodeCorrectionInput } from "../../cloud/tokens.ts";
 import type { InputManifest } from "./manifest.ts";
 import {
   OutputError,
@@ -39,7 +39,6 @@ import {
   runAttempt,
   SANDBOX_PROFILE,
   type AttemptOutcome,
-  type SandboxHandle,
   type SandboxRuntime,
 } from "./runtime.ts";
 
@@ -54,9 +53,6 @@ import {
 export const MAX_ATTEMPTS = 2;
 
 export interface CodeExecutionDeps {
-  evidenceIdentity?:
-    | { instance_boot_id: string; candidate_commit: string; runtime_config_sha256: string }
-    | undefined;
   pool: Pool;
   runtime: SandboxRuntime;
   storage: ObjectStorage;
@@ -73,12 +69,6 @@ export interface ExecutionStatus {
 }
 
 export interface ControllerInput {
-  onTiming?: (event: {
-    phase: "sandbox_created_at" | "execution_completed_at" | "running_code_at";
-    at: string;
-    attempt_id: string;
-    ordinal: 1 | 2;
-  }) => void;
   thread: ChatThreadRecord;
   requestId: string;
   snapshot: SourceRevisionPair[];
@@ -239,16 +229,8 @@ export class CodeExecutionController {
       executionId: ctx.executionId,
       notebookId: ctx.input.thread.notebook_id,
     });
-    let profileObservation: SandboxHandle["profileObservation"];
     return runAttempt({
       runtime: this.deps.runtime,
-      onBoundary: (event) => {
-        try {
-          ctx.input.onTiming?.({ ...event, attempt_id: attemptId, ordinal });
-        } catch {
-          /* Private evidence unavailable. */
-        }
-      },
       attemptId,
       code,
       files: [...ctx.input.manifest.files],
@@ -256,9 +238,6 @@ export class CodeExecutionController {
       ...(this.deps.deadlineMs ? { deadlineMs: this.deps.deadlineMs } : {}),
       onCreated: async (handle) => {
         await markSandboxActive(pool, attemptId, handle.name);
-        if (this.deps.evidenceIdentity) {
-          profileObservation = handle.profileObservation;
-        }
       },
       onRunning: async () => {
         const running: CodeExecutionAttempt = {
@@ -277,21 +256,8 @@ export class CodeExecutionController {
           ...ctx.lease,
           state: "SandboxRunning",
           attemptOrdinal: ordinal,
-          ...(profileObservation
-            ? { runtimeMetadata: { profile_observation: profileObservation } }
-            : {}),
           trace: { ...ctx.trace("SandboxRunning"), attempts: [...ctx.attempts, running] },
         });
-        try {
-          ctx.input.onTiming?.({
-            phase: "running_code_at",
-            at: now(),
-            attempt_id: attemptId,
-            ordinal,
-          });
-        } catch {
-          /* Private evidence unavailable. */
-        }
         ctx.input.onStatus({
           type: "status",
           phase: "running_code",
@@ -434,7 +400,6 @@ export class CodeExecutionController {
       ...ctx.lease,
       state: "CodeGenerating",
       runtimeMetadata: {
-        ...this.deps.evidenceIdentity,
         runtime: this.deps.runtime.id,
         profile: SANDBOX_PROFILE,
         libraries: REQUIRED_LIBRARIES,

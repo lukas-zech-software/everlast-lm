@@ -1,18 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast-lm/db/testing";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  OTHER,
+  OWNER,
+  startStructureApi,
+  studio,
+  type StructureApi,
+} from "./studio-structure-support.ts";
 
 /**
- * [011-studio-mindmaps-data-tables] T027 — Mindmap SVG/PNG scene export API and security tests
- * (FR-ST-09, C-03, NFR-SEC-02, NFR-EVAL-04; FR-004, FR-010, FR-011, FR-014, SC-004, SC-008).
+ * [019-multimodal-analytics] T040 — ported from v4.0-legacy apps/api/test/studio-map-export.test.ts (FR-ST-09,
+ * NFR-SEC-02). DEV-08: the route is `POST …/export-mindmap`; the source is deleted through the database.
  */
 
-const OWNER = "map-export-33-owner";
-const OTHER = "map-export-33-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi();
 });
 
 afterAll(async () => {
@@ -43,31 +46,10 @@ interface MapExportSceneResponse {
   height: number;
 }
 
-const studio = (nb: string) => `/api/notebooks/${nb}/studio`;
-
-async function seed(nb: string, title: string, pages: string[]) {
-  const owner = await n.userId(OWNER);
-  return seedReadySource(n.api.db.pool, owner, nb, {
-    title,
-    mediaType: "text/plain",
-    pages,
-    embed: (t) => n.embedder.embed(t, "RETRIEVAL_DOCUMENT"),
-  });
-}
-
-async function waitTerminal(nb: string, id: string): Promise<MapArtifactEnvelope> {
-  for (let i = 0; i < 400; i++) {
-    const r = await n.call<MapArtifactEnvelope>(OWNER, "GET", `${studio(nb)}/artifacts/${id}`);
-    if (["Completed", "Failed", "Cancelled"].includes(r.json.artifact.status)) return r.json;
-    await new Promise((res) => setTimeout(res, 15));
-  }
-  throw new Error("Studio job never finished");
-}
-
 describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validation, allowlisted SVG primitives, and source invalidation", () => {
   it("validates ancestor-closed expanded_node_ids, emits self-contained escaped SVG without scripts/events/foreignObject/external URLs, and blocks export after source deletion", async () => {
     const nb = await n.notebook(OWNER);
-    const src = await seed(nb, "Architecture.txt", [
+    const src = await n.seed(nb, "Architecture.txt", [
       "Cloud Run services run in europe-west4. Cloud SQL PostgreSQL 16 stores relational data. Vertex AI Gemini 2.5 Flash powers Studio.",
     ]);
 
@@ -75,8 +57,12 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
       plugin_type: "mindmap",
       subtype: "default",
       active_source_ids: [src.sourceId],
+      request_id: crypto.randomUUID(),
     });
-    const completed = await waitTerminal(nb, created.json.artifact.id);
+    const completed = (await n.waitTerminal(
+      nb,
+      created.json.artifact.id,
+    )) as unknown as MapArtifactEnvelope;
     expect(completed.artifact.status).toBe("Completed");
     const artifactId = completed.artifact.id;
     const root = completed.artifact.payload_json!.root_node;
@@ -87,7 +73,7 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
     const orphanExport = await n.call(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${artifactId}/export`,
+      `${studio(nb)}/artifacts/${artifactId}/export-mindmap`,
       {
         format: "svg",
         expanded_node_ids: [root.id, child.id],
@@ -99,7 +85,7 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
     const svgRes = await n.call<MapExportSceneResponse>(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${artifactId}/export`,
+      `${studio(nb)}/artifacts/${artifactId}/export-mindmap`,
       {
         format: "svg",
         expanded_node_ids: [root.id, branch.id, child.id],
@@ -118,7 +104,7 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
     const pngRes = await n.call<MapExportSceneResponse>(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${artifactId}/export`,
+      `${studio(nb)}/artifacts/${artifactId}/export-mindmap`,
       {
         format: "png",
         expanded_node_ids: [root.id, branch.id, child.id],
@@ -133,7 +119,7 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
     // 4. Non-owner cannot export
     expect([403, 404]).toContain(
       (
-        await n.call(OTHER, "POST", `${studio(nb)}/artifacts/${artifactId}/export`, {
+        await n.call(OTHER, "POST", `${studio(nb)}/artifacts/${artifactId}/export-mindmap`, {
           format: "svg",
           expanded_node_ids: [root.id],
         })
@@ -145,7 +131,7 @@ describe("[011-studio-mindmaps-data-tables] T027: Mindmap export scene validatio
     const revokedExport = await n.call(
       OWNER,
       "POST",
-      `${studio(nb)}/artifacts/${artifactId}/export`,
+      `${studio(nb)}/artifacts/${artifactId}/export-mindmap`,
       {
         format: "svg",
         expanded_node_ids: [root.id],

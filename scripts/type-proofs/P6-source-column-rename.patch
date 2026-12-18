@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/generated/db.ts b/packages/db/src/generated/db.ts
+--- a/packages/db/src/generated/db.ts
++++ b/packages/db/src/generated/db.ts
+@@ -381,8 +381,8 @@ export interface Sources {
+   object_name: string | null;
+   progress: string | null;
+   status: string;
+-  title: string;
++  name: string;
+   updated_at: Generated<Timestamp>;
+   upload_expires_at: Timestamp | null;
+   word_count: number | null;
+ }

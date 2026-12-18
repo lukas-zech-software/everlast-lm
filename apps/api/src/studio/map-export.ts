@@ -9,7 +9,7 @@ import {
 } from "@everlast-lm/contracts";
 
 /**
- * [011-studio-mindmaps-data-tables] T031 — Trusted full-expanded-tree SVG scene generator and export validator
+ * [019-multimodal-analytics] T043 — Trusted full-expanded-tree SVG scene generator and export validator
  * (FR-ST-09, C-03, NFR-SEC-02; FR-004, FR-010, FR-011, FR-014, SC-004, SC-008).
  *
  * Emits allowlisted inert SVG primitives (`<svg>`, `<style>`, `<g>`, `<path>`, `<rect>`, `<text>`) with XML-escaped

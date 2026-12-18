@@ -15,13 +15,16 @@ import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
 import { reconcileCodeExecutions } from "../src/chat/execution/reconcile.ts";
 import type { SandboxRuntime } from "../src/chat/execution/runtime.ts";
-import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type { GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
-import { latencyComputeDraft, ScriptedSandbox } from "./code-execution-support.ts";
+import { readJson, type TestApi } from "./support.ts";
+import {
+  latencyComputeDraft,
+  ScriptedSandbox,
+  startCodeExecutionApi,
+} from "./code-execution-support.ts";
 
 /**
  * [010-code-execution-sandbox] T026 (API part) — cancel/clear/revoke during an attempt, overlap admission, replay,
@@ -50,16 +53,7 @@ beforeAll(async () => {
     root: await mkdtemp(join(tmpdir(), "everlast-rec-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => ({
-    embedder,
-    storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model,
-      codeExecution: { runtime: sandbox, storage },
-    }),
-  }));
+  api = await startCodeExecutionApi({ model, embedder, storage, sandbox });
 });
 afterAll(async () => (api as TestApi | undefined)?.close());
 beforeEach(() => sandbox.reset());

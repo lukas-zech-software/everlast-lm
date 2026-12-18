@@ -19,7 +19,7 @@ resource "google_vertex_ai_reasoning_engine" "parent" {
 locals {
   enabled = var.enable && (var.create_parent_runtime || var.reasoning_engine_name != "")
   reasoning_engine_name = var.enable && var.create_parent_runtime ? (
-    google_vertex_ai_reasoning_engine.parent[0].name
+    google_vertex_ai_reasoning_engine.parent[0].id
   ) : var.reasoning_engine_name
 
   api_env_vars = local.enabled ? {

@@ -8,6 +8,24 @@
 
 **Cross-package rules:** [Binding scope, roles, lifecycle, quotas and validation](../README.md#binding-cross-package-rules), including [rebuild parity](../README.md#rebuild-parity-v45) and the [integration branch](../README.md#integration-branch-v45).
 
+**Scope clarifications** (owner, 2026-12-10, [`specs/016-platform-foundation`](../../../specs/016-platform-foundation/spec.md#clarifications))
+- Base quotas of `FR-WM-07` here: the 100-notebook limit, startup validation of the source limit (50–300) and the server-reported quota (notebooks and sources used/limit, 200,000,000 bytes, 500,000 words). The upload-path parts (slot reservation and release, size and word rejection, Failed-row dismissal, the "n / N_max" counter with "Add source" disabled) come with uploads in [4.5.2](package_4_5_2_core_grounded_workspace.md#rebuild-scope).
+- Creating a notebook opens an "Add sources" dialog frame (title, close button, placeholder text) without a working upload; its upload controls come in 4.5.2.
+- The `FR-UI-01` shell includes the full layout behaviour (independent collapse to a rail, preference kept in the browser, width-based defaults, transitions `<= 200 ms`); checks that need panel content come in 4.5.2.
+- `FR-PL-01` rules for endpoint types that arrive later (upload ordering, media and chart headers, SSE error event) are tested here through test-only routes on the backend's `./testing` entry and again on the real endpoints in 4.5.2 and 4.5.4.
+- The chat-based `FR-WM-04` scenarios are verified with chat in 4.5.2; this package covers notebook-level isolation and keeps the existing `C-02` tests passing.
+
+**Plan decisions** (builder, 2026-12-10, [`specs/016-platform-foundation/research.md`](../../../specs/016-platform-foundation/research.md))
+- Validation failures answer `422` with code `ValidationFailed` and the field issues in `details`; the error-code enum stays `AppErrorCode` in `@everlast-lm/contracts` (4.5.1 adds `ServiceUnavailable` for readiness).
+- URL paths keep the v4.0 names (`/healthz`, `/readyz`, `/auth/config`, `/auth/local/login`, `/api/notebooks…`, `/api/notebook-deletions/{id}`); `GET /auth/config` returns one `SignInMethod` union (`local`, `password`, `oidc`, `saml`).
+- Proof carriers: P1 notebook mapper; P2 notebook card title; P3 home notebook counter; P4 sign-in method switch; P5 `updated_at` in mapper and card.
+
+**Implementation notes** (builder, 2026-12-10, [`specs/016-platform-foundation/plan.md`](../../../specs/016-platform-foundation/plan.md#implementation-decisions-2026-12-10-speckit-implement) I1–I8; v4.0 behaviour kept, no new `DEV-xx`)
+- `Idempotency-Key` stays a UUID; the local development sign-in token stays in `localStorage` (second tab signed in, `WM-E04`).
+- The frontend reads only `API_BASE_URL` and `NODE_ENV`; the CSP `frame-src` is the default auth domain `https://*.firebaseapp.com`.
+- The type proofs run `pnpm typecheck --force`; all six take about 90 s locally.
+- The root image is worker-only from this package on; the cut-over in [4.5.5](package_4_5_5_active_learning_cutover.md#package-duties) moves the `api` Cloud Run service to the `apps/api` image. CI's judged job returns with the ported live runner there.
+
 **Package duties** (design: [`docs/v4.5-platform-rebuild-design.md`](../../../docs/v4.5-platform-rebuild-design.md) §6, §7.1, §10)
 - Run the five feasibility checks of design §10 first and record results and any fallback taken in the feature's `research.md`: decorator metadata under TypeScript 7, NestJS parameter decorators under Vitest, `next build` under TypeScript 7, install scripts blocked by `allowBuilds`, and the legacy-test porting approach.
 - Done at the v4.5 kickoff (2026-12-10): the `v4.0-legacy` tag and the integration branch `release/v4.5` exist (see the [integration branch](../README.md#integration-branch-v45) rule); this package's branch starts from `release/v4.5`.

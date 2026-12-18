@@ -1,4 +1,6 @@
 pnpm-lock.yaml
+# specs/021 T011: committed tsc output (source-map fixture).
+packages/telemetry/test/fixtures/compiled/js/
 *.md
 
 # Non-workspace directories: format only JavaScript files (.js, .mjs, .cjs)

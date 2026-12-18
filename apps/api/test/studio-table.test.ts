@@ -1,24 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast-lm/db/testing";
 import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import { OWNER, startStructureApi, studio, type StructureApi } from "./studio-structure-support.ts";
 
 /**
- * [011-studio-mindmaps-data-tables] T039 — Data Table API tests:
- * - optional 0 / 2,000 / 2,001 trimmed-Unicode code-point focus_prompt
- * - schema_id validation ("auto", "vendor_comparison", etc.)
- * - combined focus_prompt + schema_id behavior
- * - automatic schema when no focus_prompt is given
- * - scope / cancel / retry
- * - 500/25 allowed and 501/26 Failed with narrowing request & no partial payload
- * (FR-ST-18, C-03, FR-SI-03; FR-007, FR-008, FR-010, FR-012, FR-013, FR-015, SC-006, SC-008, SC-009)
+ * [019-multimodal-analytics] T050 — ported from v4.0-legacy apps/api/test/studio-table.test.ts: focus_prompt
+ * bounds, schema_id, combined parameters and the >500 rows / >25 columns failure (FR-ST-18, C-03, FR-SI-03).
+ * DEV-08: create bodies carry `request_id`.
  */
 
-const OWNER = "table-api-33-owner";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi();
 });
 
 afterAll(async () => {
@@ -45,44 +38,19 @@ interface DataTableArtifactEnvelope {
   artifact: DataTableArtifactView;
 }
 
-const studio = (nb: string) => `/api/notebooks/${nb}/studio`;
-
-async function seed(nb: string, title: string, pages: string[]) {
-  const owner = await n.userId(OWNER);
-  return seedReadySource(n.api.db.pool, owner, nb, {
-    title,
-    mediaType: "text/plain",
-    pages,
-    embed: (t) => n.embedder.embed(t, "RETRIEVAL_DOCUMENT"),
-  });
-}
-
-async function waitTerminal(nb: string, id: string): Promise<DataTableArtifactEnvelope> {
-  for (let i = 0; i < 400; i++) {
-    const r = await n.call<DataTableArtifactEnvelope>(
-      OWNER,
-      "GET",
-      `${studio(nb)}/artifacts/${id}`,
-    );
-    if (["Completed", "Failed", "Cancelled"].includes(r.json.artifact.status)) return r.json;
-    await new Promise((res) => setTimeout(res, 15));
-  }
-  throw new Error("Studio job never finished");
-}
-
 describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bounds, schema_id, combined params, cancel/retry, and 501/26 overflow failure", () => {
   it("validates 0 / 2,000 / 2,001 trimmed-Unicode focus_prompt, schema_id enum, combined focus+schema, and automatic schema without prompt", async () => {
     const nb = await n.notebook(OWNER);
-    const s1 = await seed(nb, "VendorAlpha.txt", [
+    const s1 = await n.seed(nb, "VendorAlpha.txt", [
       "Vendor Alpha Enterprise Plan costs $10/month per seat and guarantees a 99.9% Uptime SLA.",
     ]);
-    const s2 = await seed(nb, "VendorBeta.txt", [
+    const s2 = await n.seed(nb, "VendorBeta.txt", [
       "Vendor Beta Cloud Suite costs $15/month per seat and guarantees a 99.95% Uptime SLA.",
     ]);
-    const s3 = await seed(nb, "VendorGamma.txt", [
+    const s3 = await n.seed(nb, "VendorGamma.txt", [
       "Vendor Gamma Starter Edition costs $20/month per seat. No uptime guarantee is stated in this contract.",
     ]);
-    const s4 = await seed(nb, "AlphaAddendum.txt", [
+    const s4 = await n.seed(nb, "AlphaAddendum.txt", [
       "2026 Pricing Addendum: Vendor Alpha Enterprise Plan costs $12/month per seat effective immediately.",
     ]);
     const activeIds = [s1.sourceId, s2.sourceId, s3.sourceId, s4.sourceId];
@@ -90,6 +58,7 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
     // 1. Unknown schema_id -> 422 ValidationError
     const badSchema = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "data_table",
+      request_id: crypto.randomUUID(),
       subtype: "default",
       active_source_ids: activeIds,
       schema_id: "unknown_schema",
@@ -99,6 +68,7 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
     // 2. 2,001 Unicode code-point focus_prompt -> 422 ValidationError
     const overPrompt = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "data_table",
+      request_id: crypto.randomUUID(),
       subtype: "default",
       active_source_ids: activeIds,
       focus_prompt: makeCodePointString(2001),
@@ -113,6 +83,7 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
       `${studio(nb)}/artifacts`,
       {
         plugin_type: "data_table",
+        request_id: crypto.randomUUID(),
         subtype: "default",
         active_source_ids: activeIds,
         focus_prompt: `  ${prompt2000}  `,
@@ -120,7 +91,10 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
       },
     );
     expect(exactRes.status).toBe(202);
-    const exactDone = await waitTerminal(nb, exactRes.json.artifact.id);
+    const exactDone = (await n.waitTerminal(
+      nb,
+      exactRes.json.artifact.id,
+    )) as unknown as DataTableArtifactEnvelope;
     expect(exactDone.artifact.status).toBe("Completed");
     expect(exactDone.artifact.params_json.focus_prompt).toBe(prompt2000);
     expect(exactDone.artifact.params_json.schema_id).toBe("vendor_comparison");
@@ -133,13 +107,17 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
       `${studio(nb)}/artifacts`,
       {
         plugin_type: "data_table",
+        request_id: crypto.randomUUID(),
         subtype: "default",
         active_source_ids: activeIds,
         focus_prompt: "   ",
       },
     );
     expect(autoRes.status).toBe(202);
-    const autoDone = await waitTerminal(nb, autoRes.json.artifact.id);
+    const autoDone = (await n.waitTerminal(
+      nb,
+      autoRes.json.artifact.id,
+    )) as unknown as DataTableArtifactEnvelope;
     expect(autoDone.artifact.status).toBe("Completed");
     expect(autoDone.artifact.params_json.schema_id).toBe("auto");
     expect(autoDone.artifact.params_json.focus_prompt).toBeUndefined();
@@ -152,15 +130,19 @@ describe("[011-studio-mindmaps-data-tables] T039: Data Table API focus_prompt bo
       { length: 26 },
       (_, i) => `Attribute${i + 1}: Value-${i + 1} for Vendor Alpha.`,
     );
-    const s1 = await seed(nb, "WideAttributes.txt", [lines.join(". ")]);
+    const s1 = await n.seed(nb, "WideAttributes.txt", [lines.join(". ")]);
 
     const res = await n.call<DataTableArtifactEnvelope>(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "data_table",
+      request_id: crypto.randomUUID(),
       subtype: "default",
       active_source_ids: [s1.sourceId],
     });
     expect(res.status).toBe(202);
-    const done = await waitTerminal(nb, res.json.artifact.id);
+    const done = (await n.waitTerminal(
+      nb,
+      res.json.artifact.id,
+    )) as unknown as DataTableArtifactEnvelope;
     expect(done.artifact.status).toBe("Failed");
     expect(done.artifact.payload_json).toBeNull();
     expect(done.artifact.failure?.code).toBe("TableBoundsExceeded");

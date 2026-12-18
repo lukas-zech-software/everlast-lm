@@ -10,11 +10,14 @@ import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
-import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type { GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
-import { latencyComputeDraft, ScriptedSandbox } from "./code-execution-support.ts";
+import { readJson, type TestApi } from "./support.ts";
+import {
+  latencyComputeDraft,
+  ScriptedSandbox,
+  startCodeExecutionApi,
+} from "./code-execution-support.ts";
 
 /** [010-code-execution-sandbox] PR #159 review — admission conflicts and chart object cleanup (FR-GC-08, FR-010/FR-011). */
 let api: TestApi;
@@ -55,16 +58,13 @@ beforeAll(async () => {
     },
     createUploadUrl: (name, options) => local.createUploadUrl(name, options),
   };
-  api = await startTestApi({}, (db) => ({
+  api = await startCodeExecutionApi({
+    model: new Model(),
     embedder,
     storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model: new Model(),
-      codeExecution: { runtime: new ScriptedSandbox(), storage, deadlineMs: 300 },
-    }),
-  }));
+    sandbox: new ScriptedSandbox(),
+    deadlineMs: 300,
+  });
 });
 afterAll(async () => (api as TestApi | undefined)?.close());
 

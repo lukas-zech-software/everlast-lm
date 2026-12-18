@@ -1,0 +1,149 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.closeBtn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.scrollBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.page {
+  border-bottom: 1px solid var(--surface-muted);
+  padding-bottom: 0.5rem;
+}
+
+.pageLabel {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.pageText {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 0.9rem;
+}
+
+.chunk {
+  border-radius: 0.2rem;
+}
+
+:global(.chunk-highlight) {
+  background: #ddd6fe;
+  color: #1e1b4b;
+  box-shadow: 0 0 0 2px #8b5cf6;
+}
+
+.windowBtn {
+  align-self: center;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.syncBadge {
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--surface-muted);
+}
+
+.resyncBtn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.resyncBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mediaBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mediaElement {
+  width: 100%;
+}
+
+.originalLink {
+  font-size: 0.82rem;
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.transcriptList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.transcriptSegment {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65rem;
+  align-items: baseline;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.4rem;
+}
+
+.timestampBtn {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  font-family: monospace;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

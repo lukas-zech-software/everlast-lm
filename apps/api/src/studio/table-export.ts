@@ -10,7 +10,7 @@ import {
   type StudioEvidenceRef,
 } from "@everlast-lm/contracts";
 
-/** [011-studio-mindmaps-data-tables] T063 — FR-ST-18, C-03, NFR-SEC-02.
+/** [019-multimodal-analytics] T053 — FR-ST-18, C-03, NFR-SEC-02.
  * Export-only numeric/string projection; canonical values and authorization are unchanged.
  * Logical columns each have separate citation fields. No formulas, macros or external links.
  */

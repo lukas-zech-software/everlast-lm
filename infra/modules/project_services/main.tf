@@ -8,6 +8,8 @@ locals {
     "cloudtrace.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "telemetry.googleapis.com",     # OTLP ingest for the collector sidecars ([021-observability-telemetry] T073, D28)
+    "observability.googleapis.com", # EU _Trace bucket and project settings (research R4, D28)
     "aiplatform.googleapis.com",
     "sqladmin.googleapis.com",
     "cloudtasks.googleapis.com",

@@ -1,13 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { captureLogLines, type CapturedLogLines } from "@everlast-lm/testkit/telemetry";
 import { logRenderFailure } from "../src/main.ts";
 
 /** Grill F5 + final review, NFR-SEC-01: converter stderr (file metadata, names) never reaches the logs. */
 describe("NFR-SEC-01 render failure log", () => {
-  let spy: MockInstance<typeof console.error>;
+  // [021-observability-telemetry] T032: failures are written through `writeLogEntry` (ERROR → stderr).
+  let capture: CapturedLogLines;
   beforeEach(() => {
-    spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    capture = captureLogLines();
   });
-  afterEach(() => spy.mockRestore());
+  afterEach(() => capture.restore());
 
   it("LOG-RENDER-01 logs exit code, signal and IDs but no converter output", () => {
     const err = Object.assign(
@@ -15,7 +17,8 @@ describe("NFR-SEC-01 render failure log", () => {
       { code: 1, signal: null, killed: false, stderr: "title: SECRET-DOC-TITLE" },
     );
     logRenderFailure({ operationId: "op-1", command: "audio-to-flac" }, err);
-    const raw = String(spy.mock.calls[0]?.[0]);
+    expect(capture.records().map((r) => r.stream)).toEqual(["stderr"]);
+    const raw = capture.lines()[0] ?? "";
     expect(raw).not.toContain("SECRET-DOC-TITLE");
     expect(JSON.parse(raw)).toMatchObject({
       scope: "render.execution",

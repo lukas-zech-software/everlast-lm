@@ -20,11 +20,14 @@ import {
   SAMPLE_STDDEV_QUESTION,
   CAGR_2021_2025,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
-import type { GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type { GroundedModel, GroundedModelInput } from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
-import { latencyComputeDraft, ScriptedSandbox } from "./code-execution-support.ts";
+import { readJson, type TestApi } from "./support.ts";
+import {
+  latencyComputeDraft,
+  ScriptedSandbox,
+  startCodeExecutionApi,
+} from "./code-execution-support.ts";
 
 /**
  * [010-code-execution-sandbox] T014 — quantitative chat through the real API, PostgreSQL, C-02 and publication
@@ -45,6 +48,7 @@ class ScriptedModel implements GroundedModel {
 }
 
 let api: TestApi;
+let storage: LocalObjectStorage;
 let noSandboxApi: TestApi;
 const model = new ScriptedModel();
 const sandbox = new ScriptedSandbox();
@@ -52,24 +56,12 @@ const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
 const embed = (t: string[]) => embedder.embed(t);
 
 beforeAll(async () => {
-  const storage = new LocalObjectStorage({
+  storage = new LocalObjectStorage({
     root: await mkdtemp(join(tmpdir(), "everlast-ce-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => ({
-    embedder,
-    storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model,
-      codeExecution: { runtime: sandbox, storage },
-    }),
-  }));
-  noSandboxApi = await startTestApi({}, (db) => ({
-    embedder,
-    chat: new ChatService({ pool: db.pool, embedder, model }),
-  }));
+  api = await startCodeExecutionApi({ model, embedder, storage, sandbox });
+  noSandboxApi = await startCodeExecutionApi({ model, embedder });
 });
 
 afterAll(async () => {
@@ -362,23 +354,14 @@ describe("US1 guards before any execution (FR-009, FR-012, FR-013)", () => {
       pages,
       embed,
     });
-    const limited = await startTestApi(
-      {},
-      (db) => ({
-        embedder,
-        chat: new ChatService({
-          pool: db.pool,
-          embedder,
-          model,
-          retrievalLimit: 3,
-          codeExecution: {
-            runtime: sandbox,
-            storage: new LocalObjectStorage({ root: tmpdir(), publicBaseUrl: "http://x" }),
-          },
-        }),
-      }),
-      { db: api.db },
-    );
+    const limited = await startCodeExecutionApi({
+      model,
+      embedder,
+      storage,
+      sandbox,
+      retrievalLimit: 3,
+      db: api.db,
+    });
     try {
       model.script = ({ chunks }) => latencyComputeDraft(chunks, "pstdev");
       const { final } = await turn(

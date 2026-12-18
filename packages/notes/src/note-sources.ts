@@ -45,6 +45,7 @@ export interface PostgresNoteSourcesOptions {
   storage?: ObjectStorage | undefined;
   embedder?: Embedder | undefined;
   sourceLimit: number;
+  notifyJobs?: (() => void) | undefined;
 }
 
 function toNoteSource(
@@ -100,13 +101,18 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
         notebookId,
         [
           {
-            attempt_id: randomUUID(),
+            attempt_id: input.attempt_id ?? randomUUID(),
             title: input.title,
             media_type: NOTE_SOURCE_MEDIA_TYPE,
             declared_bytes: bytes,
           },
         ],
-        { sourceLimit: options.sourceLimit, uploadTtlSeconds: null },
+        {
+          sourceLimit: options.sourceLimit,
+          uploadTtlSeconds: null,
+          retryFailedNoteSource: true,
+          onExpiredUploads: options.notifyJobs,
+        },
       );
       if (!admission?.admitted || !admission.source) {
         if (admission?.error?.code === "SourceQuotaExceeded")

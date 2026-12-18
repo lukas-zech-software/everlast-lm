@@ -1,0 +1,13 @@
+diff --git a/packages/contracts/src/workspace.ts b/packages/contracts/src/workspace.ts
+index 1d50533..ac3f117 100644
+--- a/packages/contracts/src/workspace.ts
++++ b/packages/contracts/src/workspace.ts
+@@ -44,7 +44,7 @@ export const NotebookDtoSchema = z
+     id: z.string().regex(UUID_V4_REGEX, "id must be a valid UUID v4"),
+     title: NotebookTitleSchema,
+     created_at: z.iso.datetime(),
+-    updated_at: z.iso.datetime(),
++    updated_at: z.number(),
+   })
+   .strict();
+ 

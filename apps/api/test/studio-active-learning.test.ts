@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedReadySource } from "@everlast-lm/db/testing";
 import { makeCodePointString } from "@everlast-lm/testkit/studio-structure-fixtures";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  DeterministicFlashcardsModel,
+  DeterministicInfographicModel,
+  DeterministicLearningOverviewModel,
+  DeterministicQuizModel,
+  DeterministicSlideDeckModel,
+} from "@everlast-lm/studio/testing";
+import { startStructureApi, type StructureApi } from "./studio-structure-support.ts";
 
 /**
+ * [020-active-learning-cutover] T005/T013 — ported from v4.0-legacy (DEV-08: request_id, error codes).
  * [014-studio-active-learning-suite] T008, T015, T020, T025 — API integration tests for Flashcards,
  * Quizzes + Semantic Grading, Per-User LearningProgress, Explain S_aktiv Guard, and Learning Overviews
  * (FR-ST-12..15, FR-GC-01/02, C-02, C-03, NFR-SEC-02, NFR-EVAL-04, Gate v4.0 #1, #2).
@@ -11,10 +19,19 @@ import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
 
 const OWNER = "active-learn-owner";
 const OTHER = "active-learn-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi({
+    quizGrader: null,
+    learningModels: {
+      flashcardsModel: new DeterministicFlashcardsModel(),
+      quizModel: new DeterministicQuizModel(),
+      learningOverviewModel: new DeterministicLearningOverviewModel(),
+      slideDeckModel: new DeterministicSlideDeckModel(),
+      infographicModel: new DeterministicInfographicModel(),
+    },
+  });
 });
 
 afterAll(async () => {
@@ -119,6 +136,7 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
     const empty = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "flashcards",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [],
     });
     expect(empty.status).toBe(400);
@@ -127,6 +145,7 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
     const overPrompt = await n.call(OWNER, "POST", `${studio(nb)}/artifacts`, {
       plugin_type: "flashcards",
       subtype: "default",
+      request_id: crypto.randomUUID(),
       active_source_ids: [srcA.sourceId],
       focus_prompt: makeCodePointString(1001),
     });
@@ -140,6 +159,7 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
       {
         plugin_type: "flashcards",
         subtype: "default",
+        request_id: crypto.randomUUID(),
         active_source_ids: [srcA.sourceId],
         difficulty: "medium",
         card_count: "fewer",
@@ -204,6 +224,7 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
       {
         plugin_type: "quiz",
         subtype: "default",
+        request_id: crypto.randomUUID(),
         active_source_ids: [src.sourceId],
         question_count: 5,
         difficulty: "medium",
@@ -281,6 +302,49 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
     expect(reset.json.progress.item_states_json).toEqual({});
   });
 
+  it("refuses grading, explaining and recording progress once a captured source is deleted (FR-ST-13/14/15, NFR-SEC-02)", async () => {
+    const nb = await n.notebook(OWNER);
+    const src = await seed(nb, "Deleted.txt", [
+      "The maximum payload size is 200 megabytes.",
+      "Every uploaded file must contain at most 500,000 extracted words.",
+    ]);
+    const created = await n.call<ActiveLearningArtifactEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts`,
+      {
+        plugin_type: "quiz",
+        subtype: "default",
+        request_id: crypto.randomUUID(),
+        active_source_ids: [src.sourceId],
+        question_count: 5,
+      },
+    );
+    const done = await waitTerminal(nb, created.json.artifact.id);
+    const artifact = `${studio(nb)}/artifacts/${done.artifact.id}`;
+    const question = done.artifact.payload_json!.questions![0]!;
+
+    await n.api.db.pool.query("DELETE FROM sources WHERE id = $1", [src.sourceId]);
+
+    const grade = await n.call(OWNER, "POST", `${artifact}/grade`, {
+      question_id: question.id,
+      answer: "200 megabytes",
+    });
+    expect(grade.status).toBe(409);
+    const record = await n.call(OWNER, "POST", `${artifact}/progress`, {
+      item_id: question.id,
+      outcome: "mastered",
+    });
+    expect(record.status).toBe(409);
+    const explain = await n.call(OWNER, "POST", `${artifact}/explain`, {
+      item_id: question.id,
+      active_source_ids: [src.sourceId],
+    });
+    expect(explain.status).toBeGreaterThanOrEqual(400);
+    expect(explain.status).toBeLessThan(500);
+    expect(JSON.stringify(explain.json)).not.toContain("megabytes");
+  });
+
   it("generates Learning Overview modules with D9 SVG diagrams, embedded item progress, and Explain scope guard (FR-ST-12)", async () => {
     const nb = await n.notebook(OWNER);
     const src1 = await seed(nb, "Compute.txt", [
@@ -297,6 +361,7 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
       {
         plugin_type: "learning_overview",
         subtype: "default",
+        request_id: crypto.randomUUID(),
         active_source_ids: [src1.sourceId, src2.sourceId],
         section_count: 3,
       },
@@ -318,5 +383,62 @@ describe("[014-studio-active-learning-suite] T008/T015/T020/T025: Active Learnin
     );
     expect(prog.status).toBe(200);
     expect(prog.json.progress.item_states_json[firstCard.id]?.status).toBe("mastered");
+  });
+
+  it("cancels a queued deck, retries a failed quiz with a fresh scope and refuses grading before Completed (C-03)", async () => {
+    const nb = await n.notebook(OWNER);
+    const owner = await n.userId(OWNER);
+    const src = await seed(nb, "Retry.txt", ["The maximum payload size is 200 megabytes."]);
+    const insert = async (type: string, status: string) => {
+      const id = crypto.randomUUID();
+      await n.api.db.pool.query(
+        `INSERT INTO studio_artifacts (id, notebook_id, owner_id, plugin_type, subtype, status, title, params_json, source_revisions_snapshot, failure_json)
+         VALUES ($1, $2, $3, $4, 'default', $5, 'Job', '{}'::jsonb, $6, $7)`,
+        [
+          id,
+          nb,
+          owner,
+          type,
+          status,
+          JSON.stringify([{ source_id: src.sourceId, revision: 1 }]),
+          status === "Failed" ? '{"code":"GenerationError","message":"failed"}' : null,
+        ],
+      );
+      return id;
+    };
+
+    const queued = await insert("flashcards", "Queued");
+    const early = await n.call<ActiveLearningErrorEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${queued}/explain`,
+      { item_id: crypto.randomUUID(), active_source_ids: [src.sourceId] },
+    );
+    expect(early.status).toBe(409);
+    expect(early.json.error.code).toBe("ArtifactNotCompleted");
+    const cancelled = await n.call<ActiveLearningArtifactEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${queued}/cancel`,
+      {},
+    );
+    expect(cancelled.json.artifact.status).toBe("Cancelled");
+
+    const failed = await insert("quiz", "Failed");
+    const grade = await n.call<ActiveLearningErrorEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${failed}/grade`,
+      { question_id: crypto.randomUUID(), answer: "x" },
+    );
+    expect(grade.status).toBe(409);
+    const retried = await n.call<ActiveLearningArtifactEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts/${failed}/retry`,
+      { active_source_ids: [src.sourceId], request_id: crypto.randomUUID() },
+    );
+    expect(retried.status).toBe(202);
+    expect((await waitTerminal(nb, retried.json.artifact.id)).artifact.status).toBe("Completed");
   });
 });

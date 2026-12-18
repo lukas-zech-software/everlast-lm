@@ -19,6 +19,8 @@ export interface NoteSourceStore {
       markdown: string;
       origin_notes: NoteSourceOrigin[];
       origin_citations: Citation[];
+      /** Idempotency key of the reservation (the request's `request_id`); default: a fresh UUID. */
+      attempt_id?: string | undefined;
     },
   ) => Promise<NoteSource>;
 }

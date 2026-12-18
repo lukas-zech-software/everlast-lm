@@ -28,11 +28,18 @@ Behaviour, numeric limits, error cases and gate checks come from the source card
 - Port the matching behaviour tests from the `v4.0-legacy` tag before writing code (`CC-02`); a ported test may change only in paths, field names, status codes and error codes (`DEV-08`).
 - Follow the [rebuild parity rule](../README.md#rebuild-parity-v45): every intentional behaviour change needs its own `DEV-xx` entry first.
 - Rebuild Google Drive delegated OAuth (`D11`) with the first-party start-ticket redirect: `POST …/authorize` returns a one-time start URL on the API origin; the browser navigates there; the API sets the nonce cookie and redirects to Google; the callback redirects back to the frontend origin.
+- Re-test on this slice's real chart and multimodal media endpoints the `FR-PL-01` media and chart rule that 4.5.1 tested only through test-only routes (clarified 2026-12-10): `Cache-Control: private, no-store`, a `Cross-Origin-Resource-Policy` for the frontend origin, and authorisation on every request.
 - Run the local scale eval for `NFR-PERF-01`: 105,000-token needle fixture across 40 active sources and the Studio boundary at 99,999 / 100,000 / 100,001 tokens, with deterministic model doubles.
 
 ## Gate
 
 Gate v3.0 items 1–3 on the local suites; for `NFR-PERF-01` the local scale eval replaces the retired private benchmark (`D27`). Packages 4.5.2–4.5.4 pass on the *local* automated suites of the re-run gate with unchanged thresholds: deterministic evals (`NFR-EVAL-02/04` strict), PostgreSQL integration, unit tests and Playwright journeys with deterministic model doubles. Judged quality (`NFR-EVAL-01/03`) and live latency limits are measured only in the live run of Gate v4.5 (package 4.5.5).
+
+## Implementation notes (2026-12-13)
+
+- Mindmap and data table jobs keep the v3 cancel action; reports have none.
+- The API's inline Studio runner is wired to the long-context runtime (`NFR-PERF-01`); the local scale eval verifies the 99,999 / 100,000 / 100,001 boundary.
+- Delegated Drive needs deployment configuration that package 4.5.5 provides (see its package duties).
 
 ## Out of scope
 

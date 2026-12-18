@@ -58,6 +58,13 @@ describe("T015 strict draft schema (FR-001, FR-014)", () => {
     expect(GroundedDraftSchema.safeParse(computeDraft).success).toBe(true);
     expect(
       GroundedDraftSchema.safeParse({
+        ...computeDraft,
+        missing_topic: "",
+        clarification_question: "",
+      }).success,
+    ).toBe(true);
+    expect(
+      GroundedDraftSchema.safeParse({
         status: "clarify",
         sentences: [],
         clarification_question: "Sample or population?",
@@ -71,6 +78,13 @@ describe("T015 strict draft schema (FR-001, FR-014)", () => {
     ).toBe(true);
     expect(GroundedDraftSchema.safeParse({ status: "compute", sentences: [] }).success).toBe(false); // compute needs a computation
     expect(GroundedDraftSchema.safeParse({ status: "clarify", sentences: [] }).success).toBe(false); // clarify needs a question
+    expect(
+      GroundedDraftSchema.safeParse({
+        status: "clarify",
+        sentences: [],
+        clarification_question: "   ",
+      }).success,
+    ).toBe(false); // clarify rejects whitespace-only question
     expect(
       GroundedDraftSchema.safeParse({
         ...computeDraft,
@@ -277,7 +291,7 @@ describe("Security review fix — citation/marker forgery in model text (FR-GC-0
   });
 });
 
-it("NFR-PERF-01 trusted operational model setup has a fixed output/RPC budget without changing ordinary requests (LOCAL ADK transport double)", async () => {
+it("FR-GC-01 uses a single upstream attempt without imposing the retired probe output cap", async () => {
   const model = new AdkGroundedModel({
     project: "local-fixture",
     location: "europe-west4",
@@ -296,15 +310,9 @@ it("NFR-PERF-01 trusted operational model setup has a fixed output/RPC budget wi
       turnComplete: true,
     };
   });
-  await model.generate({
-    question: "Bounded setup",
-    chunks: [],
-    history: [],
-    operationalProbe: true,
-  });
-  expect(configs[0]?.maxOutputTokens).toBe(512);
   await model.generate({ question: "Ordinary request", chunks: [], history: [] });
-  expect(configs[1]?.maxOutputTokens).toBeUndefined();
+  expect(configs).toHaveLength(1);
+  expect(configs[0]?.maxOutputTokens).toBeUndefined();
   const llmWithHttpOptions = model.llm as unknown as {
     getHttpOptions: () => { retryOptions?: { attempts?: number } };
   };

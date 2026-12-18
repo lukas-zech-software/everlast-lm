@@ -1,12 +1,9 @@
 /**
- * Model/sandbox text neutralization (FR-GC-02, FR-GC-08 FR-005, D13; specs/010 security review rounds 1–2).
- * Only the verifier and `composeComputedAnswer` may emit `[[n]]` citation badges and the " (Computed)" label.
- *
- * Every step REPLACES characters instead of deleting them, so no later step can join neighbours into a marker:
- * ASCII square brackets become fullwidth lookalikes (［ ］), angle brackets become ‹ ›, control characters become
- * spaces, and any "(computed)" spelling loses its parentheses. All steps run inside one loop until a fixed point,
- * which makes the function idempotent: neutralizeMarkers(neutralizeMarkers(x)) === neutralizeMarkers(x).
+ * Model text neutralization (FR-GC-02, D13). Only the verifier may emit `[[n]]` citation badges and
+ * the "(Computed)" label. Every step replaces characters instead of deleting them so adjacent tokens
+ * cannot recombine into a badge across passes; fixed-point loop guarantees idempotency.
  */
+
 function replaceControlChars(input: string): string {
   let result = "";
   for (let i = 0; i < input.length; i++) {
@@ -18,9 +15,16 @@ function replaceControlChars(input: string): string {
   return result;
 }
 
+function fixpoint(text: string, step: (s: string) => string): string {
+  let out = text;
+  for (let previous: string | null = null; previous !== out;) {
+    previous = out;
+    out = step(out);
+  }
+  return out;
+}
+
 export function neutralizeMarkers(text: string): string {
-  // Answer prose keeps ordinary brackets and comparisons ("[0, 1]", "p < 0.05"); only bracket runs that a renderer
-  // could read as a badge ("[[n]]" in chat, "[n]" in notes) are replaced (PR #159 review).
   return fixpoint(text, (out) =>
     replaceControlChars(out)
       .replace(/\[(?=\s*\[)/g, "［")
@@ -31,9 +35,9 @@ export function neutralizeMarkers(text: string): string {
   );
 }
 
-/** Every bracket and angle bracket replaced: for short sandbox-provided labels and units, never prose. */
-function neutralizeAll(text: string): string {
-  return fixpoint(text, (out) =>
+/** Neutralizes every bracket and angle bracket for short single-line labels. */
+export function plainLabel(text: string, max: number): string {
+  return fixpoint(text.replace(/\s+/g, " "), (out) =>
     replaceControlChars(out)
       .replace(/\[/g, "［")
       .replace(/\]/g, "］")
@@ -41,19 +45,8 @@ function neutralizeAll(text: string): string {
       .replace(/>/g, "›")
       .replace(/\(\s*computed\s*\)/gi, "computed")
       .replace(/[ \t]{2,}/g, " "),
-  );
-}
-
-function fixpoint(text: string, step: (s: string) => string): string {
-  let out = text;
-  for (let previous: string | null = null; previous !== out;) {
-    previous = out;
-    out = step(out);
-  }
-  return out;
-}
-
-/** Single-line plain text for sandbox labels/units: the shared neutralization plus whitespace folding and a cap. */
-export function plainLabel(text: string, max: number): string {
-  return neutralizeAll(text.replace(/\s+/g, " ")).trim().slice(0, max).trim();
+  )
+    .trim()
+    .slice(0, max)
+    .trim();
 }

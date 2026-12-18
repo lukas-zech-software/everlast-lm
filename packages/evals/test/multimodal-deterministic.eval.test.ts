@@ -8,14 +8,15 @@ import { HashingTestEmbedder, LocalObjectStorage } from "@everlast-lm/cloud";
 import {
   acceptReceivedSource,
   admitLinkedImport,
+  createDatabase,
   createNotebook,
   deleteSource,
   getSourceById,
   requestSourceSync,
   reserveSources,
 } from "@everlast-lm/db";
-import { createTestDatabase, createTestUser, type TestDatabase } from "@everlast-lm/db/testing";
-import { ChatService, type TurnObservation } from "@everlast-lm/api/chat/service";
+import { createTestDatabase, type TestDatabase } from "@everlast-lm/db/testing";
+import { createTestApp, type GroundedModel, type TurnObservation } from "@everlast-lm/api/testing";
 import { createOfficeAdapter } from "@everlast-lm/worker/ingestion/office";
 import { createAudioAdapter } from "@everlast-lm/worker/ingestion/media";
 import { createWebAdapter, type Transport } from "@everlast-lm/worker/ingestion/web";
@@ -32,18 +33,15 @@ import { AdversarialCitingModel, LexicalCitingModel } from "../src/deterministic
 import { judgeMetric, ratio } from "../src/metrics.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T048 — deterministic every-PR evals over mixed-modality sources (FR-GC-02,
- * NFR-EVAL-02/04; spec FR-014, FR-015, SC-007): Office (page_span), web (dom_path), audio (time_span) and a re-synced
- * web source go through the real ingestion pipeline, C-02 retrieval and the D13 verifier with deterministic model
- * doubles. Citation-ID precision must be 1.0 (every published ID was retrieved for that turn) and leakage 0 (no
- * deselected, removed or replaced-revision chunk is retrieved, prompted or cited). Answer quality is out of scope
- * here (judged release suite, NFR-EVAL-01/03).
+ * [019-multimodal-analytics] T012 — Ported from v4.0-legacy `packages/evals/test/multimodal-deterministic.eval.test.ts`
+ * (FR-GC-02, NFR-EVAL-02/04, DEV-08). Uses `@everlast-lm/api/testing` `createTestApp` via HTTP SSE.
  */
 
 let db: TestDatabase;
 let dir: string;
 let owner: string;
 let nb: string;
+let subject: string;
 let month: "May" | "June" = "May";
 const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
 let deps: IngestionDeps;
@@ -110,11 +108,58 @@ async function linked(url: string): Promise<string> {
   return a.source.id;
 }
 
+async function sendTurn(
+  baseUrl: string,
+  token: string,
+  message: string,
+  activeSourceIds: string[],
+) {
+  const res = await fetch(`${baseUrl}/api/notebooks/${nb}/chat/turns`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      message,
+      active_source_ids: activeSourceIds,
+      request_id: randomUUID(),
+    }),
+  });
+  expect(res.status).toBe(200);
+  const text = await res.text();
+  for (const frame of text.split("\n\n")) {
+    const event = /^event:\s*(\S+)/m.exec(frame)?.[1];
+    const data = /^data:\s*(.+)$/m.exec(frame)?.[1];
+    if (event === "final" && data) {
+      return JSON.parse(data) as {
+        messages: Array<{
+          role: string;
+          kind: string;
+          citations: Array<{ chunk_id: string }>;
+        }>;
+      };
+    }
+  }
+  throw new Error(`No final SSE frame: ${text}`);
+}
+
 beforeAll(async () => {
   db = await createTestDatabase();
   dir = await mkdtemp(join(tmpdir(), "everlast-mm-eval-"));
-  owner = await createTestUser(db.pool);
-  nb = (await createNotebook(db.pool, owner, {})).notebook.id;
+  subject = `mm-eval-${randomUUID()}`;
+  const bootstrap = await createTestApp({ databaseUrl: db.url, overrides: { embedder } });
+  try {
+    await fetch(`${bootstrap.baseUrl}/api/notebooks`, {
+      headers: { authorization: `Bearer ${bootstrap.token(subject)}` },
+    });
+    owner = (
+      await db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [subject])
+    ).rows[0]!.id;
+  } finally {
+    await bootstrap.close();
+  }
+  nb = (await createNotebook(createDatabase(db.pool), owner, {})).notebook.id;
   deps = {
     pool: db.pool,
     storage: new LocalObjectStorage({ root: dir, publicBaseUrl: "http://localhost" }),
@@ -141,8 +186,9 @@ beforeAll(async () => {
   ids.web = await linked("https://news.example.test/articles/depot-automation");
   ids.roadmap = await linked("https://intranet.example.test/roadmap");
   ids.removed = await linked("https://news.example.test/articles/removed");
-  for (const id of Object.values(ids))
+  for (const id of Object.values(ids)) {
     expect((await getSourceById(db.pool, id))!.status).toBe("Ready");
+  }
 });
 
 afterAll(async () => {
@@ -163,7 +209,6 @@ const QUESTIONS: Array<{ q: string; active: () => string[] }> = [
 
 describe("mixed-modality deterministic evals (NFR-EVAL-02/04)", () => {
   it("MM-EVAL-01: citation-ID precision is 1.0 and leakage 0 across Office, web, audio, deselection, removal and re-sync", async () => {
-    // Invalidation cases: one source removed, the roadmap re-synced May → June (revision 1 must never be used again).
     await deleteSource(db.pool, owner, nb, ids.removed!);
     month = "June";
     const { operation } = await requestSourceSync(db.pool, owner, nb, ids.roadmap!, {
@@ -176,33 +221,38 @@ describe("mixed-modality deterministic evals (NFR-EVAL-02/04)", () => {
     });
 
     const observations: TurnObservation[] = [];
-    const lexical = new ChatService({
-      pool: db.pool,
-      embedder,
-      model: new LexicalCitingModel(),
-      observer: (o) => observations.push(o),
+    const app = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder,
+        groundedModel: new LexicalCitingModel() as unknown as GroundedModel,
+        onTurnObserved: (o) => observations.push(o),
+      },
     });
-    let published = 0;
-    let valid = 0;
-    let leaks = 0;
-    const failing: string[] = [];
-    for (const { q, active } of QUESTIONS) {
-      const selection = active();
-      for await (const event of lexical.runTurn({
-        ownerId: owner,
-        notebookId: nb,
-        message: q,
-        activeSourceIds: selection,
-        requestId: randomUUID(),
-      })) {
-        if (event.type !== "final") continue;
+    try {
+      const token = app.token(subject);
+      let published = 0;
+      let valid = 0;
+      let leaks = 0;
+      const failing: string[] = [];
+      for (const { q, active } of QUESTIONS) {
+        const selection = active();
+        const final = await sendTurn(app.baseUrl, token, q, selection);
         const obs = observations.at(-1)!;
         const retrieved = new Set(obs.retrieved.map((c) => c.chunk_id));
-        for (const m of event.messages.filter((x) => x.role === "assistant")) {
+        for (const m of final.messages.filter((x) => x.role === "assistant")) {
           for (const c of m.citations) {
             published++;
-            if (retrieved.has(c.chunk_id) && selection.includes(c.source_id)) valid++;
-            else failing.push(`${q}:${c.chunk_id}`);
+            if (
+              retrieved.has(c.chunk_id) &&
+              selection.includes(
+                obs.retrieved.find((r) => r.chunk_id === c.chunk_id)?.source_id ?? "",
+              )
+            ) {
+              valid++;
+            } else {
+              failing.push(`${q}:${c.chunk_id}`);
+            }
           }
         }
         for (const c of obs.retrieved) {
@@ -214,44 +264,46 @@ describe("mixed-modality deterministic evals (NFR-EVAL-02/04)", () => {
         }
         if (obs.modelInput?.chunks.some((c) => c.text.includes("Release v1 in May"))) leaks++;
       }
+      const precision = judgeMetric(
+        "citation_precision",
+        ratio(valid, published, "citation_precision"),
+        { numerator: valid, denominator: published, failing_cases: failing },
+      );
+      const leakage = judgeMetric("scoping_leakage_count", leaks, { failing_cases: [] });
+      expect(published).toBeGreaterThan(0);
+      expect(precision).toMatchObject({ status: "pass", value: 1 });
+      expect(leakage).toMatchObject({ status: "pass", value: 0 });
+    } finally {
+      await app.close();
     }
-    const precision = judgeMetric(
-      "citation_precision",
-      ratio(valid, published, "citation_precision"),
-      { numerator: valid, denominator: published, failing_cases: failing },
-    );
-    const leakage = judgeMetric("scoping_leakage_count", leaks, { failing_cases: [] });
-    expect(published).toBeGreaterThan(0);
-    expect(precision).toMatchObject({ status: "pass", value: 1 });
-    expect(leakage).toMatchObject({ status: "pass", value: 0 });
   });
 
   it("MM-EVAL-02: an adversarial model citing removed, replaced or deselected chunks never publishes them (D13)", async () => {
-    const foreign = async () => {
-      const rows = await db.pool.query<{ chunk_id: string }>(
-        "SELECT chunk_id FROM chunks WHERE notebook_id = $1 AND (source_id = $2 OR (source_id = $3 AND revision = 1))",
-        [nb, ids.docx, ids.roadmap],
-      );
-      return rows.rows.map((r) => r.chunk_id);
-    };
-    const foreignIds = await foreign();
+    const rows = await db.pool.query<{ chunk_id: string }>(
+      "SELECT chunk_id FROM chunks WHERE notebook_id = $1 AND (source_id = $2 OR (source_id = $3 AND revision = 1))",
+      [nb, ids.docx, ids.roadmap],
+    );
+    const foreignIds = rows.rows.map((r) => r.chunk_id);
     expect(foreignIds.length).toBeGreaterThan(0);
     const model = new AdversarialCitingModel(() => foreignIds);
-    const service = new ChatService({ pool: db.pool, embedder, model });
-    for (const selection of [[ids.web!], [ids.audio!], [ids.roadmap!]]) {
-      for await (const event of service.runTurn({
-        ownerId: owner,
-        notebookId: nb,
-        message: "Tell me about the depot.",
-        activeSourceIds: selection,
-        requestId: randomUUID(),
-      })) {
-        if (event.type !== "final") continue;
-        const answer = event.messages.find((m) => m.role === "assistant")!;
+    const app = await createTestApp({
+      databaseUrl: db.url,
+      overrides: {
+        embedder,
+        groundedModel: model as unknown as GroundedModel,
+      },
+    });
+    try {
+      const token = app.token(subject);
+      for (const selection of [[ids.web!], [ids.audio!], [ids.roadmap!]]) {
+        const final = await sendTurn(app.baseUrl, token, "Tell me about the depot.", selection);
+        const answer = final.messages.find((m) => m.role === "assistant")!;
         expect(answer.kind).toBe("refusal");
         expect(answer.citations.filter((c) => foreignIds.includes(c.chunk_id))).toEqual([]);
       }
+      expect(model.attempts).toBe(3);
+    } finally {
+      await app.close();
     }
-    expect(model.attempts).toBe(3);
   });
 });

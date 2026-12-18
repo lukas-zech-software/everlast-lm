@@ -13,7 +13,9 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "../src/testing.ts";
-import { createNotebook, deleteNotebook, NotebookForbiddenError } from "../src/notebooks.ts";
+import { NotebookForbiddenError } from "../src/notebooks.ts";
+import { createNotebook, deleteNotebook } from "../src/workspace/notebook-repository.ts";
+import { createDatabase } from "../src/kysely.ts";
 import { reserveSources } from "../src/quota.ts";
 import { captureScopeSnapshot } from "../src/scope-guard.ts";
 import {
@@ -51,7 +53,7 @@ async function query(text: string) {
 describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
   it("RET-01: deselected Source B never leaks: 'Project Aurora' query returns only Source A chunks", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const a = await seedReadySource(pool, owner, notebook.id, {
       title: "Policy_2024.pdf",
       pages: ["Travel policy 2024 covers economy flights.\n\nHotel budgets are capped per city."],
@@ -81,7 +83,7 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
 
   it("RET-02: full-text path finds exact identifiers; results are valid C-01 chunks with deterministic order", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const s = await seedReadySource(pool, owner, notebook.id, {
       pages: [
         "Codename OMEGA-991 is restricted.\n\nGeneral notes about logistics.\n\nMore unrelated material.",
@@ -106,8 +108,8 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
 
   it("RET-03: identical text in another notebook (same owner) is never returned", async () => {
     const owner = await createTestUser(pool);
-    const { notebook: nbA } = await createNotebook(pool, owner, {});
-    const { notebook: nbB } = await createNotebook(pool, owner, {});
+    const { notebook: nbA } = await createNotebook(createDatabase(pool), owner, {});
+    const { notebook: nbB } = await createNotebook(createDatabase(pool), owner, {});
     const text = "Shared identical paragraph about OMEGA-991 secrets.";
     const sa = await seedReadySource(pool, owner, nbA.id, { pages: [text], embed });
     const sb = await seedReadySource(pool, owner, nbB.id, { pages: [text], embed });
@@ -122,7 +124,7 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
 
   it("RET-04: deletion or revision replacement after capture fails retrieval instead of substituting content", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const s = await seedReadySource(pool, owner, notebook.id, {
       pages: ["Original revision text."],
       embed,
@@ -136,7 +138,7 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
       }),
     ).rejects.toBeInstanceOf(SourceSnapshotInvalidError);
     await pool.query("UPDATE sources SET active_revision = 1 WHERE id = $1", [s.sourceId]);
-    await deleteNotebook(pool, owner, notebook.id);
+    await deleteNotebook(createDatabase(pool), owner, notebook.id);
     await expect(
       retrieveScopedChunks(pool, snapshot, {
         queryText: "original",
@@ -147,7 +149,7 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
 
   it("RET-05: citation hydration only resolves chunk IDs inside the snapshot", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const a = await seedReadySource(pool, owner, notebook.id, { pages: ["Alpha only."], embed });
     const b = await seedReadySource(pool, owner, notebook.id, { pages: ["Beta only."], embed });
     const snapshot = await captureScopeSnapshot(pool, owner, notebook.id, [a.sourceId]);
@@ -164,7 +166,7 @@ describe("C-02 hybrid retrieval (FR-SI-03, NFR-EVAL-04)", () => {
 describe("FR-SI-04 singleton inspection", () => {
   it("INS-01: returns ordered canonical pages and chunks; foreign highlight never resolves", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const report = await seedReadySource(pool, owner, notebook.id, {
       title: "Report.pdf",
       pages: ["Page one intro.\n\nPage one detail.", "Page two only paragraph."],
@@ -201,7 +203,7 @@ describe("FR-SI-04 singleton inspection", () => {
   it("INS-02: inspection requires owner, notebook membership and Ready status", async () => {
     const owner = await createTestUser(pool);
     const intruder = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const s = await seedReadySource(pool, owner, notebook.id, { pages: ["Secret page."], embed });
     await expect(
       readSourceForInspection(pool, intruder, notebook.id, s.sourceId),
@@ -217,7 +219,7 @@ describe("FR-SI-04 singleton inspection", () => {
     await expect(
       readSourceForInspection(pool, owner, notebook.id, pending!.source!.id),
     ).rejects.toBeInstanceOf(SourceNotReadyError);
-    const { notebook: other } = await createNotebook(pool, owner, {});
+    const { notebook: other } = await createNotebook(createDatabase(pool), owner, {});
     await expect(readSourceForInspection(pool, owner, other.id, s.sourceId)).rejects.toMatchObject({
       code: "InvalidScope",
     });
@@ -225,7 +227,7 @@ describe("FR-SI-04 singleton inspection", () => {
 
   it("INS-03: page batches paginate with a cursor bound to the immutable revision", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, {});
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {});
     const pages = Array.from({ length: 6 }, (_, i) => `Page ${i + 1} ${"x".repeat(100)}`);
     const s = await seedReadySource(pool, owner, notebook.id, { pages, embed });
     const first = await readSourceForInspection(pool, owner, notebook.id, s.sourceId, {

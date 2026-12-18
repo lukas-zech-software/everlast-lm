@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { neutralizeMarkers } from "../src/chat/sanitize.ts";
-import { validateComputedResults } from "../src/chat/execution/output.ts";
+import { neutralizeMarkers, plainLabel } from "../src/chat/sanitize.ts";
 
 /**
- * [010-code-execution-sandbox] security review round 2 — model/sandbox text can never form a citation badge or
- * the Computed marker, whatever the order of neutralization steps (FR-GC-02, FR-GC-08 FR-005, D13). Pure unit.
+ * specs/017 T027 — model text neutralization (FR-GC-02, D13). Model text can never form a citation badge
+ * `[[n]]` or the Computed marker, whatever the order of neutralization steps. Pure unit.
  */
 
 const BADGE = /\[\[\d+\]\]/;
-const C1 = "0190f0b5-7d1c-7a4e-9b2a-3c4d5e6f7a01";
 
-describe("SAN round 2: recombination bypasses", () => {
+describe("SAN: recombination bypasses & idempotency", () => {
   it("SAN-R2-01: '[(computed)[1]]' cannot become a badge after the marker is neutralized", () => {
     for (const input of [
       "[(computed)[1]]",
@@ -23,20 +21,12 @@ describe("SAN round 2: recombination bypasses", () => {
     }
   });
 
-  it("SAN-R2-02: '[<[1]>]' cannot become a badge in sandbox labels/units (output.ts uses the shared helper)", () => {
+  it("SAN-R2-02: '[<[1]>]' cannot become a badge through neutralizeMarkers or plainLabel", () => {
     expect(neutralizeMarkers("[<[1]>]")).not.toMatch(BADGE);
-    const [r] = validateComputedResults(
-      [{ label: "sd [<[1]>]", value: "1", unit: "[<[2]>]", sources: [C1] }],
-      [C1],
-    );
-    expect(r!.label).not.toMatch(BADGE);
-    expect(r!.unit ?? "").not.toMatch(BADGE);
-    const [s] = validateComputedResults(
-      [{ label: "x [\u0001[1]\u0001]", value: "1", unit: "( Computed )", sources: [C1] }],
-      [C1],
-    );
-    expect(`${s!.label} ${s!.unit}`).not.toMatch(BADGE);
-    expect(`${s!.label} ${s!.unit}`).not.toContain("(Computed)");
+    const label = plainLabel("sd [<[1]>] ( Computed )", 80);
+    expect(label).not.toMatch(BADGE);
+    expect(label).not.toContain("(Computed)");
+    expect(plainLabel("x [\u0001[1]\u0001] [2]", 80)).not.toMatch(BADGE);
   });
 
   it("SAN-R2-03: property — idempotent, never a badge, never '(Computed)' (2,000 generated strings)", () => {

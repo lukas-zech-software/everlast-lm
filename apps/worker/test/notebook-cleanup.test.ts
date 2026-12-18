@@ -10,6 +10,7 @@ import {
   getCleanupStatus,
   notebookObjectPrefix,
   reserveSources,
+  createDatabase,
 } from "@everlast-lm/db";
 import { LocalObjectStorage } from "@everlast-lm/cloud";
 import { processNotebookCleanup } from "../src/notebook-cleanup.ts";
@@ -43,7 +44,7 @@ afterAll(async () => {
 
 async function notebookWithObjects(generations = 2) {
   const owner = await createTestUser(pool);
-  const { notebook } = await createNotebook(pool, owner, {});
+  const { notebook } = await createNotebook(createDatabase(pool), owner, {});
   const prefix = notebookObjectPrefix(notebook.id);
   for (let g = 0; g < generations; g++) {
     await storage.write(
@@ -61,7 +62,7 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
     const { owner, notebook, prefix } = await notebookWithObjects(3);
     const other = await notebookWithObjects(1);
     expect((await storage.listVersions(prefix)).length).toBe(4);
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     const outcome = await processNotebookCleanup({ pool, storage }, deletion_id);
     expect(outcome).toEqual({ status: "purged", deleted: 4 });
     expect(await storage.listVersions(prefix)).toEqual([]);
@@ -72,7 +73,7 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
 
   it("CLN-02: replay and duplicate events are idempotent", async () => {
     const { owner, notebook } = await notebookWithObjects();
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     await processNotebookCleanup({ pool, storage }, deletion_id);
     expect(await processNotebookCleanup({ pool, storage }, deletion_id)).toEqual({
       status: "purged",
@@ -99,7 +100,7 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
       ],
       { uploadTtlSeconds: 600 },
     );
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     const first = await processNotebookCleanup({ pool, storage }, deletion_id);
     expect(first.status).toBe("deferred");
     expect((await getCleanupStatus(pool, owner, deletion_id)).status).toBe("Pending");
@@ -116,7 +117,7 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
     const { owner, notebook, prefix } = await notebookWithObjects(1);
     const [held] = await storage.listVersions(prefix);
     await storage.setRetained(held!.name, held!.generation, true);
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     expect(await processNotebookCleanup({ pool, storage }, deletion_id)).toMatchObject({
       status: "retry",
       errorCode: "RetainedObject",
@@ -141,13 +142,15 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
 
   it("CLN-05: cleanup status and records contain no source content, titles or object names", async () => {
     const owner = await createTestUser(pool);
-    const { notebook } = await createNotebook(pool, owner, { title: "Confidential Merger" });
+    const { notebook } = await createNotebook(createDatabase(pool), owner, {
+      title: "Confidential Merger",
+    });
     await storage.write(
       `${notebookObjectPrefix(notebook.id)}sources/x/raw`,
       Buffer.from("TOP SECRET"),
       "text/plain",
     );
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     await processNotebookCleanup({ pool, storage }, deletion_id);
     const row = JSON.stringify(
       (await pool.query("SELECT * FROM cleanup_operations WHERE id = $1", [deletion_id])).rows[0],
@@ -162,7 +165,7 @@ describe("FR-WM-01 / FR-WM-04: notebook cleanup worker", () => {
 
   it("CLN-06: the durable outbox drains cleanup jobs, including ones left Running by a crashed worker", async () => {
     const { owner, notebook, prefix } = await notebookWithObjects(1);
-    const { deletion_id } = await deleteNotebook(pool, owner, notebook.id);
+    const { deletion_id } = await deleteNotebook(createDatabase(pool), owner, notebook.id);
     // Simulate a worker that claimed the job and crashed: Running with an expired lease.
     await pool.query(
       "UPDATE jobs SET status = 'Running', attempts = 1, next_attempt_at = now() - interval '1 second' WHERE payload->>'deletion_id' = $1",

@@ -4,6 +4,7 @@ import {
   PostgresLearningProgressRepository,
   PostgresStudioArtifactRepository,
   sweepInterruptedStudioArtifacts,
+  createDatabase,
 } from "../src/index.ts";
 import {
   createTestDatabase,
@@ -39,7 +40,9 @@ const ITEM_2 = "41000000-bbbb-4000-8000-000000000002";
 describe("[014-studio-active-learning-suite] T004: Migration 0013, durable Studio kinds, and per-user LearningProgress", () => {
   it("admits flashcards, quiz, and learning_overview with outbox jobs and excludes them from legacy report startup sweep", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, { title: "v4.1 Integration NB" })).notebook.id;
+    const nb = (
+      await createNotebook(createDatabase(db.pool), owner, { title: "v4.1 Integration NB" })
+    ).notebook.id;
     const seeded = await seedReadySource(db.pool, owner, nb, {
       title: "Policy.txt",
       mediaType: "text/plain",
@@ -96,7 +99,8 @@ describe("[014-studio-active-learning-suite] T004: Migration 0013, durable Studi
   it("persists per-user LearningProgress atomically, isolates across users, resets cleanly, and cascades on artifact delete", async () => {
     const userA = await createTestUser(db.pool);
     const userB = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, userA, { title: "Progress NB" })).notebook.id;
+    const nb = (await createNotebook(createDatabase(db.pool), userA, { title: "Progress NB" }))
+      .notebook.id;
     const seeded = await seedReadySource(db.pool, userA, nb, {
       title: "Guide.txt",
       mediaType: "text/plain",

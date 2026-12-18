@@ -9,6 +9,9 @@
       "path": "packages/contracts"
     },
     {
+      "path": "packages/telemetry"
+    },
+    {
       "path": "packages/db"
     },
     {
@@ -16,6 +19,9 @@
     },
     {
       "path": "packages/notes"
+    },
+    {
+      "path": "packages/studio"
     },
     {
       "path": "packages/testkit"

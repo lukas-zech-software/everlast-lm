@@ -1,18 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedReadySource } from "@everlast-lm/db/testing";
-import { startNotesApi, type NotesApi } from "./notes-pg-support.ts";
+import {
+  OTHER,
+  OWNER,
+  startStructureApi,
+  studio,
+  type StructureApi,
+} from "./studio-structure-support.ts";
 
 /**
- * [011-studio-mindmaps-data-tables] T026 — Guarded mindmap node drilldown integration tests
- * (FR-ST-09, FR-GC-01/02/06, C-02, NFR-EVAL-04; FR-005, FR-006, FR-010, FR-011, FR-014, SC-007, SC-008).
+ * [019-multimodal-analytics] T040 — ported from v4.0-legacy apps/api/test/studio-drilldown.test.ts (FR-ST-09,
+ * FR-GC-01/02/06, C-02, NFR-EVAL-04). DEV-08: `409 StudioDrilldownUnsupported` for deselected supporting sources,
+ * `400 EmptyScope`; history is `GET …/chat/messages`.
  */
 
-const OWNER = "drilldown-33-owner";
-const OTHER = "drilldown-33-other";
-let n: NotesApi;
+let n: StructureApi;
 
 beforeAll(async () => {
-  n = await startNotesApi();
+  n = await startStructureApi();
 });
 
 afterAll(async () => {
@@ -57,38 +61,13 @@ interface DrilldownResponseEnvelope {
   messages: unknown[];
 }
 
-const studio = (nb: string) => `/api/notebooks/${nb}/studio`;
-
-async function seed(nb: string, title: string, pages: string[]) {
-  const owner = await n.userId(OWNER);
-  return seedReadySource(n.api.db.pool, owner, nb, {
-    title,
-    mediaType: "text/plain",
-    pages,
-    embed: (t) => n.embedder.embed(t, "RETRIEVAL_DOCUMENT"),
-  });
-}
-
-async function waitTerminal(nb: string, id: string): Promise<DrilldownArtifactEnvelope> {
-  for (let i = 0; i < 400; i++) {
-    const r = await n.call<DrilldownArtifactEnvelope>(
-      OWNER,
-      "GET",
-      `${studio(nb)}/artifacts/${id}`,
-    );
-    if (["Completed", "Failed", "Cancelled"].includes(r.json.artifact.status)) return r.json;
-    await new Promise((res) => setTimeout(res, 15));
-  }
-  throw new Error("Studio job never finished");
-}
-
 describe("[011-studio-mindmaps-data-tables] T026: Server-side mindmap node drilldown guard and chat integration", () => {
-  it("verifies node+parent factual evidence against current active_source_ids before constructing prompt, blocks missing scope (409 SupportingSourcesRequired) with zero prompt injection, and persists eligible cited chat turns", async () => {
+  it("verifies node+parent factual evidence against current active_source_ids before constructing prompt, blocks missing scope (409 StudioDrilldownUnsupported) with zero prompt injection, and persists eligible cited chat turns", async () => {
     const nb = await n.notebook(OWNER);
-    const srcA = await seed(nb, "Compute.txt", [
+    const srcA = await n.seed(nb, "Compute.txt", [
       "Cloud Run services run in europe-west4 with stateless containers and automatic scaling.",
     ]);
-    const srcB = await seed(nb, "Storage.txt", [
+    const srcB = await n.seed(nb, "Storage.txt", [
       "Cloud SQL PostgreSQL 16 stores relational metadata and pgvector embeddings.",
     ]);
 
@@ -100,16 +79,20 @@ describe("[011-studio-mindmaps-data-tables] T026: Server-side mindmap node drill
         plugin_type: "mindmap",
         subtype: "default",
         active_source_ids: [srcA.sourceId, srcB.sourceId],
+        request_id: crypto.randomUUID(),
       },
     );
     expect(created.status).toBe(202);
-    const completed = await waitTerminal(nb, created.json.artifact.id);
+    const completed = (await n.waitTerminal(
+      nb,
+      created.json.artifact.id,
+    )) as unknown as DrilldownArtifactEnvelope;
     expect(completed.artifact.status).toBe("Completed");
     const artifactId = completed.artifact.id;
     const rootNode = completed.artifact.payload_json!.root_node;
     const childNode = rootNode.children![0]!;
 
-    // 1. Empty active_source_ids -> 400 EmptyScopeError
+    // 1. Empty active_source_ids -> 400 EmptyScope
     const emptyScope = await n.call<DrilldownErrorEnvelope>(
       OWNER,
       "POST",
@@ -120,7 +103,7 @@ describe("[011-studio-mindmaps-data-tables] T026: Server-side mindmap node drill
       },
     );
     expect(emptyScope.status).toBe(400);
-    expect(emptyScope.json.error.code).toBe("EmptyScopeError");
+    expect(emptyScope.json.error.code).toBe("EmptyScope");
 
     // 2. Forged/unknown node_id -> 404/422
     const badNode = await n.call(OWNER, "POST", `${studio(nb)}/artifacts/${artifactId}/drilldown`, {
@@ -129,7 +112,7 @@ describe("[011-studio-mindmaps-data-tables] T026: Server-side mindmap node drill
     });
     expect([404, 422]).toContain(badNode.status);
 
-    // 3. Find a node citing srcB, and attempt drilldown with ONLY srcA selected -> 409 SupportingSourcesRequired
+    // 3. Find a node citing srcB, and attempt drilldown with ONLY srcA selected -> 409 StudioDrilldownUnsupported
     const findNodeForSource = (
       node: MindmapNodeView,
       targetSource: string,
@@ -155,13 +138,13 @@ describe("[011-studio-mindmaps-data-tables] T026: Server-side mindmap node drill
       },
     );
     expect(missingScope.status).toBe(409);
-    expect(missingScope.json.error.code).toBe("SupportingSourcesRequired");
+    expect(missingScope.json.error.code).toBe("StudioDrilldownUnsupported");
 
     // Verify no chat turn was persisted from the blocked drilldown!
     const historyAfterBlocked = await n.call<ChatHistoryEnvelope>(
       OWNER,
       "GET",
-      `/api/notebooks/${nb}/chat`,
+      `/api/notebooks/${nb}/chat/messages`,
     );
     expect(historyAfterBlocked.json.messages ?? []).toHaveLength(0);
 

@@ -10,6 +10,20 @@ locals {
     release     = "v1-0"
     managed_by  = "opentofu"
   }
+
+  # FR-PL-02, D26: Cloud Run's deterministic URLs are known before the services exist, so the API, the upload bucket
+  # and Identity Platform can name the web origin in the same apply.
+  run_host_suffix = "${data.google_project.current.number}.${var.region}.run.app"
+  api_origin      = "https://everlast-${var.environment}-api-${local.run_host_suffix}"
+  web_host        = "everlast-${var.environment}-web-${local.run_host_suffix}"
+  web_origin      = "https://${local.web_host}"
+
+  authorized_domains   = distinct(concat(var.authorized_domains, [local.web_host]))
+  cors_allowed_origins = distinct(concat(var.cors_allowed_origins, [local.web_origin]))
+}
+
+data "google_project" "current" {
+  project_id = var.project_id
 }
 
 module "project_services" {
@@ -32,11 +46,13 @@ module "iam_identity" {
   enable_identity_platform = var.enable_identity_platform
   enable_github_wif        = var.enable_github_wif
   github_repository        = var.github_repository
-  authorized_domains       = var.authorized_domains
+  authorized_domains       = local.authorized_domains
+  project_number           = data.google_project.current.number
   enable_model_armor       = var.enable_model_armor || var.enable_v3_ingestion
   enable_v3_ingestion      = var.enable_v3_ingestion
 
   enable_email_password_sign_in = var.enable_email_password_sign_in
+  otel_metrics_backend          = var.otel_metrics_backend
 
   depends_on = [module.project_services]
 }
@@ -51,7 +67,8 @@ module "storage_secrets" {
   worker_service_account_email      = module.iam_identity.worker_service_account_email
   ci_deployer_service_account_email = module.iam_identity.ci_deployer_service_account_email
   render_service_account_email      = module.iam_identity.render_service_account_email
-  cors_allowed_origins              = var.cors_allowed_origins
+  cors_allowed_origins              = local.cors_allowed_origins
+  enable_v3_ingestion               = var.enable_v3_ingestion
   force_destroy_bucket              = !var.deletion_protection
   labels                            = local.common_labels
 
@@ -143,8 +160,6 @@ module "compute" {
   identity_platform_api_key           = module.iam_identity.identity_platform_api_key
   identity_platform_provider_id       = var.enable_email_password_sign_in ? "password" : var.identity_platform_provider_id
   mount_secrets                       = var.mount_secrets
-  private_benchmark_bridge_enabled    = var.private_benchmark_bridge_enabled
-  private_benchmark_env_vars          = var.private_benchmark_env_vars
   api_min_instances                   = var.api_min_instances
   api_max_instances                   = var.api_max_instances
   worker_max_instances                = var.worker_max_instances
@@ -161,4 +176,29 @@ module "compute" {
   google_picker_app_id                = var.google_picker_app_id
   drive_webhook_address               = var.drive_webhook_address
   code_execution_env_vars             = module.code_execution.api_env_vars
+  web_image                           = var.web_image
+  web_service_account_email           = module.iam_identity.web_service_account_email
+  web_max_instances                   = var.web_max_instances
+  api_origin                          = local.api_origin
+  web_origin                          = local.web_origin
+  delegated_oauth_secret_id           = var.mount_delegated_oauth_secret ? module.storage_secrets.delegated_oauth_secret_id : ""
+  otel_enabled                        = var.otel_enabled
+  telemetry_content_mode              = var.telemetry_content_mode
+  otel_metrics_backend                = var.otel_metrics_backend
+
+  # R4: the EU _Trace bucket exists before the first span is written.
+  depends_on = [module.observability]
+}
+
+# [021-observability-telemetry] T075 (FR-033, FR-035, D3, D28): EU trace and log storage and the dashboard. Independent
+# of otel_enabled, so a rollback keeps the stored telemetry.
+module "observability" {
+  source = "../../modules/observability"
+
+  project_id      = var.project_id
+  environment     = var.environment
+  region          = var.region
+  metrics_backend = var.otel_metrics_backend
+
+  depends_on = [module.project_services]
 }

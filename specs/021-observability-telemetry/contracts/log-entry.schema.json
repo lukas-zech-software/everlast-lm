@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://everlast-lm/specs/021-observability-telemetry/contracts/log-entry.schema.json",
+  "title": "Everlast LM structured log line (NFR-OBS-01, NFR-OBS-04, NFR-SEC-01)",
+  "description": "One JSON object per line on stdout (stderr for ERROR and CRITICAL), parsed by Cloud Logging. Context values carry IDs, enums and counts only, never content. This schema describes the default content mode `redacted`. In the development content mode `full` (DEV-10, D29; dev only, blocks every production release) messages and fields reach 16 KiB, keys may use any identifier, objects and arrays are kept as JSON, and failures add error_code, causes and details; credentials stay masked.",
+  "type": "object",
+  "required": ["severity", "message"],
+  "properties": {
+    "severity": { "enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] },
+    "message": { "type": "string", "maxLength": 500 },
+    "logging.googleapis.com/trace": { "type": "string", "pattern": "^projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/traces/[0-9a-f]{32}$" },
+    "logging.googleapis.com/spanId": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "logging.googleapis.com/trace_sampled": { "type": "boolean" },
+    "logging.googleapis.com/sourceLocation": {
+      "type": "object",
+      "required": ["file", "line"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^(apps|packages|scripts)/[^ ]+\\.(ts|mjs)$" },
+        "line": { "type": "string", "pattern": "^[0-9]+$" },
+        "function": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "event_name": { "const": "everlast.usage" },
+    "everlast.action": {
+      "enum": ["notebook.created", "notebook.opened", "notebook.deleted", "source.added", "source.removed", "chat.turn", "note.saved", "studio.requested", "studio.finished"]
+    },
+    "everlast.outcome": { "enum": ["none", "answered", "refused", "failed", "completed", "cancelled"] },
+    "everlast.notebook.id": { "type": "string", "format": "uuid" },
+    "user.id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "everlast.source.media_type": { "type": "string", "maxLength": 64 },
+    "everlast.studio.artifact_type": { "type": "string", "maxLength": 64 },
+    "scope": { "type": "string" },
+    "error_name": { "type": "string" },
+    "error_message": { "type": ["string", "null"] },
+    "upstream_status": { "type": ["integer", "null"] },
+    "cause_name": { "type": ["string", "null"] },
+    "cause_message": { "type": ["string", "null"] },
+    "stack": { "type": ["string", "null"] }
+  },
+  "patternProperties": {
+    "^[a-z][a-z0-9_.]*$": { "type": ["string", "number", "boolean", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["event_name"] },
+      "then": { "required": ["everlast.action", "everlast.notebook.id", "user.id", "everlast.outcome"] }
+    }
+  ]
+}

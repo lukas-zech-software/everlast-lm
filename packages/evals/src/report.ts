@@ -1,16 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import type { BenchmarkObservation } from "@everlast-lm/contracts";
 import type { JudgeAttempt } from "./judge.ts";
-import type { EvalRunResult } from "./runner.ts";
-import type { PreflightReport } from "./security-preflight.ts";
+import { aggregateScaleLatency, aggregateScaleConcurrency } from "./latency.ts";
 import type { MetricResult } from "./metrics.ts";
 import type { ResponseLengthMetric } from "./response-length.ts";
+import type { EvalRunResult } from "./runner.ts";
+import type { PreflightReport } from "./security-preflight.ts";
 
 /**
- * Gate v1.0 report and lifecycle (NFR-EVAL-01..04, Gate v1.0). GatePending → GatePassed | GateFailed.
- * The gate passes only when upload/schema (#1), all evaluation metrics (#2) and citation navigation (#3)
- * passed in a release run. Any failure fails closed; missing evidence leaves the gate pending.
+ * Gate v1.0 report & scale benchmark report builders (NFR-EVAL-01..04, NFR-PERF-01, D27).
+ * GatePending -> GatePassed | GateFailed. Any failure fails closed; missing evidence leaves the gate pending.
  */
 
 export type GateState = "GatePending" | "GatePassed" | "GateFailed";
@@ -33,7 +34,6 @@ export interface GateReport {
     hash: string;
     corpus_hash: string;
     counts: Record<string, number>;
-    /** Judged release sample (Constitution v2.0.0): fixed case IDs and selection method. */
     sample?: { size: number; method: string; case_ids: string[] } | null;
   };
   models: Record<string, string>;
@@ -43,7 +43,6 @@ export interface GateReport {
     gate3_citation_navigation: { status: CriterionStatus; detail: string };
   };
   security_preflight: PreflightReport | null;
-  /** v2.0 release metrics outside Gate v1.0 (FR-GC-07 response length); recorded, not part of the v1 gate state. */
   release_metrics?: { response_length: ResponseLengthMetric };
   judge_attempts?: readonly JudgeAttempt[];
   failures: string[];
@@ -58,6 +57,23 @@ export interface GateReport {
     turns?: unknown;
     error?: string;
   }>;
+}
+
+export interface ScaleBenchmarkReport {
+  evidence_kind: "aggregation-diagnostic" | "imported-diagnostic" | "ordinary-api-collected";
+  release_eligible: false;
+  schema: "everlast.scale-v3-report/1";
+  benchmark_id: string;
+  manifest_hash: string;
+  timestamp: string;
+  result: "PASS" | "FAIL" | "UNAVAILABLE";
+  core: ReturnType<typeof aggregateScaleLatency>;
+  concurrency?: ReturnType<typeof aggregateScaleConcurrency> | null;
+  restart?: {
+    ready_guides_survived: boolean;
+    orphaned_pending_regenerated: boolean;
+    interrupted_reports_failed_explicit_retry: boolean;
+  } | null;
 }
 
 function evaluateGate2Criteria(run: EvalRunResult, failures: string[]): CriterionStatus {
@@ -130,7 +146,7 @@ function serializeGateCases(cases: EvalRunResult["cases"]): GateReport["cases"] 
     ...(c.judged ? { judged: c.judged } : {}),
     turns: c.turns.map((t) => ({
       kind: t.result.kind,
-      content: t.result.kind === "compute" ? "" : t.result.content.slice(0, 600),
+      content: "content" in t.result ? t.result.content.slice(0, 600) : "",
       history_turns: t.modelInput?.history.length ?? 0,
       retrieved: t.retrieved.length,
     })),
@@ -220,7 +236,7 @@ export function renderMarkdown(report: GateReport): string {
     "",
     "| Criterion | Status | Detail |",
     "| :-- | :-- | :-- |",
-    `| #1 Upload → valid C-01 | ${report.criteria.gate1_upload_schema.status} | ${report.criteria.gate1_upload_schema.detail} |`,
+    `| #1 Upload -> valid C-01 | ${report.criteria.gate1_upload_schema.status} | ${report.criteria.gate1_upload_schema.detail} |`,
     `| #2 NFR-EVAL-01..04 | ${report.criteria.gate2_evaluation.status} | see metrics |`,
     `| #3 Citation navigation | ${report.criteria.gate3_citation_navigation.status} | ${report.criteria.gate3_citation_navigation.detail} |`,
     "",
@@ -240,8 +256,9 @@ export function renderMarkdown(report: GateReport): string {
       "| Check | Status | Detail |",
       "| :-- | :-- | :-- |",
     );
-    for (const c of report.security_preflight.checks)
+    for (const c of report.security_preflight.checks) {
       lines.push(`| ${c.id} ${c.description} | ${c.status} | ${c.detail} |`);
+    }
   }
   const length = report.release_metrics?.response_length;
   if (length) {
@@ -251,35 +268,31 @@ export function renderMarkdown(report: GateReport): string {
       "## FR-GC-07 response length (v2.0 release metric)",
       "",
       `- **Status:** ${length.status}${length.detail ? ` (${length.detail})` : ""}`,
-      `- **Shorter / Default:** ${pct(length.shorter_ratio)} (≤ 75 %) · **Longer / Default:** ${pct(length.longer_ratio)} (≥ 125 %)`,
+      `- **Shorter / Default:** ${pct(length.shorter_ratio)} (<= 75 %) · **Longer / Default:** ${pct(length.longer_ratio)} (>= 125 %)`,
       `- **Sample case IDs:** ${length.case_ids.join(", ") || "—"}`,
-      `- **Excluded (Default refusal):** ${length.excluded_case_ids.join(", ") || "—"}`,
-      `- **Generation parameters:** ${JSON.stringify(length.generation_parameters)}`,
     );
   }
-  if (report.failures.length)
-    lines.push("", "## Failures", "", ...report.failures.map((f) => `- ${f}`));
   return `${lines.join("\n")}\n`;
 }
 
-import type { BenchmarkObservation } from "@everlast-lm/contracts";
-import { aggregateScaleLatency, aggregateScaleConcurrency } from "./latency.ts";
-
-export interface ScaleBenchmarkReport {
-  evidence_kind: "aggregation-diagnostic" | "imported-diagnostic" | "ordinary-api-collected";
-  release_eligible: false;
-  schema: "everlast.scale-v3-report/1";
-  benchmark_id: string;
-  manifest_hash: string;
-  timestamp: string;
-  result: "PASS" | "FAIL" | "UNAVAILABLE";
-  core: ReturnType<typeof aggregateScaleLatency>;
-  concurrency?: ReturnType<typeof aggregateScaleConcurrency> | null;
-  restart?: {
-    ready_guides_survived: boolean;
-    orphaned_pending_regenerated: boolean;
-    interrupted_reports_failed_explicit_retry: boolean;
-  } | null;
+export async function writeGateReport(report: GateReport, outDir: string): Promise<void> {
+  await mkdir(outDir, { recursive: true });
+  const base = report.mode === "release" ? "eval-report-v1" : "eval-report-v1.deterministic";
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  let evidencePath: string | undefined;
+  if (report.mode === "release") {
+    await mkdir(`${outDir}/release-attempts`, { recursive: true });
+    evidencePath = `release-attempts/${randomUUID()}.json`;
+    await writeFile(`${outDir}/${evidencePath}`, json, { flag: "wx" });
+  }
+  const audit = `${outDir}/gate-audit.jsonl`;
+  await mkdir(dirname(audit), { recursive: true });
+  await appendFile(
+    audit,
+    `${JSON.stringify({ at: report.timestamp, commit: report.commit, mode: report.mode, state: report.state, evidence_path: evidencePath, metrics: Object.fromEntries(report.criteria.gate2_evaluation.metrics.map((m) => [m.name, m.value])), failures: report.failures.length })}\n`,
+  );
+  await writeFile(`${outDir}/${base}.json`, json);
+  await writeFile(`${outDir}/${base}.md`, renderMarkdown(report));
 }
 
 export function buildScaleBenchmarkReport(input: {
@@ -318,24 +331,4 @@ export function buildScaleBenchmarkReport(input: {
     concurrency,
     restart: input.restartEvidence ?? null,
   };
-}
-
-export async function writeGateReport(report: GateReport, outDir: string): Promise<void> {
-  await mkdir(outDir, { recursive: true });
-  const base = report.mode === "release" ? "eval-report-v1" : "eval-report-v1.deterministic";
-  const json = `${JSON.stringify(report, null, 2)}\n`;
-  let evidencePath: string | undefined;
-  if (report.mode === "release") {
-    await mkdir(`${outDir}/release-attempts`, { recursive: true });
-    evidencePath = `release-attempts/${randomUUID()}.json`;
-    await writeFile(`${outDir}/${evidencePath}`, json, { flag: "wx" });
-  }
-  const audit = `${outDir}/gate-audit.jsonl`;
-  await mkdir(dirname(audit), { recursive: true });
-  await appendFile(
-    audit,
-    `${JSON.stringify({ at: report.timestamp, commit: report.commit, mode: report.mode, state: report.state, evidence_path: evidencePath, metrics: Object.fromEntries(report.criteria.gate2_evaluation.metrics.map((m) => [m.name, m.value])), failures: report.failures.length })}\n`,
-  );
-  await writeFile(`${outDir}/${base}.json`, json);
-  await writeFile(`${outDir}/${base}.md`, renderMarkdown(report));
 }

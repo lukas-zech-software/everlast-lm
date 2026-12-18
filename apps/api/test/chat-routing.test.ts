@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
+describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
   it("rejects an unsupported dedicated region or missing project", () => {
     expect(() =>
       resolveEnterpriseGeminiConfig("flash", {
@@ -40,7 +40,7 @@ describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
     ).toThrow("Unsupported ADK thinking level: XHIGH");
   });
 
-  it("sends chat, correction and private probes to the pinned EU Flash route using ADC", async () => {
+  it("sends chat and private probes to the pinned EU Flash route using ADC", async () => {
     // Supply fake ADC via local metadata and intercept generation only at the final SDK fetch.
     const metadata = createServer((request, response) => {
       if (
@@ -74,7 +74,7 @@ describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
       vi.stubEnv("GEMINI_API_KEY", undefined);
 
       const draft = { status: "not_in_sources", missing_topic: "world cup", sentences: [] };
-      const responses = [draft, { code: "print(1)" }, draft];
+      const responses = [draft, draft];
       const requests: Array<{ url: URL; headers: Headers; body: Record<string, unknown> }> = [];
       const fetchMetadata = globalThis.fetch;
       vi.stubGlobal("fetch", async (url: string | URL | Request, init: RequestInit) => {
@@ -108,24 +108,10 @@ describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
       });
       const chat = { question: "Who won the FIFA World Cup?", chunks: [], history: [] };
       expect(await model.generate(chat)).toEqual(draft);
-      expect(
-        await model.correctCode!({
-          question: "Calculate",
-          intent: "Sum",
-          values: [],
-          failedCode: "raise",
-          stderr: "Exception",
-        }),
-      ).toBe("print(1)");
-      expect(await model.generate({ ...chat, operationalProbe: true })).toEqual(draft);
-      await expect(model.generate({ ...chat, operationalProbe: true })).rejects.toBeInstanceOf(
-        ModelUnavailableError,
-      );
-      await expect(
-        model.generate({ ...chat, question: "é".repeat(51_000), operationalProbe: true }),
-      ).rejects.toBeInstanceOf(ModelUnavailableError);
+      expect(await model.generate(chat)).toEqual(draft);
+      await expect(model.generate(chat)).rejects.toBeInstanceOf(ModelUnavailableError);
 
-      expect(requests).toHaveLength(4);
+      expect(requests).toHaveLength(3);
       for (const request of requests) {
         expect(request.url.origin).toBe("https://aiplatform.eu.rep.googleapis.com");
         expect(request.url.pathname).toMatch(
@@ -142,8 +128,7 @@ describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
       expect(model.id).toBe("vertex:eu:gemini-3.8-flash");
       expect(requests[0]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
       expect(requests[1]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
-      expect(requests[2]!.body.generationConfig).toHaveProperty("maxOutputTokens", 512);
-      expect(requests[3]!.body.generationConfig).toHaveProperty("maxOutputTokens", 512);
+      expect(requests[2]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
 
       // Downstream consumers use the same options with their direct SDK client.
       const lite = resolveEnterpriseGeminiConfig("flash-lite", {
@@ -158,8 +143,8 @@ describe("D23 grounded chat transport (FR-GC-01/02/08, NFR-SEC-01)", () => {
         contents: "Fixture",
         config: { thinkingConfig: lite.thinkingConfig },
       });
-      expect(requests).toHaveLength(5);
-      const direct = requests[4]!;
+      expect(requests).toHaveLength(4);
+      const direct = requests[3]!;
       expect(direct.url.origin).toBe("https://aiplatform.eu.rep.googleapis.com");
       expect(direct.url.pathname).toMatch(
         /\/projects\/approved-project\/locations\/eu\/publishers\/google\/models\/gemini-3\.5-flash-lite:generateContent$/,

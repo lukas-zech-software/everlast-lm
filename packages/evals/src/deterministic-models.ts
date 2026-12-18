@@ -1,5 +1,4 @@
-import type { GroundedModel, GroundedModelInput } from "@everlast-lm/api/chat/model";
-import type { GroundedDraft } from "@everlast-lm/api/chat/draft";
+import type { GroundedDraft, GroundedModel, GroundedModelInput } from "@everlast-lm/api/testing";
 
 /**
  * TEST DOUBLES for the deterministic suite (NFR-EVAL-02 ID precision, NFR-EVAL-04 leakage). They make the
@@ -17,7 +16,6 @@ function keywords(text: string): string[] {
   return (text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !STOP.has(w));
 }
 
-/** Cites prompt chunks that share at least two question keywords; otherwise refuses. */
 /** Drops trailing "?", "." and "!" in linear time (no backtracking regex on untrusted input). */
 function trimEndPunctuation(text: string): string {
   let end = text.length;
@@ -27,6 +25,7 @@ function trimEndPunctuation(text: string): string {
   return text.slice(0, end);
 }
 
+/** Cites prompt chunks that share at least two question keywords; otherwise refuses. */
 export class LexicalCitingModel implements GroundedModel {
   readonly id = "deterministic-lexical-citing-model";
 

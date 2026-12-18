@@ -1,13 +1,6 @@
 # Traceability: D2, D3, D4, C-01, C-02, FR-WM-01, FR-WM-04, FR-WM-07, FR-SI-01..04, FR-GC-01..03, FR-GC-06, FR-UI-01, NFR-SEC-01
 locals {
-  name_prefix                  = "everlast-${var.environment}"
-  clock_bootstrap              = lookup(var.private_benchmark_env_vars, "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "false")
-  clock_receipt_secret_id      = lookup(var.private_benchmark_env_vars, "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "")
-  clock_receipt_secret_version = lookup(var.private_benchmark_env_vars, "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "")
-  benchmark_public_env = {
-    for name, value in var.private_benchmark_env_vars : name => value
-    if !contains(["BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION"], name)
-  }
+  name_prefix = "everlast-${var.environment}"
 
   common_env_vars = {
     NODE_ENV                       = var.environment == "prod" ? "production" : "development"
@@ -24,10 +17,11 @@ locals {
     QUOTA_MAX_NOTEBOOKS_PER_USER   = tostring(var.max_notebooks_per_user)
     QUOTA_MAX_SOURCE_BYTES         = "200000000" # FR-WM-07: 200 MB = 200,000,000 bytes inclusive
     QUOTA_MAX_SOURCE_WORDS         = "500000"    # FR-WM-07: 500,000 extracted words inclusive
+    # DEV-10 (D29): static telemetry content mode; full only on dev (precondition on the api service).
+    EVERLAST_TELEMETRY_CONTENT = var.telemetry_content_mode
   }
 
   api_env_vars = merge(local.common_env_vars, {
-    SERVICE_ROLE                  = "api"
     AUTH_MODE                     = "identity-platform"
     IDENTITY_PLATFORM_API_KEY     = var.identity_platform_api_key
     IDENTITY_PLATFORM_PROVIDER_ID = var.identity_platform_provider_id
@@ -37,14 +31,19 @@ locals {
     CLOUD_TASKS_INVOKER_SA_EMAIL  = var.tasks_invoker_service_account_email
     CLOUD_TASKS_LOCATION          = var.tasks_location # queues live outside europe-west4 (no Cloud Tasks there)
     WORKER_INTERNAL_URL           = google_cloud_run_v2_service.worker.uri
-    # The API applies pending packages/db migrations at startup (advisory-locked, each file once).
-    MIGRATE_ON_START = "true"
+    CORS_ORIGIN                   = var.web_origin # FR-PL-02: only the web service may call the API from a browser
+    PUBLIC_BASE_URL               = var.api_origin
     }, var.enable_v3_ingestion ? {
     # Package 3.1 delegated Drive (D11, specs/009): public OAuth/Picker identifiers only; secrets come from Secret Manager.
     GOOGLE_OAUTH_CLIENT_ID = var.google_oauth_client_id
     GOOGLE_PICKER_API_KEY  = var.google_picker_api_key
     GOOGLE_PICKER_APP_ID   = var.google_picker_app_id
-  } : {}, var.code_execution_env_vars, var.private_benchmark_bridge_enabled ? merge(local.benchmark_public_env, { BENCHMARK_BRIDGE_ENABLED = "true" }) : {}) # Package 3.2 (FR-GC-08, specs/010): public sandbox identifiers only
+  } : {}, var.code_execution_env_vars, local.otel_env.api) # Package 3.2 (FR-GC-08, specs/010): public sandbox identifiers only
+
+  # FR-SI-01: both services exchange delegated Drive tokens with the OAuth client secret.
+  delegated_secret_env = var.delegated_oauth_secret_id == "" ? {} : {
+    DELEGATED_OAUTH_CLIENT_SECRET = var.delegated_oauth_secret_id
+  }
 
   worker_env_vars = merge(local.common_env_vars, {
     SERVICE_ROLE  = "worker"
@@ -60,7 +59,25 @@ locals {
     GOOGLE_OAUTH_CLIENT_ID      = var.google_oauth_client_id
     DELEGATED_SECRET_PROJECT_ID = var.project_id
     DRIVE_WEBHOOK_ADDRESS       = var.drive_webhook_address
-  } : {})
+  } : {}, local.otel_env.worker)
+
+  # [021-observability-telemetry] T072 (FR-033, FR-034, D28): the SDK exports OTLP/HTTP to the collector sidecar on
+  # IPv4 loopback; without the sidecar no OTEL_* variable is set and the SDK stays a no-op (FR-010).
+  otel_env = {
+    for service in ["api", "worker"] : service => var.otel_enabled ? {
+      OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+      OTEL_SERVICE_NAME           = "everlast-${service}"
+    } : {}
+  }
+
+  # Rendered collector configuration (contracts/collector-config.md): api batches, worker exports synchronously (R3).
+  otel_config = {
+    for service, batching in { api = true, worker = false } : service => templatefile("${path.module}/otel/collector.yaml.tftpl", {
+      project_id      = var.project_id
+      batching        = batching
+      metrics_backend = var.otel_metrics_backend
+    })
+  }
 }
 
 # 1. everlast-worker: Internal-only Cloud Run Service (Cloud Tasks Target, §3.3 & §5.1)
@@ -90,8 +107,9 @@ resource "google_cloud_run_v2_service" "worker" {
     }
 
     containers {
-      name  = "worker"
-      image = var.worker_image
+      name       = "worker"
+      image      = var.worker_image
+      depends_on = var.otel_enabled ? ["otel-collector"] : null
 
       ports {
         container_port = 8080
@@ -119,6 +137,19 @@ resource "google_cloud_run_v2_service" "worker" {
       }
 
       dynamic "env" {
+        for_each = local.delegated_secret_env
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
+          }
+        }
+      }
+
+      dynamic "env" {
         for_each = var.mount_secrets ? var.secret_ids : {}
         content {
           name = upper(env.key)
@@ -129,6 +160,38 @@ resource "google_cloud_run_v2_service" "worker" {
             }
           }
         }
+      }
+    }
+    # Collector sidecar ([021-observability-telemetry] T072; FR-033, contracts/infrastructure.md).
+    dynamic "containers" {
+      for_each = var.otel_enabled ? ["otel-collector"] : []
+      content {
+        name  = containers.value
+        image = var.otel_collector_image
+        args  = ["--config=env:OTELCOL_CONFIG"]
+
+        resources {
+          limits = {
+            cpu    = var.otel_collector_cpu
+            memory = var.otel_collector_memory
+          }
+          cpu_idle = true
+        }
+
+        env {
+          name  = "OTELCOL_CONFIG"
+          value = local.otel_config.worker
+        }
+
+        startup_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 2
+          failure_threshold = 30
+        }
+        # No liveness probe: request-based billing (research R3).
       }
     }
   }
@@ -151,24 +214,18 @@ resource "google_cloud_run_v2_service_iam_member" "worker_api_invoker" {
   member   = "serviceAccount:${var.api_service_account_email}"
 }
 
-# 2. everlast-api: Public HTTPS Cloud Run Service serving SPA + BFF + ADK Chat Agent (§3.3 & §5.1)
+# 2. everlast-api: public HTTPS backend (apps/api/Dockerfile; FR-PL-01, D26). Applies migrations at startup.
 resource "google_cloud_run_v2_service" "api" {
   lifecycle {
     precondition {
       condition     = var.api_max_instances == 1
       error_message = "D16: v2 background work runs in the API process; exactly one API instance is allowed until reports move to the outbox."
     }
+    # DEV-10 (D29, FR-041): complete error details and GenAI content are a dev-only exception that blocks every
+    # production release (SRS §5.4).
     precondition {
-      condition     = !var.private_benchmark_bridge_enabled || (var.api_min_instances == 1 && var.api_max_instances == 1 && alltrue([for key in ["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_APPROVED_NOTEBOOKS"] : contains(keys(var.private_benchmark_env_vars), key)]))
-      error_message = "Private benchmark requires a bounded min=max=1 window and pinned bootstrap inputs. Roll back the toggle/minimum immediately after approved collection."
-    }
-    precondition {
-      condition = contains(["true", "false"], local.clock_bootstrap) && (local.clock_bootstrap == "false" || (
-        var.private_benchmark_bridge_enabled &&
-        can(regex("^[A-Za-z0-9_-]{1,255}$", local.clock_receipt_secret_id)) &&
-        can(regex("^[1-9][0-9]*$", local.clock_receipt_secret_version))
-      ))
-      error_message = "Clock bootstrap requires the enabled private bridge and a preexisting serving receipt secret with a pinned numeric version."
+      condition     = var.telemetry_content_mode == "redacted" || var.environment == "dev"
+      error_message = "DEV-10: telemetry_content_mode = \"full\" is allowed on dev only; staging and prod must run \"redacted\" (D29, SRS §5.4)."
     }
   }
 
@@ -197,8 +254,9 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     containers {
-      name  = "api"
-      image = var.api_image
+      name       = "api"
+      image      = var.api_image
+      depends_on = var.otel_enabled ? ["otel-collector"] : null
 
       ports {
         container_port = 8080
@@ -226,15 +284,14 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
-      # Package 3.4 T073/T074: only the API can receive the independently pinned serving receipt signer.
       dynamic "env" {
-        for_each = var.private_benchmark_bridge_enabled && local.clock_bootstrap == "true" ? [true] : []
+        for_each = local.delegated_secret_env
         content {
-          name = "BENCHMARK_BRIDGE_CLOCK_RECEIPT_PRIVATE_KEY"
+          name = env.key
           value_source {
             secret_key_ref {
-              secret  = local.clock_receipt_secret_id
-              version = local.clock_receipt_secret_version
+              secret  = env.value
+              version = "latest"
             }
           }
         }
@@ -253,6 +310,45 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
     }
+    # Collector sidecar ([021-observability-telemetry] T072; FR-033, contracts/infrastructure.md).
+    dynamic "containers" {
+      for_each = var.otel_enabled ? ["otel-collector"] : []
+      content {
+        name  = containers.value
+        image = var.otel_collector_image
+        args  = ["--config=env:OTELCOL_CONFIG"]
+
+        resources {
+          limits = {
+            cpu    = var.otel_collector_cpu
+            memory = var.otel_collector_memory
+          }
+          cpu_idle = false
+        }
+
+        env {
+          name  = "OTELCOL_CONFIG"
+          value = local.otel_config.api
+        }
+
+        startup_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 2
+          failure_threshold = 30
+        }
+        liveness_probe {
+          http_get {
+            path = "/"
+            port = 13133
+          }
+          period_seconds    = 30
+          failure_threshold = 3
+        }
+      }
+    }
   }
 }
 
@@ -261,6 +357,58 @@ resource "google_cloud_run_v2_service_iam_member" "api_public_invoker" {
   project  = var.project_id
   location = google_cloud_run_v2_service.api.location
   name     = google_cloud_run_v2_service.api.name
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+
+# everlast-web: the Next.js single-page app (apps/web/Dockerfile; FR-PL-02, D26). It holds no data and no secrets.
+resource "google_cloud_run_v2_service" "web" {
+  project             = var.project_id
+  name                = "${local.name_prefix}-web"
+  location            = var.region
+  ingress             = "INGRESS_TRAFFIC_ALL"
+  deletion_protection = var.deletion_protection
+  labels              = var.labels
+
+  template {
+    service_account                  = var.web_service_account_email
+    timeout                          = "60s"
+    max_instance_request_concurrency = 80
+
+    scaling {
+      min_instance_count = 0 # CC-08: no idle cost
+      max_instance_count = var.web_max_instances
+    }
+
+    containers {
+      name  = "web"
+      image = var.web_image
+
+      ports {
+        container_port = 8080
+      }
+
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+        cpu_idle          = true
+        startup_cpu_boost = true
+      }
+
+      env {
+        name  = "API_BASE_URL"
+        value = var.api_origin
+      }
+    }
+  }
+}
+
+resource "google_cloud_run_v2_service_iam_member" "web_public_invoker" {
+  project  = var.project_id
+  location = google_cloud_run_v2_service.web.location
+  name     = google_cloud_run_v2_service.web.name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
@@ -314,6 +462,16 @@ resource "google_cloud_run_v2_job" "render" {
           name  = "NODE_ENV"
           value = var.environment == "prod" ? "production" : "development"
         }
+        # FR-006 (specs/021 T035): log lines reference `projects/<id>/traces/<TRACEPARENT trace>`.
+        env {
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
+        }
+        # DEV-10 (D29): static telemetry content mode, as on api and worker.
+        env {
+          name  = "EVERLAST_TELEMETRY_CONTENT"
+          value = var.telemetry_content_mode
+        }
       }
     }
   }
@@ -348,4 +506,22 @@ resource "google_cloud_run_v2_job_iam_member" "worker_render_executor" {
   name     = google_cloud_run_v2_job.render[0].name
   role     = "roles/run.jobsExecutorWithOverrides"
   member   = "serviceAccount:${var.worker_service_account_email}"
+}
+
+# [009-multimodal-ingestion-sync] T072, FR-SI-01, NFR-SEC-01. The render
+# client polls projects/.../locations/.../operations/... by ID. The job-level
+# executor role does not include this project-level permission.
+resource "google_project_iam_custom_role" "render_operation_reader" {
+  count       = var.render_image == "" ? 0 : 1
+  project     = var.project_id
+  role_id     = "everlast_${var.environment}_render_operation_reader"
+  title       = "Everlast LM render operation reader (${var.environment})"
+  permissions = ["run.operations.get"]
+}
+
+resource "google_project_iam_member" "worker_render_operation_reader" {
+  count   = var.render_image == "" ? 0 : 1
+  project = var.project_id
+  role    = google_project_iam_custom_role.render_operation_reader[0].name
+  member  = "serviceAccount:${var.worker_service_account_email}"
 }

@@ -13,6 +13,7 @@ import {
   createNotebook,
   PostgresStudioArtifactRepository,
   verifyScopeSnapshot,
+  createDatabase,
 } from "@everlast-lm/db";
 import {
   createTestDatabase,
@@ -21,7 +22,7 @@ import {
   type TestDatabase,
 } from "@everlast-lm/db/testing";
 import { drainJobs } from "../src/jobs.ts";
-import { StudioJobRunner } from "../src/studio/runner.ts";
+import { StudioJobRunner } from "@everlast-lm/studio";
 import { createStudioOutboxHandler, DurableStudioDispatcher } from "../src/studio/handler.ts";
 
 /**
@@ -42,7 +43,9 @@ afterAll(async () => {
 describe("[011-studio-mindmaps-data-tables] T006: StudioJobRunner per-kind validation, captured-owner C-02 reads, and outbox redelivery", () => {
   it("passes captured owner_id to C-02 reads, recovers lost notification via outbox drain, and does not rerun model after terminal citation refusal", async () => {
     const owner = await createTestUser(db.pool);
-    const nb = (await createNotebook(db.pool, owner, { title: "Worker Lifecycle NB" })).notebook.id;
+    const nb = (
+      await createNotebook(createDatabase(db.pool), owner, { title: "Worker Lifecycle NB" })
+    ).notebook.id;
     const seeded = await seedReadySource(db.pool, owner, nb, {
       title: "Source1.txt",
       mediaType: "text/plain",
@@ -137,7 +140,7 @@ describe("[011-studio-mindmaps-data-tables] T006: StudioJobRunner per-kind valid
       },
     });
 
-    const dispatcher = new DurableStudioDispatcher(db.pool, runner, { notifyImmediate: false });
+    const dispatcher = new DurableStudioDispatcher(runner, { notifyImmediate: false });
     const created = await repo.createQueued({
       notebook_id: nb,
       owner_id: owner,

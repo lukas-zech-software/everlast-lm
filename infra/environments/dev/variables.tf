@@ -217,17 +217,47 @@ variable "create_code_execution_parent_runtime" {
   default     = false
 }
 
-# NFR-PERF-01 / D16-D17 / Package 012 T068: explicit temporary owner-approved private window.
-variable "private_benchmark_bridge_enabled" {
-  type    = bool
-  default = false
-}
-variable "private_benchmark_env_vars" {
-  description = "Pinned non-secret private benchmark configuration; NEVER a signing private key or credentials."
-  type        = map(string)
-  default     = {}
+variable "web_image" {
+  description = "Container image URI for everlast-web. Required: set it in the gitignored tfvars (F1); a missing value fails the plan."
+  type        = string
+
   validation {
-    condition     = alltrue([for key in keys(var.private_benchmark_env_vars) : contains(["BENCHMARK_BRIDGE_EXPIRES_AT_MS", "BENCHMARK_BRIDGE_CAMPAIGN_ID", "BENCHMARK_BRIDGE_PUBLIC_KEY", "BENCHMARK_BRIDGE_EXECUTION_CONFIG", "BENCHMARK_BRIDGE_CLOCK_BOOTSTRAP", "BENCHMARK_BRIDGE_CLOCK_SECRET_ID", "BENCHMARK_BRIDGE_CLOCK_SECRET_VERSION", "BENCHMARK_BRIDGE_FIXTURES", "BENCHMARK_APPROVED_NOTEBOOKS"], key)])
-    error_message = "Only fixed private bridge bootstrap configuration is allowed."
+    condition     = !startswith(var.web_image, "us-docker.pkg.dev/cloudrun/container/hello") && can(regex("^[a-z0-9-]+-docker\\.pkg\\.dev/[a-z0-9-]+/[a-z0-9._-]+/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$", var.web_image))
+    error_message = "web_image must be a real Artifact Registry image (REGION-docker.pkg.dev/PROJECT/REPO/IMAGE:TAG or @sha256:DIGEST); placeholders and the Cloud Run hello image would replace dev (F1)."
+  }
+}
+
+variable "web_max_instances" {
+  description = "Maximum instances for everlast-web."
+  type        = number
+  default     = 3
+}
+
+variable "mount_delegated_oauth_secret" {
+  description = "Mount the delegated Drive OAuth client secret; set only after adding its first version (FR-SI-01)."
+  type        = bool
+  default     = false
+}
+
+variable "otel_enabled" {
+  description = "Run the OpenTelemetry collector sidecar on api and worker ([021-observability-telemetry], FR-033); false is the rollback (FR-010)."
+  type        = bool
+  default     = true
+}
+
+variable "telemetry_content_mode" {
+  description = "DEV-10 (D29): full logs and traces complete error details and GenAI content during development. Set redacted (or remove this variable) to close DEV-10; it blocks every production release (SRS §5.4)."
+  type        = string
+  default     = "full"
+}
+
+variable "otel_metrics_backend" {
+  description = "Backend of the collector-derived metrics: telemetry_api (default) or managed_prometheus (research R2 fallback)."
+  type        = string
+  default     = "telemetry_api"
+
+  validation {
+    condition     = contains(["telemetry_api", "managed_prometheus"], var.otel_metrics_backend)
+    error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }

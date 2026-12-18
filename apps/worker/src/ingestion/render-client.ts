@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { GoogleAuth } from "google-auth-library";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import type { OfficeRenderer, OfficeRenderInput } from "./office.ts";
+import { currentTraceparent } from "@everlast-lm/telemetry";
 
 /**
  * Worker-side client of the everlast-render Cloud Run Job (C8, FR-SI-01 Subset B, D3; specs/009 T013/T014).
@@ -96,6 +97,7 @@ export class CloudRunJobRenderer implements OfficeRenderer {
     if (!dir) throw new RenderJobError("Render input is not a source object");
     const outputObject = `${dir}/normalized/${operationId}.${command === "office-to-pdf" ? "pdf" : "flac"}`;
     const { projectId, location, jobName } = this.config;
+    const traceparent = currentTraceparent();
     const env = [
       { name: "RENDER_COMMAND", value: command },
       { name: "RENDER_INPUT_OBJECT", value: input.name },
@@ -103,6 +105,8 @@ export class CloudRunJobRenderer implements OfficeRenderer {
       { name: "RENDER_OUTPUT_OBJECT", value: outputObject },
       { name: "RENDER_OPERATION_ID", value: operationId },
       ...(format ? [{ name: "RENDER_INPUT_FORMAT", value: format }] : []),
+      // FR-003: the render job writes its log lines into the originating trace (research R10).
+      ...(traceparent ? [{ name: "TRACEPARENT", value: traceparent }] : []),
     ];
     let op = (await this.call(
       `https://run.googleapis.com/v2/projects/${projectId}/locations/${location}/jobs/${jobName}:run`,

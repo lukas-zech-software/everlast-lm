@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import {
   createTestDatabase,
   createTestUser,
@@ -10,6 +10,9 @@ import {
   admitOnDemandGuide,
   finishOnDemandGuide,
   recoverOnDemandGuides,
+  createDatabase,
+  claimPrimaryGuideLanguage,
+  deleteNotebook,
 } from "../src/index.ts";
 /** [008-studio-text-reports] T072 — FR-SI-02/FR-ST-11/NFR-SEC-02, real PostgreSQL admission. */
 let db: TestDatabase;
@@ -23,7 +26,7 @@ afterAll(async () => {
 });
 async function fixture() {
   const owner = await createTestUser(db.pool);
-  const { notebook } = await createNotebook(db.pool, owner, {});
+  const { notebook } = await createNotebook(createDatabase(db.pool), owner, {});
   const source = await seedReadySource(db.pool, owner, notebook.id, {
     title: "facts",
     mediaType: "text/plain",
@@ -65,7 +68,7 @@ it("counts failed starts in a rolling hour, including across restart and boundar
       )
     ).state,
   ).toBe("rate");
-  await recoverOnDemandGuides(db.pool);
+  await recoverOnDemandGuides(createDatabase(db.pool));
   expect(
     (
       await admitOnDemandGuide(
@@ -84,7 +87,7 @@ it("counts failed starts in a rolling hour, including across restart and boundar
       )
     ).state,
   ).toBe("started");
-  await recoverOnDemandGuides(db.pool);
+  await recoverOnDemandGuides(createDatabase(db.pool));
   expect(
     (
       await db.pool.query<{ n: number }>(
@@ -118,4 +121,41 @@ it("honors configuration and rejects foreign ownership or stale scope without ch
   expect(
     (await admitOnDemandGuide(db.pool, { ...f, output_language: "de-DE" }, options)).state,
   ).toBe("rate");
+});
+
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+/**
+ * FR-SI-02 / FR-GC-01 / FR-WM-01: owner-serializing operations must not deadlock a chat write. The FK checks
+ * of a chat insert take KEY SHARE on the notebook row and then on the owner row, so hold the first, let the
+ * operation queue on the notebook, then take the second.
+ */
+it.each<[string, (f: Fixture) => Promise<unknown>]>([
+  ["on-demand admission", (f) => admitOnDemandGuide(db.pool, { ...f, output_language: "en-US" })],
+  [
+    "primary language claim",
+    (f) => claimPrimaryGuideLanguage(db.pool, { ...f, output_language: "en-US" }),
+  ],
+  ["notebook deletion", (f) => deleteNotebook(createDatabase(db.pool), f.user_id, f.notebook_id)],
+])("%s does not deadlock a concurrent chat write", async (_name, operation) => {
+  const f = await fixture();
+  const writer = await db.pool.connect();
+  try {
+    await writer.query("BEGIN");
+    // The locking side retries a deadlock; the chat write does not, so let the writer detect it first.
+    await writer.query("SET LOCAL deadlock_timeout = '100ms'");
+    await writer.query("SELECT 1 FROM notebooks WHERE id=$1 FOR KEY SHARE", [f.notebook_id]);
+    const outcome = Promise.allSettled([operation(f)]);
+    await vi.waitFor(async () => {
+      const waiting = await db.pool.query(
+        "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'",
+      );
+      expect(waiting.rowCount).toBe(1);
+    });
+    await writer.query("SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE", [f.user_id]);
+    await writer.query("COMMIT");
+    expect(await outcome).toMatchObject([{ status: "fulfilled" }]);
+  } finally {
+    await writer.query("ROLLBACK");
+    writer.release();
+  }
 });

@@ -54,7 +54,7 @@
 | Area | Current state on `main` |
 | :- | :- |
 | **Implemented scope** | **v1–v3 complete & verified under `D24`/`DEV-07`** across 13 Spec Kit feature packages ([`specs/001`..`013`](specs/)): grounded chat with inline citations, PDF/Markdown/Office/Drive/Web/Audio/Video ingestion, Source Guides, Notes pinboard, Studio reports, interactive SVG Mindmaps, Data Tables, Agent Platform Python sandbox, and 100k-token context scaling; **[Gate v3.0 cleared (`v4.0` unblocked)](docs/gate-v3-live-evaluation.md)** |
-| **Codebase scale** | TypeScript 7 + Node 26 monorepo, PostgreSQL + `pgvector` integration suites, Playwright E2E, AST architecture fixtures, **12 SQL migrations** (`0001`..`0012`), 4 deployable services (`apps/*`) + 6 shared packages (`packages/*`) |
+| **Codebase scale** | TypeScript 7 + Node 26 monorepo, PostgreSQL + `pgvector` integration suites, Playwright E2E, AST architecture fixtures, one baseline SQL migration (v4.5 squash), 4 deployable services (`apps/*`) + 6 shared packages (`packages/*`) |
 | **Live AI evaluation** | **[Gate v1.0 passed live on Vertex AI (`europe-west4`)](docs/gate-v1-live-evaluation.md)**: **0 % hallucination** (`NFR-EVAL-01`), **100 % citation precision & support** (`NFR-EVAL-02`), **100 % out-of-source refusal** (`NFR-EVAL-03`), **0 deselected-source leakage** (`NFR-EVAL-04`), and **54 ms P95** citation scroll-to-passage; deterministic golden suite + PostgreSQL + Chromium suites run on PRs |
 | **Requirements** | 55 traceable IDs (`FR-*`, `NFR-*`) + 3 core contracts (`C-01`..`C-03`) in the [SRS](spec/System_Requirements_Specification_Gemeni_Notebook.md); **53 FR cards** (~36,000 words, **150 EARS statements**, **96 Gherkin scenarios**) audited across all 19 packages ([audit log](docs/requirements-consistency-audit.md)) |
 | **Architecture & IaC** | 24 recorded decisions (`D1`..`D24`) and 7 tracked deviations (`DEV-01`..`DEV-07`) in [`docs/solution-architecture.md`](docs/solution-architecture.md); full [OpenTofu IaC](infra/README.md) (`dev` / `staging` / `prod`) with keyless GitHub OIDC Workload Identity Federation |
@@ -164,7 +164,7 @@ everlast-lm/
 │   └── render/                        ← isolated OOXML sanitizer (.docx/.pptx) & multimodal normalization service
 ├── packages/
 │   ├── contracts/                     ← shared Zod schemas: C-01..C-03, API payloads & v1–v3 domain contracts
-│   ├── db/                            ← PostgreSQL repositories, 11 SQL migrations, C-02 ScopedContextProvider & RRF search
+│   ├── db/                            ← PostgreSQL repositories, baseline migration, C-02 ScopedContextProvider & RRF search
 │   ├── cloud/                         ← Vertex AI Gemini, Document AI OCR, Drive, Speech & Agent Platform sandbox adapters
 │   ├── evals/                         ← 222-case golden dataset, deterministic PR checks & Vertex AI LLM-as-a-judge runner
 │   └── testkit/                       ← shared test fixtures and deterministic doubles
@@ -289,7 +289,8 @@ Progress is tracked in the **[Everlast LM – Produkt-Roadmap](https://github.co
 | **v2.0** | UI comfort & language prefs, automatic Source Guides, chat style controls, Notes pinboard & AI actions, `C-03` Studio text reports + Postgres persistence | `005` (`2.1`), `006` (`2.2`), `007` (`2.3`), `008` (`2.4`), `013` (Postgres migration) | **Implemented & [Gate v2 accepted](docs/gate-v2-live-evaluation.md); `#7`/`#40`/`#43` reconciled under [`D24`/`DEV-07`](docs/gate-v3-live-evaluation.md)** |
 | **v3.0** | Multimodal ingestion (audio/video transcript sync, Office, Drive, safe Web), Agent Platform Python code sandbox, interactive SVG Mindmaps & Data Tables, 100k-token context scaling (`D24`) | `009` (`3.1`), `010` (`3.2`), `011` (`3.3`), `012` (`3.4`) | **Implemented (4/4 packages) & [Gate v3.0 Cleared](docs/gate-v3-live-evaluation.md)** |
 | **Pre-v4 Refactoring** | Burn down the 293 fingerprinted `D21` migration records (`88` `T035` records remaining; `T036` retired): extract shared API/worker workflows (`R1`), tighten public package exports (`R3`), and unify notebook route services (`R2`) | Governed by [`CC-09` & `D21`](docs/architecture-refactoring-baseline.md) | **Guardrails active in CI (`PR #187`, `PR #191`); `205` retired, `88` `T035` remaining** |
-| **v4.0** | Studio Active Learning Suite (Flashcards, Quizzes, Learning Overview) & Deterministic Visuals (`.pptx`/`.pdf` Slide Decks, SVG Infographics) | Packages `4.1` – `4.2` | **Gate v3.0 cleared; ready for `/speckit-specify`** |
+| **v4.0** | Studio Active Learning Suite (Flashcards, Quizzes, Learning Overview) & Deterministic Visuals (`.pptx`/`.pdf` Slide Decks, SVG Infographics) | Packages `4.1` – `4.2` | **Implemented & [Gate v4.0 passed on `dev`](docs/gate-v4-live-evaluation.md)** |
+| **v4.5** | Platform rebuild: NestJS API, Next.js SPA, typed contracts, one baseline migration, re-delivery of v1–v4 | Packages `4.5.1` – `4.5.6` | **`4.5.1`–`4.5.5` built on `release/v4.5`; [Gate v4.5](docs/deploy-v4.5-cutover.md) awaits the live `dev` run; `4.5.6` (PWA) optional** |
 | **v5.0** | Dialogic Audio Overviews, single-host Gemini Live "Join-In" voice (`D7`/`DEV-01`), and narrated Video Overviews | Packages `5.1` – `5.2` | **FR cards audited & ready for `/speckit-specify`** |
 | **v6.0** | Enterprise RBAC (`Owner`, `Editor`, `Viewer Full`, `Viewer Chat-Only`), audio share links (`D10`), usage analytics, and autonomous Deep Research agents | Packages `6.1` – `6.2` (`6.3` deferred per `D5`) | **FR cards audited & ready for `/speckit-specify`** |
 
@@ -317,23 +318,33 @@ pnpm lint
 pnpm test:architecture
 pnpm check:architecture
 
-# Run unit and contract suites (packages/contracts + 47 unit suites):
+# Run unit and contract suites, the frontend component tests and the script tests:
 pnpm test:unit
 pnpm test:contract
+pnpm test:web
+pnpm test:scripts
+
+# Prove that type changes break the build in the expected mapper or view (P0-P12, <= 5 min):
+pnpm type-proofs
 ```
 
 ### Run database integration tests, deterministic evals & local dev stack
 
 ```bash
-# Start local PostgreSQL 16 + pgvector container and apply migrations 0001..0011:
+# Start the local PostgreSQL 16 + pgvector container and apply the migrations:
 pnpm db:test:up
 
-# Run PostgreSQL + pgvector integration suites and the 222-case deterministic eval gate
-# (verifying NFR-EVAL-02 citation precision = 1.0 and NFR-EVAL-04 deselected-source leakage = 0):
+# Run PostgreSQL + pgvector integration suites, check the generated table types, and run the
+# deterministic eval suites (citation precision and scoping leakage, NFR-EVAL-02/04):
 pnpm test:integration
+pnpm db:types:check
 pnpm eval:deterministic
 
-# Launch the full local development stack (API, Worker, Render & Web SPA):
+# Browser journeys against a separately started backend and frontend (builds both first):
+pnpm test:e2e
+
+# Launch the local development stack: NestJS backend :8080 (watch build), Next.js frontend :3000
+# (next dev) and the worker :8081; add `-- --offline` to run without Vertex AI:
 pnpm dev
 ```
 
@@ -342,19 +353,18 @@ pnpm dev
 
 <br>
 
-Live cloud smoke tests run strictly against the **`dev` environment** using keyless Google Cloud Application Default Credentials in `europe-west4` (`gemini-3.5-flash`, `gemini-3.5-flash-lite`, `text-embedding-005`, `100k` context cache, Vertex Agent Engine Sandbox, GCS, and Identity Platform). If `everlast-dev-pg` is scaled down to zero, the harness prompts for permission before starting it and scales it back down afterward (leaving manually started instances running):
+The runner works strictly against the **`dev` environment** with keyless Application Default Credentials. It drives the deployed public API through the Gate v4.0 live stages, runs the judged evals (`NFR-EVAL-01/03`) and takes the latency spot checks (`NFR-PERF-01`). If `everlast-dev-pg` is scaled down to zero, it asks before starting it and scales it back down afterwards:
 
 ```bash
 gcloud auth application-default login
 
+GATE_API_URL=<api-origin> GATE_EMAIL=<test-account> GATE_PASSWORD=<password> \
 TEST_DATABASE_URL=postgres://everlast:everlast@127.0.0.1:54329/everlast \
-VERTEX_PROJECT=<gcp-dev-project-id> \
-VERTEX_LOCATION=europe-west4 \
-GCS_WORKSPACE_BUCKET=<dev-workspace-bucket> \
+VERTEX_PROJECT=<gcp-dev-project-id> VERTEX_LOCATION=europe-west4 \
 pnpm test:cloud:dev
 ```
 
-Individual suites also support `--smoke` (e.g., `pnpm eval:judged -- --smoke`, `node scripts/eval-v3-studio.mjs --smoke`, `node scripts/eval-v3-scale.mjs --smoke`). See [`docs/gate-v3-live-evaluation.md`](docs/gate-v3-live-evaluation.md) and [`infra/README.md`](infra/README.md) for cloud setup details.
+All settings are listed at the top of [`scripts/test-cloud-dev.mjs`](scripts/test-cloud-dev.mjs); `--only gate,latency` limits a run, and a `localhost` API URL rehearses the stages without Google Cloud. The judged suite alone is `pnpm eval:judged` (`--smoke` for five cases). See [`docs/deploy-v4.5-cutover.md`](docs/deploy-v4.5-cutover.md) and [`infra/README.md`](infra/README.md).
 
 </details>
 

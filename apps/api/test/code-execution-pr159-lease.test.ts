@@ -11,11 +11,18 @@ import {
   LATENCY_TABLE_PAGE,
   POPULATION_STDDEV_QUESTION,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
-import type { CodeCorrectionInput, GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type {
+  CodeCorrectionInput,
+  GroundedModel,
+  GroundedModelInput,
+} from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
-import { latencyComputeDraft, ScriptedSandbox } from "./code-execution-support.ts";
+import { readJson, type TestApi } from "./support.ts";
+import {
+  latencyComputeDraft,
+  ScriptedSandbox,
+  startCodeExecutionApi,
+} from "./code-execution-support.ts";
 
 /**
  * [010-code-execution-sandbox] PR #159 review — the execution lease must stay alive through the slow correction
@@ -44,16 +51,14 @@ beforeAll(async () => {
     root: await mkdtemp(join(tmpdir(), "everlast-lease-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => ({
+  api = await startCodeExecutionApi({
+    model: new SlowCorrectionModel(),
     embedder,
     storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model: new SlowCorrectionModel(),
-      codeExecution: { runtime: new ScriptedSandbox(), storage, deadlineMs: 300, leaseMs: 300 },
-    }),
-  }));
+    sandbox: new ScriptedSandbox(),
+    deadlineMs: 300,
+    leaseMs: 300,
+  });
 });
 afterAll(async () => (api as TestApi | undefined)?.close());
 

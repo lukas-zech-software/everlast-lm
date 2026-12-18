@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^(?!(?:constructor|prototype|toString|toLocaleString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$"
+    },
+    "status": {
+      "enum": ["PASSED", "FAILED", "BLOCKED", "NOT_APPLICABLE"]
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "validator": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "digest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600,
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1600
+    },
+    "exitCode": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    }
+  },
+  "required": ["id", "status", "method", "reason", "validator", "revision", "target"]
+}

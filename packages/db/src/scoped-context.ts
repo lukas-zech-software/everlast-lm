@@ -1,6 +1,8 @@
 import type { Pool } from "pg";
 import {
   SourceSnapshotInvalidError,
+  SourceGuideSchema,
+  type SourceGuide,
   filterScopedChunks,
   formatDisplayTime,
   type TranscriptSegmentView,
@@ -11,6 +13,8 @@ import {
 import { withTransaction, type Queryable } from "./transaction.ts";
 import { captureInspectionScope, verifyScopeSnapshot, type ScopeSnapshot } from "./scope-guard.ts";
 import { toVectorLiteral } from "./ingestion.ts";
+import { getScopedSourceGuides } from "./guides/guide-repository.ts";
+import type { Database } from "./kysely.ts";
 import { isUuid } from "./notebooks.ts";
 
 /**
@@ -146,6 +150,30 @@ export async function retrieveScopedChunks(
   return chunks.map((chunk) => ({ ...chunk, score: scoreByChunkId.get(chunk.chunk_id) ?? 0 }));
 }
 
+/** C-02 read of Ready guide summaries for the captured scope and requested language (FR-SI-02, NFR-PERF-01). */
+export async function readSnapshotGuides(
+  pool: Pool,
+  database: Database,
+  snapshot: ScopeSnapshot,
+  language: string,
+): Promise<SourceGuide[]> {
+  await verifyScopeSnapshot(pool, snapshot);
+  const records = await getScopedSourceGuides(
+    database,
+    snapshot.notebook_id,
+    snapshot.sources,
+    language,
+  );
+  return records.map(
+    ({ ready_at, generated_at, failure_code: _failure, updated_at: _updated, ...guide }) =>
+      SourceGuideSchema.parse({
+        ...guide,
+        ...(ready_at ? { ready_at } : {}),
+        ...(generated_at ? { generated_at } : {}),
+      }),
+  );
+}
+
 /** Loads specific chunks of a snapshot by ID (citation hydration); foreign IDs are simply not returned. */
 export async function getSnapshotChunksByIds(
   db: Queryable,
@@ -177,15 +205,25 @@ export async function listSnapshotChunks(
   db: Queryable,
   snapshot: ScopeSnapshot,
   limit = 2000,
+  options: { perSource?: boolean } = {},
 ): Promise<UnifiedDocumentChunk[]> {
   if (snapshot.sources.length === 0) return [];
   const result = await db.query<ChunkRow>(
-    `SELECT c.chunk_id, c.source_id, c.revision, c.locator, c.token_count, c.text, 0::float8 AS score
-     FROM chunks c JOIN unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
-       ON s.source_id = c.source_id AND s.revision = c.revision
-     WHERE c.notebook_id = $1
-     ORDER BY c.source_id, c.sequence
-     LIMIT $4`,
+    options.perSource
+      ? `SELECT c.chunk_id, c.source_id, c.revision, c.locator, c.token_count, c.text, 0::float8 AS score
+         FROM unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
+         CROSS JOIN LATERAL (
+           SELECT chunk_id, source_id, revision, locator, token_count, text, sequence FROM chunks
+           WHERE notebook_id = $1 AND source_id = s.source_id AND revision = s.revision
+           ORDER BY sequence LIMIT $4
+         ) AS c
+         ORDER BY c.source_id, c.sequence`
+      : `SELECT c.chunk_id, c.source_id, c.revision, c.locator, c.token_count, c.text, 0::float8 AS score
+         FROM chunks c JOIN unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
+           ON s.source_id = c.source_id AND s.revision = c.revision
+         WHERE c.notebook_id = $1
+         ORDER BY c.source_id, c.sequence
+         LIMIT $4`,
     [
       snapshot.notebook_id,
       snapshot.sources.map((p) => p.source_id),

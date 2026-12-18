@@ -12,15 +12,19 @@ import {
   POPULATION_STDDEV,
   POPULATION_STDDEV_QUESTION,
 } from "@everlast-lm/testkit/code-execution-fixtures";
-import { ChatService } from "../src/chat/service.ts";
 import { SandboxError } from "../src/chat/execution/runtime.ts";
-import type { CodeCorrectionInput, GroundedModel, GroundedModelInput } from "../src/chat/model.ts";
+import type {
+  CodeCorrectionInput,
+  GroundedModel,
+  GroundedModelInput,
+} from "../src/cloud/tokens.ts";
 import type { GroundedDraft } from "../src/chat/draft.ts";
-import { startTestApi, readJson, type TestApi } from "./support.ts";
+import { readJson, type TestApi } from "./support.ts";
 import {
   interpretFixture,
   latencyComputeDraft,
   ScriptedSandbox,
+  startCodeExecutionApi,
 } from "./code-execution-support.ts";
 
 /**
@@ -56,16 +60,13 @@ beforeAll(async () => {
     root: await mkdtemp(join(tmpdir(), "everlast-retry-")),
     publicBaseUrl: "http://127.0.0.1",
   });
-  api = await startTestApi({}, (db) => ({
+  api = await startCodeExecutionApi({
+    model,
     embedder,
     storage,
-    chat: new ChatService({
-      pool: db.pool,
-      embedder,
-      model,
-      codeExecution: { runtime: sandbox, storage, deadlineMs: 300 },
-    }),
-  }));
+    sandbox,
+    deadlineMs: 300,
+  });
 });
 afterAll(async () => (api as TestApi | undefined)?.close());
 beforeEach(() => {

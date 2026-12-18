@@ -8,7 +8,12 @@ import {
   seedReadySource,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { createNotebook, retrieveScopedChunks, captureScopeSnapshot } from "@everlast-lm/db";
+import {
+  createNotebook,
+  retrieveScopedChunks,
+  captureScopeSnapshot,
+  createDatabase,
+} from "@everlast-lm/db";
 
 /**
  * T027/T030 — deterministic NFR-EVAL-04 isolation evals from packages/evals/fixtures/workspace-isolation.json,
@@ -43,7 +48,8 @@ beforeAll(async () => {
   for (const nb of fixture.notebooks)
     ids.set(
       nb.id,
-      (await createNotebook(db.pool, owners.get(nb.owner_id)!, { title: nb.title })).notebook.id,
+      (await createNotebook(createDatabase(db.pool), owners.get(nb.owner_id)!, { title: nb.title }))
+        .notebook.id,
     );
   for (const source of fixture.sources) {
     const nb = fixture.notebooks.find((n) => n.id === source.notebook_id)!;

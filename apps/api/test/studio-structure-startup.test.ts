@@ -1,18 +1,19 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type * as GenAiSdk from "@google/genai";
 import type * as cloudPkg from "@everlast-lm/cloud";
+import type { GenAiFactoryOptions, GenerateContentRequest } from "@everlast-lm/cloud";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import {
-  HashingTestEmbedder,
-  LocalObjectStorage,
-  type GenAiFactoryOptions,
-  type GenerateContentRequest,
-} from "@everlast-lm/cloud";
-import { createTestDatabase, seedReadySource } from "@everlast-lm/db/testing";
-import { expect, it, vi } from "vitest";
-import { startApiServer } from "../src/server.ts";
-import { readJson } from "./support.ts";
+  OWNER,
+  startStructureApi,
+  studio,
+  type StructureApi,
+  type StructureArtifactEnvelope,
+} from "./studio-structure-support.ts";
+
+/**
+ * [019-multimodal-analytics] T040 — ported from v4.0-legacy apps/api/test/studio-structure-startup.test.ts
+ * (FR-ST-08/18, C-02, D23): the API's default composition routes both C-03 plugins to scoped EU Flash.
+ */
 
 const transport = vi.hoisted(() => ({
   options: [] as GenAiFactoryOptions[],
@@ -56,7 +57,7 @@ vi.mock("@everlast-lm/cloud", async (importOriginal) => {
                 };
                 const chunk = sources[0]!;
                 const evidence = { chunk_id: chunk.chunk_id, snippet: chunk.text };
-                const body = request.config.systemInstruction?.toString().includes("mindmap")
+                const body = String(request.config.systemInstruction).includes("mindmap")
                   ? { findings: [{ ...evidence, topic: "Measured chemistry", subtopic: "Water" }] }
                   : {
                       observations: [
@@ -78,110 +79,59 @@ vi.mock("@everlast-lm/cloud", async (importOriginal) => {
   };
 });
 
-it("[011-studio-mindmaps-data-tables] T065 actual API startup routes both C-03 plugins to scoped EU Flash (FR-ST-08/18, C-02, D23)", async () => {
-  const root = await mkdtemp(join(tmpdir(), "everlast-011-api-"));
-  const db = await createTestDatabase();
-  const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
-  const storage = new LocalObjectStorage({ root, publicBaseUrl: "http://127.0.0.1" });
-  let running: Awaited<ReturnType<typeof startApiServer>> | undefined;
-  try {
-    running = await startApiServer(
+let n: StructureApi;
+
+beforeAll(async () => {
+  vi.stubEnv("VERTEX_PROJECT", "task-019-fixture");
+  vi.stubEnv("GENAI_LOCATION", "global");
+  // Default composition for both structured models.
+  n = await startStructureApi({ mindmapModel: undefined, dataTableModel: undefined });
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await n.close();
+});
+
+it("routes mindmap and data table jobs to scoped EU Flash with selected sources only", async () => {
+  const nb = await n.notebook(OWNER);
+  const source = await n.seed(nb, "Scoped chemistry", ["Water freezes at 0 Celsius."]);
+  await n.seed(nb, "Unselected", ["PRIVATE UNSELECTED MARKER"]);
+
+  for (const plugin_type of ["mindmap", "data_table"]) {
+    const created = await n.call<StructureArtifactEnvelope>(
+      OWNER,
+      "POST",
+      `${studio(nb)}/artifacts`,
       {
-        AUTH_MODE: "local",
-        NODE_ENV: "test",
-        PORT: "0",
-        VERTEX_PROJECT: "task-011-fixture",
-        V2_READY_WATCH_MS: "600000",
-        GENAI_LOCATION: "global",
+        plugin_type,
+        subtype: "default",
+        active_source_ids: [source.sourceId],
+        request_id: crypto.randomUUID(),
       },
-      { pool: db.pool, storage, embedder },
     );
-    const address = running.server.address();
-    if (!address || typeof address === "string") throw new Error("Missing local API address");
-    const base = `http://127.0.0.1:${address.port}`;
-    const email = "studio-011@example.test";
-    const token = running.deps.localIssuer!.issue(`local:${email}`, { email });
-    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
-    const notebookRes = await fetch(`${base}/api/notebooks`, {
-      method: "POST",
-      headers,
-      body: "{}",
+    expect(created.status).toBe(202);
+    const done = await n.waitTerminal(nb, created.json.artifact.id);
+    expect(done.artifact).toMatchObject({
+      status: "Completed",
+      payload_json: { citations: [expect.objectContaining({ source_id: source.sourceId })] },
     });
-    expect(notebookRes.status).toBe(201);
-    const { notebook } = await readJson<{ notebook: { id: string } }>(notebookRes);
-    const notebookId = notebook.id;
-    const ownerRow = (
-      await db.pool.query<{ id: string }>("SELECT id FROM users WHERE subject = $1", [
-        `local:${email}`,
-      ])
-    ).rows[0]!;
-    const owner = ownerRow.id;
-    const source = await seedReadySource(db.pool, owner, notebookId, {
-      title: "Scoped chemistry",
-      pages: ["Water freezes at 0 Celsius."],
-      mediaType: "text/plain",
-      embed: (texts) => embedder.embed(texts),
-    });
-    await seedReadySource(db.pool, owner, notebookId, {
-      title: "Unselected",
-      pages: ["PRIVATE UNSELECTED MARKER"],
-      mediaType: "text/plain",
-      embed: (texts) => embedder.embed(texts),
-    });
+  }
 
-    const artifacts = `${base}/api/notebooks/${notebookId}/studio/artifacts`;
-    for (const plugin_type of ["mindmap", "data_table"]) {
-      const response = await fetch(artifacts, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          plugin_type,
-          subtype: "default",
-          active_source_ids: [source.sourceId],
-        }),
-      });
-      expect(response.status).toBe(202);
-      const { artifact: created } = await readJson<{ artifact: { id: string } }>(response);
-      const artifactId = created.id;
-      await expect
-        .poll(
-          async () => {
-            const result = await fetch(`${artifacts}/${artifactId}`, { headers });
-            const { artifact } = await readJson<{ artifact: Record<string, unknown> }>(result);
-            return artifact;
-          },
-          { timeout: 5_000 },
-        )
-        .toMatchObject({
-          status: "Completed",
-          payload_json: { citations: [expect.objectContaining({ source_id: source.sourceId })] },
-        });
-    }
-
-    expect(transport.options).toHaveLength(1);
-    expect(transport.options[0]).toMatchObject({
-      vertexai: true,
-      project: "task-011-fixture",
-      location: "eu",
-      httpOptions: { baseUrl: "https://aiplatform.eu.rep.googleapis.com" },
+  expect(transport.options[0]).toMatchObject({
+    vertexai: true,
+    project: "task-019-fixture",
+    location: "eu",
+    httpOptions: { baseUrl: "https://aiplatform.eu.rep.googleapis.com" },
+  });
+  expect(transport.requests).toHaveLength(2);
+  for (const request of transport.requests) {
+    expect(request.model).toBe("gemini-3.8-flash");
+    expect(request.config).toMatchObject({
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: "LOW" },
     });
-    expect(transport.requests).toHaveLength(2);
-    for (const request of transport.requests) {
-      expect(request.model).toBe("gemini-3.8-flash");
-      expect(request.config).toMatchObject({
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: "LOW" },
-      });
-      expect(request.contents).toContain("Water freezes at 0 Celsius.");
-      expect(request.contents).not.toContain("PRIVATE UNSELECTED MARKER");
-    }
-  } finally {
-    running?.deps.v2?.close();
-    if (running)
-      await new Promise<void>((resolve, reject) =>
-        running!.server.close((error) => (error ? reject(error) : resolve())),
-      );
-    await db.drop();
-    await rm(root, { recursive: true, force: true });
+    expect(request.contents).toContain("Water freezes at 0 Celsius.");
+    expect(request.contents).not.toContain("PRIVATE UNSELECTED MARKER");
   }
 });

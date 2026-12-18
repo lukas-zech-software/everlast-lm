@@ -43,3 +43,14 @@ output "render_service_account_email" {
   description = "Email of the everlast-render job service account (specs/009)."
   value       = google_service_account.render.email
 }
+
+output "web_service_account_email" {
+  description = "Email of the everlast-web runtime service account."
+  value       = google_service_account.web.email
+}
+
+# [021-observability-telemetry] T075 (FR-033, CC-07): telemetry write roles of api and worker.
+output "telemetry_roles" {
+  description = "Telemetry write roles granted to the api and worker service accounts."
+  value       = local.telemetry_roles
+}

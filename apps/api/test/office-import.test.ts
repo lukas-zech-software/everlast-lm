@@ -21,14 +21,13 @@ import {
   driveSlidesExportFixture,
   pptxFixture,
 } from "@everlast-lm/testkit/multimodal-fixtures";
+import type { DriveOAuthClient } from "../src/testing/index.ts";
 import { startTestApi, readJson, type TestApi } from "./support.ts";
-import type { DelegationBroker } from "../src/routes/connections.ts";
 
 /**
- * [009-multimodal-ingestion-sync] T012 — Office upload and delegated Drive import admission through the real API,
- * PostgreSQL and worker (FR-SI-01/04/05, FR-WM-07, C-01; spec FR-001, FR-002, FR-006, FR-007, FR-016, SC-003,
- * SC-005): existing 200 `{items}` / 200 `{source}` envelopes stay, new imports answer 202, MIME admission never
- * admits client note_markdown, both inclusive limits hold, Owner-only.
+ * [019-multimodal-analytics] T010 — Ported from v4.0-legacy `apps/api/test/office-import.test.ts` (FR-SI-01/04/05,
+ * FR-WM-07, C-01, D11, FR-PL-01, DEV-08). Uses the NestJS `createTestApp` harness and rebuilt first-party
+ * start-ticket Drive OAuth flow (`authorize` → `start` → `callback`).
  */
 
 interface OfficeSourceView {
@@ -50,11 +49,27 @@ interface UploadItemView {
 interface ConnectionView {
   id: string;
   provider: string;
-  account_label: string;
+  account_label: string | null;
+}
+
+class LateBoundLocalStorage extends LocalObjectStorage {
+  resolvedBaseUrl = "";
+
+  override async createUploadUrl(
+    name: string,
+    options: { contentType: string; maxBytes: number; expiresAt: Date },
+  ) {
+    const cap = await super.createUploadUrl(name, options);
+    return {
+      ...cap,
+      url: cap.url.replace("http://placeholder.local", this.resolvedBaseUrl),
+    };
+  }
 }
 
 let api: TestApi;
 let dir: string;
+let storage: LateBoundLocalStorage;
 let drain: () => Promise<unknown>;
 const drive: DriveApi = {
   getMetadata: (_t, id) =>
@@ -70,7 +85,7 @@ const drive: DriveApi = {
   downloadContent: () => Promise.resolve(driveSlidesExportFixture()),
 };
 let lastVerifier: string | null = null;
-const broker: DelegationBroker = {
+const broker: DriveOAuthClient = {
   authorizationUrl: (state, challenge) =>
     `https://accounts.example.test/o/oauth2/auth?state=${encodeURIComponent(state)}&code_challenge=${challenge}&code_challenge_method=S256`,
   exchangeAndStore: (_userId, code, verifier) => {
@@ -82,22 +97,27 @@ const broker: DelegationBroker = {
       accountLabel: "owner@example.test",
     });
   },
+  pickerConfig: null,
 };
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "everlast-office-"));
   const embedder = new HashingTestEmbedder({ NODE_ENV: "test" });
+  storage = new LateBoundLocalStorage({ root: dir, publicBaseUrl: "http://placeholder.local" });
   let pending: Promise<unknown> = Promise.resolve();
-  api = await startTestApi(
-    {},
-    {
+  api = await startTestApi({
+    env: {
+      CORS_ORIGIN: "https://app.example.test",
+      DRIVE_OAUTH_STATE_SECRET: "test-drive-oauth-secret-key-0123456789",
+    },
+    overrides: {
+      storage,
       embedder,
-      delegationBroker: broker,
+      driveOAuthClient: broker,
       notifyJobs: () => void (pending = pending.then(() => drain())),
     },
-  );
-  const storage = new LocalObjectStorage({ root: dir, publicBaseUrl: api.baseUrl });
-  api.deps.storage = storage;
+  });
+  storage.resolvedBaseUrl = api.baseUrl;
   const worker = createWorkerHandler(
     {
       pool: api.db.pool,
@@ -206,11 +226,12 @@ describe("Office uploads (FR-SI-01, C-01)", () => {
       },
     });
     const { items } = await readJson<{ items: UploadItemView[] }>(res);
-    for (const item of items)
+    for (const item of items) {
       expect(item.error).toEqual({
         code: "UnsupportedMediaType",
         message: UNSUPPORTED_UPLOAD_MESSAGE,
       });
+    }
     const quota = await readJson<{ sources_used: number }>(
       await api.fetch(`/api/notebooks/${nb}/quota`, { as }),
     );
@@ -258,7 +279,7 @@ describe("Office uploads (FR-SI-01, C-01)", () => {
 });
 
 describe("delegated Drive import (D11, FR-SI-01)", () => {
-  it("OFFICE-API-05: POST /imports (drive) answers 202 {source_id, operation_id, status} and becomes Ready", async () => {
+  it("OFFICE-API-05: POST /import (drive) answers 202 {source_id, operation_id, status} and becomes Ready", async () => {
     const as = "office-5";
     const nb = await notebook(as);
     const connection = await createDelegatedConnection(api.db.pool, {
@@ -266,7 +287,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       secretRef: "ref",
       scopes: ["drive.readonly"],
     });
-    const res = await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+    const res = await api.fetch(`/api/notebooks/${nb}/sources/import`, {
       method: "POST",
       as,
       json: {
@@ -278,13 +299,13 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     });
     expect(res.status).toBe(202);
     const accepted = SourceImportAcceptedSchema.parse(await res.json());
-    const op = await readJson<{ operation: { state: string } }>(
+    const op = await readJson<{ state: string }>(
       await api.fetch(
         `/api/notebooks/${nb}/sources/${accepted.source_id}/operations/${accepted.operation_id}`,
         { as },
       ),
     );
-    expect(["Queued", "Running", "Succeeded"]).toContain(op.operation.state);
+    expect(["Queued", "Running", "Succeeded"]).toContain(op.state);
     const ready = await settle(as, nb, accepted.source_id);
     expect(ready).toMatchObject({
       status: "Ready",
@@ -311,7 +332,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     });
     await revokeDelegatedConnection(api.db.pool, await userId(as), own.id);
     for (const connection_id of [foreign.id, own.id]) {
-      const res = await api.fetch(`/api/notebooks/${nb}/sources/imports`, {
+      const res = await api.fetch(`/api/notebooks/${nb}/sources/import`, {
         method: "POST",
         as,
         json: {
@@ -332,32 +353,55 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     ).toBe(0);
   });
 
-  it("OFFICE-API-07: OAuth connection flow binds the delegation to the browser and user that started it (nonce cookie, single use, PKCE)", async () => {
+  it("OFFICE-API-07: first-party start-ticket OAuth binds browser nonce cookie, single-use state and PKCE", async () => {
     const as = "office-7";
     await api.fetch("/api/notebooks", { as });
-    const startRes = await api.fetch("/api/connections/google/authorize", {
+    const authRes = await api.fetch("/api/connections/google-drive/authorize", {
       method: "POST",
       as,
-      headers: { "x-forwarded-proto": "https" },
       json: { return_to: "/notebook/office?drive=connected" },
     });
-    const start = await readJson<{ authorization_url: string }>(startRes);
+    expect(authRes.status).toBe(201);
+    const { start_url, start_ticket } = await readJson<{ start_url: string; start_ticket: string }>(
+      authRes,
+    );
+    const parsedStart = new URL(start_url);
+    expect(parsedStart.pathname).toBe("/api/connections/google-drive/start");
+    expect(parsedStart.search).toBe("");
+    expect(start_ticket).toBeTruthy();
+    expect((await fetch(start_url, { redirect: "manual" })).headers.get("set-cookie")).toBeNull();
+    const start = (url: string, ticket: string, origin = "https://app.example.test") =>
+      fetch(url, {
+        method: "POST",
+        redirect: "manual",
+        headers: { origin, "x-forwarded-proto": "https" },
+        body: new URLSearchParams({ ticket }),
+      });
+    expect((await start(start_url, start_ticket, "https://other.example.test")).status).toBe(401);
+    const startRes = await start(start_url, start_ticket);
+    expect(startRes.status).toBe(303);
+    expect((await start(start_url, start_ticket)).status).toBe(401);
+
     const setCookie = startRes.headers.get("set-cookie") ?? "";
     expect(setCookie).toMatch(/^everlast_oauth_nonce=[A-Za-z0-9_-]{32,};/);
     expect(setCookie).toMatch(/HttpOnly/i);
     expect(setCookie).toMatch(/SameSite=Lax/i);
-    expect(setCookie).toMatch(/Path=\/oauth\/google/);
+    expect(setCookie).toMatch(/Path=\/api\/connections\/google-drive/);
     expect(setCookie).toMatch(/; Secure$/);
     const cookie = setCookie.split(";")[0]!;
-    const authUrl = new URL(start.authorization_url);
+    const authUrl = new URL(startRes.headers.get("location")!);
     const state = authUrl.searchParams.get("state")!;
     expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
     const challenge = authUrl.searchParams.get("code_challenge")!;
+
     const cb = (st: string, headers: Record<string, string> = {}) =>
-      api.fetch(`/oauth/google/callback?code=good-code&state=${encodeURIComponent(st)}`, {
-        redirect: "manual",
-        headers,
-      });
+      api.fetch(
+        `/api/connections/google-drive/callback?code=good-code&state=${encodeURIComponent(st)}`,
+        {
+          redirect: "manual",
+          headers,
+        },
+      );
 
     // Tampered state, missing cookie (CSRF / login confusion) and a foreign nonce cookie are all refused.
     expect((await cb(`${state}x`, { cookie })).status).toBe(400);
@@ -369,23 +413,40 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
         })
       ).status,
     ).toBe(400);
+
     // Another user's state presented with this browser's cookie is refused as well.
-    const otherStart = await api.fetch("/api/connections/google/authorize", {
+    const otherAuth = await api.fetch("/api/connections/google-drive/authorize", {
       method: "POST",
       as: "office-7-attacker",
       json: {},
     });
-    const attackerState = new URL(
-      (await readJson<{ authorization_url: string }>(otherStart)).authorization_url,
-    ).searchParams.get("state")!;
+    const other = await readJson<{ start_url: string; start_ticket: string }>(otherAuth);
+    const otherStart = await start(other.start_url, other.start_ticket);
+    const attackerState = new URL(otherStart.headers.get("location")!).searchParams.get("state")!;
     expect((await cb(attackerState, { cookie })).status).toBe(400);
+    const otherCookie = otherStart.headers.get("set-cookie")!.split(";")[0]!;
+    const callback = "/api/connections/google-drive/callback";
+    const query = new URLSearchParams({ error: "access_denied", state: attackerState });
+    const denied = await api.fetch(`${callback}?${query}`, {
+      redirect: "manual",
+      headers: { cookie: otherCookie },
+    });
+    expect(denied.status).toBe(302);
+    expect(denied.headers.get("location")).toBe("https://app.example.test/?drive=cancelled");
+    expect((await cb(attackerState, { cookie: otherCookie })).status).toBe(400);
+
+    const duplicate = new URLSearchParams({ code: "fixture-code", state });
+    duplicate.append("state", state);
+    expect((await api.fetch(`${callback}?${duplicate}`, { headers: { cookie } })).status).toBe(400);
 
     const ok = await cb(state, { cookie, "x-forwarded-proto": "https" });
     expect(ok.status).toBe(302);
-    expect(ok.headers.get("location")).toBe("/notebook/office?drive=connected");
+    expect(ok.headers.get("location")).toBe(
+      "https://app.example.test/notebook/office?drive=connected",
+    );
     expect(ok.headers.get("cache-control")).toBe("no-store");
     expect(ok.headers.get("set-cookie")).toBe(
-      "everlast_oauth_nonce=; HttpOnly; SameSite=Lax; Path=/oauth/google; Max-Age=0; Secure",
+      "everlast_oauth_nonce=; HttpOnly; SameSite=Lax; Path=/api/connections/google-drive; Max-Age=0; Secure",
     );
     expect(lastVerifier && createHash("sha256").update(lastVerifier).digest("base64url")).toBe(
       challenge,
@@ -394,7 +455,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     expect((await cb(state, { cookie })).status).toBe(400);
 
     const list = await readJson<{ connections: ConnectionView[] }>(
-      await api.fetch("/api/connections", { as }),
+      await api.fetch("/api/connections/google-drive", { as }),
     );
     expect(list.connections).toHaveLength(1);
     expect(list.connections[0]).toMatchObject({
@@ -405,11 +466,12 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     expect(
       (
         await readJson<{ connections: ConnectionView[] }>(
-          await api.fetch("/api/connections", { as: "office-7-attacker" }),
+          await api.fetch("/api/connections/google-drive", { as: "office-7-attacker" }),
         )
       ).connections,
     ).toEqual([]);
-    const del = await api.fetch(`/api/connections/${list.connections[0]!.id}`, {
+
+    const del = await api.fetch(`/api/connections/google-drive/${list.connections[0]!.id}`, {
       method: "DELETE",
       as,
     });
@@ -417,7 +479,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     expect(
       (
         await readJson<{ connections: ConnectionView[] }>(
-          await api.fetch("/api/connections", { as }),
+          await api.fetch("/api/connections/google-drive", { as }),
         )
       ).connections,
     ).toEqual([]);
@@ -427,16 +489,16 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     const as = "office-8";
     await api.fetch("/api/notebooks", { as });
     const off = await readJson<{ picker: Record<string, string> | null }>(
-      await api.fetch("/api/connections", { as }),
+      await api.fetch("/api/connections/google-drive", { as }),
     );
     expect(off.picker).toBeNull();
-    api.deps.pickerConfig = {
+    broker.pickerConfig = {
       developerKey: "public-browser-key",
       appId: "123456789",
       clientId: "client.apps.example.test",
     };
     const on = await readJson<{ picker: Record<string, string> | null }>(
-      await api.fetch("/api/connections", { as }),
+      await api.fetch("/api/connections/google-drive", { as }),
     );
     expect(on.picker).toEqual({
       developer_key: "public-browser-key",
@@ -445,7 +507,7 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       scope: "https://www.googleapis.com/auth/drive.file",
     });
     expect(JSON.stringify(on)).not.toMatch(/secret|refresh|secret_ref/i);
-    expect((await api.fetch("/api/connections")).status).toBe(401);
-    api.deps.pickerConfig = undefined;
+    expect((await api.fetch("/api/connections/google-drive")).status).toBe(401);
+    broker.pickerConfig = null;
   });
 });
