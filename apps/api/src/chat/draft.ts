@@ -53,7 +53,7 @@ export const GroundedDraftSchema: z.ZodType<GroundedDraft> = z
       )
       .max(60),
     /** FR-014: one focused question when the statistical intent is ambiguous (status "clarify"). */
-    clarification_question: z.string().min(1).max(500).optional(),
+    clarification_question: z.string().max(500).optional(),
     /** FR-001: values + code for the sandbox (status "compute"). */
     computation: ComputationSchema.optional(),
   })
@@ -65,7 +65,7 @@ export const GroundedDraftSchema: z.ZodType<GroundedDraft> = z
         message: "compute needs a computation",
         path: ["computation"],
       });
-    if (d.status === "clarify" && !d.clarification_question)
+    if (d.status === "clarify" && !d.clarification_question?.trim())
       ctx.addIssue({
         code: "custom",
         message: "clarify needs a question",

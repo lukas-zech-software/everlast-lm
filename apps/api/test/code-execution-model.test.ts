@@ -58,6 +58,13 @@ describe("T015 strict draft schema (FR-001, FR-014)", () => {
     expect(GroundedDraftSchema.safeParse(computeDraft).success).toBe(true);
     expect(
       GroundedDraftSchema.safeParse({
+        ...computeDraft,
+        missing_topic: "",
+        clarification_question: "",
+      }).success,
+    ).toBe(true);
+    expect(
+      GroundedDraftSchema.safeParse({
         status: "clarify",
         sentences: [],
         clarification_question: "Sample or population?",
@@ -71,6 +78,13 @@ describe("T015 strict draft schema (FR-001, FR-014)", () => {
     ).toBe(true);
     expect(GroundedDraftSchema.safeParse({ status: "compute", sentences: [] }).success).toBe(false); // compute needs a computation
     expect(GroundedDraftSchema.safeParse({ status: "clarify", sentences: [] }).success).toBe(false); // clarify needs a question
+    expect(
+      GroundedDraftSchema.safeParse({
+        status: "clarify",
+        sentences: [],
+        clarification_question: "   ",
+      }).success,
+    ).toBe(false); // clarify rejects whitespace-only question
     expect(
       GroundedDraftSchema.safeParse({
         ...computeDraft,
