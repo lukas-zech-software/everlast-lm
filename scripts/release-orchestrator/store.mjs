@@ -29,6 +29,7 @@ import {
   timestamp,
 } from "./values.mjs";
 import { digestFor, schemas, validate, validatePlan } from "./model.mjs";
+import { releasePlanLink, verifyReleasePlan } from "./release-plan.mjs";
 
 export const stateDirectory = ".local/release-orchestration/runs";
 const revisionName = (revision) => `${String(revision).padStart(16, "0")}.json`;
@@ -193,6 +194,19 @@ export function loadRun(store) {
       state.simulation === store.runId.startsWith("sim-"),
     "Journal state identity mismatch",
   );
+  const releasePlan = state.planning?.plan && loadReleasePlan(store, state.planning.plan);
+  if (!state.planDigest) {
+    demand(
+      state.planning &&
+        (state.phase === "PLANNING" || state.phase === "TERMINAL") &&
+        state.planRevision === undefined &&
+        !Object.keys(state.tasks).length &&
+        !state.request &&
+        !state.approval,
+      "Invalid planning-only run state",
+    );
+    return { state, releasePlan };
+  }
   const plan = readJson(fileWithin(store.plans, `${state.planDigest}.json`));
   demand(
     digestFor(plan) === state.planDigest && plan.revision === state.planRevision,
@@ -204,7 +218,67 @@ export function loadRun(store) {
       plan.tasks.every((task) => Object.hasOwn(state.tasks, task.id)),
     "State task IDs do not match the canonical plan",
   );
-  return { state, plan };
+  if (
+    state.phase !== "PLANNING" &&
+    state.phase !== "TERMINAL" &&
+    (plan.releasePlan || releasePlan)
+  ) {
+    demand(
+      plan.releasePlan &&
+        releasePlan &&
+        digestFor(plan.releasePlan) === digestFor(releasePlanLink(releasePlan)),
+      "Execution Plan references a different Release Plan revision",
+    );
+  }
+  return { state, plan, releasePlan };
+}
+
+export function planningArtifactPath(store, category, digest) {
+  demand(
+    ["release", "discovery", "analysis"].includes(category) && /^[a-f0-9]{64}$/.test(digest),
+    "Invalid planning artifact identity",
+  );
+  return join(store.plans, `${category}-${digest}.json`);
+}
+
+function writePlanningArtifact(store, category, digest, payload) {
+  const body = pretty(payload);
+  demand(
+    Buffer.byteLength(body) <= 2_000_000,
+    "Planning artifact exceeds the readable limit; narrow the evidence scope",
+  );
+  atomicWrite(planningArtifactPath(store, category, digest), body);
+}
+
+export function savePlanningEvidence(store, category, evidence) {
+  const digest = digestFor(evidence);
+  writePlanningArtifact(store, category, digest, evidence);
+  return digest;
+}
+
+export function loadPlanningEvidence(store, category, digest) {
+  const path = planningArtifactPath(store, category, digest);
+  const evidence = readJson(fileWithin(store.plans, relative(store.plans, path)));
+  demand(digestFor(evidence) === digest, "Planning evidence checksum differs");
+  return evidence;
+}
+
+export function saveReleasePlan(store, plan) {
+  verifyReleasePlan(plan);
+  demand(plan.runId === store.runId, "Release Plan belongs to another run");
+  writePlanningArtifact(store, "release", plan.integrityHash, plan);
+  return releasePlanLink(plan);
+}
+
+export function loadReleasePlan(store, link) {
+  const path = planningArtifactPath(store, "release", link.integrityHash);
+  const plan = readJson(fileWithin(store.plans, relative(store.plans, path)));
+  verifyReleasePlan(plan);
+  demand(
+    plan.runId === store.runId && digestFor(releasePlanLink(plan)) === digestFor(link),
+    "Release Plan identity or revision does not match the checkpoint",
+  );
+  return plan;
 }
 
 export function savePlan(store, plan) {
@@ -235,7 +309,9 @@ export function checkpoint(store, context, type, details, render) {
 export function projections(store, context, documents) {
   const { plan, state } = context;
   writeJson(join(store.path, "execution-state.json"), state);
-  writeJson(join(store.path, "execution-plan.json"), plan);
+  if (plan && state.phase !== "PLANNING") writeJson(join(store.path, "execution-plan.json"), plan);
+  else if (existsSync(join(store.path, "execution-plan.json")))
+    unlinkSync(join(store.path, "execution-plan.json"));
   const events = journalNames(store)
     .slice(0, state.revision)
     .map((name) => readJson(fileWithin(store.journal, name)).event);
@@ -254,7 +330,12 @@ export function projections(store, context, documents) {
   );
   for (const [name, content] of Object.entries(documents))
     atomicWrite(join(store.path, name), content);
-  for (const name of ["release-report.md", "approval-request.md"]) {
+  for (const name of [
+    "release-report.md",
+    "approval-request.md",
+    "execution-plan.md",
+    "acceptance-criteria.md",
+  ]) {
     if (!Object.hasOwn(documents, name) && existsSync(join(store.path, name)))
       unlinkSync(join(store.path, name));
   }
