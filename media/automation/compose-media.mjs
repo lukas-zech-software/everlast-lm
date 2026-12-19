@@ -5,75 +5,145 @@ import { fileURLToPath } from "node:url";
 const media = fileURLToPath(new URL("../", import.meta.url));
 const project = join(media, "hyperframes");
 const still = (name, duration, fit = "top") => ({ name, duration, fit, kind: "still" });
-const video = (name, duration, fit = "contain", click, offset = 0) =>
-  ({ name, duration, fit, click, offset, kind: "video" });
-const cut = (id, label, title, deck, shots, options = {}) => ({ id, label, title, deck, shots, ...options });
+const video = (name, duration, fit = "contain", click, offset = 0) => ({
+  name,
+  duration,
+  fit,
+  click,
+  offset,
+  kind: "video",
+});
+const cut = (id, label, title, deck, sequence) => ({ id, label, title, deck, ...sequence });
 
 const scenes = [
-  cut("opening", "PRODUCT WALKTHROUGH", "Everlast LM", "From sources to understanding.",
-    [still("workspace", 5, "side")], { layout: "cover" }),
-  cut("research", "RESEARCH WORKSPACE", "Bring your sources together",
+  cut("opening", "PRODUCT WALKTHROUGH", "Everlast LM", "From sources to understanding.", {
+    shots: [still("workspace", 5, "side")],
+    layout: "cover",
+  }),
+  cut(
+    "research",
+    "RESEARCH WORKSPACE",
+    "Bring your sources together",
     "Two documents describe one fictional library pilot.",
-    [video("notebook-open", 5.1, "top"), still("sources", 5.9)]),
-  cut("grounding", "GROUNDED CHAT", "Ask a question about your sources",
+    { shots: [video("notebook-open", 5.1, "top"), still("sources", 5.9)] },
+  ),
+  cut(
+    "grounding",
+    "GROUNDED CHAT",
+    "Ask a question about your sources",
     "When can students use the evening study room?",
-    [video("ask-question", 7, "composer"), video("grounded-answer", 3.8, "top"), still("answer", 6.2)]),
-  cut("citation", "CITATION VERIFICATION", "Read the original passage",
+    {
+      shots: [
+        video("ask-question", 7, "composer"),
+        video("grounded-answer", 3.8, "top"),
+        still("answer", 6.2),
+      ],
+    },
+  ),
+  cut(
+    "citation",
+    "CITATION VERIFICATION",
+    "Read the original passage",
     "The citation opens the opening-hours PDF beside the answer.",
-    [video("citation-open", 9.5, "top"), still("citation", 4.5)]),
-  cut("scope", "CONTEXT CONTROL", "Ask again with one source selected",
+    { shots: [video("citation-open", 9.5, "top"), still("citation", 4.5)] },
+  ),
+  cut(
+    "scope",
+    "CONTEXT CONTROL",
+    "Ask again with one source selected",
     "The same conversation stays open. Opening hours is deselected.",
-    [video("source-scope", 12.8, "contain", { t: 1.05, x: 363.3, y: 263.6 }), still("scope", 7.2)]),
-  cut("connections", "VISUAL KNOWLEDGE", "Explore the pilot as a mind map",
+    {
+      shots: [
+        video("source-scope", 12.8, "contain", { t: 1.05, x: 363.3, y: 263.6 }),
+        still("scope", 7.2),
+      ],
+    },
+  ),
+  cut(
+    "connections",
+    "VISUAL KNOWLEDGE",
+    "Explore the pilot as a mind map",
     "Expand Operating Hours to see how the schedule connects.",
-    [video("mind-map", 8.5), still("mind-map", 4.5, "right")], { layout: "detail" }),
-  cut("learning", "ACTIVE LEARNING", "Turn the material into practice",
+    { shots: [video("mind-map", 8.5), still("mind-map", 4.5, "right")], layout: "detail" },
+  ),
+  cut(
+    "learning",
+    "ACTIVE LEARNING",
+    "Turn the material into practice",
     "Learning Overview combines cited material, questions and flashcards.",
-    [video("learning-overview", 4), video("quiz", 7.5), video("flashcards", 4.5)], { layout: "detail" }),
-  cut("outro", "EVERLAST LM", "Built through agentic software engineering",
+    {
+      shots: [video("learning-overview", 4), video("quiz", 7.5), video("flashcards", 4.5)],
+      layout: "detail",
+    },
+  ),
+  cut(
+    "outro",
+    "EVERLAST LM",
+    "Built through agentic software engineering",
     "Explore the engineering behind Everlast LM.",
-    [still("workspace", 9, "side")], { layout: "cover", engineering: true }),
+    { shots: [still("workspace", 9, "side")], layout: "cover", engineering: true },
+  ),
 ];
 
 const teaser = [
-  cut("teaser-open", "PRODUCT WALKTHROUGH", "Everlast LM", "From sources to understanding.",
-    [still("workspace", 4.2, "side")], { layout: "cover" }),
-  cut("teaser-cite", "GROUNDED CHAT", "Check the original passage", "",
-    [video("citation-open", 4.6, "top", undefined, 0.6)]),
-  cut("teaser-scope", "CONTEXT CONTROL", "Change the source selection", "",
-    [video("source-scope", 4.5, "contain", undefined, 1)]),
-  cut("teaser-map", "VISUAL KNOWLEDGE", "Explore your sources visually", "",
-    [video("mind-map", 4.7, "contain", undefined, 2)], { layout: "detail" }),
+  cut("teaser-open", "PRODUCT WALKTHROUGH", "Everlast LM", "From sources to understanding.", {
+    shots: [still("workspace", 4.2, "side")],
+    layout: "cover",
+  }),
+  cut("teaser-cite", "GROUNDED CHAT", "Check the original passage", "", {
+    shots: [video("citation-open", 4.6, "top", undefined, 0.6)],
+  }),
+  cut("teaser-scope", "CONTEXT CONTROL", "Change the source selection", "", {
+    shots: [video("source-scope", 4.5, "contain", undefined, 1)],
+  }),
+  cut("teaser-map", "VISUAL KNOWLEDGE", "Explore your sources visually", "", {
+    shots: [video("mind-map", 4.7, "contain", undefined, 2)],
+    layout: "detail",
+  }),
 ];
 
 const copySources = new Map();
-const esc = (s) => s.replace(/[&<>"']/g, (char) => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-})[char]);
+const esc = (s) =>
+  s.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
 const round = (n) => Math.round(n * 1000) / 1000;
 const durationOf = (scene) => round(scene.shots.reduce((sum, shot) => sum + shot.duration, 0));
 const safeCss = `#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}`;
 
 function shotMarkup(scene) {
   let start = 0;
-  return scene.shots.map((shot, index) => {
-    const id = `${scene.id}-shot-${index + 1}`;
-    const filename = `${shot.name}.${shot.kind === "video" ? "mp4" : "png"}`;
-    const folder = shot.kind === "video" ? "recordings" : "stills";
-    const source = `assets/${folder}/${filename}`;
-    copySources.set(source, join(media, shot.kind === "video" ? "recordings" : "screenshots/original", filename));
-    const marker = shot.click
-      ? `<div id="${scene.id}-click" class="clip magnifier" data-layout-allow-overlap data-start="${round(start + shot.click.t - .13)}" data-duration="1.25" data-track-index="3" style="left:${round((1712 - 1920 * (740 / 1080)) / 2 + shot.click.x * (740 / 1080))}px;top:${round(shot.click.y * (740 / 1080))}px"><span></span></div>`
-      : "";
-    const common = `id="${id}" class="clip shot shot--${shot.fit}" data-layout-allow-overlap data-start="${round(start)}" data-duration="${shot.duration}" data-track-index="1" src="${source}"`;
-    start += shot.duration;
-    return [
-      shot.kind === "video"
-        ? `<video ${common} data-media-start="${shot.offset}" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>`
-        : `<img ${common} alt="" data-hold="reading time">`,
-      marker,
-    ].join("\n");
-  }).join("\n      ");
+  return scene.shots
+    .map((shot, index) => {
+      const id = `${scene.id}-shot-${index + 1}`;
+      const filename = `${shot.name}.${shot.kind === "video" ? "mp4" : "png"}`;
+      const folder = shot.kind === "video" ? "recordings" : "stills";
+      const source = `assets/${folder}/${filename}`;
+      copySources.set(
+        source,
+        join(media, shot.kind === "video" ? "recordings" : "screenshots/original", filename),
+      );
+      const marker = shot.click
+        ? `<div id="${scene.id}-click" class="clip magnifier" data-layout-allow-overlap data-start="${round(start + shot.click.t - 0.13)}" data-duration="1.25" data-track-index="3" style="left:${round((1712 - 1920 * (740 / 1080)) / 2 + shot.click.x * (740 / 1080))}px;top:${round(shot.click.y * (740 / 1080))}px"><span></span></div>`
+        : "";
+      const common = `id="${id}" class="clip shot shot--${shot.fit}" data-layout-allow-overlap data-start="${round(start)}" data-duration="${shot.duration}" data-track-index="1" src="${source}"`;
+      start += shot.duration;
+      return [
+        shot.kind === "video"
+          ? `<video ${common} data-media-start="${shot.offset}" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>`
+          : `<img ${common} alt="" data-hold="reading time">`,
+        marker,
+      ].join("\n");
+    })
+    .join("\n      ");
 }
 
 function makeScene(scene) {
@@ -84,7 +154,10 @@ function makeScene(scene) {
     ? '<p class="byline">Product goals and verification criteria by Lukas Zech. Implementation and tests by coding agents.</p>'
     : "";
   const firstStill = scene.shots.findIndex((shot) => shot.kind === "still");
-  const camera = firstStill < 0 ? "" : `\n    timeline.fromTo("#${scene.id}-shot-${firstStill + 1}", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:${scene.shots[firstStill].duration}, ease:"sine.inOut"}, ${round(scene.shots.slice(0, firstStill).reduce((sum, shot) => sum + shot.duration, 0))});`;
+  const camera =
+    firstStill < 0
+      ? ""
+      : `\n    timeline.fromTo("#${scene.id}-shot-${firstStill + 1}", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:${scene.shots[firstStill].duration}, ease:"sine.inOut"}, ${round(scene.shots.slice(0, firstStill).reduce((sum, shot) => sum + shot.duration, 0))});`;
   const pointer = scene.shots.some((shot) => shot.click)
     ? `\n    timeline.fromTo("#${scene.id}-click span", {scale:.68, opacity:0}, {scale:1, opacity:1, duration:.28, ease:"power2.out"}, .92);\n    timeline.to("#${scene.id}-click span", {opacity:0, scale:1.24, duration:.35}, 1.64);`
     : "";
@@ -178,7 +251,10 @@ async function build(entry, id, list) {
   await mkdir(compositions, { recursive: true });
   await mkdir(assets, { recursive: true });
   for (const scene of list) {
-    await writeFile(join(compositions, `${scene.id}.html`), makeScene(scene).replace(/[ \t]+$/gm, ""));
+    await writeFile(
+      join(compositions, `${scene.id}.html`),
+      makeScene(scene).replace(/[ \t]+$/gm, ""),
+    );
   }
   await writeFile(join(entry, "index.html"), makeRoot(id, list));
   await writeFile(join(assets, "editorial.css"), style);
@@ -187,7 +263,7 @@ async function build(entry, id, list) {
       const dest = join(entry, asset);
       await mkdir(dirname(dest), { recursive: true });
       await copyFile(file, dest);
-      console.log(relative(media, dest));
+      process.stdout.write(`${relative(media, dest)}\n`);
     }
   }
 }
@@ -196,5 +272,8 @@ await build(project, "main", scenes);
 const teaserProject = join(project, "teaser");
 await build(teaserProject, "teaser", teaser);
 await mkdir(join(teaserProject, "assets/vendor"), { recursive: true });
-await copyFile(join(project, "assets/vendor/gsap.min.js"), join(teaserProject, "assets/vendor/gsap.min.js"));
+await copyFile(
+  join(project, "assets/vendor/gsap.min.js"),
+  join(teaserProject, "assets/vendor/gsap.min.js"),
+);
 await copyFile(join(project, "hyperframes.json"), join(teaserProject, "hyperframes.json"));

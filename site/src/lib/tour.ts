@@ -2,7 +2,7 @@ import type { ImageMetadata } from "astro";
 import { media } from "../data/media";
 import { resolveMedia, type Media, type Still } from "./media-policy";
 
-const modules = import.meta.glob<ImageMetadata>("../assets/tour/*.png", {
+const modules = import.meta.glob<ImageMetadata>("../assets/tour/*.{png,webp}", {
   eager: true,
   import: "default",
 });

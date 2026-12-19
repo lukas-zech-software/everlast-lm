@@ -97,6 +97,8 @@ export default tseslint.config(
       "reports/**",
       "test-results/**",
       "playwright-report/**",
+      // Upstream GSAP bundled for the standalone HyperFrames projects.
+      "media/hyperframes/**/assets/vendor/gsap.min.js",
       // FR-PL-03: generated from the migrated schema and Prettier-formatted by scripts/db-types.mjs.
       "packages/db/src/generated/**",
       // specs/021 T011: tsc output with a source map, committed as a fixture for --enable-source-maps.

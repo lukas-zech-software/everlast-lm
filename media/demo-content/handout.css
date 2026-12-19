@@ -34,4 +34,6 @@ h2 {
   margin: 15pt 0 4pt;
   color: #173f60;
 }
-p { margin: 0 0 10pt; }
+p {
+  margin: 0 0 10pt;
+}

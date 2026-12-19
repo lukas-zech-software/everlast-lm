@@ -23,6 +23,7 @@ export interface Video extends MediaDescription {
   approved?: boolean;
   url?: string;
   captions?: string;
+  descriptions?: string;
   transcript?: string;
   duration?: string;
   fallback?: string;
@@ -67,8 +68,8 @@ export function resolveMedia(
 
 function validateVideo(entry: Video, registry: Partial<Record<string, Media>>, id: string) {
   const poster = registry[entry.poster];
-  if (poster?.kind !== "still") {
-    throw new Error(`${id}: expected a still as the video poster`);
+  if (poster?.kind !== "still" || poster.state !== "ready") {
+    throw new Error(`${id}: expected a ready still as the video poster`);
   }
   if (
     !entry.url ||
