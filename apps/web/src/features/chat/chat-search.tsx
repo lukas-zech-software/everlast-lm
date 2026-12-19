@@ -48,7 +48,7 @@ export function ChatSearch({ onSearch, onJumpToMessage }: ChatSearchProps): Reac
         className={styles.searchInput}
         data-testid="chat-search"
         aria-label="Search chat messages"
-        placeholder="Search chat…"
+        placeholder="Search…"
         value={query}
         onChange={(e) => {
           handleChange(e.target.value);

@@ -35,6 +35,7 @@
 2. Both the `Sources` panel and the `Studio` panel have a panel-collapse icon in their header bar.
 3. Clicking a citation in `Chat` expands the `Sources` panel into the document viewer while keeping `Chat` interactive next to it.
 4. On narrow viewports ($< 1024\text{ px}$), panels switch to tabbed navigation (`Sources` | `Chat` | `Studio`) so the app remains usable on smaller screens.
+   At 320 CSS pixels, the chat composer and settings menu fit within the viewport in both themes (`FR-UI-02`), without horizontal document scrolling.
 
 Evidence: `https://blog.google/technology/ai/notebooklm-redesign-audio-overviews/`, `SRS §3.6 FR-UI-01` (Local screenshot: `Unknown`)
 

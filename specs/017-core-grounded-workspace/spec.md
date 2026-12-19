@@ -362,3 +362,10 @@ Scenario: Collapsing side panels preserves chat draft and scroll position
 - **Affected invariants / SRS IDs**: Preserves frozen `C-01` (`UnifiedDocumentChunk`), `C-02` (`ScopedContextProvider` as sole source-read path with submission-time snapshots and publication fencing), `D13` (pre-publication citation validation), `D16` (single API instance / `apps/api` never importing `apps/worker`), `NFR-SEC-01`, and `NFR-EVAL-02/04`.
 - **Review relevance**: High — introduces NestJS `CloudModule`, `SourcesModule`, and `ChatModule` in `apps/api`, Kysely source/chat repositories in `packages/db`, typed endpoint contracts in `packages/contracts`, browser UI modules in `apps/web`, and harness wiring in `packages/evals` and `scripts/serve-api.mjs` consuming `@everlast-lm/api/testing`. Must preserve clean R1/R2/R3 boundaries with zero `D21` cross-app exceptions.
 - **Unresolved ownership questions**: None — controllers own HTTP/SSE transport and guards; NestJS services own orchestration, ADK grounding, and validation; `packages/db` owns SQL/transactions/row locks; `apps/web/src/lib/api/` owns `fetch`; harnesses (`packages/evals`, `scripts/serve-api.mjs`) wire `@everlast-lm/api/testing` and `@everlast-lm/worker`.
+
+## Workspace presentation follow-up (FR-UI-01, FR-UI-02, FR-PL-02, CC-09)
+
+The Next.js workspace uses a common light and dark palette, typography, and control styling across
+Sources, Chat, Studio, and the notebook entry screens. At a 320 CSS-pixel viewport, the settings
+menu and chat composer fit on screen without horizontal document scrolling. The existing
+three-panel and tabbed layouts, source selection, drafts, and citation navigation retain their behavior.

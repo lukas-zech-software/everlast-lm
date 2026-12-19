@@ -185,12 +185,7 @@ export function ChatPanel({
             onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <button
-            type="submit"
-            className={styles.sendBtn}
-            data-testid="send"
-            disabled={sendDisabled}
-          >
+          <button type="submit" data-variant="primary" data-testid="send" disabled={sendDisabled}>
             Send
           </button>
         </div>

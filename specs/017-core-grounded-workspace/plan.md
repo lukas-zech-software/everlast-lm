@@ -128,3 +128,20 @@ No Constitution Check violations or legacy architecture exceptions.
 - **Workflow & boundary owners**: `SourcesService` owns the copied-text failure workflow (reserve → store → hand off, releasing the slot through the `failSource` adapter on failure) and maps admission errors to transport codes; `ChatService` maps query-embedding failures to `RetryableFailure`. `packages/db` owns all new SQL: lazy abandoned-upload expiry (`expireAbandonedUploads`, `ABANDONED_UPLOAD_SQL` in `quota.ts`, applied in `reserveSources`, `listNotebookSources` and the quota read) and the `publishTurn` unique-violation replay (`chat-history.ts`). Routes are unchanged.
 - **Preserved invariants**: atomic slot reservation under the notebook lock (`FR-WM-07`), `attempt_id` idempotency, C-02 snapshot verification and `generation_epoch` fencing before publication (`publishTurn` still verifies both; the replay path only returns rows committed by the winning transaction).
 - **Architecture gate results vs `origin/release/v4.5`**: `pnpm lint` with `ARCHITECTURE_BASE_REF=origin/release/v4.5` (`Architecture: 0 finding(s); 0 exact legacy exception(s)`, `Architecture artifacts: 0 finding(s)`).
+
+## Workspace presentation follow-up (FR-UI-01, FR-UI-02, FR-PL-02, CC-09)
+
+The presentation follows Astro's neutral surfaces, blue accent, Inter, and Space Grotesk. The
+Next.js layout serves the fonts from the application origin. CSS Modules own feature layout, and
+the existing viewport and preference state continue to select the panel layout and the theme. A bounded, scrollable source guide leaves room for the
+cited passage as the guide loads (FR-SI-02, FR-SI-04, FR-GC-03).
+
+| SRS IDs | Owner and paths | Responsibility and allowed dependencies | Composition and public interfaces | Regression evidence |
+| --- | --- | --- | --- | --- |
+| FR-PL-02, FR-UI-02 | Web foundation, apps/web/src/app/globals.css and apps/web/package.json | Common tokens and form defaults, plus two pinned external Fontsource packages with static CSS and font assets | Existing apps/web/src/app/layout.tsx imports globals.css. No new workspace dependency or exports. | Frozen installation, Next.js build and Playwright theme switching |
+| FR-UI-01, FR-UI-02 | Web workspace, apps/web/src/features/workspace/ and apps/web/src/features/preferences/preferences.module.css | Panel geometry, header layout and menu styling. Existing components and responsive state own layout behavior. | Existing WorkspacePage composes WorkspaceShell and WorkspaceHeader. Component interfaces remain stable. | apps/web/test/e2e/layout.spec.ts and workspace-comfort.spec.ts cover panels, draft, citations, settings and themes |
+| FR-UI-01, FR-PL-02 | Web features, apps/web/src/features/{chat,sources,studio,notes,home,sign-in}/ | Render existing state and callbacks with CSS Modules and the shared form and palette rules | Existing page and root layout wiring. No new imports between features. | Web component suite and existing source, report and note Playwright journeys |
+
+Manual CC-09 review of the follow-up diff found only presentation changes and the two
+browser-safe font assets. API calls, source scope, authorization, quota, cancellation, transactions,
+and publication retain their existing owners and interfaces. No new legacy exceptions apply.

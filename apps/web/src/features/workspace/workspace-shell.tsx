@@ -50,6 +50,7 @@ function Panel({
     <section
       className={className}
       data-testid={`panel-${tab}`}
+      data-pane={tab}
       aria-label={title}
       aria-hidden={hidden || undefined}
     >
@@ -84,11 +85,12 @@ function Rail({
     <aside className={styles.rail}>
       <button
         type="button"
+        className={styles.panelToggle}
         data-testid={`expand-${side}`}
         aria-label={`Expand ${label}`}
         onClick={onExpand}
       >
-        {side === "left" ? "»" : "«"}
+        {side === "left" ? "›" : "‹"}
       </button>
     </aside>
   );
@@ -195,13 +197,14 @@ export function WorkspaceShell(props: WorkspaceShellProps = {}): ReactElement {
           actions={
             <button
               type="button"
+              className={styles.panelToggle}
               data-testid="collapse-left"
               aria-label="Collapse Sources"
               onClick={() => {
                 setCollapsed("left", true);
               }}
             >
-              «
+              ‹
             </button>
           }
         >
@@ -225,13 +228,14 @@ export function WorkspaceShell(props: WorkspaceShellProps = {}): ReactElement {
           actions={
             <button
               type="button"
+              className={styles.panelToggle}
               data-testid="collapse-right"
               aria-label="Collapse Studio"
               onClick={() => {
                 setCollapsed("right", true);
               }}
             >
-              »
+              ›
             </button>
           }
         >

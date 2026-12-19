@@ -71,7 +71,12 @@ export function SignInScreen({
             }}
           >
             {emailField}
-            <button data-testid="signin-submit" type="submit" disabled={busy}>
+            <button
+              data-variant="primary"
+              data-testid="signin-submit"
+              type="submit"
+              disabled={busy}
+            >
               Sign in
             </button>
           </form>
@@ -98,7 +103,12 @@ export function SignInScreen({
                 }}
               />
             </label>
-            <button data-testid="signin-submit" type="submit" disabled={busy}>
+            <button
+              data-variant="primary"
+              data-testid="signin-submit"
+              type="submit"
+              disabled={busy}
+            >
               Sign in
             </button>
           </form>
@@ -107,6 +117,7 @@ export function SignInScreen({
       case "saml":
         return (
           <button
+            data-variant="primary"
             data-testid="signin-provider"
             type="button"
             disabled={busy}
@@ -123,6 +134,9 @@ export function SignInScreen({
   return (
     <main className={styles.screen}>
       <section className={styles.card}>
+        <span className="brand-mark" aria-hidden="true">
+          E
+        </span>
         <h1>Everlast LM</h1>
         <p data-testid="signin-message" className={styles.message}>
           Accounts are created by your administrator. Sign in with an existing account.

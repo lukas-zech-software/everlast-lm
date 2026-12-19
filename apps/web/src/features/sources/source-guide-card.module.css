@@ -1,4 +1,9 @@
 .card {
+  flex: none;
+  /* Keep the cited passage in the visible text area when the guide resolves. */
+  max-block-size: min(35%, 14rem);
+  overflow: auto;
+  overscroll-behavior: contain;
   margin-top: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;

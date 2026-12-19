@@ -199,57 +199,56 @@
 }
 
 .composer {
-  border-top: 1px solid var(--border);
-  padding-top: 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-muted);
+}
+
+.composer:focus-within {
+  border-color: var(--accent);
 }
 
 .composerMeta {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem 0.6rem;
   flex-wrap: wrap;
+  padding-inline: 0.25rem;
 }
 
 .sourcesPill {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font: 600 0.75rem/1.5 var(--font-mono);
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: var(--border);
-  color: var(--text);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .selectPrompt {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
 .inputRow {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.4rem;
   align-items: flex-end;
 }
 
 .textarea {
   flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
   resize: vertical;
-  min-height: 2.6rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.45rem;
-  border: 1px solid var(--border);
-  font: inherit;
+  padding: 0.45rem 0.55rem;
 }
 
-.sendBtn {
-  padding: 0.55rem 1rem;
-  border-radius: 0.45rem;
-  border: none;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+.inputRow button {
+  min-height: 2.5rem;
 }
 
 .searchWrap {
@@ -257,11 +256,7 @@
 }
 
 .searchInput {
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.375rem;
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
-  width: 11rem;
+  width: clamp(5.5rem, 13vw, 11rem);
 }
 
 .searchDropdown {
@@ -334,4 +329,22 @@
   margin-left: 0.2rem;
   font-size: 0.65rem;
   text-transform: uppercase;
+}
+
+@media (max-width: 30rem) {
+  .searchWrap {
+    position: static;
+    flex: 1 1 4rem;
+    min-width: 0;
+  }
+
+  .searchInput {
+    width: 100%;
+  }
+
+  .searchDropdown {
+    inset: auto 0.625rem;
+    width: auto;
+    margin-top: 0.25rem;
+  }
 }

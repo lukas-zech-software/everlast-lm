@@ -99,54 +99,63 @@ export function WorkspaceHeader({
   return (
     <header className={styles.header}>
       <Link href="/" className={styles.homeLink} data-testid="home-link">
+        <span className="brand-mark" aria-hidden="true">
+          E
+        </span>
         Everlast LM
       </Link>
-      <div className={styles.iconAnchor}>
+      <div className={styles.identity}>
+        <div className={styles.iconAnchor}>
+          <button
+            type="button"
+            className={styles.notebookIcon}
+            data-testid="notebook-icon"
+            aria-label="Change notebook icon"
+            onClick={() => setPicking((v) => !v)}
+          >
+            {icon}
+          </button>
+          {picking ? (
+            <EmojiPicker
+              onPick={(emoji) => void chooseIcon(emoji)}
+              onClose={() => setPicking(false)}
+            />
+          ) : null}
+        </div>
+        <input
+          className={styles.title}
+          data-testid="notebook-title"
+          aria-label="Notebook title"
+          spellCheck={false}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={(event) => {
+            if (!cancelBlur.current) submit(event.currentTarget.value);
+          }}
+        />
+      </div>
+      <div className={styles.actions}>
         <button
           type="button"
-          className={styles.notebookIcon}
-          data-testid="notebook-icon"
-          aria-label="Change notebook icon"
-          onClick={() => setPicking((v) => !v)}
+          className={styles.delete}
+          data-testid="delete-notebook"
+          onClick={onDelete}
         >
-          {icon}
+          Delete
         </button>
-        {picking ? (
-          <EmojiPicker
-            onPick={(emoji) => void chooseIcon(emoji)}
-            onClose={() => setPicking(false)}
-          />
-        ) : null}
-      </div>
-      <input
-        className={styles.title}
-        data-testid="notebook-title"
-        aria-label="Notebook title"
-        spellCheck={false}
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-        }}
-        onKeyDown={onKeyDown}
-        onBlur={(event) => {
-          if (!cancelBlur.current) submit(event.currentTarget.value);
-        }}
-      />
-      <button
-        type="button"
-        className={styles.delete}
-        data-testid="delete-notebook"
-        onClick={onDelete}
-      >
-        Delete
-      </button>
-      <NotebookLanguage notebookId={notebook.id} />
-      <SettingsMenu />
-      <div className={styles.profile} data-testid="user-profile">
-        <span>{user.email ?? user.displayName ?? "Signed in"}</span>
-        <button type="button" onClick={() => void signOut()}>
-          Sign out
-        </button>
+        <NotebookLanguage notebookId={notebook.id} />
+        <SettingsMenu />
+        <div className={styles.profile} data-testid="user-profile">
+          <span title={user.email ?? user.displayName ?? undefined}>
+            {user.email ?? user.displayName ?? "Signed in"}
+          </span>
+          <button type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
       </div>
     </header>
   );

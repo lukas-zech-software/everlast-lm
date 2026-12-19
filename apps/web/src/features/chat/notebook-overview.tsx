@@ -51,9 +51,13 @@ export function NotebookOverview({
 
   if (scopeKey === "") {
     return (
-      <p className={styles.overviewEmpty} data-testid="overview-empty">
-        Add a source to get started
-      </p>
+      <div className={styles.overviewEmpty}>
+        <span className="brand-mark" aria-hidden="true">
+          E
+        </span>
+        <h3 data-testid="overview-empty">Add a source to get started</h3>
+        <p>Import a file, paste text, or add a link to ask questions about it.</p>
+      </div>
     );
   }
   const overview = result?.key === requestKey ? result.overview : null;

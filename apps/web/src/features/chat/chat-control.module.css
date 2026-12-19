@@ -11,11 +11,39 @@
   margin: 0;
   line-height: 1.5;
 }
-.overviewEmpty,
+.overviewEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  width: min(100%, 28rem);
+  margin: auto;
+  padding: 1.5rem 0.25rem;
+  text-align: center;
+}
+
+.overviewEmpty span {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.35rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 1.85rem;
+  border-radius: var(--radius-panel);
+}
+
+.overviewEmpty h3 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.15vw, 2rem);
+}
+
+.overviewEmpty p,
 .overviewPending {
   margin: 0;
+  max-width: 34ch;
+  font-size: 0.9rem;
   color: var(--muted);
 }
+
 .promptList,
 .followUps {
   display: flex;
