@@ -1,0 +1,24 @@
+---
+import Mark from "./Mark.astro";
+import { repository, route, sections } from "../lib/site";
+
+const current = Astro.url.pathname;
+---
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="wordmark" href={route()}>
+      <Mark />
+      <span>Everlast <strong>LM</strong></span>
+    </a>
+    <nav aria-label="Main navigation">
+      {sections.map(({ path, name }) => (
+        <a
+          href={route(path)}
+          class:list={{ active: current.startsWith(route(path)) }}
+          aria-current={current === route(path) ? "page" : undefined}
+        >{name}</a>
+      ))}
+    </nav>
+    <a class="repo-link" href={repository}>GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</header>

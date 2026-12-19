@@ -1,7 +1,7 @@
 # Everlast LM portfolio implementation and maintenance
 
-Planning baseline, 2026-12-19. [D30](solution-architecture.md#d30--static-project-portfolio-2026-12-19) covers the public website.
-The product remains private. All routes, scripts and components below are targets until implemented.
+Implementation plan and maintenance guide, 2026-12-19. [D30](solution-architecture.md#d30--static-project-portfolio-2026-12-19) covers the public website.
+The product remains private. The Pages publication checklist is separate from the implementation.
 See [capture list and draft storyboard](portfolio-media.md). English is the publication language.
 
 ## Editorial routing and upkeep (D30, CC-01)
@@ -25,6 +25,14 @@ commit link for historical evidence. Resolve relative paths in repository Markdo
 Keep journal drafts and private notes out of the public Git history if sensitive. Draft flags affect the site only.
 
 ## Delivery sequence (D30, CC-02, CC-08, CC-09)
+
+| Contract | Owner and paths | Responsibility and dependencies | Regression evidence |
+| --- | --- | --- | --- |
+| D30, FR-PL-01..03 | Portfolio, `site/src/pages/`, `site/src/layouts/`, `site/src/components/` | Static presentation wired through Astro routes and the base layout. Local modules, Astro and self-hosted fonts. No public runtime exports. | `site/test/links.test.mjs`, `site/test/isolation.test.mjs`. Prefix, canonical URLs, link targets and workspace isolation. |
+| D30, NFR-SEC-01 | Portfolio, `site/src/content.config.ts`, `site/src/lib/`, `site/src/data/` | Build-time editorial decisions, approved local assets and publication flags. No private product data or services. | `site/test/policy.test.mjs`. Draft filtering, valid assets and pending fallback. |
+| D30, CC-09 | GitHub Pages, `.github/workflows/pages.yml` | Read-only static build, separate permissioned deployment job. Only the tested site artifact crosses that boundary. | Pages PR workflow and artifact tests. Deployment requires separate publication authorization. |
+
+C-01..C-03 and ownership of authorization, transactions, quota, dispatch and cancellation are outside the static site boundary.
 
 Each step is a reviewable change. Run the existing repo gates and the applicable checks below.
 No application FR package, feature pin change, new live evaluation or cloud deployment is required for editorial work.
