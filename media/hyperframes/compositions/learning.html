@@ -1,0 +1,26 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--detail" data-composition-id="learning" data-width="1920" data-height="1080">
+    <div id="learning-copy" class="clip scene-copy" data-start="0" data-duration="16" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">ACTIVE LEARNING</p>
+        <h1>Turn the material into practice</h1>
+        <p class="deck">Learning Overview combines cited material, questions and flashcards.</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="learning-shot-1" class="clip shot shot--contain" data-layout-allow-overlap data-start="0" data-duration="4" data-track-index="1" src="assets/recordings/learning-overview.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <video id="learning-shot-2" class="clip shot shot--contain" data-layout-allow-overlap data-start="4" data-duration="7.5" data-track-index="1" src="assets/recordings/quiz.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <video id="learning-shot-3" class="clip shot shot--contain" data-layout-allow-overlap data-start="11.5" data-duration="4.5" data-track-index="1" src="assets/recordings/flashcards.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#learning-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    window.__timelines["learning"] = timeline;
+  </script>
+</template>

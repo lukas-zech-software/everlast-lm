@@ -1,0 +1,25 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--wide" data-composition-id="research" data-width="1920" data-height="1080">
+    <div id="research-copy" class="clip scene-copy" data-start="0" data-duration="11" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">RESEARCH WORKSPACE</p>
+        <h1>Bring your sources together</h1>
+        <p class="deck">Two documents describe one fictional library pilot.</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="research-shot-1" class="clip shot shot--top" data-layout-allow-overlap data-start="0" data-duration="5.1" data-track-index="1" src="assets/recordings/notebook-open.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <img id="research-shot-2" class="clip shot shot--top" data-layout-allow-overlap data-start="5.1" data-duration="5.9" data-track-index="1" src="assets/stills/sources.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#research-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#research-shot-2", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:5.9, ease:"sine.inOut"}, 5.1);
+    window.__timelines["research"] = timeline;
+  </script>
+</template>

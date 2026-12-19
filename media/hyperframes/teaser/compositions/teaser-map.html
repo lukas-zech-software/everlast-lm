@@ -1,0 +1,22 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--detail" data-composition-id="teaser-map" data-width="1920" data-height="1080">
+    <div id="teaser-map-copy" class="clip scene-copy" data-start="0" data-duration="4.7" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">VISUAL KNOWLEDGE</p>
+        <h1>Explore your sources visually</h1>
+
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="teaser-map-shot-1" class="clip shot shot--contain" data-layout-allow-overlap data-start="0" data-duration="4.7" data-track-index="1" src="assets/recordings/mind-map.mp4" data-media-start="2" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#teaser-map-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    window.__timelines["teaser-map"] = timeline;
+  </script>
+</template>

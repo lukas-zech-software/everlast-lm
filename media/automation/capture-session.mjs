@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const origin = "https://everlast-lm.lukas-zech-software.de";
-const viewport = { width: 1920, height: 1080 };
+const accountBar = 96;
+const frame = { width: 1920, height: 1080 };
+const viewport = { width: frame.width, height: frame.height + accountBar };
+const screenshotClip = { x: 0, y: accountBar, ...frame };
+const videoCrop = `crop=${frame.width}:${frame.height}:0:${accountBar},fps=30`;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const ffmpeg = promisify(execFile);
 const packageName = process.env.EVERLAST_MEDIA_PLAYWRIGHT ?? "playwright";
@@ -57,10 +61,10 @@ function slug(name) {
 }
 
 async function still(name) {
-  await page.mouse.move(1919, 1079);
+  await page.mouse.move(viewport.width - 1, viewport.height - 1);
   await ready();
   const output = join(scratch, slug(name) + ".png");
-  await page.screenshot({ path: output, type: "png", animations: "allow", caret: "hide" });
+  await page.screenshot({ path: output, type: "png", clip: screenshotClip, animations: "allow", caret: "hide" });
   return output;
 }
 
@@ -76,7 +80,7 @@ async function take(name, action) {
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y, { steps: 18 });
-    clicks.push({ seconds: (performance.now() - started) / 1000, x, y });
+    if (y >= accountBar) clicks.push({ seconds: (performance.now() - started) / 1000, x, y: y - accountBar });
     await page.mouse.click(x, y);
   };
   await page.screencast.start({ path: output, size: viewport, quality: 96, fps: 30 });
@@ -108,7 +112,7 @@ async function acceptClip(name, { start = "0", duration } = {}) {
   await mkdir(resolve(media, "recordings"), { recursive: true });
   await ffmpeg("ffmpeg", [
     "-v", "error", "-n", "-ss", String(start), "-i", join(scratch, filename + ".webm"),
-    "-t", String(duration), "-map_metadata", "-1", "-an", "-vf", "fps=30",
+    "-t", String(duration), "-map_metadata", "-1", "-an", "-vf", videoCrop,
     "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output,
   ]);
   return output;
@@ -123,8 +127,10 @@ if (selfTest) {
       await click(page.getByRole("button", { name: "Check the capture transport" }));
       await wait(750);
     });
+    const cropped = join(scratch, "transport-check.mp4");
+    await ffmpeg("ffmpeg", ["-v", "error", "-i", clip.output, "-vf", videoCrop, "-an", "-c:v", "libx264", cropped]);
     const dimensions = "stream=codec_name,width,height,r_frame_rate";
-    for (const output of [image, clip.output]) {
+    for (const output of [image, cropped]) {
       const probe = await ffmpeg("ffprobe", ["-v", "error", "-show_entries", dimensions, "-of", "csv=p=0", output]);
       console.log(probe.stdout.trim());
       if (!probe.stdout.includes("1920,1080")) throw new Error("Capture transport did not produce Full HD.");

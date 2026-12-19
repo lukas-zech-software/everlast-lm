@@ -1,0 +1,22 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--wide" data-composition-id="teaser-scope" data-width="1920" data-height="1080">
+    <div id="teaser-scope-copy" class="clip scene-copy" data-start="0" data-duration="4.5" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">CONTEXT CONTROL</p>
+        <h1>Change the source selection</h1>
+
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="teaser-scope-shot-1" class="clip shot shot--contain" data-layout-allow-overlap data-start="0" data-duration="4.5" data-track-index="1" src="assets/recordings/source-scope.mp4" data-media-start="1" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#teaser-scope-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    window.__timelines["teaser-scope"] = timeline;
+  </script>
+</template>

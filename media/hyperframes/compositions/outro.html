@@ -1,0 +1,23 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--cover" data-composition-id="outro" data-width="1920" data-height="1080">
+    <div id="outro-copy" class="clip scene-copy" data-start="0" data-duration="9" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">EVERLAST LM</p>
+        <h1>Built through agentic software engineering</h1>
+        <p class="deck">Explore the engineering behind Everlast LM.</p>
+        <p class="byline">Product goals and verification criteria by Lukas Zech. Implementation and tests by coding agents.</p>
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <img id="outro-shot-1" class="clip shot shot--side" data-layout-allow-overlap data-start="0" data-duration="9" data-track-index="1" src="assets/stills/workspace.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#outro-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#outro-shot-1", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:9, ease:"sine.inOut"}, 0);
+    window.__timelines["outro"] = timeline;
+  </script>
+</template>

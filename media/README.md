@@ -21,3 +21,11 @@ The prompt exits with Ctrl-D, which closes the browser and removes the temporary
 ## Verify the delivery
 
 Use `bash automation/verify-exports.sh` after generating the screenshots and exports. It checks the required filenames, 1920 × 1080 dimensions, MP4 codec and frame rate, duration, and detectable black frames. Inspect the screenshots, video scenes and transition frames visually before committing.
+
+## Edit and render locally
+
+The main project is `hyperframes/index.html`. The 18-second project starts at `hyperframes/teaser/index.html`. Both have separate scene files and independent local asset bundles. Edit the HTML in HyperFrames or change the assembly data in `automation/compose-media.mjs` and regenerate. Regeneration overwrites its generated scene files, so retain direct HyperFrames edits before regenerating.
+
+The [compositions](hyperframes/SPEC.md) consume only reviewed media from this directory. The bundled GSAP 3.15.0 runtime retains its upstream licence notice. With the installed HyperFrames skill and CLI 0.10.51, run `lint`, `check --json`, `snapshot --review`, and `preview --background` in the desired project, then `render --fps 30 --quality delivery` to an MP4 path. The default timeline renders silently. The separate English WebVTT is ready for an HTML video track.
+
+The [Harbour replay functions](automation/harbour-replay.mjs) cover the original question, citation and scoped follow-up. Import them from the capture prompt with the current `page`, `take` and `still` bindings. Check the actual outcome each time. The recorded trim timings in `automation/package-approved-captures.sh` describe this delivery and require visual review and adjustment before reuse for a new session.
