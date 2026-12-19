@@ -9,7 +9,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/contracts ./packages/contracts
 COPY apps/web ./apps/web
 RUN pnpm install --frozen-lockfile --filter "@everlast-lm/web..." \
-  && pnpm --filter @everlast-lm/web build
+  && pnpm --filter @everlast-lm/web build \
+  && chmod -R a+rX /app/apps/web/.next/standalone /app/apps/web/.next/static
 
 FROM node:26-slim
 WORKDIR /app
