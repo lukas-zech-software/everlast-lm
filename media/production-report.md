@@ -35,7 +35,7 @@ The repository link and architecture checks passed. The delivery changes are the
 
 ## Audio and accessibility
 
-The videos are silent. All required information is visible as product interactions or on-screen text. The English WebVTT is a descriptive caption track for the Astro player. The voiceover script is supplied for optional recording. No audio assets were used.
+Both walkthrough MP4s contain the same English narration, generated from the [voiceover script](exports/voiceover-en.md) with Gemini’s Sulafat voice. The [48 kHz, 24-bit narration master](exports/everlast-lm-narration-en.wav) starts at 00:00 and spans the 1:45 timeline. Both exports retain their original video streams and carry AAC-LC audio aligned with the narration master in all eight scenes. The teaser is silent. The English WebVTT describes the visuals for the Astro player.
 
 ## Astro placement
 

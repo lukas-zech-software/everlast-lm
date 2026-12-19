@@ -76,8 +76,9 @@ for (const [index, filename] of clips.entries()) {
 
 for (const [id, file, description] of [
   ["A01", "captions-en.vtt", "Timed English descriptive captions for the walkthrough"],
-  ["A02", "transcript-en.md", "English transcript of the silent walkthrough"],
-  ["A03", "voiceover-en.md", "English voiceover script for an optional narrated version"],
+  ["A02", "transcript-en.md", "English visual transcript of the walkthrough"],
+  ["A03", "voiceover-en.md", "English walkthrough narration script"],
+  ["A04", "everlast-lm-narration-en.wav", "Synced English narration master (48 kHz, 24-bit mono WAV)"],
 ]) {
   assets.push({
     assetId: id, file: `exports/${file}`, description, intendedUse: "Accessible walkthrough handoff",
@@ -91,6 +92,6 @@ await writeFile(join(root, "media-manifest.json"), JSON.stringify({
   demo: "Harbour Library pilot",
   applicationVersion,
   applicationVersionNote: "The running application did not expose a build ID in the captured workspace.",
-  walkthrough: { durationSeconds: 105, captions: "A01", transcript: "A02", poster: "P01", audio: "silent" },
+  walkthrough: { durationSeconds: 105, captions: "A01", transcript: "A02", poster: "P01", audio: "A04" },
   assets,
 }, null, 2) + "\n");

@@ -9,7 +9,7 @@
     "captions": "A01",
     "transcript": "A02",
     "poster": "P01",
-    "audio": "silent"
+    "audio": "A04"
   },
   "assets": [
     {
@@ -501,7 +501,7 @@
     {
       "assetId": "A02",
       "file": "exports/transcript-en.md",
-      "description": "English transcript of the silent walkthrough",
+      "description": "English visual transcript of the walkthrough",
       "intendedUse": "Accessible walkthrough handoff",
       "altText": null,
       "capturedOn": "2026-12-19",
@@ -512,7 +512,18 @@
     {
       "assetId": "A03",
       "file": "exports/voiceover-en.md",
-      "description": "English voiceover script for an optional narrated version",
+      "description": "English walkthrough narration script",
+      "intendedUse": "Accessible walkthrough handoff",
+      "altText": null,
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "resolution": null,
+      "qaStatus": "reviewed"
+    },
+    {
+      "assetId": "A04",
+      "file": "exports/everlast-lm-narration-en.wav",
+      "description": "Synced English narration master (48 kHz, 24-bit mono WAV)",
       "intendedUse": "Accessible walkthrough handoff",
       "altText": null,
       "capturedOn": "2026-12-19",

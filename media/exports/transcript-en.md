@@ -1,6 +1,6 @@
 # Everlast LM product walkthrough
 
-This transcript describes the visuals and on-screen English text. The 1:45 video is silent.
+This transcript describes the visuals and on-screen English text. The [voiceover script](voiceover-en.md) contains the spoken narration.
 
 **00:00–00:05.** Everlast LM. From sources to understanding. The Harbour Library pilot notebook appears with its source list, chat, and Studio.
 
