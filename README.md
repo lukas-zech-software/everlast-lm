@@ -4,6 +4,8 @@ Everlast LM turns selected sources into a research notebook. Ask a question, fol
 
 **Demo access.** The application is private. Document processing and model calls incur usage-based cloud costs.
 
+[Watch the walkthrough](https://lukas-zech-software.github.io/everlast-lm/product/#walkthrough) · [Engineering](https://lukas-zech-software.github.io/everlast-lm/engineering/) · [Journal](https://lukas-zech-software.github.io/everlast-lm/journal/)
+
 [**v4.5 release**](https://github.com/lukas-zech-software/everlast-lm/pull/239) · [Roadmap](https://github.com/users/lukas-zech-software/projects/2) · [Architecture decisions](docs/solution-architecture.md) · [Engineering journal](LESSONS_LEARNED.md)
 
 ## Product and ownership
