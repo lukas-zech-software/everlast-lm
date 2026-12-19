@@ -1,7 +1,55 @@
 ---
 import Base from "../../layouts/Base.astro";
 import PageIntro from "../../components/PageIntro.astro";
+import { journalDate, publishedJournal } from "../../lib/journal";
+import { evidence, route } from "../../lib/site";
+
+const entries = await publishedJournal();
+const description = "Field notes on building Everlast LM. The project record follows what changed in the specification, what the checks revealed and which decisions followed.";
 ---
-<Base title="Journal" description="Read the project’s engineering notes.">
-  <PageIntro label="Journal" title="Journal" description="Read the project’s engineering notes." />
+<Base title="Journal" description={description}>
+  <PageIntro label="Journal" title="Notes from the build." description={description} />
+  <section class="wrap journal-list" aria-label="Journal entries">
+    {entries.length ? (
+      <ul>
+        {entries.map(({ id, data }) => (
+          <li>
+            <a href={route(`journal/${id}/`)}>
+              <time datetime={data.published.toISOString().slice(0, 10)}>{journalDate(data.published)}</time>
+              <div><h2>{data.title}</h2><p>{data.summary}</p></div>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div class="record">
+        <div>
+          <p class="eyebrow">Repository journal</p>
+          <h2>Read the original project record.</h2>
+        </div>
+        <div>
+          <p>Lukas’s existing notes follow the architecture audit, the calibration of release targets and the telemetry work during the v4.5 rebuild.</p>
+          <a class="text-link" href={evidence("LESSONS_LEARNED.md")}>Read Lessons Learned on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    )}
+  </section>
 </Base>
+
+<style>
+  .journal-list ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .journal-list li { border-bottom: 1px solid var(--line); }
+  .journal-list li a { display: grid; grid-template-columns: minmax(7rem, .45fr) minmax(0, 2fr) auto; align-items: baseline; gap: .75rem 1.5rem; padding: 1.3rem .2rem; text-decoration: none; }
+  .journal-list li h2 { font-size: clamp(1.45rem, 3vw, 2.45rem); }
+  .journal-list li p, .record p:not(.eyebrow) { margin-top: .5rem; color: var(--muted); }
+  time { color: var(--accent); font: 600 .79rem/1.5 var(--mono); }
+  .record { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 1rem clamp(1rem, 5vw, 4rem); padding: clamp(1.25rem, 4.3vw, 3.5rem); background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; }
+  .record h2 { margin-top: .6rem; }
+  .record .text-link { display: inline-block; margin-top: .9rem; }
+  @media (max-width: 47rem) {
+    .record { grid-template-columns: 1fr; }
+    .journal-list li a { grid-template-columns: minmax(0, 1fr) auto; }
+    time { grid-column: 1 / -1; }
+  }
+</style>
