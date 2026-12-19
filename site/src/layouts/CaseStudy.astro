@@ -1,0 +1,32 @@
+---
+import Base from "./Base.astro";
+import PageIntro from "../components/PageIntro.astro";
+import EvidenceList from "../components/EvidenceList.astro";
+import { topics } from "../data/topics";
+import { route } from "../lib/site";
+import "../styles/editorial.css";
+
+interface Props {
+  topic: keyof typeof topics;
+  evidence: Array<{ label: string; url: string }>;
+  related: { label: string; path: string };
+}
+const { topic, evidence, related } = Astro.props;
+const { title, question, summary, decision } = topics[topic];
+---
+<Base title={title} description={summary}>
+  <div class="wrap breadcrumb"><a href={route("engineering/")}>Engineering</a> <span aria-hidden="true">/</span> {title}</div>
+  <PageIntro label={`${title} · ${decision}`} title={question} description={summary} />
+  <article class="wrap editorial-layout">
+    <div class="prose">
+      <slot />
+      <p class="related"><a class="text-link" href={route(related.path)}>{related.label} <span aria-hidden="true">↗</span></a></p>
+    </div>
+    <EvidenceList links={evidence} />
+  </article>
+</Base>
+
+<style>
+  .breadcrumb + :global(.page-intro) { padding-top: clamp(1.7rem, 3.8vw, 3.85rem); }
+  .breadcrumb + :global(.page-intro h1) { font-size: clamp(2.6rem, 6.2vw, 5.2rem); max-width: 20ch; }
+</style>

@@ -1,0 +1,16 @@
+---
+import Mark from "./Mark.astro";
+import { repository, route, sections } from "../lib/site";
+---
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <a class="wordmark" href={route()}><Mark /> <span>Everlast <strong>LM</strong></span></a>
+      <p>An independent engineering project by Lukas Zech.</p>
+    </div>
+    <nav aria-label="Footer navigation">
+      {sections.map(({ path, name }) => <a href={route(path)}>{name}</a>)}
+      <a href={repository}>Repository <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</footer>

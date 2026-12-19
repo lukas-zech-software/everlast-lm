@@ -1,0 +1,92 @@
+---
+import { Image } from "astro:assets";
+import NotebookArt from "./NotebookArt.astro";
+import { getMedia } from "../lib/tour";
+
+interface Props {
+  id: string;
+  prominent?: boolean;
+  optional?: boolean;
+  caption?: string;
+}
+
+const { id, prominent = false, optional = false, caption } = Astro.props;
+const entry = getMedia(id);
+if (entry.kind !== "still") {
+  throw new Error(`${id} is not a still image`);
+}
+const preview = import.meta.env.DEV;
+const ready = "image" in entry;
+const fullWidth = ready ? Math.min(entry.image.width, 1920) : 0;
+const widths = [...[480, 768, 1200].filter((width) => width < fullWidth), fullWidth];
+---
+{(ready || !optional || preview) && (
+  <figure class:list={["tour-figure", { framed: prominent || ready || preview }]} data-media={id}>
+    {ready ? (
+      <>
+        <a href={entry.image.src} data-enlarge aria-label={`Enlarge ${entry.label.toLowerCase()}`}>
+          <Image
+            src={entry.image}
+            alt={entry.alt}
+            widths={widths}
+            sizes="(max-width: 720px) 92vw, (max-width: 1100px) 58vw, 680px"
+            loading={prominent ? "eager" : "lazy"}
+          />
+        </a>
+        <dialog aria-label={entry.label}>
+          <form method="dialog"><button class="button" type="submit">Close image <span aria-hidden="true">×</span></button></form>
+          <img src={entry.image.src} alt={entry.alt} loading="lazy" decoding="async" />
+        </dialog>
+      </>
+    ) : prominent ? <NotebookArt /> : preview ? (
+      <div class="pending" style={`aspect-ratio:${entry.aspect}`}><strong>{id}</strong> {entry.label}</div>
+    ) : null}
+    <figcaption>
+      {preview && !ready && prominent && <span class="media-label">{id} · {entry.label}</span>}
+      {prominent && !ready ? "Illustration of the example notebook · Workspace capture pending" : caption ?? entry.caption}
+      {ready && entry.release && <span class="media-label">Captured on {entry.release}</span>}
+    </figcaption>
+  </figure>
+)}
+
+<script>
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-enlarge]")) {
+    const dialog = link.parentElement?.querySelector("dialog");
+    if (!dialog) {
+      continue;
+    }
+    link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      dialog.showModal();
+    });
+    dialog.addEventListener("close", () => link.focus());
+  }
+</script>
+
+<style>
+  .tour-figure { color: var(--muted); font-size: .86rem; }
+  .tour-figure.framed { overflow: hidden; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface-deep); }
+  .tour-figure.framed figcaption { padding: .67rem 1rem; border-top: 1px solid var(--line); }
+  .tour-figure:not(.framed) figcaption { padding-left: .9rem; border-left: 1px solid var(--line); }
+  .media-label { display: block; font-size: .75rem; color: var(--muted); }
+  .pending { display: grid; place-content: center; text-align: center; gap: .35rem; background: var(--surface); }
+  .pending strong { color: var(--accent); font-family: var(--mono); }
+  a[data-enlarge] { display: block; }
+  a[data-enlarge]:focus-visible { outline-offset: -4px; }
+  a > img { width: 100%; height: auto; }
+  dialog {
+    width: min(96vw, 100rem);
+    max-width: none;
+    max-height: 96dvh;
+    padding: .75rem;
+    border: 1px solid var(--line);
+    background: var(--surface-deep);
+  }
+  dialog::backdrop { background: #090b10e8; }
+  dialog form { display: flex; justify-content: flex-end; padding-bottom: .65rem; }
+  dialog button { cursor: pointer; background: var(--surface); color: var(--text); }
+  dialog img { width: 100%; max-height: 80dvh; object-fit: contain; }
+</style>

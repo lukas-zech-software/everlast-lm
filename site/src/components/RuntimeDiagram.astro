@@ -1,0 +1,29 @@
+<figure class="runtime">
+  <div class="flow" aria-label="Cloud Run request and job paths">
+    <div class="node browser"><strong>Next.js SPA</strong><small>Sources · Chat · Studio</small></div>
+    <span class="arrow">HTTP + SSE <b aria-hidden="true">→</b></span>
+    <div class="node api"><strong>NestJS API</strong><small>Authorization · Chat · Admission</small></div>
+    <div class="node"><strong>NestJS API</strong><small>Durable job admission</small></div>
+    <span class="arrow">Cloud Tasks <b aria-hidden="true">→</b></span>
+    <div class="node worker"><strong>Node.js worker</strong><small>Ingestion · Async Studio jobs</small></div>
+    <div class="node data"><strong>Shared services</strong><small>PostgreSQL + pgvector · Vertex AI</small></div>
+  </div>
+  <figcaption>The browser calls the API. Durable jobs wake the worker through Cloud Tasks. The API and worker use PostgreSQL and call Vertex AI when a workflow needs a model.</figcaption>
+</figure>
+
+<style>
+  .runtime { background: var(--surface-deep); border: 1px solid var(--line); border-radius: .4rem; padding: clamp(.85rem, 2.4vw, 1.55rem); }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); gap: .5rem; align-items: stretch; }
+  .node { display: grid; gap: .3rem; padding: .8rem; border: 1px solid var(--line); border-radius: .25rem; background: var(--surface); }
+  .data { grid-column: 1 / -1; }
+  .node strong { color: var(--accent); font-family: var(--display); line-height: 1.15; }
+  .node small, figcaption { color: var(--muted); font-size: .79rem; }
+  .arrow { align-self: center; display: grid; justify-items: center; color: var(--muted); font: 500 .66rem/1.5 var(--mono); }
+  .arrow b { font-size: 1.3rem; font-weight: 400; color: var(--accent); }
+  figcaption { margin-top: .85rem; border-top: 1px solid var(--line); padding-top: .85rem; }
+  @media (max-width: 40rem) {
+    .flow { grid-template-columns: 1fr; }
+    .arrow { display: flex; justify-content: center; align-items: center; gap: .45rem; }
+    .arrow b { transform: rotate(90deg); }
+  }
+</style>

@@ -1,0 +1,10 @@
+---
+import Base from "../layouts/Base.astro";
+import PageIntro from "../components/PageIntro.astro";
+import { route } from "../lib/site";
+---
+<Base title="Page not found" description="Return to the Everlast LM portfolio." notFound>
+  <PageIntro label="404" title="Page not found." description="This address does not point to a page in the Everlast LM portfolio.">
+    <a class="button button-primary" href={route()}>Go to the homepage <span aria-hidden="true">↗</span></a>
+  </PageIntro>
+</Base>

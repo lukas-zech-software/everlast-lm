@@ -1,0 +1,25 @@
+---
+import CaseStudy from "../../layouts/CaseStudy.astro";
+import TourFigure from "../../components/TourFigure.astro";
+import { evidence, sourceTree } from "../../lib/site";
+
+const links = [
+  { label: "Evaluation suite and fixtures", url: sourceTree("packages/evals") },
+  { label: "v1.0 report · results and limitations", url: evidence("docs/gate-v1-live-evaluation.md#final-results-run-3") },
+  { label: "v4.0 Studio acceptance · December 2026", url: evidence("docs/gate-v4-live-evaluation.md") },
+];
+---
+<CaseStudy topic="evaluation" evidence={links} related={{ label: "See the passage in the product tour", path: "product/#guided-tour" }}>
+  <h2>Check two different failure modes</h2>
+  <p>A deterministic check can verify that the cited ID exists and belongs to the selected source revisions. It can also look for deselected content in retrieval and model input. Judging whether the cited text entails an answer needs a separate assertion. The historical live gate used a model judge alongside the deterministic checks.</p>
+  <TourFigure id="S03" optional />
+  <div class="inset">
+    <h3>v1.0 · Live Vertex AI release gate</h3>
+    <p>On the final run of a fixed 50-case synthetic sample, all <strong>20 of 20</strong> cited passages supported their statements under the report’s judging procedure. The same run answered only <strong>7 of 14</strong> answerable multi-document questions completely. The rest were declined.</p>
+    <p>Short synthetic documents, a single final run and a fallible judge limit the inference. The result describes that v1.0 gate and sample.</p>
+  </div>
+  <h2>Use different evidence for Studio</h2>
+  <p>The v4.0 report records deterministic suites and a December 2026 live acceptance run for active learning and visual exports. That work checked citation precision, scope guards for explanations, persisted learning progress and artifact formats. Its scenarios measured different behaviour from the v1.0 answer sample, so the reports keep their release and method attached to each result.</p>
+  <h2>Track the cost of caution</h2>
+  <p>Refusing an answer can preserve grounding and still leave a user without a result. The v1.0 report traces several declines to questions that needed more than one retrieval hop. Review both unsupported claims and answer coverage when comparing changes.</p>
+</CaseStudy>

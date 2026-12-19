@@ -12,8 +12,8 @@ import { dirname, join } from "node:path";
 
 const require = createRequire(import.meta.url);
 
-function resolveBin(pkgName, binName = pkgName) {
-  const pkgJsonPath = require.resolve(`${pkgName}/package.json`);
+function resolveBin(pkgName, binName = pkgName, resolveFrom = require) {
+  const pkgJsonPath = resolveFrom.resolve(`${pkgName}/package.json`);
   const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
   const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.[binName];
   if (!binRel) {
@@ -58,6 +58,15 @@ execFileSync(
   [resolveBin("typescript", "tsc"), "-p", "apps/api/tsconfig.build.json"],
   { stdio: "inherit" },
 );
+
+// D30: typed ESLint needs Astro's generated content and environment declarations on a fresh checkout.
+console.log("Generating portfolio content types...");
+const siteRequire = createRequire(new URL("../site/package.json", import.meta.url));
+execFileSync(process.execPath, [resolveBin("astro", "astro", siteRequire), "sync"], {
+  cwd: new URL("../site/", import.meta.url),
+  stdio: "inherit",
+  env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
+});
 
 console.log("Checking ESLint clean-code conventions...");
 execFileSync(process.execPath, [resolveBin("eslint"), "."], { stdio: "inherit" });
