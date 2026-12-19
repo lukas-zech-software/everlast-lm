@@ -1,0 +1,22 @@
+---
+import CaseStudy from "../../layouts/CaseStudy.astro";
+import TourFigure from "../../components/TourFigure.astro";
+import { evidence } from "../../lib/site";
+
+const links = [
+  { label: "Weaver telemetry registry", url: evidence("telemetry/registry/everlast.yaml") },
+  { label: "Negative checks and validation record", url: evidence("specs/021-observability-telemetry/validation.md") },
+  { label: "Published signal catalog", url: evidence("docs/TELEMETRY_CATALOG.md") },
+  { label: "D29 · Development telemetry content policy", url: evidence("docs/solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15") },
+];
+---
+<CaseStudy topic="observability" evidence={links} related={{ label: "Read the project journal", path: "journal/" }}>
+  <h2>Observe the fault before filtering</h2>
+  <p>A negative test added an unknown attribute to a notebook-open span. The static check rejected it, but Weaver accepted the live-check trace. The test SDK had started with the normal export allowlist, which removed the unknown attribute before Weaver could see it.</p>
+  <p>The isolated check now sends raw test spans to Weaver and keeps a separate filtered in-memory copy. One assertion can detect the injected fault at generation. Another can check that the normal export still drops it.</p>
+  <TourFigure id="S08" optional />
+  <h2>Make the telemetry schema reviewable</h2>
+  <p>The Weaver registry governs signal names, attributes and conventions for OpenTelemetry. It supports generated TypeScript helpers, the signal catalog and dashboard definitions. A registry diff checks changes to the contract, while the live-check exercises the signals emitted in tests.</p>
+  <h2>Preserve the privacy boundary</h2>
+  <p>Two observation points add test harness complexity. They also let the normal export maintain its allowlist and document intentional exclusions for sensitive attributes. Development content mode has a separate policy, and the portfolio links to the registry and validation record for evidence.</p>
+</CaseStudy>

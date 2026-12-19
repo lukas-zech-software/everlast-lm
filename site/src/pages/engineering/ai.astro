@@ -1,0 +1,27 @@
+---
+import CaseStudy from "../../layouts/CaseStudy.astro";
+import TourFigure from "../../components/TourFigure.astro";
+import { evidence } from "../../lib/site";
+
+const links = [
+  { label: "C-02 · Scoped context contract", url: evidence("packages/contracts/src/scoped-context.ts") },
+  { label: "Hybrid retrieval implementation", url: evidence("packages/db/src/scoped-context.ts") },
+  { label: "Chat orchestration", url: evidence("apps/api/src/chat/chat.service.ts") },
+  { label: "Draft verifier", url: evidence("apps/api/src/chat/verifier.ts") },
+  { label: "D13 · Buffer before publication", url: evidence("docs/solution-architecture.md#decisions") },
+];
+---
+<CaseStudy topic="ai" evidence={links} related={{ label: "See the source-selection example", path: "product/#guided-tour" }}>
+  <h2 id="scope">Scope follows the turn</h2>
+  <p>Changing selection in the browser changes the inputs to the next request. The API authorizes the notebook and captures the selected source revisions through the scoped context boundary. An earlier answer can remain visible in the conversation while its removed evidence is excluded from new model context.</p>
+  <ol>
+    <li><strong>Retrieve inside the selection.</strong> PostgreSQL combines full-text and pgvector rankings with reciprocal rank fusion. Both retrieval paths work inside the selected scope.</li>
+    <li><strong>Build the draft.</strong> The model receives eligible conversation history and evidence. It returns factual sentences with chunk references or a statement that the available sources are insufficient.</li>
+    <li><strong>Validate before publication.</strong> The verifier checks each citation against the evidence presented for this turn. The service rechecks scope before publishing the verified result.</li>
+  </ol>
+  <TourFigure id="S02" optional />
+  <h2>Let progress stream while the answer waits</h2>
+  <p>The client can see retrieval, generation and verification status. Factual text waits for the full check, since a citation at the end of a draft can invalidate a claim at the beginning. That design trades earlier visible answer text for a clear publication boundary.</p>
+  <p>If evidence is missing or a citation falls outside the supplied set, the service can decline the question. Citation eligibility is one property. Semantic support for a claim is a separate evaluation question.</p>
+  <TourFigure id="S04" optional />
+</CaseStudy>
