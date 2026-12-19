@@ -38,6 +38,7 @@
 | **D27** | **Retire private NFR-PERF-01 benchmark tooling (2026-12-10)** | Project-owner decision (`SRS DEV-09`): the private signed-bridge benchmark is retired; `NFR-PERF-01` is verified by the local 100,000-token scale eval and the Gate v4.5 live latency checks. See the [D27 section](#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10). |
 | **D28** | **Observability architecture: OpenTelemetry sidecar (2026-12-14)** | Project-owner decision ([ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), SRS §4.4 `NFR-OBS-01..05`, package 4.5.7, Gate v4.5 #5): `api` and `worker` emit OpenTelemetry spans and SDK metrics over OTLP to a collector sidecar that forwards them to the Telemetry API; the collector derives latency histograms with exemplars from spans (`spanmetrics`); logs stay JSON on stdout with Cloud Logging trace, span and source-location fields; an OpenTelemetry Weaver registry governs every custom signal. See the [D28 section](#d28--observability-architecture-opentelemetry-sidecar-2026-12-14). |
 | **D29** | **Development content mode for telemetry (2026-12-15)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content while there are no real users. Credentials stay masked, metrics stay content-free, and the open deviation blocks every production release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
+| **D30** | **Static project portfolio (2026-12-19)** | Use Astro and GitHub Pages for public editorial content in `site/`. Keep the private Next.js application and NestJS API isolated. See the [portfolio plan](portfolio-site.md). |
 
 
 ---
@@ -701,3 +702,20 @@ by mode carries a `DEV-10` marker.
 **Release blocker and exit.** `DEV-10` blocks every production release (SRS §5.4). Before the first deployment to
 `staging` or `prod` or the first external user: set the `dev` default back to `redacted`, remove the full-mode paths
 (grep `DEV-10`), prove `FR-030` without exception and close `DEV-10` and this decision.
+
+
+## D30 — Static project portfolio (2026-12-19)
+
+**Scope.** CC-08, CC-09, FR-PL-01..03, NFR-SEC-01, D26, D29. This decision covers documentation tooling.
+The owner selected Astro and GitHub Pages for the product tour, engineering case studies and journal.
+Implementation and publication are pending. The application stack, release gates and DEV-10 restrictions stay in force.
+
+**Decision.** Build English Markdown and Astro components at build time in a separate `site/` workspace.
+Publish only the resulting static files. No API calls to the private deployment, shared runtime modules, credentials,
+server rendering, GCP resources or changes to the deployment applications. Keep the public site usable without a running backend.
+
+**Alternatives.** GitHub Markdown alone supports deep links but limits gallery layout and video controls.
+A separate Next.js static export could reuse framework knowledge but would still require an independent build
+and editorial conventions. Astro provides static routes and validated Markdown collections for the journal.
+The trade-off is another toolchain and a Pages workflow to maintain. Keep dependencies local to the site,
+check the project URL prefix and link technical claims back to authoritative evidence.

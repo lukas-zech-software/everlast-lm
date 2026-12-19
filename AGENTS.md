@@ -10,6 +10,23 @@
 - **Every work in this repository ALWAYS has to start with creating a Git worktree and working solely in that. It must be the very first step before doing anything else.**
 - Never work, edit files, run specifications, or execute tasks directly in the root repository checkout, on `main` or on the v4.5 integration branch `release/v4.5`.
 
+## Public portfolio and README (D30)
+
+Before editing public-facing content, read the [Pages plan and maintenance guide](docs/portfolio-site.md)
+and, for visuals, the [media register](docs/portfolio-media.md). Apply these rules to release updates too.
+
+- README owns the technical first impression, private-access notice, working links, architecture summary and local setup.
+  Astro `site/` owns the visual Product tour, Engineering case studies and personal Journal. Keep evidence in
+  `docs/`, specs, code and LESSONS_LEARNED.md. Link to it. Do not copy entire reports or invent first-person opinions.
+- For each change, check affected surfaces against the routing table. Keep release, scope and evidence aligned.
+  Never imply public app access or link to unpublished pages. Never publish raw dev telemetry, unapproved media or drafts.
+- Planning phase until `site/package.json` exists. Do not scaffold for unrelated edits. Afterwards, for site content,
+  media, layout, dependencies, workflow or shared build inputs run from the root
+  `pnpm install --frozen-lockfile`, `pnpm --dir site check`, `pnpm --dir site build`, then `pnpm --dir site test:dist`.
+  Inspect changed views under `/everlast-lm/`. Root `pnpm build` alone does not verify Astro.
+  For README-only edits run the repository link check and verify affected public destinations.
+  Record missing checks as UNAVAILABLE. Keep generated output out of Git. Deploy only the tested static artifact via Pages.
+
 ## Spec Kit workflow
 
 `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge` (or `specify workflow run pipeline`)
