@@ -107,7 +107,7 @@ beforeAll(async () => {
   let pending: Promise<unknown> = Promise.resolve();
   api = await startTestApi({
     env: {
-      CORS_ORIGIN: "https://app.example.test",
+      CORS_ORIGIN: "https://app.example.test,https://custom.example.test",
       DRIVE_OAUTH_STATE_SECRET: "test-drive-oauth-secret-key-0123456789",
     },
     overrides: {
@@ -454,10 +454,34 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
     // Single use: the same state + cookie cannot be replayed.
     expect((await cb(state, { cookie })).status).toBe(400);
 
+    // A second configured origin may start OAuth and receives the callback redirect back to itself.
+    const customAuth = await api.fetch("/api/connections/google-drive/authorize", {
+      method: "POST",
+      as,
+      json: { return_to: "/notebook/custom?drive=connected" },
+    });
+    const custom = await readJson<{ start_url: string; start_ticket: string }>(customAuth);
+    const customStart = await start(
+      custom.start_url,
+      custom.start_ticket,
+      "https://custom.example.test",
+    );
+    expect(customStart.status).toBe(303);
+    const customState = new URL(customStart.headers.get("location")!).searchParams.get("state")!;
+    const customCookie = customStart.headers.get("set-cookie")!.split(";")[0]!;
+    const customCallback = await cb(customState, {
+      cookie: customCookie,
+      "x-forwarded-proto": "https",
+    });
+    expect(customCallback.status).toBe(302);
+    expect(customCallback.headers.get("location")).toBe(
+      "https://custom.example.test/notebook/custom?drive=connected",
+    );
+
     const list = await readJson<{ connections: ConnectionView[] }>(
       await api.fetch("/api/connections/google-drive", { as }),
     );
-    expect(list.connections).toHaveLength(1);
+    expect(list.connections).toHaveLength(2);
     expect(list.connections[0]).toMatchObject({
       provider: "google",
       account_label: "owner@example.test",
@@ -471,11 +495,13 @@ describe("delegated Drive import (D11, FR-SI-01)", () => {
       ).connections,
     ).toEqual([]);
 
-    const del = await api.fetch(`/api/connections/google-drive/${list.connections[0]!.id}`, {
-      method: "DELETE",
-      as,
-    });
-    expect(del.status).toBe(204);
+    for (const connection of list.connections) {
+      const del = await api.fetch(`/api/connections/google-drive/${connection.id}`, {
+        method: "DELETE",
+        as,
+      });
+      expect(del.status).toBe(204);
+    }
     expect(
       (
         await readJson<{ connections: ConnectionView[] }>(

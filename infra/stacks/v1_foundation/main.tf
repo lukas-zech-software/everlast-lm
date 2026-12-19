@@ -13,13 +13,15 @@ locals {
 
   # FR-PL-02, D26: Cloud Run's deterministic URLs are known before the services exist, so the API, the upload bucket
   # and Identity Platform can name the web origin in the same apply.
-  run_host_suffix = "${data.google_project.current.number}.${var.region}.run.app"
-  api_origin      = "https://everlast-${var.environment}-api-${local.run_host_suffix}"
-  web_host        = "everlast-${var.environment}-web-${local.run_host_suffix}"
-  web_origin      = "https://${local.web_host}"
+  run_host_suffix      = "${data.google_project.current.number}.${var.region}.run.app"
+  api_origin           = "https://everlast-${var.environment}-api-${local.run_host_suffix}"
+  web_host             = "everlast-${var.environment}-web-${local.run_host_suffix}"
+  web_origin           = "https://${local.web_host}"
+  additional_web_hosts = [for origin in var.additional_web_origins : replace(origin, "https://", "")]
+  web_origins          = distinct(concat([local.web_origin], var.additional_web_origins))
 
-  authorized_domains   = distinct(concat(var.authorized_domains, [local.web_host]))
-  cors_allowed_origins = distinct(concat(var.cors_allowed_origins, [local.web_origin]))
+  authorized_domains   = distinct(concat(var.authorized_domains, [local.web_host], local.additional_web_hosts))
+  cors_allowed_origins = distinct(concat(var.cors_allowed_origins, local.web_origins))
 }
 
 data "google_project" "current" {
@@ -181,6 +183,7 @@ module "compute" {
   web_max_instances                   = var.web_max_instances
   api_origin                          = local.api_origin
   web_origin                          = local.web_origin
+  additional_web_origins              = var.additional_web_origins
   delegated_oauth_secret_id           = var.mount_delegated_oauth_secret ? module.storage_secrets.delegated_oauth_secret_id : ""
   otel_enabled                        = var.otel_enabled
   telemetry_content_mode              = var.telemetry_content_mode

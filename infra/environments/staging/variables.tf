@@ -57,6 +57,17 @@ variable "cors_allowed_origins" {
   default     = ["http://localhost:5173"]
 }
 
+variable "additional_web_origins" {
+  description = "Optional custom frontend origins (e.g. mapped domains) allowed by everlast-api CORS, the upload bucket CORS, and Identity Platform authorized domains."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for origin in var.additional_web_origins : can(regex("^https://[^/?#]+$", origin))])
+    error_message = "Each additional_web_origins entry must be an absolute https:// origin without a path, query, fragment, or trailing slash."
+  }
+}
+
 variable "db_tier" {
   description = "Cloud SQL dedicated-core machine tier (D1, D4: db-custom-1-3840 minimum for HNSW pgvector index)."
   type        = string

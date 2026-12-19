@@ -31,6 +31,7 @@ export interface ApiConfig {
   sourceLimit: number;
   notebookLimit: number;
   corsOrigin?: string | undefined;
+  corsOrigins?: readonly string[] | undefined;
   /** HMAC signing key for short-lived, revision-bound `/media/:capability` URLs (FR-SI-01/04/05, FR-PL-01). */
   mediaTokenKey: Buffer;
   /** HMAC signing key for first-party Drive OAuth state tokens (D11, FR-SI-01). */
@@ -57,25 +58,35 @@ function parseSourceLimit(env: NodeJS.ProcessEnv): number {
   return parseSourceLimitsConfig(parsed).maxSourcesPerNotebook;
 }
 
-/** An absolute http(s) origin without path, query or fragment (FR-005). */
-function parseCorsOrigin(env: NodeJS.ProcessEnv): string | undefined {
+/** One or more comma-separated absolute http(s) origins without path, query or fragment (FR-005). */
+function parseCorsOrigins(env: NodeJS.ProcessEnv): readonly string[] | undefined {
   const raw = env.CORS_ORIGIN;
   if (raw === undefined || raw === "") {
     if (isProductionLike(env)) throw new Error("CORS_ORIGIN is required in production (FR-005)");
     return undefined;
   }
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new Error(
-      `CORS_ORIGIN must be an absolute origin such as https://app.example, got ${raw}`,
-    );
+  const origins: string[] = [];
+  for (const part of raw.split(",")) {
+    const entry = part.trim();
+    if (entry === "") {
+      throw new Error(
+        `CORS_ORIGIN must be an absolute origin such as https://app.example, got ${raw}`,
+      );
+    }
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw new Error(
+        `CORS_ORIGIN must be an absolute origin such as https://app.example, got ${raw}`,
+      );
+    }
+    if (!["http:", "https:"].includes(url.protocol) || url.origin !== entry.replace(/\/$/, "")) {
+      throw new Error(`CORS_ORIGIN must be an absolute origin without a path, got ${entry}`);
+    }
+    if (!origins.includes(url.origin)) origins.push(url.origin);
   }
-  if (!["http:", "https:"].includes(url.protocol) || url.origin !== raw.replace(/\/$/, "")) {
-    throw new Error(`CORS_ORIGIN must be an absolute origin without a path, got ${raw}`);
-  }
-  return url.origin;
+  return origins;
 }
 
 /** Provider ID → sign-in kind, as in v4.0: `password`, a `saml.` prefix, otherwise OIDC (D6). */
@@ -138,13 +149,15 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     mediaTokenKey: deriveHmacKey(env.MEDIA_TOKEN_SECRET),
     driveOAuthStateSecret: deriveHmacKey(env.DRIVE_OAUTH_STATE_SECRET),
   };
+  const corsOrigins = parseCorsOrigins(env);
   if (rawAuthMode === "local") {
     return {
       ...base,
       authMode: "local",
       projectId: "",
       signInMethod: { kind: "local" },
-      corsOrigin: parseCorsOrigin(env),
+      corsOrigin: corsOrigins?.[0],
+      corsOrigins,
     };
   }
   const { projectId, ...identityPlatform } = loadIdentityPlatform(env);
@@ -154,6 +167,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     projectId,
     identityPlatform,
     signInMethod: signInMethodFor(identityPlatform),
-    corsOrigin: parseCorsOrigin(env),
+    corsOrigin: corsOrigins?.[0],
+    corsOrigins,
   };
 }

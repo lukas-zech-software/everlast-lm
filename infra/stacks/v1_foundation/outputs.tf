@@ -79,8 +79,12 @@ output "web_origin" {
 }
 
 output "browser_origins" {
-  description = "Browser origins allowed by the upload bucket and Identity Platform."
-  value       = { upload_cors = local.cors_allowed_origins, authorized_domains = local.authorized_domains }
+  description = "Browser origins allowed by the upload bucket, Identity Platform, and everlast-api CORS."
+  value = {
+    upload_cors        = local.cors_allowed_origins
+    authorized_domains = local.authorized_domains
+    api_cors_origins   = local.web_origins
+  }
 }
 
 # [021-observability-telemetry] T075 (FR-033, FR-035): telemetry wiring summary.
