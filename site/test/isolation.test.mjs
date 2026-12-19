@@ -3,6 +3,7 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { parseFragment } from "parse5";
 import ts from "typescript";
 
 const site = fileURLToPath(new URL("../", import.meta.url));
@@ -11,14 +12,25 @@ const packages = new Set(
   Object.keys({ ...packageJson.dependencies, ...packageJson.devDependencies }),
 );
 
+function* scripts(node) {
+  const children = node.content?.childNodes ?? node.childNodes ?? [];
+  if (node.tagName === "script") {
+    yield children.map((child) => child.value ?? "").join("");
+    return;
+  }
+  for (const child of children) {
+    yield* scripts(child);
+  }
+}
+
 function sourceBlocks(file, source) {
   if (!file.endsWith(".astro")) {
     return [source];
   }
-  return [
-    /^---\r?\n([\s\S]*?)^---\s*$/m.exec(source)?.[1] ?? "",
-    ...Array.from(source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), (match) => match[1]),
-  ];
+  const match = /^---\r?\n([\s\S]*?)^---\s*$/m.exec(source);
+  const frontmatter = match?.index === 0 ? match : null;
+  const markup = source.slice(frontmatter?.[0].length ?? 0);
+  return [frontmatter?.[1] ?? "", ...scripts(parseFragment(markup))];
 }
 
 function loads(node) {
@@ -104,4 +116,16 @@ test("CC-09: relative escapes and workspace aliases are rejected", () => {
   const targets = [];
   collect(source, targets);
   assert.deepEqual(targets, ["@/worker", "@everlast-lm/contracts", "../../../apps/api"]);
+});
+
+test("CC-09: Astro inline scripts use HTML parsing and retain module edges", () => {
+  const blocks = sourceBlocks(
+    "example.astro",
+    '---\nimport local from "./local";\n---\n<main><script type="module">import("@everlast-lm/contracts");</script ></main>',
+  );
+  const targets = [];
+  for (const block of blocks) {
+    collect(ts.createSourceFile("example.ts", block, ts.ScriptTarget.Latest, true), targets);
+  }
+  assert.deepEqual(targets, ["./local", "@everlast-lm/contracts"]);
 });

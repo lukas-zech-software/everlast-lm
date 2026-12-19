@@ -141,7 +141,7 @@ anchors and canonical URLs, reject prefix escapes and missing targets, and enfor
 For documentation links also run `node scripts/check-spec-integrity.mjs`. Record changed routes and check outcomes.
 
 **Boundary evidence.** The site owns presentation and build-time publication. The app TypeScript graph,
-runtime exports, migration inventory and release gates are outside this change. Site tests reject imports
+runtime exports, migration inventory and release gates are outside this change. Root lint runs Astro sync before typed ESLint on a clean checkout. Site tests reject imports
 and aliases into applications or shared runtime packages. Builds use local content without production traces,
 model invocation or private API calls. The Pages workflow packages only the verified `site/dist/` directory.
 

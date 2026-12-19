@@ -1,4 +1,6 @@
-@layer layout {
+@layer reset, base, layout, prose;
+
+@layer prose {
   .breadcrumb {
     padding-top: clamp(1.25rem, 3vw, 2.5rem);
     color: var(--muted);
