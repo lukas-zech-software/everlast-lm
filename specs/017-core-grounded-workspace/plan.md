@@ -133,7 +133,8 @@ No Constitution Check violations or legacy architecture exceptions.
 
 The presentation follows Astro's neutral surfaces, blue accent, Inter, and Space Grotesk. The
 Next.js layout serves the fonts from the application origin. CSS Modules own feature layout, and
-the existing viewport and preference state continue to select the panel layout and the theme.
+the existing viewport and preference state continue to select the panel layout and the theme. A bounded, scrollable source guide leaves room for the
+cited passage as the guide loads (FR-SI-02, FR-SI-04, FR-GC-03).
 
 | SRS IDs | Owner and paths | Responsibility and allowed dependencies | Composition and public interfaces | Regression evidence |
 | --- | --- | --- | --- | --- |

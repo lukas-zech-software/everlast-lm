@@ -12,7 +12,7 @@
   display: grid;
   grid-template-columns: var(--sources-width) minmax(0, 1fr) var(--studio-width);
   gap: clamp(0.5rem, 1vw, 0.875rem);
-  transition: grid-template-columns 150ms ease;
+  transition: grid-template-columns 100ms ease;
 }
 
 .columns[data-left-wide] {
