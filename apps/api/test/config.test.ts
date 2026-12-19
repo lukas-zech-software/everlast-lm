@@ -87,6 +87,26 @@ describe("FR-005: CORS origin", () => {
       loadApiConfig({ ...IDP, K_SERVICE: "api", CORS_ORIGIN: "https://app.test" }).corsOrigin,
     ).toBe("https://app.test");
   });
+
+  it("parses comma-separated origins with trimming, deduplication and strict validation", () => {
+    const config = loadApiConfig({
+      ...IDP,
+      K_SERVICE: "api",
+      CORS_ORIGIN: " https://app.test/ , https://custom.test , https://app.test ",
+    });
+    expect(config.corsOrigin).toBe("https://app.test");
+    expect(config.corsOrigins).toEqual(["https://app.test", "https://custom.test"]);
+    for (const bad of [
+      "https://app.test,",
+      ",https://app.test",
+      "https://app.test,,https://custom.test",
+      "https://app.test,*",
+      "https://app.test,https://custom.test/path",
+      "https://app.test,ftp://custom.test",
+    ]) {
+      expect(() => loadApiConfig({ AUTH_MODE: "local", CORS_ORIGIN: bad })).toThrow(/CORS_ORIGIN/);
+    }
+  });
 });
 
 describe("FR-WM-04 / D6: sign-in method from the provider ID", () => {

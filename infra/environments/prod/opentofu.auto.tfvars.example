@@ -15,6 +15,11 @@ cors_allowed_origins = [
   "https://app.everlast.example.com",
 ]
 
+# Optional custom domains mapped to everlast-web (allowed alongside the default Cloud Run URL).
+# additional_web_origins = [
+#   "https://app.everlast.example.com",
+# ]
+
 db_tier              = "db-custom-2-7680"
 db_availability_type = "REGIONAL"
 db_disk_size_gb      = 50

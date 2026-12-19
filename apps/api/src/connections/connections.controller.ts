@@ -93,10 +93,22 @@ export class ConnectionsController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    if (req.get("origin") !== (this.config.corsOrigin ?? requestOriginOf(req))) {
+    const origin = req.get("origin");
+    const allowedOrigins =
+      this.config.corsOrigins ??
+      (this.config.corsOrigin !== undefined ? [this.config.corsOrigin] : undefined);
+    const isAllowedOrigin =
+      allowedOrigins !== undefined
+        ? origin !== undefined && allowedOrigins.includes(origin)
+        : origin === requestOriginOf(req);
+    if (!isAllowedOrigin) {
       throw new AppError("InvalidOAuthTicket", 401, "Invalid or expired OAuth start ticket");
     }
-    const { redirectUrl, nonce, maxAgeSeconds } = await this.connections.startOAuth(ticket);
+    const returnOrigin = allowedOrigins !== undefined ? origin : undefined;
+    const { redirectUrl, nonce, maxAgeSeconds } = await this.connections.startOAuth(
+      ticket,
+      returnOrigin,
+    );
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Set-Cookie", formatNonceCookie(req, nonce, maxAgeSeconds));
     res.redirect(303, redirectUrl);

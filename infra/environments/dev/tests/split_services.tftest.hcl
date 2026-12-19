@@ -39,3 +39,23 @@ run "web_origin_is_deterministic_and_allowed_everywhere" {
     error_message = "FR-PL-02: Identity Platform must authorise the web host."
   }
 }
+
+run "additional_web_origins_flow_into_all_browser_origin_lists" {
+  command = plan
+  variables {
+    additional_web_origins = ["https://everlast-lm.lukas-zech-software.de"]
+  }
+
+  assert {
+    condition     = contains(output.browser_origins.api_cors_origins, output.web_origin) && contains(output.browser_origins.api_cors_origins, "https://everlast-lm.lukas-zech-software.de")
+    error_message = "FR-PL-02: everlast-api CORS must allow the custom web origin alongside the Cloud Run URL."
+  }
+  assert {
+    condition     = contains(output.browser_origins.upload_cors, "https://everlast-lm.lukas-zech-software.de")
+    error_message = "FR-PL-02: the upload bucket must allow the custom web origin."
+  }
+  assert {
+    condition     = contains(output.browser_origins.authorized_domains, "everlast-lm.lukas-zech-software.de")
+    error_message = "FR-PL-02: Identity Platform must authorize the custom web domain."
+  }
+}

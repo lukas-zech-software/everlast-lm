@@ -95,3 +95,14 @@ run "delegated_secret_reaches_backend_and_worker" {
     error_message = "FR-SI-01: without the client secret the worker registers no Drive adapter."
   }
 }
+
+run "additional_web_origins_are_added_to_api_cors" {
+  command = plan
+  variables {
+    additional_web_origins = ["https://everlast-lm.lukas-zech-software.de"]
+  }
+  assert {
+    condition     = one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "CORS_ORIGIN"]) == "${var.web_origin},https://everlast-lm.lukas-zech-software.de"
+    error_message = "FR-PL-02: additional_web_origins must be appended to everlast-api CORS_ORIGIN."
+  }
+}

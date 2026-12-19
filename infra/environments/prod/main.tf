@@ -12,6 +12,7 @@ module "v1_foundation" {
   github_repository        = var.github_repository
   authorized_domains       = var.authorized_domains
   cors_allowed_origins     = var.cors_allowed_origins
+  additional_web_origins   = var.additional_web_origins
   db_tier                  = var.db_tier
   db_availability_type     = var.db_availability_type
   db_disk_size_gb          = var.db_disk_size_gb

@@ -237,8 +237,19 @@ variable "api_origin" {
 }
 
 variable "web_origin" {
-  description = "Public origin of everlast-web (deterministic run.app URL); the API allows only this browser origin."
+  description = "Public origin of everlast-web (deterministic run.app URL); the API always allows this browser origin."
   type        = string
+}
+
+variable "additional_web_origins" {
+  description = "Optional custom frontend origins (e.g. mapped domains) allowed by everlast-api CORS alongside web_origin."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for origin in var.additional_web_origins : can(regex("^https://[^/?#]+$", origin))])
+    error_message = "Each additional_web_origins entry must be an absolute https:// origin without a path, query, fragment, or trailing slash."
+  }
 }
 
 variable "delegated_oauth_secret_id" {

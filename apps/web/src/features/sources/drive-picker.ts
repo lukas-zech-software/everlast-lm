@@ -29,6 +29,7 @@ interface GooglePickerBuilder {
   setOAuthToken: (token: string) => GooglePickerBuilder;
   setDeveloperKey: (key: string) => GooglePickerBuilder;
   setAppId: (appId: string) => GooglePickerBuilder;
+  setOrigin?: (origin: string) => GooglePickerBuilder;
   setCallback: (cb: (data: GooglePickerCallbackData) => void) => GooglePickerBuilder;
   build: () => GooglePickerInstance;
 }
@@ -130,6 +131,7 @@ export async function openDrivePicker(
           resolve(null);
         }
       });
+    builder.setOrigin?.(window.location.origin);
     builder.build().setVisible(true);
   });
 }

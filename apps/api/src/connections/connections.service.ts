@@ -106,7 +106,10 @@ export class ConnectionsService {
     };
   }
 
-  async startOAuth(ticket: unknown): Promise<{
+  async startOAuth(
+    ticket: unknown,
+    returnOrigin?: string,
+  ): Promise<{
     redirectUrl: string;
     nonce: string;
     maxAgeSeconds: number;
@@ -139,6 +142,7 @@ export class ConnectionsService {
       userId: consumed.userId,
       returnTo: consumed.returnTo,
       nonceHash,
+      ...(returnOrigin !== undefined ? { returnOrigin } : {}),
       ttlMs: OAUTH_STATE_TTL_SECONDS * 1000,
     });
     return {
@@ -177,7 +181,13 @@ export class ConnectionsService {
       throw invalidState();
     }
 
-    const destinationOrigin = this.config.corsOrigin;
+    const allowedOrigins =
+      this.config.corsOrigins ??
+      (this.config.corsOrigin !== undefined ? [this.config.corsOrigin] : undefined);
+    const destinationOrigin =
+      claims.returnOrigin !== undefined && allowedOrigins?.includes(claims.returnOrigin)
+        ? claims.returnOrigin
+        : this.config.corsOrigin;
     if (!code) {
       const destination = new URL(pending.returnTo, destinationOrigin ?? "http://localhost");
       destination.searchParams.set("drive", "cancelled");

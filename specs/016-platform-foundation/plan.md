@@ -145,6 +145,15 @@ Checked on the final diff `release/v4.5...016-platform-foundation` (478 files, +
   edge is script-to-script (`scripts/dev.mjs` imports `frontendEnv` from `scripts/serve-web.mjs`). No application or
   package manifest, export or import edge changed. All checkers above re-ran green on the final commit (72 / 0 / 0
   findings, also against `release/v4.5`).
+- *Recheck for `fix/custom-domain-cors` (2026-12-19; `FR-005`, `FR-PL-02`, `FR-SI-01`)*: updated
+  `apps/api/src/config/api-config.ts`, `apps/api/src/bootstrap.ts`,
+  `apps/api/src/connections/{oauth-state,connections.controller,connections.service}.ts` (comma-separated multi-origin
+  `CORS_ORIGIN` and validated Drive OAuth `returnOrigin`), `apps/web/src/features/sources/drive-picker.ts` (dynamic
+  `setOrigin(window.location.origin)`), unit/OpenTofu tests, and `infra/` `additional_web_origins`. Manual review:
+  no new package/module dependency edges, no new exports, no new `process.env` reads in `apps/web/src`, no exceptions
+  requested. Automated checkers: `pnpm test:architecture` (PASS, 72 tests), `pnpm check:architecture` (PASS,
+  0 findings), `pnpm check:architecture-artifacts` (PASS, 0 findings), `node scripts/check-spec-integrity.mjs` (PASS),
+  `pnpm check:kpi-sanity` (PASS, 0 findings).
 
 ## Legacy Test Port Plan (CC-02, DEV-08)
 

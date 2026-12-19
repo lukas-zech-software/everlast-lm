@@ -31,7 +31,7 @@ locals {
     CLOUD_TASKS_INVOKER_SA_EMAIL  = var.tasks_invoker_service_account_email
     CLOUD_TASKS_LOCATION          = var.tasks_location # queues live outside europe-west4 (no Cloud Tasks there)
     WORKER_INTERNAL_URL           = google_cloud_run_v2_service.worker.uri
-    CORS_ORIGIN                   = var.web_origin # FR-PL-02: only the web service may call the API from a browser
+    CORS_ORIGIN                   = join(",", distinct(concat([var.web_origin], var.additional_web_origins))) # FR-PL-02: only the web service origins may call the API from a browser
     PUBLIC_BASE_URL               = var.api_origin
     }, var.enable_v3_ingestion ? {
     # Package 3.1 delegated Drive (D11, specs/009): public OAuth/Picker identifiers only; secrets come from Secret Manager.

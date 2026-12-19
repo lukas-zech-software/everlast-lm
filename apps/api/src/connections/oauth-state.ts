@@ -8,6 +8,7 @@ export interface SignedStateClaims {
   userId: string;
   returnTo: string;
   nonceHash: string;
+  returnOrigin?: string | undefined;
 }
 
 interface RawStatePayload {
@@ -15,6 +16,7 @@ interface RawStatePayload {
   r: string;
   n: string;
   e: number;
+  o?: string;
 }
 
 function signPayload(key: Buffer, payload: string): string {
@@ -32,6 +34,7 @@ export function createSignedState(
       r: input.returnTo,
       n: input.nonceHash,
       e: now + input.ttlMs,
+      ...(input.returnOrigin !== undefined ? { o: input.returnOrigin } : {}),
     } satisfies RawStatePayload),
   ).toString("base64url");
   return `${payload}.${signPayload(key, payload)}`;
@@ -56,11 +59,17 @@ export function verifySignedState(
       typeof parsed.r !== "string" ||
       typeof parsed.n !== "string" ||
       typeof parsed.e !== "number" ||
+      (parsed.o !== undefined && typeof parsed.o !== "string") ||
       now > parsed.e
     ) {
       return null;
     }
-    return { userId: parsed.u, returnTo: parsed.r, nonceHash: parsed.n };
+    return {
+      userId: parsed.u,
+      returnTo: parsed.r,
+      nonceHash: parsed.n,
+      ...(parsed.o !== undefined ? { returnOrigin: parsed.o } : {}),
+    };
   } catch {
     return null;
   }
