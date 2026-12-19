@@ -91,3 +91,30 @@ test("[020-active-learning-cutover] the frontend image build leaves the web test
   // next build type-checks every file in the context; the specs import packages the image does not copy.
   assert.match(read(".dockerignore"), /^apps\/web\/test\/$/m);
 });
+
+test("FR-PL-01, FR-PL-02, FR-SI-01, NFR-OBS-01: runtime Dockerfiles grant non-root read/traverse permissions before USER node", () => {
+  const checks = [
+    { file: "Dockerfile", pattern: /chmod -R a\+rX \/app\b/ },
+    { file: "apps/api/Dockerfile", pattern: /chmod -R a\+rX \/app\b/ },
+    {
+      file: "apps/web/Dockerfile",
+      pattern:
+        /chmod -R a\+rX \/app\/apps\/web\/\.next\/standalone \/app\/apps\/web\/\.next\/static\b/,
+    },
+    { file: "apps/render/Dockerfile", pattern: /chmod -R a\+rX \/app\b/ },
+  ];
+  for (const { file, pattern } of checks) {
+    const content = read(file);
+    const chmodIndex = content.search(pattern);
+    const userNodeIndex = content.search(/^USER node\b/m);
+    assert.ok(
+      chmodIndex !== -1,
+      `${file} must normalize non-root read/traverse permissions with chmod -R a+rX`,
+    );
+    assert.ok(userNodeIndex !== -1, `${file} must run as USER node`);
+    assert.ok(
+      chmodIndex < userNodeIndex,
+      `${file} must normalize permissions before switching to USER node`,
+    );
+  }
+});

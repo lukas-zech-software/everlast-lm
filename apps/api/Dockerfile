@@ -12,7 +12,8 @@ COPY apps/api ./apps/api
 RUN pnpm install --frozen-lockfile --filter "@everlast-lm/api..." \
   && pnpm --filter @everlast-lm/api build \
   && find . -name node_modules -type d -prune -exec rm -rf {} + \
-  && pnpm install --frozen-lockfile --prod --filter "@everlast-lm/api..."
+  && pnpm install --frozen-lockfile --prod --filter "@everlast-lm/api..." \
+  && chmod -R a+rX /app
 
 FROM node:26-slim
 WORKDIR /app

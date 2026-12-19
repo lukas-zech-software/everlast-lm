@@ -8,7 +8,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/worker ./apps/worker
 COPY scripts/start.mjs ./scripts/start.mjs
-RUN pnpm install --frozen-lockfile --prod --filter "@everlast-lm/worker..."
+RUN pnpm install --frozen-lockfile --prod --filter "@everlast-lm/worker..." \
+  && chmod -R a+rX /app
 
 FROM node:26-slim
 WORKDIR /app
