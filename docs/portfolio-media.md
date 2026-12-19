@@ -1,7 +1,7 @@
 # Everlast LM media register and draft walkthrough
 
 [Website plan](portfolio-site.md) · D30, D29, NFR-SEC-01, NFR-EVAL-04.
-All entries are proposed placeholders. No recording or screenshot is currently supplied.
+The local capture register and delivery files are in the [media manifest](../media/media-manifest.json). The Astro asset registry remains pending until integration.
 The following example is fictional. Record actual product behaviour and replace captions that do not match.
 
 ## Prepare one reusable notebook
@@ -27,14 +27,19 @@ The website implementer handles responsive crops and conversion. The first four 
 
 | Ready | ID and filename | Placement | Capture this state | Suggested alt text, verify against capture |
 | --- | --- | --- | --- | --- |
-| [ ] | S01 `workspace.png` | Home, README, Product, V01 poster | Wide view with both sources, a short cited answer and Studio visible. No open menus. | The library notebook shows two selected sources, a cited answer and Studio tools. |
-| [ ] | S02 `answer.png` | Product, Engineering AI | Focus on the question and answer with a readable citation marker and both sources selected. | The answer gives the study room hours and cites Opening hours. |
-| [ ] | S03 `citation.png` | Product, Engineering Evaluation | Click that citation. Keep the matching passage and answer legible together. | The source inspector highlights the schedule behind the answer. |
-| [ ] | S04 `scope.png` | Product, Engineering AI | Show B unchecked, repeated question and actual response. Keep the selection visible. | With only the pilot brief selected, the schedule is no longer supported. |
-| [ ] | S05 `sources.png` | Product introduction | Show the imported PDFs ready, with their descriptive titles. | Two documents are available in the notebook. |
-| [ ] | S06 `mind-map.png` | Product, visual learning | Open the mind map, expand one useful branch and fit labels in frame. | A mind map groups the pilot goals, activities and staffing. |
-| [ ] | S07 `quiz.png` | Product, active learning | Show a completed quiz question with its explanation. | A quiz explains the answer to a question about the pilot. |
+| [x] | S01 `workspace.png` | Home, README, Product, V01 poster | Wide view with both sources, a short cited answer and Studio visible. No open menus. | The library notebook shows two selected sources, a cited answer and Studio tools. |
+| [x] | S02 `answer.png` | Product, Engineering AI | Focus on the question and answer with a readable citation marker and both sources selected. | The answer gives the study room hours and cites Opening hours. |
+| [x] | S03 `citation.png` | Product, Engineering Evaluation | Click that citation. Keep the matching passage and answer legible together. | The source inspector highlights the schedule behind the answer. |
+| [x] | S04 `scope.png` | Product, Engineering AI | Show B unchecked, repeated question and actual response. Keep the selection visible. | With only the pilot brief selected, the schedule is no longer supported. |
+| [x] | S05 `sources.png` | Product introduction | Show the imported PDFs ready, with their descriptive titles. | Two documents are available in the notebook. |
+| [x] | S06 `mind-map.png` | Product, visual learning | Open the mind map, expand one useful branch and fit labels in frame. | A mind map groups the pilot goals, activities and staffing. |
+| [x] | S07 `quiz.png` | Product, active learning | Show a completed quiz question with its explanation. The captured quiz is embedded in Learning Overview. | A quiz explains the answer to a question about the pilot. |
 | [ ] | S08 `trace.png` | Engineering Observability only, optional | Use a safe test trace with request and inference durations. Crop or omit identifiers. | A trace separates request duration from individual inference calls. |
+| [x] | S09 `source-guide.png` | Product, source inspection | Opening hours Source Guide and original page. | The Source Guide summarises Opening hours above the document. |
+| [x] | S10 `learning-overview.png` | Product, learning tools | A cited learning module from the notebook. | Learning Overview shows a cited module on the evening study pilot. |
+| [x] | S11 `flashcards.png` | Product, active recall | A flipped flashcard in Learning Overview. | The back of the flashcard gives the pilot's purpose with a citation. |
+| [x] | S12 `notes.png` | Product, note workflow | A cited chat response saved to Notes. | The Notes pane shows the saved answer about study-room hours. |
+| [x] | S13 `notebook-list.png` | Product introduction | The prepared notebook in the notebook list. | Harbour Library pilot appears in the notebook list with two sources. |
 
 **Before committing:** inspect every frame and still for names, emails, URLs, credentials, IDs, personal content,
 notifications and full-mode telemetry. Strip metadata, use only approved sanitized exports and never commit raw footage.
@@ -75,4 +80,4 @@ Keep the page usable with third-party embeds blocked. No autoplay, simulated res
 
 Adjust narration after recording. Use slow cursor movements, short readable pauses and visible cuts for waiting time.
 Keep Weaver traces for a separate optional Engineering clip. Suggested handoff is a 1080p MP4, WebVTT subtitles,
-a transcript and a poster. Keep the master outside Git. Embed only an approved public copy.
+a transcript and a poster. Keep unreviewed footage outside Git. Embed only an approved public copy.

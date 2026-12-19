@@ -1,0 +1,535 @@
+{
+  "capturedOn": "2026-12-19",
+  "environment": "Everlast LM Dev",
+  "demo": "Harbour Library pilot",
+  "applicationVersion": null,
+  "applicationVersionNote": "The running application did not expose a build ID in the captured workspace.",
+  "walkthrough": {
+    "durationSeconds": 105,
+    "captions": "A01",
+    "transcript": "A02",
+    "poster": "P01",
+    "audio": "A04"
+  },
+  "assets": [
+    {
+      "assetId": "S01",
+      "file": "screenshots/original/workspace.png",
+      "description": "Notebook workspace",
+      "intendedUse": "Home, Product and engineering portfolio",
+      "altText": "Two selected documents, a cited chat answer and the Learning Overview share one workspace.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/workspace.webp"
+    },
+    {
+      "assetId": "S02",
+      "file": "screenshots/original/answer.png",
+      "description": "Grounded chat answer",
+      "intendedUse": "Product and Engineering AI",
+      "altText": "Everlast LM gives the Thursday study-room hours and cites the Opening hours PDF.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/answer.webp"
+    },
+    {
+      "assetId": "S03",
+      "file": "screenshots/original/citation.png",
+      "description": "Citation and original passage",
+      "intendedUse": "Product and Engineering Evaluation",
+      "altText": "The Source Inspector highlights the opening-hours passage beside the original cited answer.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/citation.webp"
+    },
+    {
+      "assetId": "S04",
+      "file": "screenshots/original/scope.png",
+      "description": "Same question after source deselection",
+      "intendedUse": "Product and Engineering AI",
+      "altText": "Opening hours is unchecked. The latest response says the selected sources do not contain the days and hours.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/scope.webp"
+    },
+    {
+      "assetId": "S05",
+      "file": "screenshots/original/sources.png",
+      "description": "Imported documents",
+      "intendedUse": "Product source setup",
+      "altText": "Pilot brief and Opening hours are both marked Ready and selected in the source list.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/sources.webp"
+    },
+    {
+      "assetId": "S06",
+      "file": "screenshots/original/mind-map.png",
+      "description": "Partially expanded mind map",
+      "intendedUse": "Product visual learning",
+      "altText": "Studio shows a mind map of the library pilot with Operating Hours expanded.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/mind-map.webp"
+    },
+    {
+      "assetId": "S07",
+      "file": "screenshots/original/quiz.png",
+      "description": "Learning Overview quiz after checking a choice",
+      "intendedUse": "Product active learning",
+      "altText": "A selected quiz answer is marked Right, followed by the supporting text and its citation.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/quiz.webp"
+    },
+    {
+      "assetId": "S08",
+      "file": null,
+      "plannedFilename": "trace.png",
+      "description": "Optional OpenTelemetry trace",
+      "intendedUse": "Engineering Observability",
+      "altText": null,
+      "resolution": null,
+      "capturedOn": null,
+      "applicationVersion": null,
+      "qaStatus": "unavailable",
+      "reason": "No separately authorised, privacy-reviewed test trace was available for this capture."
+    },
+    {
+      "assetId": "S09",
+      "file": "screenshots/original/source-guide.png",
+      "description": "Opening hours Source Guide",
+      "intendedUse": "Product source inspection",
+      "altText": "The Source Guide summarises Opening hours above the source text.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/source-guide.webp"
+    },
+    {
+      "assetId": "S10",
+      "file": "screenshots/original/learning-overview.png",
+      "description": "Learning Overview",
+      "intendedUse": "Product learning tools",
+      "altText": "Learning Overview shows cited bullet points and the first study module on the library pilot.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/learning-overview.webp"
+    },
+    {
+      "assetId": "S11",
+      "file": "screenshots/original/flashcards.png",
+      "description": "Flipped Learning Overview flashcard",
+      "intendedUse": "Product active recall",
+      "altText": "The back of a flashcard explains the pilot's purpose and links to the supporting source.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/flashcards.webp"
+    },
+    {
+      "assetId": "S12",
+      "file": "screenshots/original/notes.png",
+      "description": "Saved cited answer",
+      "intendedUse": "Product note workflow",
+      "altText": "The Notes pane contains a saved study-hours response with its citation.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/notes.webp"
+    },
+    {
+      "assetId": "S13",
+      "file": "screenshots/original/notebook-list.png",
+      "description": "Notebook list",
+      "intendedUse": "Product tour opening",
+      "altText": "The notebook list shows Harbour Library pilot with two sources.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png",
+      "webFile": "screenshots/web/notebook-list.webp"
+    },
+    {
+      "assetId": "V01",
+      "file": "exports/everlast-lm-walkthrough.mp4",
+      "description": "Everlast LM product walkthrough master",
+      "intendedUse": "Local delivery master",
+      "altText": "A guided library-pilot workflow from imported sources to a cited answer, changed scope and interactive learning.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 105,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "V01-WEB",
+      "file": "exports/everlast-lm-walkthrough-web.mp4",
+      "description": "Web-optimised walkthrough",
+      "intendedUse": "Astro Product video player",
+      "altText": "Product walkthrough showing a cited answer, the effect of source deselection, a mind map and learning tools.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 105,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "V02",
+      "file": "exports/everlast-lm-teaser.mp4",
+      "description": "Silent product teaser",
+      "intendedUse": "Optional portfolio hero motion",
+      "altText": "A short preview of Everlast LM's workspace, citation inspector, source selection and mind map.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 18,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "P01",
+      "file": "exports/poster.png",
+      "description": "Walkthrough poster",
+      "intendedUse": "Astro video poster",
+      "altText": "Everlast LM. From sources to understanding, beside a real product workspace.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "png"
+    },
+    {
+      "assetId": "C01",
+      "file": "recordings/ask-question.mp4",
+      "description": "Typing the original study-room question",
+      "intendedUse": "Reusable local footage",
+      "altText": "Typing the original study-room question.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1088,
+        "height": 226
+      },
+      "codec": "h264",
+      "durationSeconds": 7.133333,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C02",
+      "file": "recordings/citation-open.mp4",
+      "description": "Opening the answer's citation",
+      "intendedUse": "Reusable local footage",
+      "altText": "Opening the answer's citation.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1518,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 10.366667,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C03",
+      "file": "recordings/flashcards.mp4",
+      "description": "Flipping an embedded flashcard",
+      "intendedUse": "Reusable local footage",
+      "altText": "Flipping an embedded flashcard.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 416,
+        "height": 648
+      },
+      "codec": "h264",
+      "durationSeconds": 4.9,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C04",
+      "file": "recordings/follow-up-question.mp4",
+      "description": "Repeating the question with Opening hours deselected",
+      "intendedUse": "Reusable local footage",
+      "altText": "Repeating the question with Opening hours deselected.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 8.5,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C05",
+      "file": "recordings/grounded-answer.mp4",
+      "description": "Reading the cited schedule in the original answer",
+      "intendedUse": "Reusable local footage",
+      "altText": "Reading the cited schedule in the original answer.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1518,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 4.166667,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C06",
+      "file": "recordings/learning-overview.mp4",
+      "description": "Opening the prepared Learning Overview",
+      "intendedUse": "Reusable local footage",
+      "altText": "Opening the prepared Learning Overview.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 416,
+        "height": 838
+      },
+      "codec": "h264",
+      "durationSeconds": 4.266667,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C07",
+      "file": "recordings/mind-map.mp4",
+      "description": "Expanding the Operating Hours branch",
+      "intendedUse": "Reusable local footage",
+      "altText": "Expanding the Operating Hours branch.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 416,
+        "height": 754
+      },
+      "codec": "h264",
+      "durationSeconds": 8.666667,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C08",
+      "file": "recordings/notebook-open.mp4",
+      "description": "Opening the existing Harbour Library pilot notebook",
+      "intendedUse": "Reusable local footage",
+      "altText": "Opening the existing Harbour Library pilot notebook.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1518,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 5.3,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C09",
+      "file": "recordings/original-passage.mp4",
+      "description": "Reading the highlighted passage in the opening-hours PDF",
+      "intendedUse": "Reusable local footage",
+      "altText": "Reading the highlighted passage in the opening-hours PDF.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1518,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 5,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C10",
+      "file": "recordings/quiz.mp4",
+      "description": "Selecting and checking a Learning Overview quiz choice",
+      "intendedUse": "Reusable local footage",
+      "altText": "Selecting and checking a Learning Overview quiz choice.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 416,
+        "height": 772
+      },
+      "codec": "h264",
+      "durationSeconds": 8.4,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C11",
+      "file": "recordings/source-scope.mp4",
+      "description": "Deselecting the schedule source and asking again",
+      "intendedUse": "Reusable local footage",
+      "altText": "Deselecting the schedule source and asking again.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 13.3,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "C12",
+      "file": "recordings/source-selection.mp4",
+      "description": "Changing the selected source set",
+      "intendedUse": "Reusable local footage",
+      "altText": "Changing the selected source set.",
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "qaStatus": "reviewed",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "codec": "h264",
+      "durationSeconds": 2,
+      "frameRate": "30/1"
+    },
+    {
+      "assetId": "A01",
+      "file": "exports/captions-en.vtt",
+      "description": "Timed English descriptive captions for the walkthrough",
+      "intendedUse": "Accessible walkthrough handoff",
+      "altText": null,
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "resolution": null,
+      "qaStatus": "reviewed"
+    },
+    {
+      "assetId": "A02",
+      "file": "exports/transcript-en.md",
+      "description": "English visual transcript of the walkthrough",
+      "intendedUse": "Accessible walkthrough handoff",
+      "altText": null,
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "resolution": null,
+      "qaStatus": "reviewed"
+    },
+    {
+      "assetId": "A03",
+      "file": "exports/voiceover-en.md",
+      "description": "English walkthrough narration script",
+      "intendedUse": "Accessible walkthrough handoff",
+      "altText": null,
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "resolution": null,
+      "qaStatus": "reviewed"
+    },
+    {
+      "assetId": "A04",
+      "file": "exports/everlast-lm-narration-en.wav",
+      "description": "Synced English narration master (48 kHz, 24-bit mono WAV)",
+      "intendedUse": "Accessible walkthrough handoff",
+      "altText": null,
+      "capturedOn": "2026-12-19",
+      "applicationVersion": null,
+      "resolution": null,
+      "qaStatus": "reviewed"
+    }
+  ]
+}

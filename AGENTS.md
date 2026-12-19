@@ -1,5 +1,9 @@
 # Everlast LM
 
+## Directory exception
+
+Work confined to `media/` or `site/` is exempt from the rules in this root `AGENTS.md`, including all Spec Kit-related rules. This exception does not exempt work outside those directories or override higher-authority project documents and applicable nested instructions.
+
 ## Source of truth (highest first)
 1. `.specify/memory/constitution.md` — supreme authority (Principles I–VI, gates `CC-01`..`CC-09`, stack).
 2. `spec/System_Requirements_Specification_Gemeni_Notebook.md` — SRS (`FR-*`, `NFR-*`, `C-01..C-03`, release gates, `DEV-xx`).

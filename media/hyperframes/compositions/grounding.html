@@ -1,0 +1,27 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--wide" data-composition-id="grounding" data-width="1920" data-height="1080">
+    <div id="grounding-copy" class="clip scene-copy" data-start="0" data-duration="17" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">GROUNDED CHAT</p>
+        <h1>Ask a question about your sources</h1>
+        <p class="deck">When can students use the evening study room?</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="grounding-shot-1" class="clip shot shot--composer" data-layout-allow-overlap data-start="0" data-duration="7" data-track-index="1" src="assets/recordings/ask-question.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <video id="grounding-shot-2" class="clip shot shot--top" data-layout-allow-overlap data-start="7" data-duration="3.8" data-track-index="1" src="assets/recordings/grounded-answer.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <img id="grounding-shot-3" class="clip shot shot--top" data-layout-allow-overlap data-start="10.8" data-duration="6.2" data-track-index="1" src="assets/stills/answer.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#grounding-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#grounding-shot-3", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:6.2, ease:"sine.inOut"}, 10.8);
+    window.__timelines["grounding"] = timeline;
+  </script>
+</template>
