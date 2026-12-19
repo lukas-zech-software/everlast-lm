@@ -22,6 +22,6 @@ const links = [
   <TourFigure id="S02" optional />
   <h2>Let progress stream while the answer waits</h2>
   <p>The client can see retrieval, generation and verification status. Factual text waits for the full check, since a citation at the end of a draft can invalidate a claim at the beginning. That design trades earlier visible answer text for a clear publication boundary.</p>
-  <p>If evidence is missing or a citation falls outside the supplied set, the service can decline the question. Citation eligibility is one property. Semantic support for a claim is a separate evaluation question.</p>
+  <p>The verifier withholds the draft and returns a refusal when a factual claim has no citation or a cited chunk falls outside the evidence supplied for the turn. Whether the cited passage actually supports the claim is checked separately in evaluation.</p>
   <TourFigure id="S04" optional />
 </CaseStudy>
