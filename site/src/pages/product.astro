@@ -1,7 +1,73 @@
 ---
 import Base from "../layouts/Base.astro";
 import PageIntro from "../components/PageIntro.astro";
+import TourFigure from "../components/TourFigure.astro";
+import Walkthrough from "../components/Walkthrough.astro";
+import { route } from "../lib/site";
+
+const steps = [
+  { id: "S05", title: "Bring in two documents", body: "The Pilot brief describes a six-week trial of evening study sessions. Opening hours contains the actual schedule. Import both PDFs into the Harbour Library pilot notebook and wait for them to become ready." },
+  { id: "S02", title: "Ask for the opening hours", body: "With both sources selected, ask when students can use the study room. In this example, the schedule is Thursday from 18:00 to 21:00, and Opening hours is the source to cite." },
+  { id: "S03", title: "Open the citation", body: "Follow the citation to the highlighted passage in the source inspector. Compare the day and time in the answer directly with the document." },
+  { id: "S04", title: "Change the source selection", body: "Deselect Opening hours and repeat the question in the same conversation. The pilot brief describes the trial. A new answer should withhold the schedule because the selected material no longer supports it.", link: "How the next turn gets its scope" },
+  { id: "S06", title: "Explore the pilot as a mind map", body: "Restore both sources and open a Studio mind map. Organize the pilot into themes such as goals, activities and staffing, then expand a branch to follow the details." },
+  { id: "S07", title: "Test recall with a quiz", body: "Create a quiz from the same material. Answer a question about the pilot, then read the explanation alongside the source evidence." },
+];
 ---
-<Base title="Product" description="Explore a source-grounded notebook.">
-  <PageIntro label="Product" title="Product" description="Explore a source-grounded notebook." />
+<Base title="Product tour" description="Follow a fictional library notebook from two imported PDFs through a cited answer, source inspection, a mind map and a quiz.">
+  <PageIntro label="Product · v4.5" title="From sources to understanding." description="Follow the Harbour Library pilot, a fictional notebook with two documents and one surprisingly revealing question." >
+    <p class="access-note">Private application · No public live demo</p>
+  </PageIntro>
+
+  <Walkthrough />
+
+  <section class="wrap tour" id="guided-tour" aria-labelledby="tour-title">
+    <div class="tour-heading">
+      <p class="eyebrow">Harbour Library pilot</p>
+      <h2 id="tour-title">Follow the notebook.</h2>
+      <blockquote>“When can students use the evening study room?”</blockquote>
+    </div>
+    <ol class="steps">
+      {steps.map(({ id, title, body, link }) => (
+        <li>
+          <div>
+            <h3>{title}</h3>
+            <p>{body}</p>
+            {link && <a class="text-link" href={route("engineering/")}>{link} <span aria-hidden="true">↗</span></a>}
+          </div>
+          <TourFigure id={id} />
+        </li>
+      ))}
+    </ol>
+  </section>
 </Base>
+
+<style>
+  .access-note { margin-top: 1rem; color: var(--accent); font-size: .86rem; }
+  .tour { margin-top: clamp(3.3rem, 8vw, 8rem); }
+  .tour-heading { padding-block: 0 1.7rem; }
+  .tour-heading h2 { margin-top: .5rem; }
+  blockquote { margin: 1rem 0 0; padding-left: .85rem; border-left: 2px solid var(--accent); color: var(--muted); }
+  .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; border-block-end: 1px solid var(--line); }
+  .steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 2.4rem minmax(0, 1.15fr) minmax(0, .85fr);
+    align-items: start;
+    gap: .8rem clamp(.8rem, 3.5vw, 3rem);
+    border-top: 1px solid var(--line);
+    padding-block: clamp(1.1rem, 3vw, 2.2rem);
+  }
+  .steps li::before {
+    content: counter(step, decimal-leading-zero);
+    color: var(--accent);
+    font: 600 .84rem/1.5 var(--mono);
+    padding-top: .2rem;
+  }
+  .steps p { max-width: 59ch; margin-top: .6rem; color: var(--muted); }
+  .steps .text-link { display: inline-block; margin-top: .75rem; }
+  @media (max-width: 50rem) {
+    .steps li { grid-template-columns: 1.8rem minmax(0, 1fr); }
+    .steps li > :global(figure) { grid-column: 2; }
+  }
+</style>
