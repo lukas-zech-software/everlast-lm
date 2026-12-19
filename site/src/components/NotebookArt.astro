@@ -19,8 +19,8 @@
     aspect-ratio: 16 / 9;
     min-height: 15rem;
     background:
-      radial-gradient(ellipse at 48% 46%, #466039 0, #263724 37%, transparent 76%),
-      #171f17;
+      radial-gradient(ellipse at 48% 46%, #293e65 0, #202b40 37%, transparent 76%),
+      #181b22;
   }
 
   .notebook-art::before {
@@ -28,8 +28,8 @@
     z-index: -1;
     inset: 0;
     background-image:
-      linear-gradient(#d9fa821b 1px, transparent 1px),
-      linear-gradient(90deg, #d9fa821b 1px, transparent 1px);
+      linear-gradient(#8ab4f81b 1px, transparent 1px),
+      linear-gradient(90deg, #8ab4f81b 1px, transparent 1px);
     background-size: 30px 30px;
     mask-image: radial-gradient(ellipse at center, black 10%, transparent 87%);
     content: "";
@@ -47,22 +47,22 @@
     position: absolute;
     inset: 0;
     transform: translateY(var(--shift)) rotate(-26deg) skewX(26deg) scaleY(.88);
-    border: 1px solid #d9fa82a0;
+    border: 1px solid #8ab4f8a0;
     border-radius: .22rem;
-    box-shadow: -.6rem .65rem 1.6rem #0a110c52;
+    box-shadow: -.6rem .65rem 1.6rem #0a0c1252;
   }
 
-  .bottom { --shift: 36%; background: #243624; }
-  .middle { --shift: 18%; background: #58744a; }
+  .bottom { --shift: 36%; background: #202d46; }
+  .middle { --shift: 18%; background: #466490; }
   .top {
     --shift: 0;
     display: grid;
     align-content: center;
     gap: 12%;
     padding: 18%;
-    background: linear-gradient(131deg, #e1fb94, #bada72 90%);
-    border-color: #e7ffa7;
-    color: #35572b;
+    background: linear-gradient(131deg, #a8c7fa, #779feb 90%);
+    border-color: #c0d8ff;
+    color: #1a3b6d;
   }
 
   .top b { width: 95%; height: 2px; background: currentColor; opacity: .63; }
@@ -79,5 +79,5 @@
     font: 600 .68rem/1.5 var(--mono);
   }
   .art-label span { width: .44rem; height: .44rem; border-radius: 50%; background: var(--accent); }
-  .art-line { position: absolute; right: 1.1rem; bottom: 1.15rem; width: 1.25rem; border-bottom: 1px solid #e1fb94ad; }
+  .art-line { position: absolute; right: 1.1rem; bottom: 1.15rem; width: 1.25rem; border-bottom: 1px solid #a8c7faad; }
 </style>

@@ -26,16 +26,16 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --ink: #131814;
-    --surface: #1b221c;
-    --surface-deep: #101611;
-    --line: #39453a;
-    --text: #f0f3e7;
-    --muted: #bec8b9;
-    --accent: #d9fa82;
-    --accent-strong: #e8ffa9;
-    --dark-text: #172010;
-    --paper: #e9eee1;
+    --ink: #131416;
+    --surface: #1c1e22;
+    --surface-deep: #101114;
+    --line: #3a3f47;
+    --text: #f1f3f4;
+    --muted: #bdc1c6;
+    --accent: #8ab4f8;
+    --accent-strong: #aecbfa;
+    --dark-text: #131d2b;
+    --paper: #e8eef8;
     --display: "Space Grotesk Variable", sans-serif;
     --body: "Inter Variable", system-ui, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
