@@ -2,7 +2,7 @@ name: OpenTofu Infrastructure
 
 on:
   pull_request:
-    branches: [main, "release/v4.5"]
+    branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/opentofu.yml"

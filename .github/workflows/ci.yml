@@ -8,11 +8,9 @@ on:
       - "feature/**"
       - "spec/**"
       - "implement_**"
-      - "release/v4.5"
   pull_request:
     branches:
       - main
-      - "release/v4.5"
   workflow_dispatch:
     inputs:
       release_gate:
@@ -143,7 +141,7 @@ jobs:
     timeout-minutes: 25
     env:
       TEST_DATABASE_URL: postgres://everlast:everlast@127.0.0.1:5432/everlast
-      TELEMETRY_BASE_REF: origin/${{ github.base_ref || 'release/v4.5' }}
+      TELEMETRY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || 'origin/main' }}
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -206,7 +204,13 @@ jobs:
           fi
 
       - name: No breaking signal change against the base branch
-        run: pnpm telemetry:diff "$TELEMETRY_BASE_REF"
+        shell: bash
+        run: |
+          base_ref="$TELEMETRY_BASE_REF"
+          if [[ -z "$base_ref" || "$base_ref" =~ ^0+$ ]]; then
+            base_ref="origin/main"
+          fi
+          pnpm telemetry:diff "$base_ref"
 
       - name: Emitted telemetry matches the registry (weaver live-check)
         run: pnpm telemetry:live-check
