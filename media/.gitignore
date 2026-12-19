@@ -1,0 +1,8 @@
+.hyperframes/
+.media/
+node_modules/
+.DS_Store
+*.webm
+*.clicks.json
+.thumbnails/
+.transcode-cache/

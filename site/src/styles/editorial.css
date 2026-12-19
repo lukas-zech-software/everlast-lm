@@ -1,0 +1,80 @@
+@layer reset, base, layout, prose;
+
+@layer prose {
+  .breadcrumb {
+    padding-top: clamp(1.25rem, 3vw, 2.5rem);
+    color: var(--muted);
+    font-size: 0.87rem;
+  }
+  .breadcrumb span {
+    margin-inline: 0.35rem;
+    opacity: 0.8;
+  }
+  .editorial-layout {
+    display: grid;
+    grid-template-columns: minmax(0, min(76ch, 100%)) minmax(15rem, 22rem);
+    justify-content: space-between;
+    align-items: start;
+    gap: clamp(2.15rem, 6vw, 7rem);
+  }
+  .prose {
+    min-width: 0;
+    font-size: clamp(1rem, 1.3vw, 1.12rem);
+  }
+  .prose p + p {
+    margin-top: 0.9rem;
+  }
+  .prose p,
+  .prose li {
+    color: var(--muted);
+  }
+  .prose p > strong,
+  .prose li > strong {
+    color: var(--text);
+  }
+  .prose h2 {
+    font-size: clamp(1.65rem, 3.6vw, 2.7rem);
+    margin: 2.05rem 0 0.72rem;
+    text-wrap: pretty;
+  }
+  .prose h2:first-child {
+    margin-top: 0;
+  }
+  .prose h3 {
+    margin: 1.6rem 0 0.55rem;
+  }
+  .prose :is(ul, ol) {
+    padding-inline-start: 1.3rem;
+  }
+  .prose :is(ul, ol) li + li {
+    margin-top: 0.5rem;
+  }
+  .prose :is(figure, blockquote) {
+    margin-block: 1.4rem;
+  }
+  .prose blockquote {
+    margin-inline: 0;
+    border-left: 2px solid var(--accent);
+    padding-inline-start: 1rem;
+  }
+  .prose .related {
+    margin-top: 2.2rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+  }
+  .prose .inset {
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--surface);
+    margin-block: 1.3rem;
+  }
+  .prose .inset h3:first-child {
+    margin-top: 0;
+  }
+  @media (max-width: 56rem) {
+    .editorial-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

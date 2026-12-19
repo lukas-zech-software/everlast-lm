@@ -1,0 +1,23 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--cover" data-composition-id="teaser-open" data-width="1920" data-height="1080">
+    <div id="teaser-open-copy" class="clip scene-copy" data-start="0" data-duration="4.2" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">PRODUCT WALKTHROUGH</p>
+        <h1>Everlast LM</h1>
+        <p class="deck">From sources to understanding.</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <img id="teaser-open-shot-1" class="clip shot shot--side" data-layout-allow-overlap data-start="0" data-duration="4.2" data-track-index="1" src="assets/stills/workspace.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#teaser-open-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#teaser-open-shot-1", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:4.2, ease:"sine.inOut"}, 0);
+    window.__timelines["teaser-open"] = timeline;
+  </script>
+</template>

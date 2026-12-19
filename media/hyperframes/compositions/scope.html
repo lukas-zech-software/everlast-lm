@@ -1,0 +1,27 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--wide" data-composition-id="scope" data-width="1920" data-height="1080">
+    <div id="scope-copy" class="clip scene-copy" data-start="0" data-duration="20" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">CONTEXT CONTROL</p>
+        <h1>Ask again with one source selected</h1>
+        <p class="deck">The same conversation stays open. Opening hours is deselected.</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="scope-shot-1" class="clip shot shot--contain" data-layout-allow-overlap data-start="0" data-duration="12.8" data-track-index="1" src="assets/recordings/source-scope.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+<div id="scope-click" class="clip magnifier" data-layout-allow-overlap data-start="0.92" data-duration="1.25" data-track-index="3" style="left:447.15px;top:180.615px"><span></span></div>
+      <img id="scope-shot-2" class="clip shot shot--top" data-layout-allow-overlap data-start="12.8" data-duration="7.2" data-track-index="1" src="assets/stills/scope.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#scope-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#scope-shot-2", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:7.2, ease:"sine.inOut"}, 12.8);
+    timeline.fromTo("#scope-click span", {scale:.68, opacity:0}, {scale:1, opacity:1, duration:.28, ease:"power2.out"}, .92);
+    timeline.to("#scope-click span", {opacity:0, scale:1.24, duration:.35}, 1.64);
+    window.__timelines["scope"] = timeline;
+  </script>
+</template>

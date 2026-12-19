@@ -34,6 +34,12 @@ infra/**
 !infra/**/*.mjs
 !infra/**/*.cjs
 
+# HyperFrames output from media/automation/compose-media.mjs and upstream vendor code
+media/hyperframes/**/compositions/*.html
+media/hyperframes/**/index.html
+media/hyperframes/**/assets/editorial.css
+media/hyperframes/**/assets/vendor/gsap.min.js
+
 # Always ignore dependencies, dot-folders, and build/report artifacts
 node_modules/
 .*/

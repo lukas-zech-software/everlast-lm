@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#eaf1fa}
+body{font-family:Inter,Arial,sans-serif;color:#14263f}
+h1,p{margin:0}
+.host{position:absolute;inset:0;overflow:hidden}
+.scene{--ink:#14263f;--sub:#3f516c;--blue:#245aa5}
+.scene-copy{position:absolute;z-index:3;left:192px;top:104px;width:1536px}
+.section-label{font-size:28px;font-weight:700;letter-spacing:.08em;color:var(--blue);line-height:1.1}
+h1{font-size:58px;font-weight:760;letter-spacing:-.036em;line-height:1.04;margin-top:8px;color:var(--ink)}
+.deck{font-size:31px;color:var(--sub);line-height:1.2;margin-top:7px}
+.screen{position:absolute;left:104px;top:269px;width:1712px;height:740px;border-radius:20px;overflow:hidden;background:#f8fbff;box-shadow:0 12px 30px #1d3d6824}
+.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.shot--top{object-fit:cover;object-position:50% 0}
+.shot--side{object-fit:contain;object-position:center}
+.shot--composer{object-fit:contain;object-position:center}
+.scene--detail .scene-copy{left:192px;top:305px;width:715px}
+.scene--detail h1{font-size:76px;line-height:.98}
+.scene--detail .deck{font-size:36px;margin-top:22px;max-width:620px}
+.scene--detail .screen{left:1120px;top:114px;width:520px;height:850px}
+.scene--detail .shot--right{left:-1900px;top:-120px;width:2448px;height:1377px;object-fit:fill}
+.scene--cover .scene-copy{left:192px;top:318px;width:655px}
+.scene--cover h1{font-size:86px;line-height:.98;letter-spacing:-.051em}
+.scene--cover .deck{font-size:38px;line-height:1.15;margin-top:22px}
+.scene--cover .screen{left:848px;top:246px;width:1008px;height:567px;border-radius:22px;border:1px solid #d7e3f2}
+.byline{margin-top:30px;font-size:28px;line-height:1.24;color:var(--sub);max-width:575px}
+.magnifier{position:absolute;z-index:5;width:52px;height:52px;margin-left:-26px;margin-top:-26px;pointer-events:none}
+.magnifier span{display:block;width:52px;height:52px;border:4px solid #215eac;border-radius:50%;box-shadow:0 0 0 6px #ffffffb8;opacity:0}

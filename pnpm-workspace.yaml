@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+  - site
 # Dependency install scripts stay disabled (supply-chain policy); the app, tests and image work without them.
 allowBuilds:
   # @firebase/util postinstall only bakes FIREBASE_WEBAPP_CONFIG into auto-init defaults; the web app passes its

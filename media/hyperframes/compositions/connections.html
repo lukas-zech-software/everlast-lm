@@ -1,0 +1,25 @@
+<template>
+  <style>#root{position:absolute;inset:0;overflow:hidden;background:#eaf1fa}</style>
+  <div id="root" class="scene scene--detail" data-composition-id="connections" data-width="1920" data-height="1080">
+    <div id="connections-copy" class="clip scene-copy" data-start="0" data-duration="13" data-track-index="2">
+      <div class="copy-inner">
+        <p class="section-label">VISUAL KNOWLEDGE</p>
+        <h1>Explore the pilot as a mind map</h1>
+        <p class="deck">Expand Operating Hours to see how the schedule connects.</p>
+
+      </div>
+    </div>
+    <div class="screen" data-layout-allow-overlap data-layout-allow-overflow>
+      <video id="connections-shot-1" class="clip shot shot--contain" data-layout-allow-overlap data-start="0" data-duration="8.5" data-track-index="1" src="assets/recordings/mind-map.mp4" data-media-start="0" data-hf-media-start-basis="local" muted playsinline preload="auto"></video>
+
+      <img id="connections-shot-2" class="clip shot shot--right" data-layout-allow-overlap data-start="8.5" data-duration="4.5" data-track-index="1" src="assets/stills/mind-map.png" alt="" data-hold="reading time">
+
+    </div>
+  </div>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    timeline.fromTo("#connections-copy .copy-inner", {y:11}, {y:0, duration:.55, ease:"power2.out"}, 0);
+    timeline.fromTo("#connections-shot-2", {scale:1}, {scale:1.027, transformOrigin:"58% 34%", duration:4.5, ease:"sine.inOut"}, 8.5);
+    window.__timelines["connections"] = timeline;
+  </script>
+</template>

@@ -1,0 +1,22 @@
+---
+interface Props {
+  heading?: string;
+  links: Array<{ label: string; url: string }>;
+}
+const { heading = "Inspect the evidence", links } = Astro.props;
+---
+<aside class="evidence" aria-label={heading}>
+  <h2>{heading}</h2>
+  <ul>
+    {links.map(({ label, url }) => <li><a href={url}>{label} <span aria-hidden="true">↗</span></a></li>)}
+  </ul>
+</aside>
+
+<style>
+  .evidence { align-self: start; padding: 1.15rem; background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; }
+  h2 { font-size: 1.3rem; padding-bottom: .65rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { border-top: 1px solid var(--line); }
+  li a { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; min-height: 2.85rem; padding-block: .55rem; font-size: .88rem; text-decoration: none; }
+  li a span { color: var(--accent); }
+</style>

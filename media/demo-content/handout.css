@@ -1,0 +1,39 @@
+@page {
+  size: A4;
+  margin: 20mm 21mm 21mm;
+  @bottom-left {
+    content: "HARBOUR LIBRARY  /  FICTIONAL DEMO MATERIAL";
+    font: 8pt sans-serif;
+    letter-spacing: 0.08em;
+    color: #52657b;
+  }
+}
+body {
+  font: 11pt/1.53 sans-serif;
+  color: #142638;
+}
+header {
+  margin-bottom: 22pt;
+  padding-bottom: 13pt;
+  border-bottom: 2pt solid #25638a;
+}
+h1 {
+  font-size: 33pt;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  margin: 0 0 5pt;
+}
+.subtitle {
+  font-size: 12pt;
+  color: #376384;
+  margin: 0;
+}
+h2 {
+  font-size: 14pt;
+  line-height: 1.24;
+  margin: 15pt 0 4pt;
+  color: #173f60;
+}
+p {
+  margin: 0 0 10pt;
+}

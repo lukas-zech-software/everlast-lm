@@ -1,0 +1,21 @@
+---
+import CaseStudy from "../../layouts/CaseStudy.astro";
+import { evidence, sourceTree } from "../../lib/site";
+
+const links = [
+  { label: "Repository instructions for coding agents", url: evidence("AGENTS.md") },
+  { label: "Original architecture audit", url: evidence("docs/architecture-refactoring-baseline.md") },
+  { label: "CC-09 evidence and rules", url: evidence("docs/agent-architecture-guardrails.md") },
+  { label: "Release orchestrator source", url: sourceTree("scripts/release-orchestrator") },
+];
+---
+<CaseStudy topic="agentic-development" evidence={links} related={{ label: "Read the development journal", path: "journal/" }}>
+  <h2>Steer through goals and evidence</h2>
+  <p>Gemini produced the initial requirements analysis. Lukas Zech defined product goals, made architecture decisions and specified how to verify the result. Coding agents wrote the implementation and tests. The owner inspected their changes, checked evidence and decided when to revise the brief.</p>
+  <p>A specification made the expected user journey concrete. For the v4.5 rebuild, an acceptance criterion could follow a source selection from the browser through the API, scoped retrieval and citation verification. A separate type proof named the exact mapper or view where a deliberate breaking change had to be caught.</p>
+  <h2>Put structural requirements in the review loop</h2>
+  <p>The architecture audit showed cases where TypeScript and behavioural tests passed while changes crossed deployment boundaries or put workflows in route handlers. CC-09 introduced dependency checks and required evidence about which module owns each workflow. Static checks find dependency violations. Reviewing authorization and transaction ordering still requires reading the use case.</p>
+  <h2>Keep build-time and runtime agents distinct</h2>
+  <p>The coding agents belong to the development workflow. Inside the product, the grounded chat agent works within the prepared source scope, while structured Studio workflows manage artifacts. The release orchestrator is repository tooling for preparing and verifying release steps.</p>
+  <p>The approach moves effort into writing acceptance criteria, reviewing diffs and probing failures. It works best when the reviewer can reproduce the evidence without relying on an agent’s completion summary.</p>
+</CaseStudy>
