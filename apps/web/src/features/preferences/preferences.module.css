@@ -12,12 +12,14 @@
   flex-direction: column;
   gap: 0.6rem;
   min-width: 16rem;
+  max-width: calc(100vw - 1.25rem);
+  margin-top: 0.375rem;
   padding: 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  box-shadow: var(--shadow-overlay);
 }
 .picker {
   left: 0;
@@ -31,7 +33,9 @@
   padding: 0;
 }
 .fieldset button[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .field {
   display: flex;
@@ -54,4 +58,20 @@
 }
 .row input {
   width: 6rem;
+}
+
+@media (max-width: 30rem) {
+  .menuAnchor {
+    position: static;
+  }
+
+  .menu,
+  .picker {
+    inset-inline: 0.625rem;
+    min-width: 0;
+  }
+
+  .emojiGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }

@@ -160,19 +160,21 @@ export function NotesPanel({
   }
   return (
     <section className={styles.panel} aria-label="Notes">
-      <div className={styles.row}>
-        <h2>Notes</h2>
+      <header className={styles.header}>
+        <h3>Notes</h3>
         <button type="button" data-testid="add-note" onClick={() => void addNote()}>
           + Add note
         </button>
-      </div>
+      </header>
       {error ? (
         <div role="alert">
           {error}
           <button onClick={() => void load()}>Retry</button>
         </div>
       ) : null}
-      {notes.length === 0 && !error ? <p>Save a chat answer to keep it here.</p> : null}
+      {notes.length === 0 && !error ? (
+        <p className={styles.empty}>Save a chat answer to keep it here.</p>
+      ) : null}
       <ul className={styles.list}>
         {notes.map((n) => (
           <li className={styles.row} key={n.id} data-testid="note-item">

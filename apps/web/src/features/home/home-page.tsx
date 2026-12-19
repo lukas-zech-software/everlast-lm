@@ -170,11 +170,20 @@ export function HomePage(): ReactNode {
   return (
     <main className={styles.home}>
       <header className={styles.header}>
-        <h1>Notebooks</h1>
-        <NotebookCounter list={state.data} />
+        <div className={styles.heading}>
+          <div className={styles.brand}>
+            <span className="brand-mark" aria-hidden="true">
+              E
+            </span>{" "}
+            Everlast LM
+          </div>
+          <h1>Notebooks</h1>
+          <NotebookCounter list={state.data} />
+        </div>
         <button
           type="button"
           className={styles.create}
+          data-variant="primary"
           data-testid="create-notebook"
           disabled={creating || atLimit}
           title={atLimit ? "Notebook limit reached" : undefined}

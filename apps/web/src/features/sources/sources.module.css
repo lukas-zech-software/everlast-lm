@@ -14,22 +14,8 @@
   flex-wrap: wrap;
 }
 
-.addBtn {
-  padding: 0.4rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--text);
-  color: var(--on-accent);
-  cursor: pointer;
-}
-
-.addBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .quotaCounter {
-  font-size: 0.82rem;
+  font: 500 0.75rem/1.4 var(--font-mono);
   color: var(--muted);
 }
 
@@ -140,8 +126,14 @@
 }
 
 .empty {
+  margin: 0.5rem 0 0;
+  padding: 1.5rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  text-align: center;
 }
 
 .backdrop {

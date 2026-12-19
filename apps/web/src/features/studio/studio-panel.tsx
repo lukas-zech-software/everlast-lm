@@ -192,11 +192,13 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
 
   return (
     <section className={styles.panel} aria-label="Studio" data-testid="studio-panel">
+      {hint ? <p className={styles.hint}>{hint}</p> : null}
       <div className={styles.tiles} role="group" aria-label="Reports">
         {REPORT_TEMPLATES.map((t) => (
           <button
             key={t.subtype}
             type="button"
+            data-family="document"
             data-testid={`report-${t.subtype}`}
             disabled={!hasScope}
             title={hint}
@@ -207,6 +209,7 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
         ))}
         <button
           type="button"
+          data-family="document"
           data-testid="create-report"
           disabled={!hasScope}
           title={hint}
@@ -236,6 +239,7 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
           <button
             key={kind}
             type="button"
+            data-family="learning"
             data-testid={`studio-tile-${kind}`}
             disabled={!hasScope}
             title={hint}

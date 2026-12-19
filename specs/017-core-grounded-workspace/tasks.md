@@ -176,3 +176,8 @@ description: "Task list for package 4.5.2 — Core Grounded Workspace"
 - [x] T050 [P] Query-embedding outage/rate limit → `503 RetryableFailure`; over-long questions auto-truncate for the query embedding only (`FR-GC-01`, `C-02`) — tests `CHAT-17`, `packages/cloud/test/embeddings.test.ts`; code in `apps/api/src/chat/chat.service.ts`, `packages/cloud/src/embeddings.ts`
 - [x] T051 [P] Concurrent publication of one `request_id` returns the winning turn instead of `500` (`FR-GC-01`, `C-02`) — test `CHAT-18`; code in `packages/db/src/chat-history.ts`
 - [x] T052 [P] Web: Clear chat enabled while streaming and aborts the stream (`FR-GC-06`); tabs keep inactive panels mounted so chat scroll/search survive a citation jump (`FR-UI-01`); Source Inspector loads further pages via `next_cursor` (`FR-SI-04`); first sources-load failure shows a retry; failed sends and failed pasted-text inserts restore the user's input (`FR-SI-01`, `FR-GC-01`) — tests in `apps/web/test/workspace-chat-integration.test.tsx`, `apps/web/test/sources-upload.test.tsx`, `apps/web/test/source-inspector.test.tsx`, `apps/web/test/workspace-shell.test.tsx`; code in `apps/web/src/features/{chat,sources,workspace}/`
+
+## Phase 9: Workspace presentation (FR-UI-01, FR-UI-02, FR-PL-02, CC-09)
+
+- [x] [017-core-grounded-workspace] T053 Verify settings and composer fit at 320 CSS pixels in light and dark themes (FR-UI-01, FR-UI-02, CC-02), in apps/web/test/e2e/layout.spec.ts. The original settings menu was partially outside the viewport.
+- [x] [017-core-grounded-workspace] T054 Apply the common theme, controls, and responsive presentation in apps/web, keeping existing layout, source, chat and Studio behavior (FR-UI-01, FR-UI-02, FR-PL-02, CC-09).

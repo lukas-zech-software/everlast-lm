@@ -118,3 +118,37 @@ test("UI-E05: on narrow screens a citation click switches to the Sources tab and
   await expect(page.getByTestId("chat-input")).toHaveValue("follow-up draft");
   await expect(page.getByTestId("message-assistant")).toHaveCount(1);
 });
+
+test("FR-UI-01 / FR-UI-02: the workspace and settings fit a narrow phone in both themes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openNotebook(page, 0);
+  const title = page.getByTestId("notebook-title");
+  const composer = page.getByTestId("chat-input");
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  const workspace = page.getByTestId("workspace");
+  const chat = page.getByTestId("panel-chat");
+  const [workspaceBox, chatBox] = await Promise.all([workspace.boundingBox(), chat.boundingBox()]);
+  expect(
+    Math.abs(workspaceBox!.y + workspaceBox!.height - chatBox!.y - chatBox!.height),
+  ).toBeLessThan(12);
+
+  await page.getByTestId("settings-menu").click();
+  const settings = page.getByTestId("settings-panel");
+  await expect(settings).toBeInViewport({ ratio: 1 });
+  await page.getByTestId("theme-dark").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(settings).toBeInViewport({ ratio: 1 });
+  await page.getByTestId("theme-light").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByTestId("settings-menu").click();
+
+  await page.getByTestId("tab-studio").click();
+  await expect(page.getByTestId("report-briefing_doc")).toBeDisabled();
+  await expect(page.getByTestId("add-note")).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+});

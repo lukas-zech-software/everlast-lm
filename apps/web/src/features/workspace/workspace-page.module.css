@@ -1,111 +1,157 @@
 .page {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 32rem;
 }
 
 .header {
+  position: relative;
+  z-index: 20;
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  height: 3.5rem;
-  padding: 0 1rem;
+  gap: 0.5rem 1rem;
+  min-height: 4.25rem;
+  padding: 0.625rem clamp(0.625rem, 1.75vw, 1.5rem);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
 .homeLink {
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2rem;
+  font: 700 1.05rem/1 var(--font-display);
+  letter-spacing: -0.045em;
   color: var(--text);
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.homeLink:hover {
+  color: var(--accent);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--border);
 }
 
 .title {
   flex: 1;
+  width: 100%;
   min-width: 0;
-  padding: 0.3rem 0.5rem;
-  font-size: 1.1rem;
+  padding: 0.3rem 0.45rem;
+  color: var(--text);
+  font: 650 clamp(0.95rem, 1.4vw, 1.25rem)/1.3 var(--font-display);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-color: transparent;
+  text-overflow: ellipsis;
 }
 
 .title:hover,
 .title:focus {
   border-color: var(--border);
+  background: var(--surface-muted);
+}
+
+.actions,
+.profile {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.actions label {
+  min-width: 0;
+  max-width: 10.5rem;
 }
 
 .delete {
   color: var(--danger);
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.3rem 0.75rem;
+  background: transparent;
+}
+
+.delete:hover {
+  background: var(--danger-soft);
 }
 
 .profile {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   color: var(--muted);
+  font-size: 0.8rem;
 }
 
-.profile button {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.3rem 0.75rem;
+.profile span {
+  overflow: hidden;
+  max-width: 13rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconAnchor {
+  position: relative;
+}
+
+.notebookIcon {
+  min-width: 2rem;
+  padding: 0.15rem 0.25rem;
+  font-size: 1.1rem;
+  background: var(--surface-muted);
 }
 
 .missing,
 .loading {
   max-width: 32rem;
   margin: 4rem auto;
+  padding-inline: 1rem;
   text-align: center;
 }
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 35%);
+@media (max-width: 48rem) {
+  .header {
+    gap: 0.5rem;
+  }
+
+  .identity {
+    flex-basis: 0;
+    padding-inline-start: 0.375rem;
+  }
+
+  .actions {
+    flex-basis: 100%;
+  }
+
+  .profile {
+    margin-inline-start: auto;
+  }
+
+  .profile span {
+    display: none;
+  }
 }
 
-.dialog {
-  width: min(36rem, calc(100% - 2rem));
-  padding: 1.5rem;
-  background: var(--surface);
-  border-radius: var(--radius);
-}
+@media (max-width: 30rem) {
+  .iconAnchor {
+    position: static;
+  }
 
-.dialogHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+  .actions select,
+  .actions button {
+    font-size: 0.75rem;
+    padding-inline: 0.4rem;
+  }
 
-.dialogHeader h2 {
-  margin: 0;
-}
-
-.dialogHeader button {
-  font-size: 1.25rem;
-  background: none;
-  border: none;
-}
-
-.placeholder {
-  color: var(--muted);
-}
-
-/* Notebook icon (FR-WM-02; [018-curation-text-studio] T082). */
-.iconAnchor {
-  position: relative;
-}
-.notebookIcon {
-  font-size: 1.4rem;
-  border: none;
-  background: transparent;
+  .actions label {
+    max-width: 8.5rem;
+  }
 }

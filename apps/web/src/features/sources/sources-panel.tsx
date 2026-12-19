@@ -75,7 +75,7 @@ export function SourcesPanel({
       <div className={styles.toolbar}>
         <button
           type="button"
-          className={styles.addBtn}
+          data-variant="primary"
           data-testid="add-source"
           disabled={atLimit}
           onClick={onOpenAddSources}

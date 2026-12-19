@@ -1,16 +1,18 @@
 .screen {
   display: grid;
   place-items: center;
-  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 30%, var(--accent-soft), transparent 68%);
   padding: 1rem;
 }
 
 .card {
   width: min(24rem, 100%);
-  padding: 2rem;
+  padding: clamp(1.25rem, 5vw, 2rem);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-overlay);
 }
 
 .message {
@@ -31,4 +33,13 @@
 
 .error {
   color: var(--danger);
+}
+
+.card h1 {
+  margin: 0.75rem 0 0;
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+}
+
+.card button {
+  min-height: 2.5rem;
 }

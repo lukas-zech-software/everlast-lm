@@ -119,7 +119,5 @@ test("topic icon, custom icon, pin, sort, view and theme", async ({ page }) => {
   await expect(answer).toContainText("Tides follow the moon.");
   // FR-UI-02 (T090): the dark theme reaches the workspace panels (answer card), not only the page background.
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await answer.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-    "rgb(28, 32, 41)",
-  );
+  await expect(answer).toHaveCSS("background-color", "rgb(28, 30, 34)");
 });
