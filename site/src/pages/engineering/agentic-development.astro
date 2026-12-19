@@ -6,15 +6,16 @@ const links = [
   { label: "Repository instructions for coding agents", url: evidence("AGENTS.md") },
   { label: "Original architecture audit", url: evidence("docs/architecture-refactoring-baseline.md") },
   { label: "CC-09 evidence and rules", url: evidence("docs/agent-architecture-guardrails.md") },
+  { label: "Architecture cleanup and remaining review work", url: evidence("LESSONS_LEARNED.md#close-the-loop-on-the-original-audit") },
   { label: "Release orchestrator source", url: sourceTree("scripts/release-orchestrator") },
 ];
 ---
 <CaseStudy topic="agentic-development" evidence={links} related={{ label: "Read the development journal", path: "journal/" }}>
   <h2>Steer through goals and evidence</h2>
-  <p>Gemini produced the initial requirements analysis. Lukas Zech defined product goals, made architecture decisions and specified how to verify the result. Coding agents wrote the implementation and tests. The owner inspected their changes, checked evidence and decided when to revise the brief.</p>
-  <p>A specification made the expected user journey concrete. For the v4.5 rebuild, an acceptance criterion could follow a source selection from the browser through the API, scoped retrieval and citation verification. A separate type proof named the exact mapper or view where a deliberate breaking change had to be caught.</p>
+  <p>Lukas Zech led the project from product goals through architecture and verification, without manually writing the application code or tests. Gemini produced the initial requirements analysis. Coding agents implemented the specs and wrote the tests. Lukas defined the acceptance criteria, reviewed the changes and checked the evidence.</p>
+  <p>For the v4.5 rebuild, Lukas chose to start with one working path from the browser through the API to the database. Each subsequent slice restored more of the product. For the shared notebook response, a deliberate field rename had to produce a compiler diagnostic in the React notebook card. That made the end-to-end type claim testable.</p>
   <h2>Put structural requirements in the review loop</h2>
-  <p>The architecture audit showed cases where TypeScript and behavioural tests passed while changes crossed deployment boundaries or put workflows in route handlers. CC-09 introduced dependency checks and required evidence about which module owns each workflow. Static checks find dependency violations. Reviewing authorization and transaction ordering still requires reading the use case.</p>
+  <p>The architecture audit showed cases where TypeScript and behavioural tests passed while changes crossed deployment boundaries or put workflows in route handlers. CC-09 introduced dependency checks and required evidence about which module owns each workflow. The audit counted 293 boundary violations. By v4.5 the migration exception inventory was empty, with dependency checks still running in CI. Reviewing who owns authorization, cancellation and transactions still requires reading the workflow.</p>
   <h2>Keep build-time and runtime agents distinct</h2>
   <p>The coding agents belong to the development workflow. Inside the product, the grounded chat agent works within the prepared source scope, while structured Studio workflows manage artifacts. The release orchestrator is repository tooling for preparing and verifying release steps.</p>
   <p>The approach moves effort into writing acceptance criteria, reviewing diffs and probing failures. It works best when the reviewer can reproduce the evidence without relying on an agent’s completion summary.</p>

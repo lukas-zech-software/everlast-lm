@@ -4,18 +4,26 @@ import TourFigure from "../components/TourFigure.astro";
 import { route } from "../lib/site";
 import { getMedia } from "../lib/tour";
 
+const video = getMedia("V01");
+const walkthroughReady = video.kind === "video" && video.state === "ready";
+const walkthroughPath = walkthroughReady ? "product/#walkthrough" : "product/";
+
 const destinations = [
-  { title: "Product", description: "Follow one notebook from imported sources to a cited answer, mind map and quiz.", link: "Explore the product", path: getMedia("V01").state === "ready" ? "product/#walkthrough" : "product/" },
-  { title: "Engineering", description: "Trace the decisions behind source scope, citation checks and the v4.5 rebuild.", link: "Inspect the engineering", path: "engineering/" },
-  { title: "Journal", description: "Follow the project record on agent-written code, telemetry checks and release targets.", link: "Read the journal", path: "journal/" },
+  { title: "Product", description: "Follow one notebook from imported sources to a cited answer, mind map and quiz.", link: "Read the guided tour", path: "product/#guided-tour" },
+  { title: "Engineering", description: "See how the product was directed, rebuilt and verified, with links to the evidence.", link: "Inspect the engineering", path: "engineering/" },
+  { title: "Journal", description: "Read what changed after the architecture audit, the latency review and a misleading telemetry test.", link: "Read the journal", path: "journal/" },
 ];
 ---
-<Base title="Everlast LM — Research with a paper trail" description="Explore Everlast LM, a private research notebook that turns selected sources into cited answers and study materials." home>
+<Base title="Everlast LM — Research with a paper trail" description="Lukas Zech’s AI product engineering project, from the research notebook in action to the decisions and checks behind it." home>
   <section class="wrap hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow">Source-grounded research notebook</p>
+      <p class="eyebrow">Lukas Zech · AI product engineering</p>
       <h1 id="hero-title">Research with a <em>paper trail.</em></h1>
-      <p class="lede">Ask a question, trace the answer to its source, then turn the same material into a mind map or quiz.</p>
+      <p class="lede">Everlast LM is a research notebook. Follow an answer to the passage behind it, then use the same material for a mind map or quiz.</p>
+      <p class="ownership">I set the product goals, made the architecture decisions and defined how to verify the result. Coding agents wrote the application and tests. I reviewed their work and the evidence.</p>
+      <a class="button button-primary" href={route(walkthroughPath)}>
+        {walkthroughReady ? `Watch the ${video.duration} walkthrough` : "Take the product tour"} <span aria-hidden="true">↗</span>
+      </a>
       <p class="access"><span aria-hidden="true"></span> Private application · No public live demo</p>
     </div>
     <TourFigure id="S01" prominent />
@@ -31,15 +39,14 @@ const destinations = [
     ))}
   </nav>
 
-  <section class="wrap author">
-    <div class="author-panel">
+  <section class="wrap example">
+    <div class="example-panel">
       <div>
-        <p class="eyebrow">Project ownership</p>
-        <h2>Built under human direction.</h2>
+        <h2>A rebuild shaped around working user journeys.</h2>
       </div>
       <div>
-        <p>Lukas Zech set the product goals, made architecture decisions and defined how to verify the result. Gemini drafted the initial requirements. Coding agents wrote the implementation and tests. Lukas reviewed their work and the evidence.</p>
-        <a href={route("engineering/agentic-development/")} class="text-link">How the project was built <span aria-hidden="true">↗</span></a>
+        <p>For the v4.5 rebuild, I chose to start with one working path from the browser through the API to the database. That gave me a real user journey to review as the agents brought back chat, Studio and active learning.</p>
+        <a href={route("engineering/architecture/")} class="text-link">Explore the v4.5 rebuild <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </section>
@@ -55,7 +62,9 @@ const destinations = [
   }
   .hero h1 { margin-block: .65rem 1.1rem; font-size: clamp(3.35rem, 6.7vw, 6.7rem); max-width: 10ch; text-wrap: initial; line-height: .96; }
   .hero h1 em { color: var(--accent); font-style: normal; }
-  .hero .lede { max-width: 38ch; }
+  .hero .lede { max-width: 40ch; }
+  .ownership { max-width: 49ch; margin-top: 1rem; color: var(--text); }
+  .hero .button { margin-top: 1.2rem; }
   .access { display: flex; align-items: center; gap: .6rem; margin-top: 1.25rem; font-size: .85rem; color: var(--muted); }
   .access span { width: .43rem; height: .43rem; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 4px #8ab4f81a; background: var(--accent); }
   .route-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
@@ -75,13 +84,12 @@ const destinations = [
   .route-card h2 { font-size: clamp(1.5rem, 2.65vw, 2rem); }
   .route-card p { color: var(--muted); font-size: .92rem; max-width: 38ch; }
   .route-action { display: flex; justify-content: space-between; gap: .7rem; margin-top: auto; padding-top: .6rem; color: var(--accent); font-size: .88rem; font-weight: 650; }
-  .author { margin-top: clamp(2.75rem, 6vw, 6rem); }
-  .author-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 1.35rem 3rem; padding: clamp(1.4rem, 5vw, 4rem); border-radius: .4rem; background: var(--paper); color: var(--dark-text); }
-  .author-panel .eyebrow, .author-panel .text-link { color: #174ea6; }
-  .author-panel .text-link:hover { color: #0b3678; }
-  .author-panel .text-link:focus-visible { outline-color: #174ea6; }
-  .author-panel h2 { margin-top: .55rem; }
-  .author-panel p:not(.eyebrow) { margin-bottom: .8rem; max-width: 56ch; }
+  .example { margin-top: clamp(2.75rem, 6vw, 6rem); }
+  .example-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 1.35rem 3rem; padding: clamp(1.4rem, 5vw, 4rem); border-radius: .4rem; background: var(--paper); color: var(--dark-text); }
+  .example-panel .text-link { color: #174ea6; }
+  .example-panel .text-link:hover { color: #0b3678; }
+  .example-panel .text-link:focus-visible { outline-color: #174ea6; }
+  .example-panel p { margin-bottom: .8rem; max-width: 56ch; }
 
   @media (min-width: 68rem) { .hero h1 em { display: block; } }
 
@@ -90,7 +98,7 @@ const destinations = [
     .hero h1 { max-width: 15ch; }
   }
   @media (max-width: 40rem) {
-    .route-nav, .author-panel { grid-template-columns: 1fr; }
+    .route-nav, .example-panel { grid-template-columns: 1fr; }
     .route-card { min-height: 0; }
   }
 </style>

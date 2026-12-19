@@ -5,7 +5,12 @@ import { journalDate, publishedJournal } from "../../lib/journal";
 import { evidence, route } from "../../lib/site";
 
 const entries = await publishedJournal();
-const description = "Field notes on building Everlast LM, from specification and verification to the decisions they changed.";
+const description = "Field notes on what changed after an architecture audit, a stalled release gate and a misleading telemetry test.";
+const repositoryEntries = [
+  { title: "Closing out the original architecture audit", anchor: "close-the-loop-on-the-original-audit" },
+  { title: "Where the enterprise-scale targets came from", anchor: "2-where-did-these-enterprise-metrics-come-from" },
+  { title: "How a privacy filter hid the test fault", anchor: "a-privacy-filter-hid-the-signal-that-weaver-needed" },
+];
 ---
 <Base title="Journal" description={description}>
   <PageIntro label="Journal" title="Notes from the build." description={description} />
@@ -26,11 +31,15 @@ const description = "Field notes on building Everlast LM, from specification and
       <div class="record">
         <div>
           <p class="eyebrow">Repository journal</p>
-          <h2>Read the original project record.</h2>
+          <h2>Lessons from the project record</h2>
         </div>
         <div>
-          <p>Lukas’s existing notes follow the architecture audit, the calibration of release targets and the telemetry work during the v4.5 rebuild.</p>
-          <a class="text-link" href={evidence("LESSONS_LEARNED.md")}>Read Lessons Learned on GitHub <span aria-hidden="true">↗</span></a>
+          <p>Read Lukas Zech’s original notes on GitHub.</p>
+          <div class="record-links">
+            {repositoryEntries.map(({ title, anchor }) => (
+              <a class="text-link" href={evidence(`LESSONS_LEARNED.md#${anchor}`)}>{title} <span aria-hidden="true">↗</span></a>
+            ))}
+          </div>
         </div>
       </div>
     )}
@@ -46,7 +55,7 @@ const description = "Field notes on building Everlast LM, from specification and
   time { color: var(--accent); font: 600 .79rem/1.5 var(--mono); }
   .record { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 1rem clamp(1rem, 5vw, 4rem); padding: clamp(1.25rem, 4.3vw, 3.5rem); background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; }
   .record h2 { margin-top: .6rem; }
-  .record .text-link { display: inline-block; margin-top: .9rem; }
+  .record-links { display: grid; justify-items: start; gap: .75rem; margin-top: .9rem; }
   @media (max-width: 47rem) {
     .record { grid-template-columns: 1fr; }
     .journal-list li a { grid-template-columns: minmax(0, 1fr) auto; }

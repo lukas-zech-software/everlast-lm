@@ -4,13 +4,15 @@ import PageIntro from "../../components/PageIntro.astro";
 import { route } from "../../lib/site";
 import { topics } from "../../data/topics";
 
-const description = "Five case studies on building, testing and operating a source-grounded AI product. Each starts with a decision you can trace to the repository.";
+const description = "How Lukas turned a product brief into a working research notebook and verified the result. Five case studies link the decisions to code, tests and release evidence.";
+const { "agentic-development": agenticDevelopment, ...technicalTopics } = topics;
+const featuredTopics = { "agentic-development": agenticDevelopment, ...technicalTopics };
 ---
 <Base title="Engineering" description={description}>
-  <PageIntro label="Engineering" title="Decisions you can inspect." description={description} />
+  <PageIntro label="Engineering" title="From product brief to verified build." description={description} />
   <div class="wrap topic-list">
-    {Object.entries(topics).map(([slug, topic]) => (
-      <a class:list={["topic", { lead: slug === "architecture" }]} href={route(`engineering/${slug}/`)}>
+    {Object.entries(featuredTopics).map(([slug, topic]) => (
+      <a class:list={["topic", { lead: slug === "agentic-development" }]} href={route(`engineering/${slug}/`)}>
         <p class="eyebrow">{topic.title} <span>· {topic.decision}</span></p>
         <h2>{topic.question}</h2>
         <p>{topic.summary}</p>

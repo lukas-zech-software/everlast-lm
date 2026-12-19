@@ -3,7 +3,7 @@ export const topics = {
     title: "Architecture",
     question: "What changed when the API and UI moved apart?",
     summary:
-      "The v4.5 rebuild gave the browser, API and worker different deployment boundaries while preserving the contracts behind a notebook.",
+      "The v4.5 rebuild separated the web app and API while carrying forward the notebook workflows and their core contracts.",
     decision: "D26",
   },
   ai: {
@@ -22,9 +22,9 @@ export const topics = {
   },
   "agentic-development": {
     title: "Agentic development",
-    question: "How did the owner steer and verify agent-written code?",
+    question: "How did Lukas direct and verify an agent-built product?",
     summary:
-      "Product goals, explicit contracts and failure criteria made the work reviewable across the release.",
+      "From defining the product and its architecture to checking where a deliberate breaking change had to fail.",
     decision: "CC-01 · CC-09",
   },
   observability: {
