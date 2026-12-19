@@ -48,6 +48,16 @@ function constantTimeEquals(a: string, b: string): boolean {
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
+function resolveDestinationOrigin(
+  config: ApiConfig,
+  returnOrigin: string | undefined,
+): string | undefined {
+  if (returnOrigin === undefined) return config.corsOrigin;
+  const allowedOrigins =
+    config.corsOrigins ?? (config.corsOrigin === undefined ? [] : [config.corsOrigin]);
+  return allowedOrigins.includes(returnOrigin) ? returnOrigin : config.corsOrigin;
+}
+
 /** Deterministic UUID-shaped idempotency key from Drive webhook channel + message number. */
 export function webhookAttemptId(channelId: string, messageNumber: string): string {
   const hex = createHash("sha256").update(`${channelId}:${messageNumber}`).digest("hex");
@@ -142,7 +152,7 @@ export class ConnectionsService {
       userId: consumed.userId,
       returnTo: consumed.returnTo,
       nonceHash,
-      ...(returnOrigin !== undefined ? { returnOrigin } : {}),
+      ...(returnOrigin === undefined ? {} : { returnOrigin }),
       ttlMs: OAUTH_STATE_TTL_SECONDS * 1000,
     });
     return {
@@ -181,13 +191,7 @@ export class ConnectionsService {
       throw invalidState();
     }
 
-    const allowedOrigins =
-      this.config.corsOrigins ??
-      (this.config.corsOrigin !== undefined ? [this.config.corsOrigin] : undefined);
-    const destinationOrigin =
-      claims.returnOrigin !== undefined && allowedOrigins?.includes(claims.returnOrigin)
-        ? claims.returnOrigin
-        : this.config.corsOrigin;
+    const destinationOrigin = resolveDestinationOrigin(this.config, claims.returnOrigin);
     if (!code) {
       const destination = new URL(pending.returnTo, destinationOrigin ?? "http://localhost");
       destination.searchParams.set("drive", "cancelled");

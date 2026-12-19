@@ -39,12 +39,12 @@ export function configureHttpApp(app: INestApplication, options: HttpOptions): v
     next();
   });
   app.use(requestIdMiddleware);
-  const corsOrigins =
-    options.corsOrigin === undefined
-      ? []
-      : typeof options.corsOrigin === "string"
-        ? [options.corsOrigin]
-        : [...options.corsOrigin];
+  let corsOrigins: string[] = [];
+  if (typeof options.corsOrigin === "string") {
+    corsOrigins = [options.corsOrigin];
+  } else if (options.corsOrigin !== undefined) {
+    corsOrigins = [...options.corsOrigin];
+  }
   if (corsOrigins.length > 0) {
     app.enableCors({
       // A list (not a string) so only the configured origins ever get Access-Control-Allow-Origin.

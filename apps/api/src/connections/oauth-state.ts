@@ -34,7 +34,7 @@ export function createSignedState(
       r: input.returnTo,
       n: input.nonceHash,
       e: now + input.ttlMs,
-      ...(input.returnOrigin !== undefined ? { o: input.returnOrigin } : {}),
+      ...(input.returnOrigin === undefined ? {} : { o: input.returnOrigin }),
     } satisfies RawStatePayload),
   ).toString("base64url");
   return `${payload}.${signPayload(key, payload)}`;
@@ -68,7 +68,7 @@ export function verifySignedState(
       userId: parsed.u,
       returnTo: parsed.r,
       nonceHash: parsed.n,
-      ...(parsed.o !== undefined ? { returnOrigin: parsed.o } : {}),
+      ...(parsed.o === undefined ? {} : { returnOrigin: parsed.o }),
     };
   } catch {
     return null;

@@ -96,15 +96,15 @@ export class ConnectionsController {
     const origin = req.get("origin");
     const allowedOrigins =
       this.config.corsOrigins ??
-      (this.config.corsOrigin !== undefined ? [this.config.corsOrigin] : undefined);
+      (this.config.corsOrigin === undefined ? undefined : [this.config.corsOrigin]);
     const isAllowedOrigin =
-      allowedOrigins !== undefined
-        ? origin !== undefined && allowedOrigins.includes(origin)
-        : origin === requestOriginOf(req);
+      allowedOrigins === undefined
+        ? origin === requestOriginOf(req)
+        : origin !== undefined && allowedOrigins.includes(origin);
     if (!isAllowedOrigin) {
       throw new AppError("InvalidOAuthTicket", 401, "Invalid or expired OAuth start ticket");
     }
-    const returnOrigin = allowedOrigins !== undefined ? origin : undefined;
+    const returnOrigin = allowedOrigins === undefined ? undefined : origin;
     const { redirectUrl, nonce, maxAgeSeconds } = await this.connections.startOAuth(
       ticket,
       returnOrigin,
