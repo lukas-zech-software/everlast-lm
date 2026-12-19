@@ -5,7 +5,7 @@ import { journalDate, publishedJournal } from "../../lib/journal";
 import { evidence, route } from "../../lib/site";
 
 const entries = await publishedJournal();
-const description = "Field notes on building Everlast LM. The project record follows what changed in the specification, what the checks revealed and which decisions followed.";
+const description = "Field notes on building Everlast LM, from specification and verification to the decisions they changed.";
 ---
 <Base title="Journal" description={description}>
   <PageIntro label="Journal" title="Notes from the build." description={description} />

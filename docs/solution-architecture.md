@@ -708,7 +708,7 @@ by mode carries a `DEV-10` marker.
 
 **Scope.** CC-08, CC-09, FR-PL-01..03, NFR-SEC-01, D26, D29. This decision covers documentation tooling.
 The owner selected Astro and GitHub Pages for the product tour, engineering case studies and journal.
-Implementation and publication are pending. The application stack, release gates and DEV-10 restrictions stay in force.
+Publication requires owner approval. The application stack, release gates and DEV-10 restrictions stay in force.
 
 **Decision.** Build English Markdown and Astro components at build time in a separate `site/` workspace.
 Publish only the resulting static files. No API calls to the private deployment, shared runtime modules, credentials,

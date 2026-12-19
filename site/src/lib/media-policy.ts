@@ -81,6 +81,9 @@ function validateVideo(entry: Video, registry: Partial<Record<string, Media>>, i
       `${id}: ready video requires a source, English captions, transcript, duration and fallback`,
     );
   }
+  if (!/^[\w-]+\.(?:mp4|webm)$/.test(entry.url) || !/^[\w-]+\.vtt$/.test(entry.captions)) {
+    throw new Error(`${id}: expected local MP4 or WebM and WebVTT filenames`);
+  }
   if (!entry.fallback.startsWith("https://")) {
     throw new Error(`${id}: external fallback must use HTTPS`);
   }

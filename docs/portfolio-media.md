@@ -40,15 +40,17 @@ The website implementer handles responsive crops and conversion. The first four 
 notifications and full-mode telemetry. Strip metadata, use only approved sanitized exports and never commit raw footage.
 If S08 cannot be shared safely, use a labelled architecture diagram. Keep a note of version and capture date.
 
-## Component contract for later implementation
+## Component contract
 
 Maintain `site/src/data/media.ts` keyed by S01–S08 and V01 with state, filename, alt text, caption, aspect ratio,
 release and optional video URL, poster, transcript and captions. Place approved stills under `site/src/assets/tour/`.
 Resolve available files with a build-time glob so absent placeholders never cause broken imports.
+For V01, place the approved MP4 or WebM and its English WebVTT track in the same asset directory.
+Use the filenames in `url` and `captions`, and the HTTPS viewing link in `fallback`.
 Reference IDs in pages, e.g. `<TourFigure id="S03" />`, and generate responsive images from approved sources.
 
 - **Pending** — local preview shows a labelled 16:9 frame with ID and brief. Public builds show explanatory text
-  or omit optional figures. Never link to an empty file, show a fake screenshot or render a disabled play button.
+  or omit optional figures. The prominent S01 slot uses a labelled notebook illustration until a capture exists. Never link to an empty file, show a fake screenshot or render a disabled play button.
 - **Ready** — verify file, release, actual description and approval before switching state. Fail the build for missing
   ready assets or unknown keys. Check image enlargement and keyboard dismissal. Use S01 as a poster only if available.
 - **Replacing** — preserve key and filename, update release and copy, run the site checks in the plan and inspect all

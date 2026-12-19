@@ -39,7 +39,7 @@ const destinations = [
       </div>
       <div>
         <p>Lukas Zech set the product goals, made architecture decisions and defined how to verify the result. Gemini drafted the initial requirements. Coding agents wrote the implementation and tests. Lukas reviewed their work and the evidence.</p>
-        <a href={route("engineering/agentic-development/")} class="text-link">See the agentic development workflow <span aria-hidden="true">↗</span></a>
+        <a href={route("engineering/agentic-development/")} class="text-link">How the project was built <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </section>
@@ -82,6 +82,8 @@ const destinations = [
   .author-panel .text-link:focus-visible { outline-color: #3e622c; }
   .author-panel h2 { margin-top: .55rem; }
   .author-panel p:not(.eyebrow) { margin-bottom: .8rem; max-width: 56ch; }
+
+  @media (min-width: 68rem) { .hero h1 em { display: block; } }
 
   @media (max-width: 55rem) {
     .hero { grid-template-columns: 1fr; }

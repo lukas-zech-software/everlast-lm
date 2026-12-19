@@ -17,7 +17,7 @@ A notebook journey can succeed even when the code that delivers it belongs in th
 
 A green check answers the question it was built to ask. TypeScript could see whether an import was valid. The architecture review asked whether the importer was allowed to depend on the target. For coding agents working from acceptance tests, the difference was easy to miss. Reusing an existing worker function could finish the journey while adding an API-to-worker edge.
 
-The response was incremental. The dependency checker rejected new violations and matched existing debt against individual records. A feature plan had to identify module ownership and the evidence for it. The team could keep changing the product while making each remaining exception visible. The trade was maintenance of those records and a separate review of workflow behaviour. The v4.5 replacement retired the final cross-application records mentioned in the audit follow-up.
+The response was incremental. The dependency checker rejected new violations and matched existing debt against individual records. A feature plan had to identify module ownership and the evidence for it. Development could continue while making each remaining exception visible. The trade was maintenance of those records and a separate review of workflow behaviour. The v4.5 replacement retired the final cross-application records mentioned in the audit follow-up.
 
 ## What to check earlier
 

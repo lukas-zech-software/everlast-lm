@@ -17,6 +17,8 @@ if (entry.kind !== "still") {
 }
 const preview = import.meta.env.DEV;
 const ready = "image" in entry;
+const fullWidth = ready ? Math.min(entry.image.width, 1920) : 0;
+const widths = [...[480, 768, 1200].filter((width) => width < fullWidth), fullWidth];
 ---
 {(ready || !optional || preview) && (
   <figure class:list={["tour-figure", { framed: prominent || ready || preview }]} data-media={id}>
@@ -26,14 +28,14 @@ const ready = "image" in entry;
           <Image
             src={entry.image}
             alt={entry.alt}
-            widths={[480, 768, 1200, 1920].filter((width) => width <= entry.image.width)}
+            widths={widths}
             sizes="(max-width: 720px) 92vw, (max-width: 1100px) 58vw, 680px"
             loading={prominent ? "eager" : "lazy"}
           />
         </a>
         <dialog aria-label={entry.label}>
           <form method="dialog"><button class="button" type="submit">Close image <span aria-hidden="true">×</span></button></form>
-          <img alt={entry.alt} loading="lazy" decoding="async" />
+          <img src={entry.image.src} alt={entry.alt} loading="lazy" decoding="async" />
         </dialog>
       </>
     ) : prominent ? <NotebookArt /> : preview ? (
@@ -50,8 +52,7 @@ const ready = "image" in entry;
 <script>
   for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-enlarge]")) {
     const dialog = link.parentElement?.querySelector("dialog");
-    const image = dialog?.querySelector("img");
-    if (!dialog || !image) {
+    if (!dialog) {
       continue;
     }
     link.addEventListener("click", (event) => {
@@ -59,7 +60,6 @@ const ready = "image" in entry;
         return;
       }
       event.preventDefault();
-      image.src = link.href;
       dialog.showModal();
     });
     dialog.addEventListener("close", () => link.focus());

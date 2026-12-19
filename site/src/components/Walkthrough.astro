@@ -8,7 +8,7 @@ if (video.kind !== "video") {
   throw new Error("V01 must be a video");
 }
 const still = getMedia(video.poster);
-const poster = "image" in still ? await getImage({ src: still.image, width: 1200, format: "webp" }) : undefined;
+const poster = "image" in still ? await getImage({ src: still.image, width: Math.min(still.image.width, 1200), format: "webp" }) : undefined;
 ---
 <section class="wrap walkthrough" id="walkthrough" aria-labelledby="walkthrough-title">
   <div>

@@ -11,7 +11,7 @@ evidence:
     url: https://github.com/lukas-zech-software/everlast-lm/blob/d5bc9785e55e9995565949a79265734659ade679/docs/solution-architecture.md#d24--single-developer-hobby-project-scope--kpi-calibration-2026-11-12
 ---
 
-The original latency target ended when the first token appeared. Then the team decided to buffer factual answers until their citations could be checked. The stopwatch now covered retrieval, generation and verification before the first answer text. The number in the requirement stayed the same.
+The original latency target ended when the first token appeared. The project changed course to buffer factual answers until their citations could be checked. The stopwatch now covered retrieval, generation and verification before the first answer text. The number in the requirement stayed the same.
 
 ## The target changed without changing its number
 

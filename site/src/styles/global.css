@@ -66,6 +66,7 @@
     line-height: 1.05;
     letter-spacing: -0.045em;
     text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   h1 {
     font-size: clamp(2.85rem, 7.3vw, 6.7rem);
@@ -223,6 +224,9 @@
   .repo-link {
     justify-self: end;
     gap: 0.48rem;
+  }
+  .site-footer a span[aria-hidden] {
+    margin-inline-start: 0.25rem;
   }
   .site-footer {
     margin-top: clamp(3.5rem, 8vw, 8rem);

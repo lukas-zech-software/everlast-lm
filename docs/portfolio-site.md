@@ -39,29 +39,29 @@ No application FR package, feature pin change, new live evaluation or cloud depl
 
 ### 1. Static foundation and preview (D30, FR-PL-01..03)
 
-- [ ] Add `site` explicitly to `pnpm-workspace.yaml` alongside apps and packages. Use one root lockfile,
-  the repository Node/pnpm versions and local site dependencies. Verify Astro compatibility on that toolchain,
+- [x] Add `site` explicitly to `pnpm-workspace.yaml` alongside apps and packages. Use one root lockfile,
+  the repository Node/pnpm versions and local site dependencies (Astro 7, TypeScript 6 for its language tools). Verify Astro compatibility on that toolchain,
   frozen install with existing build policy, recursive CI and root lint. Keep the app TypeScript graph separate.
-- [ ] Create `site/package.json`, `astro.config.mjs`, `tsconfig.json`, `src/layouts/Base.astro`,
+- [x] Create `site/package.json`, `astro.config.mjs`, `tsconfig.json`, `src/layouts/Base.astro`,
   `src/components/`, `src/pages/`, `src/content.config.ts`, `src/content/journal/` and `src/assets/`.
   Scripts are `dev` (astro dev), `check` (astro check), `build` (astro build), `preview` (astro preview)
   and `test:dist` (site-owned static output tests). Ignore `site/dist/` and `site/.astro/`.
-- [ ] Configure static output, site `https://lukas-zech-software.github.io`, base `/everlast-lm` and consistent
+- [x] Configure static output, site `https://lukas-zech-software.github.io`, base `/everlast-lm` and consistent
   trailing slashes. Use one helper based on `import.meta.env.BASE_URL` for internal links and public assets.
   Derive canonicals and share images from the full route. Never hard-code domain-root paths in page content.
-- [ ] Write failing fixture tests before implementing link resolution, draft exclusion and media fallback.
+- [x] Write failing fixture tests before implementing link resolution, draft exclusion and media fallback.
   Provide shared navigation, skip link, focus styles, reduced motion, titles, descriptions, 404 and GitHub link.
   Completion means direct reload of a nested route works under the project prefix on desktop and mobile.
 
 ### 2. Home and Product (D26, D30, NFR-SEC-01)
 
-- [ ] `src/pages/index.astro` opens with a single benefit, the private-access notice, a large product visual,
+- [x] `src/pages/index.astro` opens with a single benefit, the private-access notice, a large product visual,
   and three links labelled Explore the product, Inspect the engineering and Read the journal.
   Use a short authorship line explaining human direction and agent-written implementation and tests.
-- [ ] `src/pages/product.astro` follows a single example notebook from import through a cited answer,
+- [x] `src/pages/product.astro` follows a single example notebook from import through a cited answer,
   source inspection, changed selection, mind map and quiz. Use plain English captions and a link to the corresponding
   engineering decision. Place V01 above the tour, use S01 as its poster and reuse that visual on home.
-- [ ] Build the keyed media component from the [register](portfolio-media.md). Test missing, available and
+- [x] Build the keyed media component from the [register](portfolio-media.md). Test missing, available and
   invalid assets. Publish useful text when media is absent. The tour must work without JavaScript or video.
   No login buttons or pretend interactive application controls.
 
@@ -80,20 +80,20 @@ chosen approach, drawback, evidence and a related journal or Product link.
 
 ### 4. Journal (D21, D24, D28, D30)
 
-- [ ] Use a build-time Markdown collection via `glob()`. Schema fields are title, summary, publication date,
+- [x] Use a build-time Markdown collection via `glob()`. Schema fields are title, summary, publication date,
   tags, related evidence URLs, optional updated date and draft (default true). Use stable unique file stems for slugs.
   Share one published-entry selector between index, related links, metadata and `getStaticPaths()` for
   `src/pages/journal/[slug].astro`. Test with a draft fixture that must leave no route or excerpt in output.
-- [ ] Start with the architecture audit, the misleading Weaver check and KPI calibration from the
+- [x] Start with the architecture audit, the misleading Weaver check and KPI calibration from the
   [journal record](../LESSONS_LEARNED.md). For each, outline expectation, observation, decision, cost and
   what the author would do differently. Confirm personal interpretations with Lukas before publication.
   Keep unpublished pieces out of the navigation. If none are ready, link to the existing journal record.
-- [ ] For corrections preserve publication date and slug. Add an updated date and note for material changes.
-  Do not auto-generate opinions from commits or convert every change into a post.
+- [x] For corrections preserve publication date and slug. Add an updated date and note for material changes.
+  Set the publication date on first approval, then clear the draft flag. Do not generate opinions from commits.
 
 ### 5. Pages delivery and README cutover (D30, CC-09)
 
-- [ ] Establish `.github/workflows/pages.yml` with PR validation and main-only deployment. Include site files,
+- [x] Establish `.github/workflows/pages.yml` with PR validation and main-only deployment. Include site files,
   workflow, root manifest, workspace config, lockfile and any additional build inputs in triggers.
   Use the repo toolchain from the root and explicit build steps for this monorepo. Upload only `site/dist/`
   with GitHub's Pages artifact action. Deploy that same artifact through `actions/deploy-pages` in the
@@ -104,7 +104,8 @@ chosen approach, drawback, evidence and a related journal or Product link.
   On failure revert the site change and redeploy the last verified revision. Keep app workflows untouched.
 - [ ] Only after smoke tests pass, point the GitHub About website field to the project homepage and update its
   summary to describe the working product, owner role and agentic approach. Preserve the roadmap link in README.
-- [ ] Use the README outline below. Check all public links again after publishing and after media replacements.
+- [x] Apply the pre-publication README cutover.
+- [ ] Check all public destinations again after publishing and after media replacements.
 
 ## README cutover draft (D26, D30)
 
@@ -139,10 +140,10 @@ text zoom, image alt text and a direct article refresh. Automated output tests c
 anchors and canonical URLs, reject prefix escapes and missing targets, and enforce draft and media rules.
 For documentation links also run `node scripts/check-spec-integrity.mjs`. Record changed routes and check outcomes.
 
-**Boundary evidence.** Only editorial files and policy change in this plan. No runtime, dependencies, public exports,
-workflows, exceptions or release behaviour change. Future site code owns presentation only. Enforce zero imports
-between the site and apps or shared runtime packages in site tests, including aliases. The existing app checker
-alone cannot certify that boundary. No secrets, production traces, model invocation or private API calls in builds.
+**Boundary evidence.** The site owns presentation and build-time publication. The app TypeScript graph,
+runtime exports, migration inventory and release gates are outside this change. Site tests reject imports
+and aliases into applications or shared runtime packages. Builds use local content without production traces,
+model invocation or private API calls. The Pages workflow packages only the verified `site/dist/` directory.
 
 ## Implementation references
 

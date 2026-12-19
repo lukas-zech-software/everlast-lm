@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { parse } from "parse5";
 
-const root = new URL("../dist/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const origin = "https://lukas-zech-software.github.io";
 const base = "/everlast-lm/";
 const attributes = ["href", "src", "poster"];
@@ -31,6 +32,9 @@ function inspect(node) {
       if (attrs[name]) {
         links.push(attrs[name]);
       }
+    }
+    if (tag === "img") {
+      assert(Object.hasOwn(attrs, "alt"), "Image is missing an alt attribute");
     }
     for (const candidate of attrs.srcset?.split(",") ?? []) {
       links.push(candidate.trim().split(/\s+/, 1)[0]);
