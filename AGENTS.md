@@ -14,6 +14,22 @@ Work confined to `media/` or `site/` is exempt from the rules in this root `AGEN
 - **Every work in this repository ALWAYS has to start with creating a Git worktree and working solely in that. It must be the very first step before doing anything else.**
 - Never work, edit files, run specifications, or execute tasks directly in the root repository checkout, on `main` or on the v4.5 integration branch `release/v4.5`.
 
+## Secret scanning and exceptions (NFR-SEC-01)
+
+- Install the reviewed [pre-push hook](docs/secret-scanning.md) once per clone. Before pushing,
+  ensure it is active. Treat a scanner failure as blocking. Report only redacted metadata.
+- Generate synthetic test data programmatically. Never split, encode or reconstruct real credentials
+  to evade a detector. If exposure is plausible, stop publishing the affected changes, notify the owner
+  privately and prioritize revocation or rotation. Never put the value in logs, tickets or PR comments.
+- Agents must obtain explicit human approval for each exception. Never bypass a hook or required
+  check, add inline suppressions, weaken rules, or edit the scanner to make a finding pass.
+  Human approval for an exception permits only the agreed narrow change, never a general bypass.
+- Prefer fixing the source. For confirmed historical false positives, use only commit-specific
+  fingerprints in `.gitleaksignore` in a separate reviewed commit. Record the human approver,
+  date, scope, reason, verification evidence and issue reference without the value. No directory,
+  file-wide or provider-wide exclusions. Treat policy changes as a separate review from blocked code.
+  GitHub alert disposition is independent and must reflect the actual evidence.
+
 ## Public portfolio and README (D30)
 
 Before editing public-facing content, read the [Pages plan and maintenance guide](docs/portfolio-site.md)
