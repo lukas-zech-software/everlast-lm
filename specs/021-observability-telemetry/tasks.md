@@ -659,3 +659,4 @@ Live verification remains T079.
 ### Credential masking test data (FR-038, NFR-SEC-01, DEV-10, CC-09)
 
 - [X] T114 Replace the provider-shaped literal in `packages/telemetry/test/content-mode.test.ts` with synthetic input, verify bare-token and trailing-value masking in the telemetry suite, scan tracked files and review the harness boundary.
+- [X] T115 Correct the T114 fixture's string syntax in `packages/telemetry/test/content-mode.test.ts` after CI lint failure and recheck masking and CC-09 (FR-038, NFR-SEC-01).
