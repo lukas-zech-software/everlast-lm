@@ -32,7 +32,7 @@ describe("parseContentMode (FR-037)", () => {
 });
 
 // Exercise the bare Google API key pattern with synthetic data only (FR-038).
-const syntheticGoogleKey = "AIza" + "X".repeat(35);
+const syntheticGoogleKey = `AIza${"X".repeat(35)}`;
 
 describe("credential masking (FR-038)", () => {
   it("masks bearer tokens, OAuth parameters, secrets, keys and signed-URL signatures in text", () => {

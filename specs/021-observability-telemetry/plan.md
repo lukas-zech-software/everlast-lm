@@ -321,3 +321,9 @@ payload. A source scan found a provider-shaped literal before the edit and none 
 Manual CC-09 review by Codex against `76a5016` passes. Only the test harness owns this
 fixture. Imports, public exports, runtime masking, workflows and C-01 through C-03 are unchanged.
 No exception is needed. The unit and unit-full projects pass all 129 telemetry tests.
+
+[021-observability-telemetry] T115 (FR-038, NFR-SEC-01) follows up on the
+`prefer-template` failure in PR #268. Manual CC-09 review by Codex on 2026-12-20
+against `53dbb07` confirms identical synthetic test data and no import, export,
+production or workflow changes. Verify with full lint and typecheck in addition to
+the telemetry projects and source scan.
