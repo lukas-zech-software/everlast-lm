@@ -14,24 +14,27 @@ const journal = defineCollection({
       return match[1];
     },
   }),
-  schema: z
-    .object({
-      title: z.string().min(1),
-      summary: z.string().min(1),
-      published: z.coerce.date(),
-      updated: z.coerce.date().optional(),
-      correction: z.string().min(1).optional(),
-      tags: z.array(z.string().min(1)).min(1),
-      evidence: z
-        .array(z.object({ label: z.string().min(1), url: z.url({ protocol: /^https$/ }) }))
-        .min(1),
-      draft: z.boolean().default(true),
-    })
-    .refine(
-      ({ published, updated, correction }) =>
-        updated ? updated >= published && Boolean(correction) : !correction,
-      "Material corrections require an updated date and a correction note.",
-    ),
+  schema: ({ image }) =>
+    z
+      .object({
+        title: z.string().min(1),
+        summary: z.string().min(1),
+        published: z.coerce.date(),
+        updated: z.coerce.date().optional(),
+        correction: z.string().min(1).optional(),
+        tags: z.array(z.string().min(1)).min(1),
+        evidence: z
+          .array(z.object({ label: z.string().min(1), url: z.url({ protocol: /^https$/ }) }))
+          .min(1),
+        cover: z.object({ image: image(), share: image(), alt: z.string().min(1) }).optional(),
+        theme: z.enum(["advent"]).optional(),
+        draft: z.boolean().default(true),
+      })
+      .refine(
+        ({ published, updated, correction }) =>
+          updated ? updated >= published && Boolean(correction) : !correction,
+        "Material corrections require an updated date and a correction note.",
+      ),
 });
 
 export const collections = { journal };
