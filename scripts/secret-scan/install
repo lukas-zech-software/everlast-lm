@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# NFR-SEC-01. Copy trusted code into Git metadata so linked worktrees and old branches stay protected.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if git config --get core.hooksPath >/dev/null; then
+  echo 'Existing core.hooksPath detected. Integrate the pre-push hook manually.' >&2
+  exit 1
+fi
+command -v jq >/dev/null || { echo 'Install jq first.' >&2; exit 1; }
+hooks="$(git rev-parse --path-format=absolute --git-common-dir)/hooks"
+mkdir -p "$hooks"
+if [[ -e "$hooks/pre-push" ]] && ! grep -Fxq '# Everlast LM managed pre-push hook (NFR-SEC-01)' "$hooks/pre-push"; then
+  echo 'Existing pre-push hook detected. Integrate manually.' >&2
+  exit 1
+fi
+tmp=$(mktemp -d "$hooks/everlast-install.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+scripts/secret-scan/download "$tmp"
+dest="$hooks/everlast-secret-scan"
+mkdir -p "$dest"
+install -m 755 "$tmp/gitleaks" scripts/secret-scan/scan "$dest/"
+install -m 644 .gitleaksignore "$dest/"
+install -m 755 scripts/secret-scan/pre-push "$hooks/pre-push"
+echo 'Installed Gitleaks for this clone and its linked worktrees.'

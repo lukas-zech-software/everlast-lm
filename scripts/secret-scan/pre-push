@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Everlast LM managed pre-push hook (NFR-SEC-01)
+set -euo pipefail
+scan="$(dirname "$0")/everlast-secret-scan/scan"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ $local_sha =~ ^0+$ ]] && continue # deletion
+  tip=$(git rev-parse --verify "$local_sha^{commit}")
+  if [[ $remote_sha =~ ^0+$ ]]; then
+    # A new ref has no upstream tip. Exclude only the known main history of this remote.
+    if base=$(git rev-parse --verify --quiet "refs/remotes/$1/main^{commit}"); then
+      range="$base..$tip"
+    else
+      range="$tip"
+    fi
+  else
+    base=$(git rev-parse --verify "$remote_sha^{commit}") || { echo 'Fetch the remote before pushing.' >&2; exit 1; }
+    range="$base..$tip"
+  fi
+  "$scan" "$range" </dev/null
+done

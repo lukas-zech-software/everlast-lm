@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# NFR-SEC-01. Accept only a revision range constructed by the hook or workflow.
+set -euo pipefail
+guard=$(cd "$(dirname "$0")" && pwd)
+range=${1:?provide a commit range}
+command -v jq >/dev/null || { echo 'Install jq to run secret scanning.' >&2; exit 1; }
+[[ -x "$guard/gitleaks" && -f "$guard/.gitleaksignore" ]] || { echo 'Incomplete Gitleaks installation' >&2; exit 1; }
+[[ $(git rev-parse --is-shallow-repository) == false ]] || { echo 'Fetch full history before scanning.' >&2; exit 1; }
+git rev-list "$range" -- >/dev/null
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# Neither a PR nor an uncommitted local file may supply detector rules or exclusions.
+unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
+printf '[extend]\nuseDefault = true\n' > "$tmp/default.toml"
+# Gitleaks also reads .gitleaksignore from the scan root when an explicit
+# path is given. Read Git objects through an empty working directory.
+repo=$(git rev-parse --absolute-git-dir)
+cd "$tmp"
+export GIT_DIR="$repo" GIT_WORK_TREE="$tmp"
+status=0
+"$guard/gitleaks" git --no-banner --redact=100 --ignore-gitleaks-allow \
+  --config "$tmp/default.toml" --gitleaks-ignore-path "$guard/.gitleaksignore" \
+  --log-opts="--no-ext-diff --no-textconv --diff-merges=first-parent $range" \
+  --report-format json --report-path "$tmp/results.json" --exit-code 42 . \
+  >"$tmp/output" 2>&1 || status=$?
+if [[ $status == 42 ]]; then
+  echo 'Gitleaks blocked the change. Review the following locations privately.' >&2
+  # Only metadata. Encode untrusted filenames to avoid CI commands or terminal escapes.
+  jq -r '.[] | "Finding \(.RuleID) in \(.File | @uri):\(.StartLine) (\(.Commit[0:12]))"' "$tmp/results.json" >&2
+  exit 1
+fi
+if [[ $status != 0 ]] || ! jq -e '. == []' "$tmp/results.json" >/dev/null; then
+  echo 'Gitleaks could not complete the scan. Verify the pinned installation and Git history.' >&2
+  exit 1
+fi
+echo 'Gitleaks scan passed.'
