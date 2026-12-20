@@ -5,7 +5,9 @@ import { journalDate, publishedJournal } from "../../lib/journal";
 import { evidence, route } from "../../lib/site";
 
 const entries = await publishedJournal();
-const description = "Field notes on what changed after an architecture audit, a stalled release gate and a misleading telemetry test.";
+const description = entries.length
+  ? "Personal notes on building Everlast LM, the mistakes I’ve made and what I’ve changed along the way."
+  : "Field notes on what changed after an architecture audit, a stalled release gate and a misleading telemetry test.";
 const repositoryEntries = [
   { title: "Closing out the original architecture audit", anchor: "close-the-loop-on-the-original-audit" },
   { title: "Where the enterprise-scale targets came from", anchor: "2-where-did-these-enterprise-metrics-come-from" },

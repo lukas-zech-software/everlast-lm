@@ -6,6 +6,7 @@ import Base from "../../layouts/Base.astro";
 import { journalDate, publishedJournal } from "../../lib/journal";
 import { route } from "../../lib/site";
 import "../../styles/editorial.css";
+import "../../styles/story.css";
 
 export async function getStaticPaths() {
   const entries = await publishedJournal();
@@ -21,15 +22,18 @@ interface Props {
 }
 
 const { entry, related } = Astro.props;
-const { title, summary, published, updated, correction, tags, evidence } = entry.data;
+const { title, summary, published, updated, correction, tags, evidence, cover, theme } = entry.data;
 const { Content } = await render(entry);
 ---
-<Base title={title} description={summary} article={{ published, updated }}>
-  <div class="wrap breadcrumb"><a href={route("journal/")}>Journal</a> <span aria-hidden="true">/</span> {title}</div>
-  <article>
-    <PageIntro label="Journal" title={title} description={summary}>
-      <p class="article-meta"><time datetime={published.toISOString().slice(0, 10)}>{journalDate(published)}</time> <span aria-hidden="true">·</span> {tags.join(" · ")}</p>
-    </PageIntro>
+<Base title={title} description={summary} article={{ published, updated }} share={cover && { src: cover.share.src, alt: `${title}. ${cover.alt}` }}>
+  <article class:list={[theme && `theme-${theme}`]}>
+    <div class:list={["masthead", { "has-cover": cover }]}>
+      <div class="wrap breadcrumb"><a href={route("journal/")}>Journal</a> <span aria-hidden="true">/</span> {title}</div>
+      {cover && <img class="cover" src={cover.image.src} width={cover.image.width} height={cover.image.height} alt={cover.alt} fetchpriority="high" />}
+      <PageIntro label="Journal" title={title} description={summary}>
+        <p class="article-meta"><time datetime={published.toISOString().slice(0, 10)}>{journalDate(published)}</time> <span aria-hidden="true">·</span> {tags.join(" · ")}</p>
+      </PageIntro>
+    </div>
     <div class="wrap editorial-layout">
       <div class="prose">
         {updated && <div class="inset"><p><strong>Updated <time datetime={updated.toISOString().slice(0, 10)}>{journalDate(updated)}</time></strong></p><p>{correction}</p></div>}
@@ -47,9 +51,28 @@ const { Content } = await render(entry);
 </Base>
 
 <style>
-  .breadcrumb + article > :global(.page-intro) { padding-top: clamp(1.7rem, 3.8vw, 3.85rem); }
-  .breadcrumb + article > :global(.page-intro h1) { font-size: clamp(2.6rem, 6.2vw, 5.2rem); max-width: 19ch; }
+  .masthead > :global(.page-intro) { padding-top: clamp(1.7rem, 3.8vw, 3.85rem); }
+  .masthead > :global(.page-intro h1) { font-size: clamp(2.6rem, 6.2vw, 5.2rem); max-width: 19ch; }
   .article-meta { margin-top: 1rem; color: var(--muted); font-size: .88rem; }
   .article-meta time { color: var(--text); font-weight: 600; }
   .article-meta span { margin-inline: .3rem; }
+
+  .has-cover { position: relative; isolation: isolate; overflow: hidden; }
+  .cover { width: 100%; height: auto; aspect-ratio: 4 / 3; margin-top: 1rem; object-fit: cover; object-position: 72% 50%; }
+  @media (min-width: 38rem) { .cover { aspect-ratio: 2 / 1; } }
+  @media (min-width: 60rem) {
+    .cover {
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 0 auto;
+      width: min(80%, 76rem);
+      height: 100%;
+      margin: 0;
+      object-position: 60% 50%;
+      mask-image: linear-gradient(to right, transparent, #000 38%);
+    }
+    .has-cover > :global(.page-intro) { padding-bottom: clamp(5rem, 9vw, 8rem); }
+    .has-cover > :global(.page-intro h1) { max-width: 12ch; }
+    .has-cover > :global(.page-intro .lede) { max-width: 36ch; color: var(--text); }
+  }
 </style>
