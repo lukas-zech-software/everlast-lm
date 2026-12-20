@@ -31,6 +31,9 @@ describe("parseContentMode (FR-037)", () => {
   });
 });
 
+// Exercise the bare Google API key pattern with synthetic data only (FR-038).
+const syntheticGoogleKey = "AIza" + "X".repeat(35);
+
 describe("credential masking (FR-038)", () => {
   it("masks bearer tokens, OAuth parameters, secrets, keys and signed-URL signatures in text", () => {
     const text = [
@@ -78,7 +81,7 @@ describe("credential masking (FR-038)", () => {
       "x-goog-api-key: header-api-key",
       `upstream said: token ${jwt} expired`,
       "refresh failed for ya29.a0bare-access-token and 1//0gbare-refresh-token",
-      "key AIzaSyA1234567890abcdefghijklmnopqrstuv leaked",
+      `key ${syntheticGoogleKey} leaked`,
     ].join("\n");
     const masked = maskCredentialText(text);
     for (const secret of [
@@ -97,7 +100,7 @@ describe("credential masking (FR-038)", () => {
       "c2lnbmF0dXJl",
       "a0bare-access-token",
       "0gbare-refresh-token",
-      "AIzaSyA1234567890abcdefghijklmnopqrstuv",
+      syntheticGoogleKey,
     ]) {
       expect(masked).not.toContain(secret);
     }
@@ -226,7 +229,7 @@ describe("credential masking (FR-038)", () => {
       [
         "X-Auth-Token: ya29.first-token extra-secret-part",
         '{"password":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig trailing-secret"}',
-        "authorization: AIzaSyA1234567890abcdefghijklmnopqrstuv more-key-secret",
+        `authorization: ${syntheticGoogleKey} more-key-secret`,
         '{"token":"[masked]","note":"kept-after-mask"}',
       ].join("\n"),
     );

@@ -312,3 +312,12 @@ files.
 | `D28` / `CC-08` (new libraries, sidecar, Weaver) | Owner decision ADR-001; traces need an SDK, exemplars need the collector (`#5147`), governance needs Weaver | Logs-only (no waterfalls, weak histograms); in-process Google exporters (couples code, no exemplars) |
 | R2 metrics backend switch | Telemetry API exemplar support undocumented | Committing to one path would risk an unpassable Gate #5c or a late rewrite |
 | R10 `traceparent` key in job payloads | Outbox batching breaks header propagation | Cloud Tasks headers do not reach jobs; a new column is a schema change for no gain |
+
+### Credential masking test data (2026-12-20, FR-038, NFR-SEC-01, DEV-10)
+
+[021-observability-telemetry] T114 keeps the bare-token and trailing-value cases in
+`packages/telemetry/test/content-mode.test.ts` with an explicitly synthetic repeated character
+payload. A source scan found a provider-shaped literal before the edit and none after.
+Manual CC-09 review by Codex against `76a5016` passes. Only the test harness owns this
+fixture. Imports, public exports, runtime masking, workflows and C-01 through C-03 are unchanged.
+No exception is needed. The unit and unit-full projects pass all 129 telemetry tests.

@@ -655,3 +655,7 @@ Live verification remains T079.
 
 - [X] T112 [US5] Reproduce the broken pipe in `scripts/test/telemetry-tooling.test.mjs` and characterize explicit input and child failures (NFR-OBS-05, FR-029).
 - [X] T113 [US5] Fix input handling in `scripts/telemetry.mjs`, verify the registry diff and recheck CC-09 on the tooling-only diff (NFR-OBS-05, FR-029).
+
+### Credential masking test data (FR-038, NFR-SEC-01, DEV-10, CC-09)
+
+- [X] T114 Replace the provider-shaped literal in `packages/telemetry/test/content-mode.test.ts` with synthetic input, verify bare-token and trailing-value masking in the telemetry suite, scan tracked files and review the harness boundary.
