@@ -1,0 +1,15 @@
+# NFR-SEC-01 | GitHub secret scanning alert 1 | issue #270
+# Approved by repository owner lukas-zech-software on 2026-12-20 for this historical fixture only.
+# Two Google lookup attempts rejected the generated test data during key decoding.
+# Removed in PR #268. Keep future commits, other rules and other locations in scope.
+# Original masking tests and follow-up assertion, then their squash onto release/v4.5.
+db10a9af6b4eeacb345a08fce63abad7f61268ca:packages/telemetry/test/content-mode.test.ts:gcp-api-key:79
+db10a9af6b4eeacb345a08fce63abad7f61268ca:packages/telemetry/test/content-mode.test.ts:gcp-api-key:98
+a6c28f564f3b316024c112b6a4100751f576c10b:packages/telemetry/test/content-mode.test.ts:gcp-api-key:229
+a886b381b56664f8269b57c97be656c416e745fd:packages/telemetry/test/content-mode.test.ts:gcp-api-key:81
+a886b381b56664f8269b57c97be656c416e745fd:packages/telemetry/test/content-mode.test.ts:gcp-api-key:100
+a886b381b56664f8269b57c97be656c416e745fd:packages/telemetry/test/content-mode.test.ts:gcp-api-key:229
+# The same three lines in the release merge's first-parent diff (PR #239).
+1587bc440fdce64febdad533d6b87e5e939125a9:packages/telemetry/test/content-mode.test.ts:gcp-api-key:81
+1587bc440fdce64febdad533d6b87e5e939125a9:packages/telemetry/test/content-mode.test.ts:gcp-api-key:100
+1587bc440fdce64febdad533d6b87e5e939125a9:packages/telemetry/test/content-mode.test.ts:gcp-api-key:229
