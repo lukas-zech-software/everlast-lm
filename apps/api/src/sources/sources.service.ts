@@ -1,5 +1,5 @@
 import { recordUsage } from "@everlast-lm/telemetry";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
   AppError,
@@ -11,6 +11,7 @@ import {
   uploadMediaTypeForFileName,
   type EndpointBody,
   type EndpointResponse,
+  type GuestQuotaGate,
   type InitSourceUploadItem,
   type InitSourceUploadResult,
 } from "@everlast-lm/contracts";
@@ -41,6 +42,7 @@ import { JOB_NOTIFIER, OBJECT_STORAGE, type JobNotifier } from "../cloud/tokens.
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
 import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import { MediaService } from "../media/media.service.ts";
 
 /**
@@ -75,7 +77,10 @@ export function rawObjectName(notebookId: string, sourceId: string): string {
   return `notebooks/${notebookId}/sources/${sourceId}/raw`;
 }
 
-function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
+function partitionUploadFiles(
+  files: readonly InitSourceUploadItem[],
+  maxBytes: number,
+): {
   items: InitSourceUploadResult[];
   admissible: Array<{ index: number; entry: AdmissionEntry }>;
 } {
@@ -89,11 +94,14 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
         admitted: false,
         error: { code: "UnsupportedMediaType", message: UNSUPPORTED_UPLOAD_MESSAGE },
       };
-    } else if (file.declared_bytes > MAX_SOURCE_BYTES) {
+    } else if (file.declared_bytes > maxBytes) {
       items[index] = {
         attempt_id: file.attempt_id,
         admitted: false,
-        error: { code: "SourceOversized", message: "File exceeds the 200 MB limit" },
+        error: {
+          code: "SourceOversized",
+          message: `File exceeds the ${Math.round(maxBytes / 1_000_000)} MB limit`,
+        },
       };
     } else {
       admissible.push({
@@ -111,19 +119,51 @@ function partitionUploadFiles(files: readonly InitSourceUploadItem[]): {
 }
 
 @Injectable()
+export class SourcesStorageDeps {
+  constructor(
+    @Inject(OBJECT_STORAGE) readonly storage: ObjectStorage,
+    @Inject(JOB_NOTIFIER) readonly notifyJobs: JobNotifier,
+  ) {}
+}
+
+@Injectable()
 export class SourcesService {
   private readonly pool: Pool;
   private readonly database: Database;
+  private readonly storage: ObjectStorage;
+  private readonly notifyJobs: JobNotifier;
 
   constructor(
     @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
-    @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
+    storageDeps: SourcesStorageDeps,
     private readonly media: MediaService,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {
     this.pool = connection.pool;
     this.database = connection.database;
+    this.storage = storageDeps.storage;
+    this.notifyJobs = storageDeps.notifyJobs;
+  }
+
+  private async effectiveSourceLimits(userId: string): Promise<{
+    sourceLimit: number;
+    maxBytes: number;
+    maxWords: number;
+  }> {
+    const guestLimits = await this.guestQuota?.getLimitsForUser(userId);
+    if (!guestLimits) {
+      return {
+        sourceLimit: this.config.sourceLimit,
+        maxBytes: MAX_SOURCE_BYTES,
+        maxWords: MAX_SOURCE_WORDS,
+      };
+    }
+    return {
+      sourceLimit: Math.min(this.config.sourceLimit, guestLimits.maxSourcesPerNotebook),
+      maxBytes: Math.min(MAX_SOURCE_BYTES, guestLimits.maxSourceBytes),
+      maxWords: Math.min(MAX_SOURCE_WORDS, guestLimits.maxSourceWords),
+    };
   }
 
   async list(
@@ -146,6 +186,7 @@ export class SourcesService {
   private async buildUploadResult(
     notebookId: string,
     result: Awaited<ReturnType<typeof reserveSources>>[number],
+    maxBytes: number,
   ): Promise<InitSourceUploadResult> {
     const item: InitSourceUploadResult = {
       attempt_id: result.attempt_id,
@@ -169,7 +210,7 @@ export class SourcesService {
         rawObjectName(notebookId, result.source.id),
         {
           contentType: result.source.media_type,
-          maxBytes: MAX_SOURCE_BYTES,
+          maxBytes,
           expiresAt,
         },
       );
@@ -182,7 +223,8 @@ export class SourcesService {
     notebookId: string,
     files: readonly InitSourceUploadItem[],
   ): Promise<EndpointResponse<"initSourceUploads">> {
-    const { items, admissible } = partitionUploadFiles(files);
+    const limits = await this.effectiveSourceLimits(user.userId);
+    const { items, admissible } = partitionUploadFiles(files, limits.maxBytes);
     if (admissible.length === 0) return { items };
 
     const results = await reserveSources(
@@ -190,12 +232,12 @@ export class SourcesService {
       user.userId,
       notebookId,
       admissible.map((a) => a.entry),
-      { sourceLimit: this.config.sourceLimit, onExpiredUploads: this.notifyJobs },
+      { sourceLimit: limits.sourceLimit, onExpiredUploads: this.notifyJobs },
     );
     for (const [i, result] of results.entries()) {
       const targetIndex = admissible[i]?.index;
       if (targetIndex !== undefined) {
-        items[targetIndex] = await this.buildUploadResult(notebookId, result);
+        items[targetIndex] = await this.buildUploadResult(notebookId, result, limits.maxBytes);
       }
     }
     return { items };
@@ -259,12 +301,21 @@ export class SourcesService {
         "Pasted text must contain at least one character",
       );
     }
+    const limits = await this.effectiveSourceLimits(user.userId);
     const bytes = Buffer.from(input.text, "utf8");
-    if (bytes.length > MAX_SOURCE_BYTES) {
-      throw new AppError("SourceOversized", 413, "Exceeds 200,000,000 bytes limit");
+    if (bytes.length > limits.maxBytes) {
+      throw new AppError(
+        "SourceOversized",
+        413,
+        `Exceeds ${limits.maxBytes.toLocaleString("en-US")} bytes limit`,
+      );
     }
-    if (countWords(input.text) > MAX_SOURCE_WORDS) {
-      throw new AppError("SourceOversizedWords", 422, "Exceeds 500,000 words limit");
+    if (countWords(input.text) > limits.maxWords) {
+      throw new AppError(
+        "SourceOversizedWords",
+        422,
+        `Exceeds ${limits.maxWords.toLocaleString("en-US")} words limit`,
+      );
     }
     const [result] = await reserveSources(
       this.pool,
@@ -279,7 +330,7 @@ export class SourcesService {
         },
       ],
       {
-        sourceLimit: this.config.sourceLimit,
+        sourceLimit: limits.sourceLimit,
         uploadTtlSeconds: null,
         onExpiredUploads: this.notifyJobs,
       },
@@ -346,8 +397,9 @@ export class SourcesService {
     notebookId: string,
     rawBody: unknown,
   ): Promise<EndpointResponse<"importSource">> {
+    const limits = await this.effectiveSourceLimits(user.userId);
     const result = await admitLinkedImport(this.pool, user.userId, notebookId, rawBody, {
-      sourceLimit: this.config.sourceLimit,
+      sourceLimit: limits.sourceLimit,
     });
     if (!result.replayed) {
       this.notifyJobs();

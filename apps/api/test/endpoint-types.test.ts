@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ENDPOINTS, type EndpointName, type EndpointResponse } from "@everlast-lm/contracts";
 import type { AuthController } from "../src/auth/auth.controller.ts";
+import type { GuestController } from "../src/guest/guest.controller.ts";
 import type { ChatControlController } from "../src/chat-control/chat-control.controller.ts";
 import type { SourceGuidesController } from "../src/source-guides/source-guides.controller.ts";
 import type { NotesController } from "../src/notes/notes.controller.ts";
@@ -108,6 +109,11 @@ interface ControllerRoutes {
   getChatHistory: Returned<ChatController, "getHistory">;
   clearChatHistory: Returned<ChatController, "clearHistory">;
   searchChatHistory: Returned<ChatController, "searchHistory">;
+  guestConfig: Returned<GuestController, "getConfig">;
+  guestWake: Returned<GuestController, "wake">;
+  guestRedeem: Returned<GuestController, "redeem">;
+  guestSession: Returned<GuestController, "getSession">;
+  acceptGuestDisclaimer: Returned<GuestController, "acceptDisclaimer">;
 }
 
 const ROUTES = [
@@ -179,6 +185,11 @@ const ROUTES = [
   "getChatHistory",
   "clearChatHistory",
   "searchChatHistory",
+  "guestConfig",
+  "guestWake",
+  "guestRedeem",
+  "guestSession",
+  "acceptGuestDisclaimer",
 ] as const satisfies ReadonlyArray<keyof ControllerRoutes>;
 
 describe("FR-029: controller return types come from ENDPOINTS", () => {

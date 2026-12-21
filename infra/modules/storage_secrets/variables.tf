@@ -57,3 +57,9 @@ variable "enable_v3_ingestion" {
   type        = bool
   default     = false
 }
+
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-01, D31): creates the EU-replicated guest-session-secret accessible only by everlast-api-sa."
+  type        = bool
+  default     = false
+}

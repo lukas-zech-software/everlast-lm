@@ -18,5 +18,9 @@ export function RuntimeConfigBoundary({
       </main>
     );
   }
-  return <Providers apiBaseUrl={config.apiBaseUrl}>{children}</Providers>;
+  return (
+    <Providers apiBaseUrl={config.apiBaseUrl} guestContactEmail={config.guestContactEmail}>
+      {children}
+    </Providers>
+  );
 }

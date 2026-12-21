@@ -55,6 +55,7 @@ module "iam_identity" {
 
   enable_email_password_sign_in = var.enable_email_password_sign_in
   otel_metrics_backend          = var.otel_metrics_backend
+  guest_access_enabled          = var.guest_access_enabled
 
   depends_on = [module.project_services]
 }
@@ -71,6 +72,7 @@ module "storage_secrets" {
   render_service_account_email      = module.iam_identity.render_service_account_email
   cors_allowed_origins              = local.cors_allowed_origins
   enable_v3_ingestion               = var.enable_v3_ingestion
+  guest_access_enabled              = var.guest_access_enabled
   force_destroy_bucket              = !var.deletion_protection
   labels                            = local.common_labels
 
@@ -188,6 +190,10 @@ module "compute" {
   otel_enabled                        = var.otel_enabled
   telemetry_content_mode              = var.telemetry_content_mode
   otel_metrics_backend                = var.otel_metrics_backend
+  guest_access_enabled                = var.guest_access_enabled
+  guest_contact_email                 = var.guest_contact_email
+  guest_idle_pause_minutes            = var.guest_idle_pause_minutes
+  guest_session_secret_id             = module.storage_secrets.guest_session_secret_id
 
   # R4: the EU _Trace bucket exists before the first span is written.
   depends_on = [module.observability]

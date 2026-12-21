@@ -1,0 +1,38 @@
+# Validation Evidence: Guest Invitation & Time-Limited Demo Access (Package 4.5.8)
+
+**Feature**: `specs/022-guest-invitation-access` (`FR-GA-01`–`FR-GA-06`, `D31`, `DEV-10`/`D29`)
+**Branch**: `guest_invitation_system_spec` (dedicated Git worktree)
+**Date**: 2026-12-21
+**Scope**: `$0` local automated verification across contracts, PostgreSQL, cloud/telemetry adapters, API, worker, web UI, owner CLI, OpenTofu IaC, and Playwright E2E (`D24`, `CC-01`..`CC-09`).
+
+## Automated Gate Summary
+
+| Gate / Command | Result | Evidence / Counts |
+| :--- | :--- | :--- |
+| `pnpm lint` | **PASS** | Spec integrity, architecture fixtures (72/72), architecture boundaries (0 findings / 0 legacy exceptions), architecture artifacts (0 findings), Prettier (`--check`), Astro sync, ESLint (0 errors, 0 warnings), `tsc -b --noEmit` |
+| `pnpm typecheck` | **PASS** | 0 TypeScript errors across all workspaces |
+| `pnpm db:types:check` | **PASS** | Generated Kysely types (`packages/db/src/generated/db.ts`) current with `0001_baseline.sql` + `0002_guest_access.sql` |
+| `pnpm type-proofs` | **PASS** | 13/13 mutation type proofs (`P0`–`P12`) passed |
+| `pnpm test:unit` | **PASS** | 66/66 test files, 381/381 tests (includes `packages/contracts/test/guest.test.ts`, `packages/cloud/test/{sql-lifecycle,guest-gate-storage}.test.ts`, `apps/api/test/guest-token-config.test.ts`, `packages/telemetry/test/{content-mode,gcp-services,generated,host-coverage}.test.ts`) |
+| `pnpm test:unit-full` | **PASS** | 6/6 test files, 21/21 tests (includes `packages/telemetry/test/guest-masking.full.test.ts` verifying raw invite codes and `everlast_gst_v1.*` tokens stay masked in `full` mode) |
+| `pnpm test:web` | **PASS** | 45/45 test files, 200/200 tests (includes `apps/web/test/guest-{onboarding,wake,quota,countdown,surface}.test.tsx`) |
+| `pnpm test:scripts` | **PASS** | 100/100 tests (includes `scripts/test/guest-admin.test.mjs` and `FR-021` `platform-cleanup.test.mjs`) |
+| `pnpm test:integration` | **PASS** | 184/184 active integration files (1,213 passed; 3 optional cloud-credential suites skipped as expected), including `packages/db/test/guest-access.integration.test.ts`, `packages/studio/test/runner-guest-quota.integration.test.ts`, `apps/worker/test/guest-worker.integration.test.ts`, and all 5 `apps/api/test/guest/*.integration.test.ts` suites |
+| `pnpm eval:deterministic` | **PASS** | All deterministic eval suites passed (0 regressions to `NFR-EVAL-01..04`) |
+| `pnpm exec playwright test apps/web/test/e2e/guest-invitation.spec.ts --project=chromium` | **PASS** | 2/2 tests passed across desktop (`1440×900`) and mobile (`390×844`) viewports against fresh built `@everlast-lm/api` + standalone `@everlast-lm/web` |
+| `pnpm telemetry:check && pnpm telemetry:diff main` | **PASS** | Weaver registry check PASS; backward-compatible additive diff against `main` (`sqladmin` service + `get_instance` / `patch_instance` operations) |
+| `pnpm test:architecture` | **PASS** | 72/72 architecture rule tests passed |
+| `pnpm check:architecture` | **PASS** | 0 findings; 0 exact legacy exceptions |
+| `pnpm check:architecture-artifacts` | **PASS** | 0 findings |
+| `pnpm check:kpi-sanity` | **PASS** | 1,644 files scanned: 0 failures, 0 warnings (`D24`) |
+| `node scripts/check-spec-integrity.mjs` | **PASS** | 369 Markdown files, 70/70 SRS IDs, 66 Spec Kit artifacts |
+| `pnpm infra:fmt:check && pnpm infra:validate` | **PASS** | Formatting & validation passed across `dev`, `staging`, `prod` |
+| `tofu test` (`iam_identity`, `storage_secrets`, `compute`, `environments/dev`) | **PASS** | 66/66 OpenTofu tests passed (`9 + 8 + 24 + 25`) |
+| Live GCP `dev` apply / `test:cloud:dev` | **UNAVAILABLE** | No live GCP credentials or paid cloud apply executed in this local `$0` session; all IaC & cloud contracts validated via OpenTofu `tofu validate`, `tofu test`, and local HTTP/storage doubles (`D24`) |
+
+## Key Implementation Flow-Back Notes (`CC-01`)
+
+1. **`FR-021` Frontend Environment Isolation**: `apps/web/src/app/layout.tsx` reads only `API_BASE_URL` and `NODE_ENV` from `process.env`; guest demo availability and owner `contact_email` load dynamically from `GET /guest/config` over `API_BASE_URL`, matching `GET /auth/config`.
+2. **Telemetry Host Classification (`NFR-OBS-02`, `SC-004`)**: Added `sqladmin` (`get_instance`, `patch_instance`) to `telemetry/registry/everlast.yaml` and regenerated `packages/telemetry/src/generated/enums.ts` via Weaver so `CloudSqlAdminController` (`sqladmin.googleapis.com`) spans never fall back to `other`.
+3. **SSE Error Handling**: Extended `apps/web/src/lib/api/client.ts` so `GuestQuotaExceeded`, `GuestSessionExpired`, and `DisclaimerRequired` update guest session state whether delivered as an HTTP JSON error envelope or an in-stream SSE `error` event.
+4. **Playwright E2E Directory Alignment**: Placed the guest E2E spec at `apps/web/test/e2e/guest-invitation.spec.ts` matching `playwright.config.ts` (`testDir: "./apps/web/test/e2e"`).

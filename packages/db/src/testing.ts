@@ -1,9 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Pool } from "pg";
 import { runMigrations } from "./migrate.ts";
 import { createDatabase } from "./kysely.ts";
 import { ensureUser } from "./workspace/user-repository.ts";
+import {
+  provisionGuestInvitation,
+  type ProvisionGuestInvitationInput,
+} from "./guest/invitation-repository.ts";
 
 /**
  * TEST-ONLY helpers (not exported from the package index). Each call creates an isolated, freshly migrated
@@ -176,3 +180,26 @@ export async function seedReadySource(
 /** TEST-ONLY in-memory repository doubles ([018-curation-text-studio] T084: not exported by the production index). */
 export { InMemoryStudioArtifactRepository } from "./studio-artifacts.ts";
 export { InMemoryLearningProgressRepository } from "./learning-progress.ts";
+
+/** TEST-ONLY: provisions a guest account + one-time invitation and returns the raw activation code. */
+export async function seedTestGuestInvitation(
+  pool: Pool,
+  options: Omit<ProvisionGuestInvitationInput, "codeHash"> & { code?: string | undefined } = {},
+): Promise<{
+  code: string;
+  codeHash: string;
+  guestUserId: string;
+  invitationId: string;
+  inviteExpiresAt: Date;
+}> {
+  const code = options.code ?? randomBytes(32).toString("base64url");
+  const codeHash = createHash("sha256").update(code, "utf8").digest("hex");
+  const provisioned = await provisionGuestInvitation(pool, { ...options, codeHash });
+  return {
+    code,
+    codeHash,
+    guestUserId: provisioned.guestUserId,
+    invitationId: provisioned.invitationId,
+    inviteExpiresAt: provisioned.inviteExpiresAt,
+  };
+}

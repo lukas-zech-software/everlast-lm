@@ -1,7 +1,9 @@
-import { runWithTelemetryContext } from "@everlast-lm/telemetry";
-import { Inject, Injectable } from "@nestjs/common";
+import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { getTelemetryContext, runWithTelemetryContext } from "@everlast-lm/telemetry";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type {
   EndpointResponse,
+  GuestQuotaGate,
   SourceGuideState,
   SourceRevisionPair,
 } from "@everlast-lm/contracts";
@@ -13,6 +15,7 @@ import {
 } from "@everlast-lm/studio";
 import { STRUCTURED_MODEL, type StructuredModel } from "../cloud/tokens.ts";
 import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import type { StudioCaller } from "./studio.service.ts";
 
@@ -31,14 +34,52 @@ export class ReportSuggestionsService {
     @Inject(DATABASE) database: Database,
     @Inject(STRUCTURED_MODEL) structured: StructuredModel,
     private readonly languages: EffectiveLanguageService,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {
     const guides: SourceGuideProvider = {
       getGuides: (notebookId, snapshot) =>
         Promise.all(snapshot.map((pair) => guideState(database, notebookId, pair))),
     };
+    const baseModel = structuredSuggestionModel(structured);
     this.suggestions = new ReportSuggestionService({
       guides,
-      model: structuredSuggestionModel(structured),
+      model: baseModel
+        ? {
+            suggest: async (input) => {
+              const userId = getTelemetryContext()?.userId;
+              const reserved =
+                userId && this.guestQuota
+                  ? await this.guestQuota.reserveAiCall({
+                      userId,
+                      feature: "report_suggestions",
+                      mode: "interactive",
+                    })
+                  : null;
+              const reservation = reserved && reserved !== "exhausted" ? reserved : null;
+              try {
+                const ran = await runWithGuestAiContext(
+                  { maxOutputTokens: reservation?.maxOutputTokens },
+                  () => baseModel.suggest(input),
+                );
+                if (reservation && this.guestQuota) {
+                  await this.guestQuota.settleAiCall({
+                    reservationId: reservation.reservationId,
+                    inputTokens: ran.usage.inputTokens,
+                    outputTokens: ran.usage.outputTokens,
+                  });
+                }
+                return ran.result;
+              } catch (err) {
+                if (reservation && this.guestQuota) {
+                  await this.guestQuota
+                    .releaseAiCall(reservation.reservationId)
+                    .catch(() => undefined);
+                }
+                throw err;
+              }
+            },
+          }
+        : undefined,
     });
   }
 

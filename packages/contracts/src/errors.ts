@@ -66,6 +66,14 @@ export const AppErrorCodeSchema = z.enum([
   "CancelNotAllowed",
   // Release v4.5 package 4.5.5 (FR-ST-13/14; specs/020 contracts/http-api.md)
   "SupportingSourcesRequired",
+  // Release v4.5 package 4.5.8 (FR-GA-01..06; specs/022 contracts/http-api.md)
+  "GuestInvitationInvalid",
+  "GuestSessionExpired",
+  "DisclaimerRequired",
+  "GuestQuotaExceeded",
+  "GuestPromptTooLong",
+  "GuestAccountRestricted",
+  "GuestRateLimited",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;
@@ -99,13 +107,20 @@ export type ErrorEnvelope = z.infer<typeof ErrorEnvelopeSchema>;
 export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly status: number;
+  readonly details?: Record<string, unknown> | undefined;
 
   /** `options.cause` keeps the upstream reason for server logs only; it never reaches the response body. */
-  constructor(code: AppErrorCode, status: number, message: string, options?: ErrorOptions) {
+  constructor(
+    code: AppErrorCode,
+    status: number,
+    message: string,
+    options?: ErrorOptions & { details?: Record<string, unknown> | undefined },
+  ) {
     super(message, options);
     this.name = "AppError";
     this.code = code;
     this.status = status;
+    this.details = options?.details;
   }
 }
 

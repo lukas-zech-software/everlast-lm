@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  GUEST_DEFAULT_LIMITS,
   MAX_NOTEBOOKS_PER_USER,
   parseSourceLimitsConfig,
   type SignInMethod,
@@ -36,6 +37,14 @@ export interface ApiConfig {
   mediaTokenKey: Buffer;
   /** HMAC signing key for first-party Drive OAuth state tokens (D11, FR-SI-01). */
   driveOAuthStateSecret: Buffer;
+  /** Package 4.5.8 (FR-GA-01..06, D31): guest invitation & lazy wake-up configuration. */
+  guestAccessEnabled: boolean;
+  guestContactEmail: string;
+  guestIdlePauseMinutes: number;
+  guestSessionSecret: Buffer;
+  cloudSqlInstanceName?: string | undefined;
+  publicBaseUrl?: string | undefined;
+  cloudTasksInvokerSaEmail?: string | undefined;
 }
 
 export const API_CONFIG = Symbol("API_CONFIG");
@@ -131,6 +140,54 @@ function deriveHmacKey(raw: string | undefined): Buffer {
   return randomBytes(32);
 }
 
+function nonEmptyEnv(value: string | undefined): string | undefined {
+  return value !== undefined && value.length > 0 ? value : undefined;
+}
+
+function parseGuestConfig(env: NodeJS.ProcessEnv): {
+  guestAccessEnabled: boolean;
+  guestContactEmail: string;
+  guestIdlePauseMinutes: number;
+  guestSessionSecret: Buffer;
+  cloudSqlInstanceName?: string | undefined;
+  publicBaseUrl?: string | undefined;
+  cloudTasksInvokerSaEmail?: string | undefined;
+} {
+  const guestAccessEnabled = env.GUEST_ACCESS_ENABLED === "true";
+  const guestContactEmail = (env.GUEST_CONTACT_EMAIL ?? "").trim();
+  if (
+    guestAccessEnabled &&
+    (!guestContactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestContactEmail))
+  ) {
+    throw new Error(
+      "GUEST_CONTACT_EMAIL must be a valid email address when GUEST_ACCESS_ENABLED=true (FR-GA-06)",
+    );
+  }
+  const rawIdle = env.GUEST_IDLE_PAUSE_MINUTES;
+  const guestIdlePauseMinutes =
+    rawIdle === undefined || rawIdle === ""
+      ? GUEST_DEFAULT_LIMITS.idlePauseMinutes
+      : Number(rawIdle);
+  if (
+    !Number.isInteger(guestIdlePauseMinutes) ||
+    guestIdlePauseMinutes < 5 ||
+    guestIdlePauseMinutes > 240
+  ) {
+    throw new Error(
+      `GUEST_IDLE_PAUSE_MINUTES must be an integer between 5 and 240, got ${String(rawIdle)}`,
+    );
+  }
+  return {
+    guestAccessEnabled,
+    guestContactEmail,
+    guestIdlePauseMinutes,
+    guestSessionSecret: deriveHmacKey(env.GUEST_SESSION_SECRET),
+    cloudSqlInstanceName: nonEmptyEnv(env.CLOUD_SQL_INSTANCE_NAME),
+    publicBaseUrl: nonEmptyEnv(env.PUBLIC_BASE_URL),
+    cloudTasksInvokerSaEmail: nonEmptyEnv(env.CLOUD_TASKS_INVOKER_SA_EMAIL),
+  };
+}
+
 export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const rawAuthMode = env.AUTH_MODE ?? "identity-platform";
   if (rawAuthMode !== "identity-platform" && rawAuthMode !== "local") {
@@ -148,6 +205,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     checkRevocation: env.IDENTITY_CHECK_REVOCATION !== "false",
     mediaTokenKey: deriveHmacKey(env.MEDIA_TOKEN_SECRET),
     driveOAuthStateSecret: deriveHmacKey(env.DRIVE_OAUTH_STATE_SECRET),
+    ...parseGuestConfig(env),
   };
   const corsOrigins = parseCorsOrigins(env);
   if (rawAuthMode === "local") {

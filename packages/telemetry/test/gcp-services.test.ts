@@ -193,6 +193,18 @@ const ROWS: Array<[method: string, url: string, service: string, operation: stri
   ],
   ["GET", "https://www.googleapis.com/drive/v3/operations/op1", "drive", "get_operation"],
   ["POST", "https://oauth2.googleapis.com/token", "oauth2", "token"],
+  [
+    "GET",
+    "https://sqladmin.googleapis.com/v1/projects/p/instances/everlast-dev",
+    "sqladmin",
+    "get_instance",
+  ],
+  [
+    "PATCH",
+    "https://sqladmin.googleapis.com/v1/projects/p/instances/everlast-dev",
+    "sqladmin",
+    "patch_instance",
+  ],
 ];
 
 describe("classifyGoogleRequest (FR-012)", () => {

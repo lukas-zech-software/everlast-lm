@@ -283,3 +283,26 @@ variable "otel_metrics_backend" {
     error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }
+
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-01..06, D31): enables time-limited guest demo invitations and lazy Cloud SQL wake/auto-pause."
+  type        = bool
+  default     = false
+}
+
+variable "guest_contact_email" {
+  description = "Owner contact email displayed to guests on disclaimer, quota-exhausted, expired, and invalid screens (FR-GA-06)."
+  type        = string
+  default     = ""
+}
+
+variable "guest_idle_pause_minutes" {
+  description = "Minutes of zero authenticated traffic and zero active jobs before Cloud SQL auto-pauses (FR-GA-04, Q3 -> A)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.guest_idle_pause_minutes >= 5 && var.guest_idle_pause_minutes <= 240
+    error_message = "guest_idle_pause_minutes must be between 5 and 240."
+  }
+}

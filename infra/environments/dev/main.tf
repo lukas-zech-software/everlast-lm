@@ -52,4 +52,9 @@ module "v1_foundation" {
   # DEV-10 (D29): development content mode; remove when the deviation closes (SRS §5.4).
   telemetry_content_mode = var.telemetry_content_mode
   otel_metrics_backend   = var.otel_metrics_backend
+
+  # Package 4.5.8 (FR-GA-01..06, D31): time-limited guest demo invitations & lazy Cloud SQL wake/pause.
+  guest_access_enabled     = var.guest_access_enabled
+  guest_contact_email      = var.guest_contact_email
+  guest_idle_pause_minutes = var.guest_idle_pause_minutes
 }

@@ -159,6 +159,55 @@ export interface DelegatedConnections {
   user_id: string;
 }
 
+export interface GuestInvitations {
+  code_hash: string;
+  created_at: Generated<Timestamp>;
+  guest_user_id: string;
+  id: string;
+  invalidated_at: Timestamp | null;
+  invite_expires_at: Timestamp;
+  redeemed_at: Timestamp | null;
+  session_duration_hours: Generated<number>;
+  status: Generated<string>;
+}
+
+export interface GuestQuotaLedgers {
+  active_reservations: Generated<number>;
+  guest_user_id: string;
+  max_ai_requests: Generated<number>;
+  max_notebooks: Generated<number>;
+  max_output_tokens_per_call: Generated<number>;
+  max_prompt_chars: Generated<number>;
+  max_source_bytes: Generated<Int8>;
+  max_source_words: Generated<number>;
+  max_sources_per_notebook: Generated<number>;
+  max_total_tokens: Generated<number>;
+  requests_used: Generated<number>;
+  tokens_used: Generated<Int8>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GuestQuotaReservations {
+  created_at: Generated<Timestamp>;
+  feature: string;
+  guest_user_id: string;
+  id: string;
+  input_tokens: Generated<number>;
+  output_tokens: Generated<number>;
+  settled_at: Timestamp | null;
+  status: Generated<string>;
+}
+
+export interface GuestSessions {
+  expires_at: Timestamp;
+  guest_user_id: string;
+  id: string;
+  invitation_id: string;
+  issued_at: Generated<Timestamp>;
+  last_seen_at: Generated<Timestamp>;
+  revoked_at: Timestamp | null;
+}
+
 export interface GuideAdmissions {
   finished_at: Timestamp | null;
   id: string;
@@ -461,8 +510,17 @@ export interface UserPreferences {
 }
 
 export interface Users {
+  account_type: Generated<string>;
   created_at: Generated<Timestamp>;
+  disclaimer_accepted: Generated<boolean>;
+  disclaimer_accepted_at: Timestamp | null;
+  disclaimer_version: string | null;
   email: string | null;
+  guest_activated_at: Timestamp | null;
+  guest_expires_at: Timestamp | null;
+  guest_label: string | null;
+  guest_locked_at: Timestamp | null;
+  guest_status: string | null;
   id: string;
   issuer: string;
   subject: string;
@@ -479,6 +537,10 @@ export interface DB {
   code_execution_sandboxes: CodeExecutionSandboxes;
   code_executions: CodeExecutions;
   delegated_connections: DelegatedConnections;
+  guest_invitations: GuestInvitations;
+  guest_quota_ledgers: GuestQuotaLedgers;
+  guest_quota_reservations: GuestQuotaReservations;
+  guest_sessions: GuestSessions;
   guide_admissions: GuideAdmissions;
   guide_primary_languages: GuidePrimaryLanguages;
   jobs: Jobs;

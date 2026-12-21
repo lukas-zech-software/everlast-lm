@@ -28,3 +28,5 @@ export * from "./package-v3-3.ts";
 export * from "./package-v3-4.ts";
 export * from "./package-v4-1.ts";
 export * from "./package-v4-2.ts";
+// Package 4.5.8 (specs/022): guest invitation, disclaimer, wake-up, and per-guest quota contracts.
+export * from "./guest.ts";
