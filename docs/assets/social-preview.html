@@ -1,37 +1,74 @@
-<!-- Source of docs/assets/social-preview.png (1280x640). Render: chrome --headless --window-size=1280,640 --screenshot -->
-<!doctype html><html><head><meta charset="utf-8"><style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1280px;height:640px;overflow:hidden}
-body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;color:#e6edf3;
-background:radial-gradient(1100px 520px at 100% 0%,rgba(66,133,244,.30),transparent 60%),radial-gradient(900px 500px at 0% 100%,rgba(138,43,226,.28),transparent 60%),#0d1117;
-padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between}
-.k{font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:#8b949e;font-weight:600}
-h1{font-size:92px;line-height:1;font-weight:800;letter-spacing:-.02em;margin-top:18px}
-h1 span{background:linear-gradient(90deg,#79c0ff,#d2a8ff);-webkit-background-clip:text;color:transparent}
-p{font-size:30px;line-height:1.35;color:#c9d1d9;margin-top:22px;max-width:1020px}
-.flow{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;color:#c9d1d9;flex-wrap:nowrap}
-.flow b{white-space:nowrap;padding:9px 14px;border:1px solid #30363d;border-radius:10px;background:rgba(22,27,34,.85);font-weight:600}
-.flow i{color:#6e7681;font-style:normal}
-.stats{display:flex;gap:44px}
-.s{display:flex;flex-direction:column}
-.s strong{font-size:44px;font-weight:800;color:#fff}
-.s em{font-style:normal;font-size:18px;color:#8b949e;margin-top:2px}
-.foot{display:flex;justify-content:space-between;align-items:flex-end}
-.tag{font-size:19px;color:#8b949e;text-align:right;line-height:1.5}
-</style></head><body>
-<div>
-  <div class="k">Spec-driven · agent-built · Google Cloud</div>
+<!-- Render with Chromium at 1280×640 (social-preview.png) or 1280×320 (readme-header.png), DPR 1. -->
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Everlast LM • Repository artwork</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    color: #f6faff;
+    background: radial-gradient(ellipse 52% 95% at 81% 66%, #235cc0, #122853 53%, transparent 100%), #080f20;
+  }
+  main { margin-left: 80px; position: relative; }
+  h1 { font-size: 112px; letter-spacing: -6px; margin: 23px 0; line-height: 1.05; }
+  span { color: #93c4ff; }
+  b { font-size: 22px; color: #a7cdff; text-transform: uppercase; letter-spacing: 5px; }
+  p { font-size: 44px; margin: 0; line-height: 1.25; letter-spacing: -1px; }
+  svg { position: absolute; width: 650px; right: -37px; }
+  @media (max-height: 400px) {
+    main { margin-left: 64px; }
+    h1 { margin: 14px 0; font-size: 100px; }
+    p { font-size: 34px; }
+    br { display: none; }
+    svg { width: 480px; right: 12px; }
+  }
+</style>
+<body>
+<svg viewBox="0 0 600 500" aria-hidden="true">
+  <defs>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#b0edff"/><stop offset=".48" stop-color="#388cff"/><stop offset="1" stop-color="#172eb2"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".8" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#aed7ff"/>
+    </linearGradient>
+    <path id="layer" d="M-166 -6 L-11 -91 Q0 -97 11 -91 L166 -6 Q177 0 166 6 L11 91 Q0 97 -11 91 L-166 6 Q-177 0 -166 -6Z"/>
+    <g id="sheet">
+      <use href="#layer" y="6" fill="#4879ee" stroke="#90d5ff"/>
+      <use href="#layer" fill="url(#glass)" stroke="#bceaff" stroke-width="2"/>
+    </g>
+  </defs>
+  <g transform="translate(300 250)">
+    <g fill="none" stroke="#84bdff" opacity=".32">
+      <use href="#layer" transform="scale(1.7)"/>
+      <use href="#layer" transform="scale(2.1)"/>
+      <use href="#layer" transform="scale(2.5)"/>
+      <path d="M-300 165L300 -165 M-300 -165L300 165" stroke-dasharray="4 7"/>
+    </g>
+    <g fill="#c6faff">
+      <circle cx="-221" cy="-121" r="4"/><circle cx="185" cy="102" r="4"/><circle cx="228" cy="-125" r="4"/>
+    </g>
+    <use href="#sheet" y="72"/>
+    <use href="#sheet"/>
+    <g transform="translate(0 -72)">
+      <use href="#sheet"/>
+      <use href="#layer" fill="url(#paper)"/>
+      <g transform="matrix(1 .55 -1 .55 0 0)" fill="none" stroke="#15449e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-39 -29L-69 0L-39 29 M39 -29L69 0L39 29"/>
+        <path stroke="#267bf1" d="M14 -46L-14 46"/>
+      </g>
+    </g>
+  </g>
+</svg>
+<main>
+  <b>Lukas Zech · AI Engineering</b>
   <h1>Everlast <span>LM</span></h1>
-  <p>A re-implementation of Gemini Notebook (NotebookLM), specified so that many coding agents can build it in parallel, test-first.</p>
-</div>
-<div class="flow"><b>SRS</b><i>→</i><b>FR cards</b><i>→</i><b>Spec Kit spec</b><i>→</i><b>Plan</b><i>→</i><b>Tests first</b><i>→</i><b>Agents in sandboxes</b><i>→</i><b>Release gate</b></div>
-<div class="foot">
-  <div class="stats">
-    <div class="s"><strong>55</strong><em>requirement IDs</em></div>
-    <div class="s"><strong>53</strong><em>FR cards</em></div>
-    <div class="s"><strong>19</strong><em>function packages</em></div>
-    <div class="s"><strong>6</strong><em>gated releases</em></div>
-  </div>
-  <div class="tag">Claude Code · Codex · Gemini CLI · OpenCode<br>GitHub Spec Kit · Agent Client Protocol</div>
-</div>
-</body></html>
+  <p>One engineer.<br> A team of coding agents.</p>
+</main>
+</body>
+</html>
