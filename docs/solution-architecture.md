@@ -37,7 +37,7 @@
 | **D26** | **Platform rebuild on NestJS and Next.js (2026-12-10)** | Project-owner decision (`SRS DEV-08`): release v4.5 rebuilds v1–v4 as a standalone NestJS backend and a separate Next.js single-page frontend with an end-to-end type gate (`FR-PL-01..04`), without compatibility or data migration. See the [D26 section](#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). |
 | **D27** | **Retire private NFR-PERF-01 benchmark tooling (2026-12-10)** | Project-owner decision (`SRS DEV-09`): the private signed-bridge benchmark is retired; `NFR-PERF-01` is verified by the local 100,000-token scale eval and the Gate v4.5 live latency checks. See the [D27 section](#d27--retire-private-nfr-perf-01-benchmark-tooling-2026-12-10). |
 | **D28** | **Observability architecture: OpenTelemetry sidecar (2026-12-14)** | Project-owner decision ([ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), SRS §4.4 `NFR-OBS-01..05`, package 4.5.7, Gate v4.5 #5): `api` and `worker` emit OpenTelemetry spans and SDK metrics over OTLP to a collector sidecar that forwards them to the Telemetry API; the collector derives latency histograms with exemplars from spans (`spanmetrics`); logs stay JSON on stdout with Cloud Logging trace, span and source-location fields; an OpenTelemetry Weaver registry governs every custom signal. See the [D28 section](#d28--observability-architecture-opentelemetry-sidecar-2026-12-14). |
-| **D29** | **Development content mode for telemetry (2026-12-15)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content while there are no real users. Credentials stay masked, metrics stay content-free, and the open deviation blocks every production release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
+| **D29** | **Development content mode for telemetry (2026-12-15; amended 2026-12-21)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7, package 4.5.8 `FR-GA-03`): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content during development and for disclaimer-acknowledged `dev` demo guests. Credentials, activation codes, and session tokens stay masked, metrics stay content-free, and the open deviation still blocks every `staging`/`prod` release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
 | **D30** | **Static project portfolio (2026-12-19)** | Use Astro and GitHub Pages for public editorial content in `site/`. Keep the private Next.js application and NestJS API isolated. See the [portfolio plan](portfolio-site.md). |
 
 
@@ -685,7 +685,7 @@ hard rule on `dev` only:
   model output, records exception events and status messages on request, job and Gemini spans, exports every attribute
   the instrumentations record, and captures GenAI messages (ADK `SPAN_ONLY`, direct Gemini calls).
 - Credentials stay masked in both modes (authorization and cookie values, bearer tokens, OAuth codes and tokens, client
-  secrets, API keys, passwords, signed-URL signatures). Full-mode values are capped at 16 KiB per log field and span
+  secrets, API keys, passwords, signed-URL signatures, plus guest invitation activation codes and guest session tokens). Full-mode values are capped at 16 KiB per log field and span
   attribute, keeping log entries below Cloud Logging's entry limit.
 - Metric labels and span-metric dimensions stay content-free in both modes, so the global Cloud Monitoring exception of
   `D28` stays valid. Content lands only in logs and traces, both stored in `europe-west4` (`D3`).
@@ -699,9 +699,7 @@ by mode carries a `DEV-10` marker.
   code would go untested in the meantime.
 - *Runtime switch (endpoint or remote config)* — rejected by the owner: the mode must be fixed per deployment.
 
-**Release blocker and exit.** `DEV-10` blocks every production release (SRS §5.4). Before the first deployment to
-`staging` or `prod` or the first external user: set the `dev` default back to `redacted`, remove the full-mode paths
-(grep `DEV-10`), prove `FR-030` without exception and close `DEV-10` and this decision.
+**Release blocker and exit (amended 2026-12-21, Package 4.5.8 / `FR-GA-03`).** `DEV-10` continues to block every production release (`staging` and `prod`, SRS §5.4). On `dev` only, invited demo guests may use the deployment while `full` mode is active provided they explicitly acknowledge the persisted Welcome & Disclaimer technical-tracking notice (`FR-GA-03`) and all credentials, activation codes, and guest session tokens remain masked. Before the first deployment to `staging` or `prod` (or general external production users): set the `dev` default back to `redacted`, remove the full-mode paths (grep `DEV-10`), prove `FR-030` without exception and close `DEV-10` and this decision.
 
 
 ## D30 — Static project portfolio (2026-12-19)
