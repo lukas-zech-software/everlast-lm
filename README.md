@@ -2,128 +2,118 @@
 
 <img src="docs/assets/readme-header.png" width="100%" alt="everlast-lm — Agentic Software Engineering Showcase. Lukas Zech, AI Product Engineer.">
 
-<h3><strong>Zero hand-written application code. 100% agentic implementation.</strong></h3>
+<h3>I didn't write the application code.<br>I decided what to build, how to build it and how to prove that it works.</h3>
 
-<p>
-  <strong>Everlast LM</strong> is a research notebook with source-scoped chat, passage-level citations and Studio tools for mind maps, quizzes and slide decks.<br>
-  I set the product goals, made the architecture decisions and defined how to verify the result. Coding agents wrote the application and its tests.
-</p>
+<p>Everlast LM is a research notebook inspired by NotebookLM. It answers questions from the sources you select, links every citation to the exact passage and turns the same material into mind maps, quizzes and slide decks. Coding agents wrote the code and the tests.</p>
 
-<p>
-  <a href="https://lukas-zech-software.github.io/everlast-lm/"><img alt="Portfolio on GitHub Pages" src="https://img.shields.io/badge/Portfolio-GitHub_Pages-0F172A?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjJEM0VFIiBzdHJva2Utd2lkdGg9IjIiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEwIi8%2BPHBhdGggZD0iTTIgMTJoMjBNMTIgMmExNSAxNSAwIDAgMSAwIDIwTTEyIDJhMTUgMTUgMCAwIDAgMCAyMCIvPjwvc3ZnPg%3D%3D"></a>
-  <a href="https://lukas-zech-software.github.io/everlast-lm/engineering/"><img alt="Five engineering case studies" src="https://img.shields.io/badge/Engineering-5_Case_Studies-4F46E5?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTQgNC41QTIuNSAyLjUgMCAwIDEgNi41IDJIMjB2MTVINi41YTEgMSAwIDAgMCAwIDJIMjB2M0g2LjVBMi41IDIuNSAwIDAgMSA0IDE5LjV6Ii8%2BPC9zdmc%2B"></a>
-  <a href="https://lukas-zech-software.github.io/everlast-lm/product/#walkthrough"><img alt="Watch the 1:45 walkthrough" src="https://img.shields.io/badge/Walkthrough-1%3A45_Video-DC2626?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTggNXYxNGwxMS03eiIvPjwvc3ZnPg%3D%3D"></a>
-</p>
+<br>
 
-<p>
-  <a href="https://lukas-zech-software.github.io/everlast-lm/engineering/agentic-development/"><img alt="Approach: spec-driven, agent-built" src="https://img.shields.io/badge/approach-spec--driven_%C2%B7_agent--built-22D3EE?style=flat-square"></a>
-  <a href="#-about-me"><img alt="Role: AI Product Engineer" src="https://img.shields.io/badge/role-AI_Product_Engineer-818CF8?style=flat-square"></a>
-  <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white"></a>
-  <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/spec-integrity.yml"><img alt="Spec integrity" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/spec-integrity.yml?branch=main&style=flat-square&label=spec%20integrity"></a>
-  <a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/pages.yml"><img alt="Portfolio Pages" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/pages.yml?branch=main&style=flat-square&label=pages"></a>
-  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-64748B?style=flat-square"></a>
-  <br>
-  <a href="apps/web/"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js_16-111827?style=flat-square&logo=nextdotjs&logoColor=white"></a>
-  <a href="apps/api/"><img alt="NestJS 12" src="https://img.shields.io/badge/NestJS_12-E0234E?style=flat-square&logo=nestjs&logoColor=white"></a>
-  <a href="package.json"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript_7-3178C6?style=flat-square&logo=typescript&logoColor=white"></a>
-  <a href="packages/db/"><img alt="PostgreSQL + pgvector" src="https://img.shields.io/badge/PostgreSQL_%2B_pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white"></a>
-  <a href="docs/v4.5-platform-rebuild-design.md"><img alt="Google Cloud: Cloud Run and Vertex AI" src="https://img.shields.io/badge/Cloud_Run_%C2%B7_Vertex_AI-4285F4?style=flat-square&logo=googlecloud&logoColor=white"></a>
-  <a href="infra/README.md"><img alt="OpenTofu" src="https://img.shields.io/badge/OpenTofu-FFDA18?style=flat-square&logo=opentofu&logoColor=black"></a>
-  <a href="telemetry/registry/everlast.yaml"><img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-7B5CF5?style=flat-square&logo=opentelemetry&logoColor=white"></a>
-</p>
+<a href="https://lukas-zech-software.github.io/everlast-lm/product/#walkthrough"><img src="docs/assets/readme/button-walkthrough.svg" alt="Watch the walkthrough (1:45)"></a>&nbsp;&nbsp;
+<a href="https://lukas-zech-software.github.io/everlast-lm/"><img src="docs/assets/readme/button-portfolio.svg" alt="Explore the portfolio"></a>&nbsp;&nbsp;
+<a href="https://lukas-zech-software.github.io/everlast-lm/engineering/"><img src="docs/assets/readme/button-case-studies.svg" alt="Read the case studies"></a>
 
-<p>
-  <sub><em>The README introduces me as an engineer. · The repository provides the proof. · The software is the demonstration artifact.</em></sub><br>
-  <sub>🔒 Private application · No public live demo. Document processing and model calls incur usage-based cloud costs.</sub>
-</p>
+<br>
+<br>
+
+<a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white"></a>
+<a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/spec-integrity.yml"><img alt="Spec integrity" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/spec-integrity.yml?branch=main&style=flat-square&label=spec%20integrity"></a>
+<a href="https://github.com/lukas-zech-software/everlast-lm/actions/workflows/pages.yml"><img alt="Portfolio Pages" src="https://img.shields.io/github/actions/workflow/status/lukas-zech-software/everlast-lm/pages.yml?branch=main&style=flat-square&label=pages"></a>
+<a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-64748B?style=flat-square"></a>
+<br>
+<a href="apps/web/"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js_16-111827?style=flat-square&logo=nextdotjs&logoColor=white"></a>
+<a href="apps/api/"><img alt="NestJS 12" src="https://img.shields.io/badge/NestJS_12-E0234E?style=flat-square&logo=nestjs&logoColor=white"></a>
+<a href="package.json"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript_7-3178C6?style=flat-square&logo=typescript&logoColor=white"></a>
+<a href="packages/db/"><img alt="PostgreSQL + pgvector" src="https://img.shields.io/badge/PostgreSQL_%2B_pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white"></a>
+<a href="docs/v4.5-platform-rebuild-design.md"><img alt="Google Cloud: Cloud Run and Vertex AI" src="https://img.shields.io/badge/Cloud_Run_%C2%B7_Vertex_AI-4285F4?style=flat-square&logo=googlecloud&logoColor=white"></a>
+<a href="infra/README.md"><img alt="OpenTofu" src="https://img.shields.io/badge/OpenTofu-FFDA18?style=flat-square&logo=opentofu&logoColor=black"></a>
+<a href="telemetry/registry/everlast.yaml"><img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-7B5CF5?style=flat-square&logo=opentelemetry&logoColor=white"></a>
 
 </div>
 
 <br>
 
-## 🔭 At a glance: why this repository exists
+> [!NOTE]
+> **The app itself is private.** There is no public demo, because document processing and model calls are billed per use. The walkthrough shows the product in action, from imported documents to a cited answer.
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🎯 Motivation</h3>
-      <p>The brief was a single sentence: <em>“Build a NotebookLM clone. Implementation, scope and structure are up to you.”</em></p>
-      <p>Rather than ship a quick demo, I used the open brief to find out what it takes to steer coding agents from a blank repository to a multi-service cloud product <strong>without writing the application code by hand</strong>.</p>
-      <p>The result is a working research notebook. The repository holds the specifications, decisions, tests and release evidence behind it.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>🧭 My contribution &amp; role</h3>
-      <p>I did not write the application code or tests. I owned the decisions around them:</p>
-      <ul>
-        <li><strong>Product goals and acceptance criteria</strong>: what “done” means for each requirement</li>
-        <li><strong>Architecture</strong>: 30 recorded <a href="docs/solution-architecture.md">decisions</a> (<code>D1</code>–<code>D30</code>), including the v4.5 platform rebuild</li>
-        <li><strong>Verification design</strong>: which checks must pass, and where a deliberate break must fail</li>
-        <li><strong>Review</strong>: diffs, test results and release evidence</li>
-      </ul>
-      <p><sub>Gemini drafted the initial requirements analysis. Coding agents wrote the application code and tests from the specifications.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>⚡ Technical challenges</h3>
-      <ul>
-        <li><strong>Green builds hid architectural drift.</strong> TypeScript and behavioural tests passed while an audit counted 293 boundary violations. Dependency rules became a CI gate (<code>CC-09</code>). In v4.5 the exception inventory is empty. <a href="LESSONS_LEARNED.md#close-the-loop-on-the-original-audit">Lessons learned</a></li>
-        <li><strong>A valid citation can still miss the claim.</strong> The evaluation checks citation validity and claim support separately. In the final v1.0 gate run on a fixed 50-case synthetic sample, 20 of 20 cited passages were supported and 7 of 14 synthesis questions were answered completely. <a href="docs/gate-v1-live-evaluation.md#final-results-run-3">Run results</a></li>
-        <li><strong>A passing check that could not see the fault.</strong> A privacy filter removed a test’s unknown span attribute before Weaver inspected it. The live-check now observes raw spans. <a href="specs/021-observability-telemetry/validation.md">Validation record</a></li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>⚙️ The agentic engineering process</h3>
-      <p><code>Specification → Architecture → Agentic implementation → Verification</code></p>
-      <ol>
-        <li><strong>Specify</strong>: an <a href="spec/System_Requirements_Specification_Gemeni_Notebook.md">SRS</a> and <a href="spec/requirements/README.md">FR cards</a> with EARS requirements and Gherkin scenarios</li>
-        <li><strong>Decide</strong>: architecture decisions plus the <a href=".specify/memory/constitution.md">constitution</a> gates <code>CC-01</code>–<code>CC-09</code></li>
-        <li><strong>Implement</strong>: agents work one FR package at a time with <a href="https://github.com/github/spec-kit">Spec Kit</a>, failing tests before code (<code>CC-02</code>). <a href="specs/">21 feature packages</a> so far</li>
-        <li><strong>Verify</strong>: type proofs, architecture checks, evaluations and <a href=".github/workflows/ci.yml">CI</a></li>
-      </ol>
-      <p>➡️ <a href="https://lukas-zech-software.github.io/everlast-lm/engineering/agentic-development/"><strong>How I directed and verified an agent-built product</strong></a></p>
-    </td>
-  </tr>
-</table>
+## Why this project exists
 
-> **Where the engineering happens in an agentic workflow:** writing acceptance criteria, reviewing diffs and probing failures. The approach works best when the reviewer can reproduce the evidence without relying on an agent’s completion summary.
+The brief was a single sentence: *“Build a NotebookLM clone. Implementation, scope and structure are up to you.”*
 
-## ⏱️ Choose your entry point by time budget
+I could have built a quick demo. Instead, I treated it as a real product and as an experiment: how far can you steer coding agents, from an empty repository to a multi-service cloud product, without writing the application code yourself?
 
-| Time | Best for | Start here | What you get |
-| :-- | :-- | :-- | :-- |
-| **2 min** | Recruiters | ▶️ [**Walkthrough video (1:45)**](https://lukas-zech-software.github.io/everlast-lm/product/#walkthrough) | The product in use, from imported documents to a cited answer and into Studio |
-| **5 min** | Hiring managers | 🌐 [**Portfolio**](https://lukas-zech-software.github.io/everlast-lm/) → [Agentic development](https://lukas-zech-software.github.io/everlast-lm/engineering/agentic-development/) | What I decided, what the agents built and how I checked it |
-| **10+ min** | Tech leads, CTOs | 📐 [**Engineering case studies**](https://lukas-zech-software.github.io/everlast-lm/engineering/) · [Journal](https://lukas-zech-software.github.io/everlast-lm/journal/) | Five decision stories (architecture, grounded AI, evaluation, observability, agentic development), each linked to code, tests and evidence |
-| **Deep dive** | Engineers | 🗂️ [Requirements](spec/requirements/README.md) · [Feature specs](specs/) · [`AGENTS.md`](AGENTS.md) · [Decisions](docs/solution-architecture.md) · [Tests](apps/api/test/) · [Commits](https://github.com/lukas-zech-software/everlast-lm/commits/main) | The artifacts behind every claim, from requirement to test |
+The result is a working research notebook. This repository holds everything behind it: the requirements, the architecture decisions, the tests and the release evidence.
 
-## 👋 About me
+## Who did what
 
-<table>
-  <tr>
-    <td>
-      <h3>Lukas Zech · AI Product Engineer</h3>
-      <p>Everlast LM shows how I work with coding agents. I define the product goals, the architecture and the checks. The agents build against them, and I review the result against evidence I can reproduce.</p>
-      <p>
-        <a href="https://lukas-zech-software.github.io/everlast-lm/"><img alt="Portfolio" src="https://img.shields.io/badge/Portfolio-0F172A?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjJEM0VFIiBzdHJva2Utd2lkdGg9IjIiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEwIi8%2BPHBhdGggZD0iTTIgMTJoMjBNMTIgMmExNSAxNSAwIDAgMSAwIDIwTTEyIDJhMTUgMTUgMCAwIDAgMCAyMCIvPjwvc3ZnPg%3D%3D"></a>
-        <a href="https://github.com/lukas-zech-software"><img alt="GitHub: lukas-zech-software" src="https://img.shields.io/badge/GitHub-lukas--zech--software-24292F?style=for-the-badge&logo=github&logoColor=white"></a>
-        <a href="https://lukas-zech-software.github.io/everlast-lm/journal/"><img alt="Journal" src="https://img.shields.io/badge/Journal-4F46E5?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTQgNC41QTIuNSAyLjUgMCAwIDEgNi41IDJIMjB2MTVINi41YTEgMSAwIDAgMCAwIDJIMjB2M0g2LjVBMi41IDIuNSAwIDAgMSA0IDE5LjV6Ii8%2BPC9zdmc%2B"></a>
-      </p>
-    </td>
-  </tr>
-</table>
+- **I** set the product goals and acceptance criteria, made the [architecture decisions](docs/solution-architecture.md) (30 so far, including the v4.5 platform rebuild), decided which checks a change must pass and where a deliberate break has to fail, and reviewed the diffs, test results and release evidence.
+- **Gemini** drafted the first requirements analysis.
+- **Coding agents** wrote the application code and its tests, one requirements package at a time.
+
+## How the work was organised
+
+Every feature package went through the same four steps.
+
+1. **Specify.** A [system requirements specification](spec/System_Requirements_Specification_Gemeni_Notebook.md) and [FR cards](spec/requirements/README.md) for each release, written as EARS requirements with Gherkin scenarios.
+2. **Decide.** [Architecture decisions](docs/solution-architecture.md) and a [project constitution](.specify/memory/constitution.md) whose nine gates (`CC-01` to `CC-09`) each package has to clear.
+3. **Build.** Agents implement one package at a time with [Spec Kit](https://github.com/github/spec-kit) and write failing tests before the code (`CC-02`). There are [21 packages](specs/) so far.
+4. **Verify.** Type proofs, architecture checks, evaluations and [CI](.github/workflows/ci.yml) decide when the work is done, not the agent's own summary.
+
+Most of the engineering moves out of typing code and into writing acceptance criteria, reviewing diffs and probing failures.
+
+**[Read how I directed and verified an agent-built product →](https://lukas-zech-software.github.io/everlast-lm/engineering/agentic-development/)**
+
+## Four problems worth a closer look
+
+### A breaking API change must break the UI build
+
+In v4.5 the API and the UI became separate services, and the shared types had to survive the split. A green build alone proves little, so a type proof renames the notebook field `title` to `name` in the shared contract and expects the compiler to fail in the React notebook card. If only a backend test fails, there is still no evidence that the UI would notice.
+
+[The deliberate change](scripts/type-proofs/P2-contract-field-rename.patch) · [Type proof runner](scripts/type-proofs.mjs) · [Why the failure location matters](LESSONS_LEARNED.md#specify-where-a-change-should-break)
+
+### Green builds can hide architectural drift
+
+TypeScript and the behavioural tests kept passing while an architecture audit counted 293 boundary violations. The dependency rules became a CI gate (`CC-09`). By v4.5 the list of approved exceptions was empty, and CI still enforces the boundaries. Who owns authorization, cancellation and transactions still needs a human to read the workflow.
+
+[Original audit](docs/architecture-refactoring-baseline.md) · [Exception inventory](scripts/architecture-policy.json) · [How the loop was closed](LESSONS_LEARNED.md#close-the-loop-on-the-original-audit)
+
+### A valid citation can still miss the claim
+
+The evaluation checks two things separately: whether a citation points to the passage it claims, and whether that passage actually supports the sentence. In the final v1.0 gate run on a fixed sample of 50 synthetic cases, all 20 cited passages supported their sentences. Of 14 answerable questions that combine several documents, only 7 got a complete answer. The other 7 were declined rather than guessed.
+
+[Run results](docs/gate-v1-live-evaluation.md#final-results-run-3) · [What the results do not show](docs/gate-v1-live-evaluation.md#what-the-results-do-not-show)
+
+### A passing check can be blind to the fault
+
+A test added an unknown attribute to a trace span on purpose, and Weaver's live check still passed. A privacy filter had removed the attribute before Weaver could see it. The isolated check now hands Weaver the raw spans, while a filtered copy confirms what normal export keeps.
+
+[Telemetry validation](specs/021-observability-telemetry/validation.md) · [What the filter hid](LESSONS_LEARNED.md#a-privacy-filter-hid-the-signal-that-weaver-needed)
+
+## Go deeper
+
+- **Two minutes:** [watch the walkthrough](https://lukas-zech-software.github.io/everlast-lm/product/#walkthrough), from imported documents to a cited answer and on into Studio.
+- **Five minutes:** [read how I directed and verified the agents](https://lukas-zech-software.github.io/everlast-lm/engineering/agentic-development/).
+- **Ten minutes or more:** [browse the five engineering case studies](https://lukas-zech-software.github.io/everlast-lm/engineering/) on architecture, grounded AI, evaluation, observability and agentic development, or read the [development journal](https://lukas-zech-software.github.io/everlast-lm/journal/).
+- **As long as you like:** follow any claim from its [requirement](spec/requirements/README.md) to the [feature spec](specs/), the [decision](docs/solution-architecture.md), the [tests](apps/api/test/) and the [commits](https://github.com/lukas-zech-software/everlast-lm/commits/main).
+
+## About me
+
+I'm Lukas Zech, an AI product engineer. Everlast LM shows how I work with coding agents: I define the goals, the architecture and the checks, the agents build against them, and I review the result against evidence anyone can reproduce.
+
+**[Portfolio](https://lukas-zech-software.github.io/everlast-lm/)** · **[Journal](https://lukas-zech-software.github.io/everlast-lm/journal/)** · **[GitHub profile](https://github.com/lukas-zech-software)**
+
+<br>
 
 ---
 
-## 📚 Technical reference
+## Technical reference
 
-> The product tour, engineering case studies and journal live on **[GitHub Pages](https://lukas-zech-software.github.io/everlast-lm/)**. This section is for engineers who want to inspect or run the code.
->
-> [**v4.5 release**](https://github.com/lukas-zech-software/everlast-lm/pull/239) · [Roadmap](https://github.com/users/lukas-zech-software/projects/2) · [Architecture decisions](docs/solution-architecture.md) · [Repository notes](LESSONS_LEARNED.md)
+Everything below is for engineers who want to inspect or run the code.
+
+[**v4.5 release**](https://github.com/lukas-zech-software/everlast-lm/pull/239) · [Roadmap](https://github.com/users/lukas-zech-software/projects/2) · [Architecture decisions](docs/solution-architecture.md) · [Project notes](LESSONS_LEARNED.md)
 
 ### Architecture
 
-The [Next.js SPA](apps/web/src/features/) and [NestJS API](apps/api/src/) run as separate Cloud Run services. The browser resolves the API origin at runtime. NestJS owns notebook authorization and request coordination. A [Node.js worker](apps/worker/src/) handles durable jobs, and an [isolated render job](apps/render/src/) handles Office conversion and export. The compute services can scale to zero, with one Cloud SQL PostgreSQL instance as the baseline fixed cost. [v4.5 platform design](docs/v4.5-platform-rebuild-design.md)
+The [Next.js SPA](apps/web/src/features/) and the [NestJS API](apps/api/src/) run as separate Cloud Run services, and the browser looks up the API's address at runtime. NestJS owns notebook authorization and coordinates requests. A [Node.js worker](apps/worker/src/) runs durable jobs, and an [isolated render job](apps/render/src/) handles Office conversion and export. The compute services can scale to zero, which leaves one Cloud SQL PostgreSQL instance as the baseline fixed cost. Details are in the [v4.5 platform design](docs/v4.5-platform-rebuild-design.md).
 
 ```mermaid
 flowchart LR
@@ -137,29 +127,20 @@ flowchart LR
     Worker --> Model
 ```
 
-Studio jobs share the [C-03 plugin contract](packages/contracts/src/studio.ts) for lifecycle and publication. The API and worker export telemetry through OpenTelemetry Collector sidecars. The [Weaver registry](telemetry/registry/everlast.yaml) defines the signal contract, with redacted export by default and a [development-only content mode](docs/solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15).
+All Studio jobs share one [plugin contract (`C-03`)](packages/contracts/src/studio.ts) for their lifecycle and publication. The API and the worker export telemetry through OpenTelemetry Collector sidecars, and the [Weaver registry](telemetry/registry/everlast.yaml) defines which signals exist. Export is redacted by default; full content is only allowed in a [development-only mode](docs/solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15).
 
 <details>
-<summary><strong>Follow one answer: what happens when a source is deselected?</strong></summary>
+<summary><strong>Follow one answer: what happens when you deselect a source?</strong></summary>
 
 <br>
 
-The previous reply stays visible in the notebook, while the next turn excludes that source from both retrieval and eligible conversation history. The [browser regression](apps/web/test/e2e/chat.spec.ts) checks the selected IDs, the new response and the old reply. The [history tests](apps/api/test/chat-context-scope.test.ts) cover deselected and stale revisions.
+The previous reply stays visible, but the next turn leaves that source out of both retrieval and the conversation history it uses. A [browser regression test](apps/web/test/e2e/chat.spec.ts) checks the selected IDs, the new response and the old reply. The [history tests](apps/api/test/chat-context-scope.test.ts) cover deselected and stale revisions.
 
-1. **Capture the scope.** The API authorizes the notebook and pins the selected source IDs and revisions for the turn. Eligible conversation history is filtered against that scope. [C-02 contract](packages/contracts/src/scoped-context.ts) · [Chat service](apps/api/src/chat/chat.service.ts)
-2. **Retrieve evidence.** PostgreSQL combines full-text and pgvector rankings using reciprocal rank fusion. Each normalized chunk retains a locator so the UI can return to the original passage. [Scoped retrieval](packages/db/src/scoped-context.ts) · [C-01 chunk contract](packages/contracts/src/document-chunk.ts)
-3. **Verify before publishing.** Progress events stream over SSE. Factual text waits while the verifier checks citations against the retrieved chunks. The verifier withholds an invalid draft and returns a refusal. Buffering adds time before the first answer text. Whether a cited passage supports a claim is evaluated separately. [Draft verifier](apps/api/src/chat/verifier.ts) · [Evaluation harness](packages/evals/)
+1. **Pin the scope.** The API authorizes the notebook and pins the selected source IDs and revisions for this turn. The conversation history is filtered against the same scope. [`C-02` contract](packages/contracts/src/scoped-context.ts) · [Chat service](apps/api/src/chat/chat.service.ts)
+2. **Retrieve the evidence.** PostgreSQL ranks passages by full-text search and by pgvector similarity, then merges both lists with reciprocal rank fusion. Every chunk keeps a locator, so the UI can jump back to the original passage. [Scoped retrieval](packages/db/src/scoped-context.ts) · [`C-01` chunk contract](packages/contracts/src/document-chunk.ts)
+3. **Verify, then publish.** Progress events stream over SSE, but the answer text waits until the verifier has checked its citations against the retrieved chunks. An invalid draft is withheld and replaced by a refusal. This buffering delays the first visible text. Whether a cited passage really supports the claim is measured separately, in the evaluations. [Draft verifier](apps/api/src/chat/verifier.ts) · [Evaluation harness](packages/evals/)
 
 </details>
-
-### Engineering evidence
-
-| What was checked | Evidence |
-| --- | --- |
-| **A breaking API contract reaches the UI.** The v4.5 type proof renames the notebook response field `title` to `name` and expects a compiler diagnostic in the React notebook card. | [Proof mutation](scripts/type-proofs/P2-contract-field-rename.patch) · [Type proof runner](scripts/type-proofs.mjs) |
-| **Architecture rules catch violations that functional tests miss.** The original audit found 293 boundary violations. In v4.5, the migration exception inventory was empty and CI still enforced dependency boundaries. Workflow ownership also receives manual review. | [Audit](docs/architecture-refactoring-baseline.md) · [Exception inventory](scripts/architecture-policy.json) · [Checks and review procedure](docs/agent-architecture-guardrails.md) |
-| **A valid citation can still fail to support a claim.** In the final v1.0 Vertex AI gate run on a fixed 50-case synthetic sample, the model judge found support for 20 of 20 cited passages. The same run answered 7 of 14 answerable synthesis questions completely. | [Run results](docs/gate-v1-live-evaluation.md#final-results-run-3) · [Limitations](docs/gate-v1-live-evaluation.md#what-the-results-do-not-show) |
-| **A telemetry test can pass because a filter hides the fault.** Weaver now sees raw spans in the isolated negative check. A separate filtered copy lets the harness check what normal export would retain. | [Telemetry validation](specs/021-observability-telemetry/validation.md) · [Project notes](LESSONS_LEARNED.md#a-privacy-filter-hid-the-signal-that-weaver-needed) |
 
 ### Project structure
 
@@ -175,7 +156,7 @@ The previous reply stays visible in the notebook, while the next turn excludes t
 
 ### Run locally
 
-Use Node.js 26, pnpm 12.0.0 and Docker for the PostgreSQL + pgvector test database.
+You need Node.js 26, pnpm 12.0.0 and Docker for the PostgreSQL + pgvector test database.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -183,7 +164,7 @@ pnpm db:test:up
 pnpm dev -- --offline
 ```
 
-Open `http://localhost:3000`. Offline mode uses a test embedder for ingestion and has no model answers. See the [dev runner](scripts/dev.mjs) and [infrastructure guide](infra/README.md) for cloud-backed development.
+Then open `http://localhost:3000`. Offline mode uses a test embedder for ingestion and gives no model answers. For cloud-backed development, see the [dev runner](scripts/dev.mjs) and the [infrastructure guide](infra/README.md).
 
 <details>
 <summary><strong>Verification commands</strong></summary>
@@ -198,9 +179,9 @@ pnpm test:contract
 pnpm type-proofs
 ```
 
-With the local test database running, use `pnpm test:integration` and `pnpm eval:deterministic`. See [CI](.github/workflows/ci.yml) for the Playwright, telemetry and release-evaluation jobs.
+With the local test database running, add `pnpm test:integration` and `pnpm eval:deterministic`. The Playwright, telemetry and release-evaluation jobs are in [CI](.github/workflows/ci.yml).
 
-The local portfolio preview runs separately. Use `pnpm --dir site dev` and open the printed URL under `/everlast-lm/`. [Portfolio build and verification](docs/portfolio-site.md#change-verification-cc-09-d30)
+The portfolio preview runs separately: start `pnpm --dir site dev` and open the printed URL under `/everlast-lm/`. See [portfolio build and verification](docs/portfolio-site.md#change-verification-cc-09-d30).
 
 </details>
 
