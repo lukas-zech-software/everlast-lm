@@ -36,3 +36,8 @@
 2. **Telemetry Host Classification (`NFR-OBS-02`, `SC-004`)**: Added `sqladmin` (`get_instance`, `patch_instance`) to `telemetry/registry/everlast.yaml` and regenerated `packages/telemetry/src/generated/enums.ts` via Weaver so `CloudSqlAdminController` (`sqladmin.googleapis.com`) spans never fall back to `other`.
 3. **SSE Error Handling**: Extended `apps/web/src/lib/api/client.ts` so `GuestQuotaExceeded`, `GuestSessionExpired`, and `DisclaimerRequired` update guest session state whether delivered as an HTTP JSON error envelope or an in-stream SSE `error` event.
 4. **Playwright E2E Directory Alignment**: Placed the guest E2E spec at `apps/web/test/e2e/guest-invitation.spec.ts` matching `playwright.config.ts` (`testDir: "./apps/web/test/e2e"`).
+
+## Convergence Audit (`T046`–`T048`)
+
+- **Pass 1 (`/speckit-converge`)**: Identified 3 partial gaps (`F1` pre-embedding quota check in `GroundedTurnService`/`NotesAssistantService` + code-correction `runWithGuestAiContext`, `F2` note-to-source guest source/byte/word/embedding caps in `packages/notes` + `NoteSourceService`, `F3` remaining time display on `<GuestDisclaimerScreen />` per `FR-011`). Appended `## Phase 9: Convergence` (`T046`–`T048`) to `tasks.md` and completed all 3 tasks via TDD (Red → Green).
+- **Pass 2 (`/speckit-converge`)**: **0 findings (`✅ Converged`)** across all 28 FRs (`FR-001`–`FR-028`), 7 SCs (`SC-001`–`SC-007`), 16 Edge Cases, `D31`, `D29`/`DEV-10`, and Constitution `CC-01`–`CC-09`.

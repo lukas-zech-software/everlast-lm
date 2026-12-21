@@ -305,6 +305,19 @@ export class ChatService {
     return { results };
   }
 
+  /** Fail-fast pre-check before sibling services invoke `embedder.embed` prior to `runPreparedTurn` (FR-GA-05). */
+  async assertGuestQuotaAvailable(userId: string, feature: string): Promise<void> {
+    if (!this.guestQuota) return;
+    const probe = await this.guestQuota.reserveAiCall({
+      userId,
+      feature,
+      mode: "interactive",
+    });
+    if (probe && probe !== "exhausted") {
+      await this.guestQuota.releaseAiCall(probe.reservationId).catch(() => undefined);
+    }
+  }
+
   private async invokeModel(
     input: GroundedModelInput,
     signal: AbortSignal,
@@ -751,6 +764,8 @@ export class ChatService {
       thread: Thread;
       snapshot: ScopeSnapshot;
       signal: AbortSignal;
+      maxOutputTokens?: number | undefined;
+      usageAcc?: GuestAiUsage | undefined;
     },
     runtime: SandboxRuntimePort,
     compute: ComputeResult,
@@ -775,6 +790,8 @@ export class ChatService {
       manifest,
       chunks,
       signal: params.signal,
+      maxOutputTokens: params.maxOutputTokens,
+      usageAcc: params.usageAcc,
     });
   }
 }

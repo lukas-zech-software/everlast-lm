@@ -21,12 +21,15 @@ describe("US3: Strict per-guest LLM & workspace quotas (FR-GA-05, SC-005)", () =
   let storageRoot: string;
   let app: TestApp;
   let modelCalls = 0;
+  let embedCalls = 0;
   const observedMaxOutputTokens: Array<number | undefined> = [];
 
   const embedder = {
     model: "test-embedder",
-    embed: (texts: string[]) =>
-      Promise.resolve(texts.map(() => Array.from({ length: 768 }, () => 0.02))),
+    embed: (texts: string[]) => {
+      embedCalls += 1;
+      return Promise.resolve(texts.map(() => Array.from({ length: 768 }, () => 0.02)));
+    },
   };
 
   const model: GroundedModel = {
@@ -195,5 +198,49 @@ describe("US3: Strict per-guest LLM & workspace quotas (FR-GA-05, SC-005)", () =
       (await fetch(`${app.baseUrl}/api/notebooks/${nb1Id}/chat`, { headers: auth })).status,
     ).toBe(200);
     expect((await fetch(`${app.baseUrl}/api/notebooks`, { headers: auth })).status).toBe(200);
+
+    // [022-guest-invitation-access] T046/T047: Note conversion & Note Assistant make 0 embed/model calls when exhausted!
+    const noteRes = await fetch(`${app.baseUrl}/api/notebooks/${nb1Id}/notes`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({
+        title: "Guest Note",
+        content_md: "Guest demo note body for testing.",
+      }),
+    });
+    expect(noteRes.status).toBe(201);
+    const noteId = ((await noteRes.json()) as { note: { id: string } }).note.id;
+
+    const embedsBefore = embedCalls;
+    const convertRes = await fetch(
+      `${app.baseUrl}/api/notebooks/${nb1Id}/notes/convert-to-source`,
+      {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ request_id: randomUUID(), note_ids: [noteId] }),
+      },
+    );
+    expect(convertRes.status).toBe(429);
+    expect(((await convertRes.json()) as { error: { code: string } }).error.code).toBe(
+      "GuestQuotaExceeded",
+    );
+    expect(embedCalls).toBe(embedsBefore);
+
+    const assistantRes = await fetch(`${app.baseUrl}/api/notebooks/${nb1Id}/notes/assistant`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({
+        request_id: randomUUID(),
+        action: "related_ideas",
+        note_ids: [noteId],
+        active_source_ids: [seededSource.sourceId],
+      }),
+    });
+    expect(assistantRes.status).toBe(429);
+    expect(((await assistantRes.json()) as { error: { code: string } }).error.code).toBe(
+      "GuestQuotaExceeded",
+    );
+    expect(embedCalls).toBe(embedsBefore);
+    expect(modelCalls).toBe(callsBefore + 1);
   });
 });

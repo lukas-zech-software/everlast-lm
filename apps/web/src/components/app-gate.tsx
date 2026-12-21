@@ -40,6 +40,8 @@ export function AppGate({ children }: { children: ReactNode }): ReactNode {
       return (
         <GuestDisclaimerScreen
           sessionDurationHours={session.sessionDurationHours}
+          serverNow={session.serverNow}
+          expiresAt={session.expiresAt}
           contactEmail={session.contactEmail}
           onAccept={session.acceptDisclaimer}
         />

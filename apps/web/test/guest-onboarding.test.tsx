@@ -37,6 +37,8 @@ describe("US1: Guest onboarding UI (FR-GA-01, FR-GA-03, FR-GA-06)", () => {
     render(
       <GuestDisclaimerScreen
         sessionDurationHours={24}
+        serverNow="2026-12-21T10:00:00.000Z"
+        expiresAt="2026-12-22T07:30:00.000Z"
         contactEmail="owner@example.com"
         onAccept={onAccept}
       />,
@@ -45,6 +47,7 @@ describe("US1: Guest onboarding UI (FR-GA-01, FR-GA-03, FR-GA-06)", () => {
     const continueBtn = screen.getByTestId<HTMLButtonElement>("guest-disclaimer-accept");
     expect(continueBtn.disabled).toBe(true);
     expect(document.body.textContent).toContain("24 hours");
+    expect(document.body.textContent).toContain("21h 30m");
     expect(document.body.textContent).toMatch(/personal information/i);
     expect(document.body.textContent).toMatch(/tracked/i);
 

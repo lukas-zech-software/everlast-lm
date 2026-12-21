@@ -216,3 +216,11 @@ description: "Task list for Package 4.5.8 — Guest Invitation & Time-Limited De
 - **Behavior preservation**: T005, T009, T023, T024, T030, T034, T044 verify existing owner auth, `FR-WM-04` isolation, `C-02` `(source_id, revision)` snapshots, `C-03` Studio lifecycle, `D13` citation validation, `D16` single-API restart sweeps, and `NFR-EVAL-02`/`04` remain intact.
 - **Boundary & export ownership**: Every new export maps 1:1 to `plan.md`'s `Architecture Boundary Evidence` table (`@everlast-lm/contracts` `.`, `@everlast-lm/db` `.` & `./testing`, `@everlast-lm/cloud` `.`, `@everlast-lm/telemetry` `.`). `@everlast-lm/web` adds zero non-contract dependencies (`browser-safe` enforced in T044).
 - **Automated & manual verification**: T044 runs `pnpm test:architecture`, `pnpm check:architecture`, and `pnpm check:architecture-artifacts`; T045 records the separate manual `CC-09` workflow-ownership recheck on the final diff. No legacy exceptions are used or added.
+
+---
+
+## Phase 9: Convergence
+
+- [X] T046 Enforce `GuestQuotaGate` pre-check before outbound `embedder.embed` calls in `GroundedTurnService.publish` (mindmap drilldown / learning explain) and `NotesAssistantService.run` (comparison retrieval) and wrap `model.correctCode` inside `runWithGuestAiContext` in `apps/api/src/chat/execution/compute-turn.ts` with integration tests proving 0 outbound embedding/correction calls after quota exhaustion per FR-020, FR-022, FR-023, SC-005 (partial)
+- [X] T047 Enforce per-guest source slot, byte, word, and embedding AI quota limits in `NoteSourceService` and `createPostgresNoteSources` (`packages/notes/src/note-sources.ts`, `apps/api/src/notes/notes.module.ts`, `apps/api/src/notes/note-source.service.ts`) with integration tests proving note-to-source conversion obeys guest caps and makes 0 embedding calls when exhausted per FR-020, FR-021, FR-023, SC-005 (partial)
+- [X] T048 Display server-synced remaining demo time alongside granted session duration and usage-limit notice on `<GuestDisclaimerScreen />` (`apps/web/src/features/guest/guest-disclaimer-screen.tsx`, `apps/web/src/components/app-gate.tsx`, `apps/web/src/lib/auth/session.tsx`) with jsdom test coverage per FR-011 (partial)

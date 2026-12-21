@@ -7,18 +7,37 @@ import styles from "./guest.module.css";
  * Mandatory Welcome & Legal/Tracking Disclaimer screen shown on first guest activation (FR-GA-03, FR-GA-06).
  * Blocks workspace access until the guest explicitly checks acknowledgement and submits.
  */
+function formatRemainingWindow(
+  serverNow: string | undefined,
+  expiresAt: string | undefined,
+): string | null {
+  if (!serverNow || !expiresAt) return null;
+  const remainingMs = Math.max(0, Date.parse(expiresAt) - Date.parse(serverNow));
+  if (!Number.isFinite(remainingMs)) return null;
+  const totalMinutes = Math.ceil(remainingMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  return `${mins}m`;
+}
+
 export function GuestDisclaimerScreen({
   sessionDurationHours,
+  serverNow,
+  expiresAt,
   contactEmail,
   onAccept,
 }: {
   sessionDurationHours: number;
+  serverNow?: string | undefined;
+  expiresAt?: string | undefined;
   contactEmail: string;
   onAccept: () => Promise<void>;
 }): ReactNode {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const remainingLabel = formatRemainingWindow(serverNow, expiresAt);
 
   const handleSubmit = async () => {
     if (!checked || busy) return;
@@ -46,8 +65,14 @@ export function GuestDisclaimerScreen({
         <h1>Welcome to the Everlast LM Demo</h1>
         <p>
           You have been granted time-limited demo access for{" "}
-          <strong>{sessionDurationHours} hours</strong>. Before entering the workspace, please
-          review and acknowledge the following terms:
+          <strong>{sessionDurationHours} hours</strong>
+          {remainingLabel ? (
+            <>
+              {" "}
+              (<strong>{remainingLabel}</strong> remaining)
+            </>
+          ) : null}
+          . Before entering the workspace, please review and acknowledge the following terms:
         </p>
         <ul className={styles.list}>
           <li>
