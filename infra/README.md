@@ -1,6 +1,6 @@
 # Everlast LM — OpenTofu Infrastructure (`infra/`)
 
-This directory contains the declarative Google Cloud Platform (GCP) infrastructure-as-code (IaC) for **Everlast LM** managed with **OpenTofu (`tofu`)**, governed by [`.specify/memory/constitution.md`](../.specify/memory/constitution.md) (Principle VI), [`spec/System_Requirements_Specification_Gemeni_Notebook.md`](../spec/System_Requirements_Specification_Gemeni_Notebook.md) (SRS), and [`docs/solution-architecture.md`](../docs/solution-architecture.md) (Decisions `D1`–`D14`).
+This directory contains the declarative Google Cloud Platform (GCP) infrastructure-as-code (IaC) for **Everlast LM** managed with **OpenTofu (`tofu`)**, governed by [`.specify/memory/constitution.md`](../.specify/memory/constitution.md) (Principle VI), [`spec/System_Requirements_Specification_Gemeni_Notebook.md`](../spec/System_Requirements_Specification_Gemeni_Notebook.md) (SRS), and [`docs/solution-architecture.md`](../docs/solution-architecture.md) (Decisions `Dn`).
 
 ---
 
@@ -34,16 +34,21 @@ infra/
 │   │   ├── outputs.tf
 │   │   ├── variables.tf
 │   │   └── versions.tf
-│   ├── async_tasks/                           # Cloud Tasks queues (ingestion-queue, studio-queue) in europe-west4
+│   ├── async_tasks/                           # Cloud Tasks queues (ingestion-queue, studio-queue) in var.tasks_location
 │   │   ├── main.tf
 │   │   ├── outputs.tf
 │   │   ├── variables.tf
 │   │   └── versions.tf
-│   └── compute/                               # Cloud Run v2 services (everlast-api public, everlast-worker internal)
+│   ├── code_execution/                        # Optional Vertex AI sandbox parent (FR-GC-08), off by default
+│   ├── ingestion_screening/                   # Optional Model Armor template for imported content (FR-SI-01)
+│   ├── observability/                         # EU trace and log storage, generated dashboards (D28)
+│   └── compute/                               # Cloud Run v2: api and web (public), worker (internal), render job
 │       ├── main.tf
 │       ├── outputs.tf
 │       ├── variables.tf
-│       └── versions.tf
+│       ├── versions.tf
+│       ├── otel/                              # Collector sidecar configuration template
+│       └── tests/                             # Offline `tofu test` suites (other modules have them too)
 ├── stacks/
 │   └── v1_foundation/                         # Composite stack wiring all v1.0 resources and cross-module IAM
 │       ├── main.tf
@@ -52,7 +57,7 @@ infra/
 │       └── versions.tf
 └── environments/
     ├── dev/                                   # Development / Demo environment root
-    │   ├── .terraform.lock.hcl                # Pinned OpenTofu provider checksums (hashicorp/google & google-beta v6.50.0)
+    │   ├── .terraform.lock.hcl                # Pinned OpenTofu provider checksums (hashicorp/google & google-beta 8.10.0)
     │   ├── backend.hcl.example                # Remote GCS state backend configuration template
     │   ├── main.tf
     │   ├── opentofu.auto.tfvars.example       # Environment variable template (copy to gitignored opentofu.auto.tfvars)
@@ -81,11 +86,11 @@ infra/
 
 ## 2. Version 1.0 Resource Inventory & Requirements Traceability
 
-Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an SRS requirement (`FR-*`, `NFR-*`) or binding Architecture Decision (`D1`–`D14`):
+Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an SRS requirement (`FR-*`, `NFR-*`) or binding architecture decision (`Dn`):
 
 | Module | OpenTofu Resource(s) | Purpose & Configuration | SRS / Decision Traceability |
 | :--- | :--- | :--- | :--- |
-| `project_services` | `google_project_service.v1_apis` | Activates required v1.0 GCP APIs (`run`, `cloudbuild`, `artifactregistry`, `storage`, `cloudtrace`, `logging`, `monitoring`, `aiplatform`, `sqladmin`, `cloudtasks`, `secretmanager`, `identitytoolkit`, `documentai`, `iam`, `iamcredentials`) only when `enable_project_services = true`. | `D3`, `D14`, Constitution Principle VI |
+| `project_services` | `google_project_service.v1_apis` | Activates required v1.0 GCP APIs (`run`, `cloudbuild`, `artifactregistry`, `storage`, `cloudtrace`, `logging`, `monitoring`, `telemetry`, `observability`, `aiplatform`, `sqladmin`, `cloudtasks`, `secretmanager`, `identitytoolkit`, `documentai`, `iam`, `iamcredentials`, `cloudresourcemanager`) only when `enable_project_services = true`. | `D3`, `D14`, Constitution Principle VI |
 | `iam_identity` | `google_service_account.{api,worker,tasks_invoker,ci_deployer}`, `google_project_iam_member.*` | Dedicated least-privilege runtime identities for `everlast-api`, `everlast-worker`, Cloud Tasks OIDC invocation, and keyless GitHub Actions deployment. | `D3`, `D6`, `NFR-SEC-01`, `NFR-SEC-02` |
 | `iam_identity` | `google_identity_platform_config.auth` | Configures Google Cloud Identity Platform in the target project with authorized OIDC callback domains. | `D6`, `FR-WM-01`, `NFR-SEC-02` |
 | `iam_identity` | `google_iam_workload_identity_pool.github`, `google_iam_workload_identity_pool_provider.github_oidc` | Keyless OIDC federation for GitHub Actions CI/CD restricted to `var.github_repository`. | `D3`, `NFR-SEC-01` |
@@ -94,10 +99,14 @@ Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an S
 | `storage_secrets` | `google_secret_manager_secret.secrets` | Global Secret Manager resources with user-managed replicas in the configured EU region with least-privilege `secretAccessor` bindings for `everlast-api`. | `D3`, `NFR-SEC-01` |
 | `storage_secrets` | `google_document_ai_processor.layout_parser` | EU (`location = "eu"`) Document AI `LAYOUT_PARSER_PROCESSOR` for PDF text, structure, and bounding-box extraction (`C-01`). | `D3`, `FR-SI-01` (Subset A), `FR-SI-08`, `C-01` |
 | `database` | `google_sql_database_instance.postgres`, `google_sql_database.everlast`, `google_sql_user.{api_iam,worker_iam}` | Single Cloud SQL for PostgreSQL 16 (`ENTERPRISE`, `db-custom-1-3840` dedicated-core minimum for `pgvector` HNSW indexes) in `europe-west4` with `cloudsql.iam_authentication = on`, `ENCRYPTED_ONLY` SSL, PITR backups, and IAM Service Account users. | `D1`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-09`, `FR-GC-01..07`, `NFR-PERF-01`, `NFR-SEC-01..03` |
-| `async_tasks` | `google_cloud_tasks_queue.{ingestion,studio}` | Regional (`europe-west4`) Cloud Tasks queues (`everlast-<env>-ingestion-queue` and `everlast-<env>-studio-queue`) with exponential retry backoff and OIDC push task Enqueuer IAM bindings. | `D3`, `FR-SI-07`, `NFR-PERF-03` |
+| `async_tasks` | `google_cloud_tasks_queue.{ingestion,studio}` | Cloud Tasks queues in `var.tasks_location` (default `europe-west1`, because `europe-west4` does not support Cloud Tasks) (`everlast-<env>-ingestion-queue` and `everlast-<env>-studio-queue`) with exponential retry backoff and OIDC push task Enqueuer IAM bindings. | `D3`, `FR-SI-07`, `NFR-PERF-03` |
 | `compute` | `google_cloud_run_v2_service.worker`, `google_cloud_run_v2_service_iam_member.*` | Internal-only (`INGRESS_TRAFFIC_INTERNAL_ONLY`), scale-to-zero (`min_instance_count = 0`) async worker service mounted to Cloud SQL and invocable exclusively via OIDC tokens from `tasks_invoker` and `api` SAs. | `D3`, `D4`, `FR-SI-01`, `FR-SI-07`, `FR-SI-08`, `FR-SI-09` |
-| `compute` | `google_cloud_run_v2_service.api`, `google_cloud_run_v2_service_iam_member.api_public_invoker` | Public (`INGRESS_TRAFFIC_ALL`), scale-to-zero (`min_instance_count = 0` by default) BFF + SPA + ADK Grounded Chat service with `cpu_idle = false` for SSE streaming and in-process v2 background work, `max_instance_count = 1` enforced by a precondition (`D16`) and v1 quota env vars (`200,000,000` bytes, `500,000` words, `50` sources/notebook). | `D2`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-05..07`, `FR-GC-01..07`, `FR-UI-01..04`, `NFR-PERF-01..02` |
+| `compute` | `google_cloud_run_v2_service.api`, `google_cloud_run_v2_service_iam_member.api_public_invoker` | Public (`INGRESS_TRAFFIC_ALL`), scale-to-zero (`min_instance_count = 0` by default) NestJS backend with the ADK grounded chat agent, with `cpu_idle = false` for SSE streaming and in-process v2 background work, `max_instance_count = 1` enforced by a precondition (`D16`) and v1 quota env vars (`200,000,000` bytes, `500,000` words, `50` sources/notebook). | `D2`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-05..07`, `FR-GC-01..07`, `FR-UI-01..04`, `NFR-PERF-01..02` |
 | `compute` | `google_cloud_run_v2_service.web`, `google_cloud_run_v2_service_iam_member.web_public_invoker` | Public, scale-to-zero frontend (`apps/web`) with its own log-only service account; reads only `API_BASE_URL`. | `FR-PL-02`, `D26` |
+| `compute` | `google_cloud_run_v2_job.render`, `google_compute_network.render_isolated` | Office conversion and export job on an isolated network, started by the worker. | `FR-SI-01` |
+| `ingestion_screening` | `google_model_armor_template.ingestion` | Optional prompt-injection screening of imported content. | `FR-SI-01`, `D3` |
+| `code_execution` | `google_vertex_ai_reasoning_engine.parent` | Optional EU parent runtime for the code execution sandbox. | `FR-GC-08`, `D18`–`D20` |
+| `observability` | `google_observability_bucket.trace`, `google_logging_project_bucket_config.app_logs`, `google_monitoring_dashboard.observability` | Trace and log storage in `europe-west4`, plus the dashboard generated from the Weaver registry. | `NFR-OBS-02..04`, `D28` |
 
 ---
 
@@ -106,32 +115,32 @@ Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an S
 ### Required Tooling
 1. **OpenTofu CLI (`tofu`)** `>= 1.6.0` (CI uses `1.10.0`; local `1.13.1+` is supported)
 2. **Google Cloud SDK (`gcloud`)** for authentication and one-time state bucket / secret payload bootstrap
-3. **Node.js & npm/pnpm** for running repository-level convenience scripts
+3. **Node.js 26 and pnpm 12** for the repository-level convenience scripts
 
 ### Installing Provider Dependencies & Validating Locally (No GCP Credentials Required)
 
-Provider lockfiles (`.terraform.lock.hcl`) for `registry.opentofu.org/hashicorp/google` (`v6.50.0`) and `registry.opentofu.org/hashicorp/google-beta` (`v6.50.0`) are committed in `infra/environments/{dev,staging,prod}`.
+Provider lockfiles (`.terraform.lock.hcl`) for `registry.opentofu.org/hashicorp/google` and `registry.opentofu.org/hashicorp/google-beta` (both `8.10.0`) are committed in `infra/environments/{dev,staging,prod}`.
 
 From the repository root, run:
 
 ```bash
 # 1. Download OpenTofu provider binaries into .terraform/ for dev, staging, and prod (backend disabled)
-npm run infra:init:local
+pnpm infra:init:local
 
 # 2. Check canonical HCL formatting across all modules, stacks, and environments
-npm run infra:fmt:check
+pnpm infra:fmt:check
 
 # 3. Validate provider schemas, resource graphs, and variable constraints across all 3 environments
-npm run infra:validate
+pnpm infra:validate
 
 # 4. Verify specification and Markdown link integrity
-npm run check:specs
+pnpm check:specs
 ```
 
 To auto-format any modified `.tf` files using OpenTofu:
 
 ```bash
-npm run infra:fmt
+pnpm infra:fmt
 ```
 
 ---
@@ -182,6 +191,7 @@ All `gcloud` commands below have been verified against `gcloud help <leaf_comman
   ```bash
   gcloud storage buckets create gs://everlast-lm-dev-tfstate \
     --project=lukas-gcloud-playground \
+    --location=europe-west4 \
     --default-storage-class=STANDARD \
     --uniform-bucket-level-access \
     --public-access-prevention \
@@ -230,7 +240,6 @@ The `storage_secrets` module creates global Secret Manager resources with user-m
   ```bash
   gcloud secrets versions add everlast-dev-oidc-client-config \
     --project=lukas-gcloud-playground \
-    --location=europe-west4 \
     --data-file=/path/to/oidc-client-config.json \
     --quiet
   ```
@@ -250,7 +259,7 @@ cp infra/environments/dev/opentofu.auto.tfvars.example infra/environments/dev/op
 
 Edit `infra/environments/dev/opentofu.auto.tfvars` (which is gitignored via `infra/**/*.tfvars` so project-specific overrides are never accidentally committed):
 - Set `project_id` to your GCP project ID.
-- If the project owner has approved enabling billable GCP APIs via OpenTofu, set `enable_project_services = true` for the initial apply.
+- Set `enable_project_services` explicitly; a missing value fails the plan. Use `true` for the initial apply only if the project owner has approved enabling billable GCP APIs via OpenTofu.
 - Leave `mount_secrets = false` on the very first run until the Secret Manager secret containers are created and populated with their initial version (Section 4.4).
 
 ### Step 2: Initialize with Remote GCS Backend
@@ -286,25 +295,31 @@ tofu -chdir=infra/environments/dev apply tfplan.binary
 
 ## 6. CI/CD Deployment Workflow (`.github/workflows/opentofu.yml`)
 
-The GitHub Actions workflow in [`../.github/workflows/opentofu.yml`](../.github/workflows/opentofu.yml) automates validation, planning, and environment-gated deployment using **OpenTofu (`opentofu/setup-opentofu@v1`)** and **keyless Workload Identity Federation (WIF)** (no long-lived service account JSON keys):
+OpenTofu is installed by the repository's own [setup action](../.github/actions/setup-opentofu/action.yml), pinned by version and SHA-256.
 
-1. **Job 1 — `validate` (Always Runs on Every PR & Push):**
-   - Runs `tofu fmt -check -recursive` across `infra/`.
-   - Runs `tofu init -backend=false` and `tofu validate` across all three environments (`dev`, `staging`, `prod`) in parallel.
-   - Requires zero GCP credentials and blocks any malformed HCL or broken module interfaces before merge.
+The [workflow](../.github/workflows/opentofu.yml) defines three jobs. `plan` and `apply` authenticate through **keyless Workload Identity Federation (WIF)**, without long-lived service account keys.
 
-2. **Job 2 — `plan` (Authenticated via Keyless WIF):**
-   - Runs when the target GitHub Environment (`dev`, `staging`, or `prod`) has the following GitHub Environment Variables configured:
-     - `GCP_PROJECT_ID`: Target GCP project ID (e.g., `lukas-gcloud-playground`)
-     - `GCP_WIF_PROVIDER`: Workload Identity Provider resource name output by `module.iam_identity` (`workload_identity_provider_name`, when `enable_github_wif = true`)
-     - `GCP_CI_SERVICE_ACCOUNT`: Email of `everlast-ci-tf-<env>@<project>.iam.gserviceaccount.com`
-     - `GCP_TFSTATE_BUCKET`: Name of the GCS state bucket (e.g., `everlast-lm-dev-tfstate`)
-   - Produces a deterministic `tfplan.binary` artifact uploaded for inspection and downstream apply.
-   - If the GitHub Environment variables are not yet configured, the step emits a clear notice and succeeds cleanly after offline validation.
+1. **`validate`:** runs on pull requests to `main` and pushes to `main` that change `infra/` or the workflow, and before every manual run.
+   - Checks formatting with `tofu fmt -check -recursive`.
+   - Runs `tofu init -backend=false` and `tofu validate` for `dev`, `staging` and `prod`.
+   - Runs the offline `tofu test` suites with mocked providers. No GCP credentials are needed.
+2. **`plan`:** manual `workflow_dispatch` only (`action = plan`).
+   - Prints the plan to the job log. It never uploads a plan file, because a saved plan contains the variable values and artifacts of a public repository can be downloaded.
+   - Never runs for pull requests, so pull request code cannot run with deployer credentials.
+3. **`apply`:** manual `workflow_dispatch` only (`action = apply`). Merging to `main` does not deploy.
+   - Plans and applies in the same job, so no plan file leaves it.
 
-3. **Job 3 — `apply` (Protected GitHub Environment Gate):**
-   - Triggered on merge to `main` (for `dev`) or via manual `workflow_dispatch` (`action = apply`, `environment = dev | staging | prod`).
-   - Downloads the exact `tfplan.binary` artifact produced by `plan` and executes `tofu apply -input=false -auto-approve tfplan.binary` inside the protected GitHub Environment (enforcing required reviewers on `staging` and `prod`).
+`plan` and `apply` read these settings from the GitHub Environment named after the target (`dev`, `staging` or `prod`):
+
+| Setting | Kind | Value |
+| :--- | :--- | :--- |
+| `GCP_PROJECT_ID` | Variable | Target GCP project ID |
+| `GCP_WIF_PROVIDER` | Variable | `workload_identity_provider_name` output of `module.iam_identity` (requires `enable_github_wif = true`) |
+| `GCP_CI_SERVICE_ACCOUNT` | Variable | Email of the CI deployer service account |
+| `GCP_TFSTATE_BUCKET` | Variable | GCS state bucket, for example `everlast-lm-dev-tfstate` |
+| `OPENTOFU_TFVARS` | Secret | Full contents of the environment's `opentofu.auto.tfvars` |
+
+If a variable is missing, the job prints a notice, skips the remote steps and still succeeds. If only the secret is empty, it fails rather than using defaults. Create each GitHub Environment with required reviewers before the first `apply`: the workflow file cannot enforce that protection itself.
 
 ---
 
@@ -313,17 +328,17 @@ The GitHub Actions workflow in [`../.github/workflows/opentofu.yml`](../.github/
 - **Scale-to-Zero Compute:** Both `everlast-api` and `everlast-worker` default to `min_instance_count = 0`, incurring `$0` when idle.
 - **Pre-Demo Warm-Up (`NFR-PERF-01` / `NFR-PERF-02`):** Before live stakeholder evaluations or latency gate runs, warm up Cloud Run to eliminate cold starts:
   ```bash
-  npm run infra:warmup    # Sets api_min_instances = 1 and resumes Cloud SQL
-  npm run infra:cooldown  # Reverts api_min_instances = 0 for scale-to-zero ($0 idle)
+  pnpm infra:warmup    # Sets api_min_instances = 1 and resumes Cloud SQL
+  pnpm infra:cooldown  # Reverts api_min_instances = 0 for scale-to-zero ($0 idle)
   ```
 - **Pausing Cloud SQL Between Demo Phases (`D4` & §5.4):** Cloud SQL (`db-custom-1-3840`) is the only fixed-cost baseline resource (`~$50–$65/month` while active). Stop compute billing while preserving SSD storage (`~$3.40/month` for 20 GB):
   ```bash
-  npm run infra:pause     # Sets db_activation_policy = "NEVER" and pauses Cloud SQL
-  npm run infra:start     # Sets db_activation_policy = "ALWAYS" and resumes Cloud SQL
+  pnpm infra:pause     # Sets db_activation_policy = "NEVER" and pauses Cloud SQL
+  pnpm infra:start     # Sets db_activation_policy = "ALWAYS" and resumes Cloud SQL
   ```
 - **Resource Status Dashboard:** Inspect the live operational and cost status of all provisioned GCP resources at any time:
   ```bash
-  npm run infra:status    # Displays live status of Cloud SQL, Cloud Run, Tasks, Buckets & Secrets
+  pnpm infra:status    # Displays live status of Cloud SQL, Cloud Run, Tasks, Buckets & Secrets
   ```
 
 ## Package 3.1 dev ingestion prerequisites (FR-SI-01/05, D3/D11, CC-08)
@@ -335,7 +350,7 @@ Environment roots, foundation and modules use compatible approved Google/google-
 
 ### Optional bare sandbox parent (FR-GC-08, D18-D20)
 
-Google provider8.10 supports the typed reasoning-engine parent. In dev,
+Google provider 8.10 supports the typed reasoning-engine parent. In dev,
 create_code_execution_parent_runtime defaults false. When code execution is enabled,
 select exactly one existing code_execution_reasoning_engine or default-off managed
 creation. The parent is EU-only and contains no deployed agent code; it uses existing

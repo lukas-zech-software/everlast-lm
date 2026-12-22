@@ -15,6 +15,7 @@ Governance authority: [Constitution IV / CC-09](../../.specify/memory/constituti
 | [`contracts-only`](contracts-only.md) | Package role | `package.json` deps + TS/JS production imports | 0 | Partial in `eslint-plugin-boundaries` + `no-restricted-imports` (misses `package.json` & `createRequire`) | [`contracts-only.mjs`](../../scripts/architecture/rules/contracts-only.mjs) |
 | [`browser-safe`](browser-safe.md) | Package role | `package.json` prod deps + TS/JS production imports | 0 | Partial in `import-x/no-nodejs-modules` + `boundaries` + `no-restricted-imports` | [`browser-safe.mjs`](../../scripts/architecture/rules/browser-safe.mjs) |
 | [`no-production-harness-import`](no-production-harness-import.md) | Package role | TS/JS production imports of harness files (incl. same-package) | 0 | Not covered by common plugins | [`no-production-harness-import.mjs`](../../scripts/architecture/rules/no-production-harness-import.mjs) |
+| [`no-sql-outside-db`](no-sql-outside-db.md) | Package role | TS/JS production SQL literals and Kysely builders outside `@everlast-lm/db` | 0 | Custom ESLint rule feasible | [`no-sql-outside-db.mjs`](../../scripts/architecture/rules/no-sql-outside-db.mjs) |
 | [`no-production-testkit`](no-production-testkit.md) | Package role | `package.json` prod deps + TS/JS production imports | 0 | Partial in `eslint-plugin-boundaries` / `import-x/no-restricted-paths` (misses `package.json` & `createRequire`) | [`no-production-testkit.mjs`](../../scripts/architecture/rules/no-production-testkit.mjs) |
 | [`public-entrypoint`](public-entrypoint.md) | Boundary | TS/JS cross-package imports vs. `exports` | 0 | Custom ESLint rule required (`package.json` `exports` + `tsconfig` alias awareness) | [`public-entrypoint.mjs`](../../scripts/architecture/rules/public-entrypoint.mjs) |
 | [`unscanned-module`](unscanned-module.md) | Integrity | TS/JS imports resolving inside skipped build dirs | 0 | Keep in standalone checker (requires full workspace scan vs. ESLint ignores) | [`unscanned-module.mjs`](../../scripts/architecture/rules/unscanned-module.mjs) |
@@ -26,7 +27,7 @@ Governance authority: [Constitution IV / CC-09](../../.specify/memory/constituti
 
 ## Policy Governance & Structural Invariants
 
-In addition to the 14 inspection rules above, the architecture gate enforces fail-closed invariants and D21 migration-debt governance in [`scripts/architecture/policy.mjs`](../../scripts/architecture/policy.mjs) and [`scripts/check-architecture.mjs`](../../scripts/check-architecture.mjs):
+In addition to the 16 inspection rules above, the architecture gate enforces fail-closed invariants and D21 migration-debt governance in [`scripts/architecture/policy.mjs`](../../scripts/architecture/policy.mjs) and [`scripts/check-architecture.mjs`](../../scripts/check-architecture.mjs):
 
 - **Fail-closed structural errors (thrown, not policy-exceptable)**:
   - Source symlinks inside `apps/` or `packages/` (`walk()` in [`utils.mjs`](../../scripts/architecture/utils.mjs))

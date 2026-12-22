@@ -172,19 +172,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The repository's Actions policy admits only GitHub-owned, verified and own actions, so
-      # opentofu/setup-opentofu would fail the whole workflow at startup. Install the official
-      # release binary instead, pinned by version and SHA-256 (tofu_1.10.0_SHA256SUMS).
-      - name: Install OpenTofu 1.10.0 (collector config rendering)
-        env:
-          TOFU_VERSION: "1.10.0"
-          TOFU_SHA256: ff8aebfd069f15f3f9ba7814444c8cae05428314c2ded0faedb9d040f6936cdb
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/tofu.zip" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
-          echo "${TOFU_SHA256}  $RUNNER_TEMP/tofu.zip" | sha256sum -c -
-          unzip -q -o "$RUNNER_TEMP/tofu.zip" tofu -d "$RUNNER_TEMP/tofu"
-          echo "$RUNNER_TEMP/tofu" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/tofu/tofu" version
+      - name: Install OpenTofu (collector config rendering)
+        uses: ./.github/actions/setup-opentofu
 
       - name: Build backend harness entry (@everlast-lm/api/testing)
         run: pnpm --filter @everlast-lm/api build
@@ -219,7 +208,7 @@ jobs:
         run: pnpm telemetry:collector-validate
 
   type-proofs:
-    name: Type-chain proofs P0-P7 (FR-032)
+    name: Type-chain proofs P0-P12 (FR-032)
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -238,7 +227,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Proofs P0-P7 in a throwaway worktree (<= 300 s)
+      - name: Proofs P0-P12 in a throwaway worktree (<= 300 s)
         run: pnpm type-proofs
 
   deterministic-evals:

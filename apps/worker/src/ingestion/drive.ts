@@ -8,6 +8,8 @@ import {
   PPTX_MEDIA_TYPE,
 } from "@everlast-lm/contracts";
 import {
+  createDatabase,
+  findNotebookOwner,
   getActiveDelegatedConnection,
   registerSyncChannel,
   type DelegatedConnection,
@@ -109,14 +111,6 @@ function mapError(err: unknown): never {
     throw denied();
   }
   throw new DriveTransientError();
-}
-
-async function ownerOf(ctx: AdapterContext): Promise<string | null> {
-  const result = await ctx.deps.pool.query<{ owner_id: string }>(
-    "SELECT owner_id FROM notebooks WHERE id = $1",
-    [ctx.source.notebook_id],
-  );
-  return result.rows[0]?.owner_id ?? null;
 }
 
 async function acquireDriveAccessToken(
@@ -241,7 +235,7 @@ export function createDriveAdapter(options: DriveAdapterOptions): SourceAdapter 
   const maxBytes = options.maxBytes ?? MAX_SOURCE_BYTES;
   return async (ctx): Promise<NormalizedSource> => {
     const fileId = ctx.source.external_document_id;
-    const owner = await ownerOf(ctx);
+    const owner = await findNotebookOwner(createDatabase(ctx.deps.pool), ctx.source.notebook_id);
     const connection = owner
       ? await getActiveDelegatedConnection(ctx.deps.pool, owner, ctx.source.delegated_connection_id)
       : null;

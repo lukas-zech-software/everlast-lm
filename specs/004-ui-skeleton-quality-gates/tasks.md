@@ -232,3 +232,9 @@ Deferred application remediation (outside this tooling amendment; scope each own
 ## Workspace package scope (CC-09)
 
 - [x] T041 [specs/004-ui-skeleton-quality-gates] Rename the workspace scope and verify resolution and D21 fingerprint compatibility with a failing regression fixture followed by a passing run. Recheck the architecture gate against the PR base (C-01..C-03, ARCH-01..04).
+
+## SQL ownership and contract module names (CC-09, D31)
+
+- [x] T042 [specs/004-ui-skeleton-quality-gates] Add failing fixtures, then the `no-sql-outside-db` rule, and observe it report both existing queries (C-01..C-03, ARCH-06).
+- [x] T043 [specs/004-ui-skeleton-quality-gates] Replace the queries in the Source Guide reader and the Drive adapter with existing `packages/db` functions (FR-SI-01, FR-SI-02, C-02, ARCH-06).
+- [x] T044 [specs/004-ui-skeleton-quality-gates] Rename the release-named contract modules and their tests by domain, and update type proofs P7, P11 and P12 (C-01..C-03, ARCH-06).

@@ -270,7 +270,7 @@ Update [validation.md](../specs/020-active-learning-cutover/validation.md) with:
    - [ ] **#4** `FR-PL-03` type-propagation proofs (`P0`–`P7`) pass in CI on the release PR.
    - [ ] **#5** Observability (`NFR-OBS-01..05`): Weaver & collector checks pass in CI (#5a); live trace waterfall + correlated logs (#5b) and Cloud Monitoring metrics + exemplar + EU residency (#5c) verified and recorded.
 2. **Release PR (`release/v4.5` -> `main`):**
-   - Confirm all required CI checks (`Lint & Typecheck`, `Unit & Contract Tests`, `Integration Tests`, `Telemetry governance`, `Type-chain proofs P0-P7`, `Deterministic Evals`, `E2E Tests`, `Links, anchors and FR card coverage`, `OpenTofu Validate`) are green on the exact final SHA.
+   - Confirm all required CI checks (`Lint & Typecheck`, `Unit & Contract Tests`, `Integration Tests`, `Telemetry governance`, `Type-chain proofs P0-P12`, `Deterministic Evals`, `E2E Tests`, `Links, anchors and FR card coverage`, `OpenTofu Validate`) are green on the exact final SHA.
    - Tick all Gate v4.5 items in the PR checklist and merge `release/v4.5` into `main`.
 3. **Post-merge housekeeping:**
    - Optionally pause `everlast-dev-pg` (`pnpm infra:pause`) when `dev` is idle to preserve hobby-tier budget (`D24`).

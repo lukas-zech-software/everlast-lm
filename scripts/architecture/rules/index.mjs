@@ -6,6 +6,7 @@ import { noCrossAppRule } from "./no-cross-app.mjs";
 import { noProductionHarnessImportRule } from "./no-production-harness-import.mjs";
 import { noProductionTestkitRule } from "./no-production-testkit.mjs";
 import { noSharedToAppRule } from "./no-shared-to-app.mjs";
+import { noSqlOutsideDbRule } from "./no-sql-outside-db.mjs";
 import { outsideWorkspaceRule } from "./outside-workspace.mjs";
 import { packageCycleRule } from "./package-cycle.mjs";
 import { parseErrorRule } from "./parse-error.mjs";
@@ -23,6 +24,7 @@ export const ARCHITECTURE_RULES = [
   browserSafeRule,
   noProductionTestkitRule,
   noProductionHarnessImportRule,
+  noSqlOutsideDbRule,
   publicEntrypointRule,
   unscannedModuleRule,
   outsideWorkspaceRule,
