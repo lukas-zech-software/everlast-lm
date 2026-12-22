@@ -3,6 +3,8 @@
  * Every figure is clearly flagged as `mode: "demo"` — never presented as live production data.
  */
 
+import { completeUtcDays, DAY_MS } from "./daily-traffic.mjs";
+
 export function buildDemoReportData({
   projectId = "lukas-gcloud-playground",
   environment = "dev",
@@ -11,7 +13,7 @@ export function buildDemoReportData({
   generatedAt = new Date().toISOString(),
 } = {}) {
   const endDate = new Date(generatedAt);
-  const startDate = new Date(endDate.getTime() - days * 86_400_000);
+  const startDate = new Date(endDate.getTime() - days * DAY_MS);
 
   return {
     meta: {
@@ -29,6 +31,14 @@ export function buildDemoReportData({
     },
     consoleLinks: buildConsoleLinks(projectId),
     sections: {
+      dailyTraffic: {
+        status: "DEMO",
+        byDay: completeUtcDays(generatedAt, days).byDay.map(({ date }, index) => ({
+          date,
+          totalRequests: [142, 218, 196, 365, 270, 83, 91][index % 7] + (index % 5) * 13,
+          errorRequests: [5, 13, 0, 29, 16, 3, 5][index % 7],
+        })),
+      },
       cloudCosts: {
         status: "DEMO",
         source:
