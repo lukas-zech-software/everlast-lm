@@ -1,5 +1,6 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
+import type { GuestQuotaGate } from "@everlast-lm/contracts";
 import type { GroundedModel } from "../cloud/tokens.ts";
 import type { TurnObserver } from "../cloud/tokens.ts";
 import type { SandboxRuntimePort } from "../cloud/tokens.ts";
@@ -12,6 +13,7 @@ import {
   OBJECT_STORAGE,
   TURN_OBSERVER,
 } from "../cloud/tokens.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 
 /** Constructor dependencies of the chat workflow, grouped by concern (composition only). */
 
@@ -21,6 +23,7 @@ export class TurnModels {
     @Inject(EMBEDDER) readonly embedder: Embedder,
     @Inject(GROUNDED_MODEL) readonly model: GroundedModel,
     @Inject(TURN_OBSERVER) readonly observer: TurnObserver,
+    @Optional() @Inject(GUEST_QUOTA_GATE) readonly guestQuota?: GuestQuotaGate,
   ) {}
 }
 

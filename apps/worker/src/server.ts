@@ -7,13 +7,17 @@ import {
   createObjectStorage,
   createOcrEngine,
   createVertexClient,
+  GcsGuestGateStorage,
   HashingTestEmbedder,
   vertexConfigFromEnv,
   VertexEmbedder,
   type Embedder,
+  type GuestGateStorage,
   type ObjectStorage,
   type OcrEngine,
 } from "@everlast-lm/cloud";
+import type { GuestQuotaGate } from "@everlast-lm/contracts";
+import { createWorkerGuestQuotaGate } from "./guest-quota.ts";
 import { processIngestJob, type AdapterKey, type SourceAdapter } from "./ingestion/pipeline.ts";
 import type { ContentScreener } from "./ingestion/screening.ts";
 import { processSyncJob } from "./ingestion/sync.ts";
@@ -48,6 +52,10 @@ export interface WorkerDeps {
   screener?: ContentScreener | undefined;
   /** v3 durable Studio runner for mindmap/data_table outbox jobs (specs/011 T010). */
   studioRunner?: Pick<StudioJobRunner, "run"> | undefined;
+  /** Optional per-guest AI/source quota gate (FR-GA-05, CC-09). */
+  guestQuota?: GuestQuotaGate | undefined;
+  /** Optional GCS guest-gate metadata store for idle activity watermark updates (FR-GA-04). */
+  gateStorage?: GuestGateStorage | undefined;
 }
 
 export function ingestHandler(deps: WorkerDeps): JobHandler {
@@ -63,6 +71,7 @@ export function ingestHandler(deps: WorkerDeps): JobHandler {
         ocr: deps.ocr,
         adapters: deps.adapters,
         screener: deps.screener,
+        guestQuota: deps.guestQuota,
       },
       {
         source_id,
@@ -92,6 +101,7 @@ export function syncHandler(deps: WorkerDeps): JobHandler {
         ocr: deps.ocr,
         adapters: deps.adapters,
         screener: deps.screener,
+        guestQuota: deps.guestQuota,
       },
       { operation_id: operationId },
       job.attempts,
@@ -129,18 +139,36 @@ export function createWorkerHandler(
   deps: WorkerDeps,
   env: NodeJS.ProcessEnv = process.env,
 ): WorkerHandler {
+  const guestEnabled = env.GUEST_ACCESS_ENABLED === "true";
+  const effectiveDeps: WorkerDeps = {
+    ...deps,
+    guestQuota:
+      deps.guestQuota ?? (guestEnabled ? createWorkerGuestQuotaGate(deps.pool) : undefined),
+    gateStorage:
+      deps.gateStorage ?? (guestEnabled ? new GcsGuestGateStorage(deps.storage) : undefined),
+  };
   const handlers: Partial<Record<JobKind, JobHandler>> = {
-    cleanup: cleanupHandler(deps),
-    ingest: ingestHandler(deps),
-    sync: syncHandler(deps),
+    cleanup: cleanupHandler(effectiveDeps),
+    ingest: ingestHandler(effectiveDeps),
+    sync: syncHandler(effectiveDeps),
     // Durable Studio jobs (specs/011 FR-017): without an injected runner the worker uses its own, so an
     // interrupted mindmap/data_table attempt is always recovered from the outbox (PR #161 review).
-    studio: createStudioOutboxHandler(deps.studioRunner ?? createDurableStudioRunner(deps.pool)),
-    ...deps.handlers,
+    studio: createStudioOutboxHandler(
+      effectiveDeps.studioRunner ??
+        createDurableStudioRunner(effectiveDeps.pool, { guestQuota: effectiveDeps.guestQuota }),
+    ),
+    ...effectiveDeps.handlers,
   };
   let draining: Promise<unknown> | null = null;
   const drain = () => {
-    draining ??= drainJobs(deps.pool, handlers).finally(() => (draining = null));
+    draining ??= drainJobs(effectiveDeps.pool, handlers)
+      .then(async (result) => {
+        if (effectiveDeps.gateStorage && result.processed > 0) {
+          await effectiveDeps.gateStorage.touchActivity().catch(() => undefined);
+        }
+        return result;
+      })
+      .finally(() => (draining = null));
     return draining;
   };
   return {
@@ -194,6 +222,9 @@ export async function startWorker(
     (vertexConfigured && env.EVERLAST_DEV_TEST_EMBEDDER !== "1") ||
     Boolean(env.K_SERVICE) ||
     env.NODE_ENV === "production";
+  const guestEnabled = env.GUEST_ACCESS_ENABLED === "true";
+  const guestQuota =
+    extra.guestQuota ?? (guestEnabled ? createWorkerGuestQuotaGate(pool) : undefined);
   const studioRunner =
     !extra.studioRunner && !extra.handlers?.studio && useEnterpriseStudio
       ? createDurableStudioRunner(pool, {
@@ -201,6 +232,7 @@ export async function startWorker(
             timeoutMs: 120_000,
             useJsonSchema: true,
           }),
+          guestQuota,
         })
       : undefined;
   // Package 3.1 (specs/009): format adapters and Model Armor screening from configuration (absent → fail clearly).

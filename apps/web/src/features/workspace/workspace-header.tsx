@@ -6,6 +6,7 @@ import type { NotebookDto } from "@everlast-lm/contracts";
 import { useToast } from "../../components/toast.tsx";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { isNotFound, messageOf } from "../../lib/errors/messages.ts";
+import { GuestCountdownBadge } from "../guest/guest-countdown-badge.tsx";
 import { EmojiPicker } from "../preferences/emoji-picker.tsx";
 import { NotebookLanguage } from "../preferences/notebook-language.tsx";
 import { SettingsMenu } from "../preferences/settings-menu.tsx";
@@ -25,7 +26,8 @@ export function WorkspaceHeader({
   onDelete: () => void;
   onMissing: () => void;
 }): ReactNode {
-  const { api, user, signOut } = useSignedInSession();
+  const { api, user, signOut, accountKind, guest } = useSignedInSession();
+  const isGuest = accountKind === "guest" && guest !== undefined;
   const toast = useToast();
   const [draft, setDraft] = useState(notebook.title);
   const [icon, setIcon] = useState(notebook.icon_emoji);
@@ -147,15 +149,25 @@ export function WorkspaceHeader({
           Delete
         </button>
         <NotebookLanguage notebookId={notebook.id} />
-        <SettingsMenu />
-        <div className={styles.profile} data-testid="user-profile">
-          <span title={user.email ?? user.displayName ?? undefined}>
-            {user.email ?? user.displayName ?? "Signed in"}
-          </span>
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
+        {isGuest ? (
+          <GuestCountdownBadge
+            serverNow={guest.serverNow}
+            expiresAt={guest.expiresAt}
+            onExpired={guest.markExpired}
+          />
+        ) : (
+          <>
+            <SettingsMenu />
+            <div className={styles.profile} data-testid="user-profile">
+              <span title={user.email ?? user.displayName ?? undefined}>
+                {user.email ?? user.displayName ?? "Signed in"}
+              </span>
+              <button type="button" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

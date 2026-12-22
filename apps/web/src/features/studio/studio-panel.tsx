@@ -12,6 +12,7 @@ import type {
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { useToast } from "../../components/toast.tsx";
 import { messageOf } from "../../lib/errors/messages.ts";
+import { GuestQuotaBanner } from "../guest/guest-quota-banner.tsx";
 import { ArtifactList } from "./artifact-list.tsx";
 import { ReportViewer } from "./report-viewer.tsx";
 import { CreateReportModal, REPORT_TEMPLATES, type ReportRequest } from "./create-report-modal.tsx";
@@ -148,14 +149,20 @@ function OpenArtifact({
   }
 }
 
+function studioActionHint(guestExhausted: boolean, activeCount: number): string | undefined {
+  if (guestExhausted) return "Demo AI usage limit reached";
+  return activeCount > 0 ? undefined : "Select at least one source";
+}
+
 export function StudioPanel(props: StudioPanelProps): ReactElement {
   const { notebookId, activeSourceIds, mindmapRequest, claimMindmapRequest, pollMs = 2000 } = props;
-  const { api } = useSignedInSession();
+  const { api, accountKind, guest } = useSignedInSession();
   const studio = useStudioArtifacts({ notebookId, activeSourceIds, pollMs });
   const [opened, setOpened] = useState<Opened | null>(null);
   const [modal, setModal] = useState<"report" | "data_table" | ConfigurableKind | null>(null);
-  const hasScope = activeSourceIds.length > 0;
-  const hint = hasScope ? undefined : "Select at least one source";
+  const guestExhausted = accountKind === "guest" && guest?.quota.exhausted === true;
+  const hasScope = activeSourceIds.length > 0 && !guestExhausted;
+  const hint = studioActionHint(guestExhausted, activeSourceIds.length);
 
   const { create } = studio;
   useEffect(() => {
@@ -192,6 +199,7 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
 
   return (
     <section className={styles.panel} aria-label="Studio" data-testid="studio-panel">
+      {guestExhausted ? <GuestQuotaBanner contactEmail={guest.contactEmail} /> : null}
       {hint ? <p className={styles.hint}>{hint}</p> : null}
       <div className={styles.tiles} role="group" aria-label="Reports">
         {REPORT_TEMPLATES.map((t) => (

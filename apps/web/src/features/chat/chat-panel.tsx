@@ -2,6 +2,8 @@
 
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import type { HydratedCitationDto, VisibleChatMessageDto } from "@everlast-lm/contracts";
+import { useSession } from "../../lib/auth/session.tsx";
+import { GuestQuotaBanner } from "../guest/guest-quota-banner.tsx";
 import { CitationBadges } from "./citation-badges.tsx";
 import { CodeExecution, type FetchChart } from "./code-execution.tsx";
 import styles from "./chat-panel.module.css";
@@ -94,8 +96,19 @@ export function ChatPanel({
   fetchChart,
   scrollRef,
 }: ChatPanelProps): ReactElement {
+  const session = useSession();
+  const guestExhausted =
+    session.status === "signed-in" &&
+    session.accountKind === "guest" &&
+    session.guest?.quota.exhausted === true;
+  const guestContactEmail =
+    session.status === "signed-in" && session.guest ? session.guest.contactEmail : "";
   const sendDisabled =
-    !readyToSend || activeSourceCount === 0 || streamingPhase !== null || draft.trim().length === 0;
+    guestExhausted ||
+    !readyToSend ||
+    activeSourceCount === 0 ||
+    streamingPhase !== null ||
+    draft.trim().length === 0;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -148,6 +161,8 @@ export function ChatPanel({
           {PHASE_LABEL[streamingPhase]}…
         </div>
       ) : null}
+
+      {guestExhausted ? <GuestQuotaBanner contactEmail={guestContactEmail} /> : null}
 
       {streamError ? (
         <div className={styles.errorBanner} role="alert">

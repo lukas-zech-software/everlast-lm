@@ -1,6 +1,6 @@
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { randomUUID } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   AppError,
   CurationError,
@@ -8,6 +8,7 @@ import {
   verifyExplainSupportingSources,
   type EndpointResponse,
   type GradeQuizQuestionRequest,
+  type GuestQuotaGate,
   type LearningProgressDto,
   type QuizQuestion,
   type RecordLearningProgressRequest,
@@ -26,10 +27,11 @@ import {
   type Pool,
   type StudioArtifactRecord,
 } from "@everlast-lm/db";
-import type { StructuredGenerator } from "@everlast-lm/cloud";
+import { runWithGuestAiContext, type StructuredGenerator } from "@everlast-lm/cloud";
 import { QUIZ_GRADER } from "../cloud/tokens.ts";
 import { RequestValidationError } from "../common/error-envelope.ts";
-import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import { explainPrompt, findLearningItem, itemCitations } from "./explain.ts";
 import { GroundedTurnService } from "./grounded-turn.service.ts";
 import { gradeQuizQuestion } from "./quiz-grader.ts";
@@ -62,16 +64,20 @@ function quizQuestion(row: StudioArtifactRecord, id: string): QuizQuestion | und
 
 @Injectable()
 export class LearningService {
+  private readonly database: Database;
+  private readonly pool: Pool;
   private readonly progress: PostgresLearningProgressRepository;
 
   constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(DATABASE) private readonly database: Database,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(STUDIO_RUNTIME) private readonly runtime: InlineStudioRuntime,
     @Inject(QUIZ_GRADER) private readonly grader: StructuredGenerator | null,
     private readonly turns: GroundedTurnService,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {
-    this.progress = new PostgresLearningProgressRepository(pool);
+    this.database = connection.database;
+    this.pool = connection.pool;
+    this.progress = new PostgresLearningProgressRepository(connection.pool);
   }
 
   /** An owned artifact of a kind that carries learning items. */
@@ -165,6 +171,44 @@ export class LearningService {
     }
     const question = quizQuestion(row, body.question_id);
     if (!question) throw invalid("question_id", "This artifact has no such question.");
+    const grader = this.grader;
+    const guardedGrader: StructuredGenerator | undefined = grader
+      ? {
+          model: grader.model,
+          location: grader.location,
+          generateStructured: async (input) => {
+            const reserved = this.guestQuota
+              ? await this.guestQuota.reserveAiCall({
+                  userId: caller.userId,
+                  feature: "quiz_grading",
+                  mode: "interactive",
+                })
+              : null;
+            const reservation = reserved && reserved !== "exhausted" ? reserved : null;
+            try {
+              const ran = await runWithGuestAiContext(
+                { maxOutputTokens: reservation?.maxOutputTokens },
+                () => grader.generateStructured(input),
+              );
+              if (reservation && this.guestQuota) {
+                await this.guestQuota.settleAiCall({
+                  reservationId: reservation.reservationId,
+                  inputTokens: ran.usage.inputTokens,
+                  outputTokens: ran.usage.outputTokens,
+                });
+              }
+              return ran.result;
+            } catch (err) {
+              if (reservation && this.guestQuota) {
+                await this.guestQuota
+                  .releaseAiCall(reservation.reservationId)
+                  .catch(() => undefined);
+              }
+              throw err;
+            }
+          },
+        }
+      : undefined;
     let graded;
     try {
       graded = await runWithTelemetryContext(
@@ -173,7 +217,7 @@ export class LearningService {
           gradeQuizQuestion({
             question,
             answer: body.answer,
-            generator: this.grader ?? undefined,
+            generator: guardedGrader,
           }),
       );
     } catch (err) {

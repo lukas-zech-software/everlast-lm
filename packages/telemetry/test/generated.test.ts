@@ -77,6 +77,7 @@ describe("generated enums (data-model.md)", () => {
         "secretmanager",
         "securetoken",
         "speech",
+        "sqladmin",
         "storage",
       ].sort(),
     );

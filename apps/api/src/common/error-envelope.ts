@@ -131,7 +131,7 @@ export function resolveError(err: unknown, requestId: string): ResolvedError {
     } else {
       logRejection(err, requestId, err.status, err.code); // DEV-10 R11
     }
-    return { status: err.status, envelope: envelope(err.code, err.message) };
+    return { status: err.status, envelope: envelope(err.code, err.message, err.details) };
   }
   if (err instanceof HttpException) {
     const status = err.getStatus();

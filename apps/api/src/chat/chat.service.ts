@@ -1,11 +1,19 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Embedder, ObjectStorage } from "@everlast-lm/cloud";
+import {
+  runWithGuestAiContext,
+  type Embedder,
+  type GuestAiUsage,
+  type ObjectStorage,
+} from "@everlast-lm/cloud";
 import { recordUsage, runWithTelemetryContext } from "@everlast-lm/telemetry";
 import {
   AppError,
+  countCodePoints,
   isTurnProvenanceEligible,
   type EndpointResponse,
+  type GuestAiReservation,
+  type GuestQuotaGate,
   type SourceRevisionPair,
   type UnifiedDocumentChunk,
   type VisibleChatMessageDto,
@@ -220,6 +228,7 @@ export class ChatService {
 
   private readonly pool: Pool;
   private readonly database: Database;
+  private readonly guestQuota: GuestQuotaGate | undefined;
 
   constructor(
     @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
@@ -233,6 +242,7 @@ export class ChatService {
     this.embedder = models.embedder;
     this.model = models.model;
     this.observer = models.observer;
+    this.guestQuota = models.guestQuota;
     this.sandbox = compute.sandbox;
     this.codeExecution = compute.options;
     this.storage = compute.storage;
@@ -295,21 +305,42 @@ export class ChatService {
     return { results };
   }
 
+  /** Fail-fast pre-check before sibling services invoke `embedder.embed` prior to `runPreparedTurn` (FR-GA-05). */
+  async assertGuestQuotaAvailable(userId: string, feature: string): Promise<void> {
+    if (!this.guestQuota) return;
+    const probe = await this.guestQuota.reserveAiCall({
+      userId,
+      feature,
+      mode: "interactive",
+    });
+    if (probe && probe !== "exhausted") {
+      await this.guestQuota.releaseAiCall(probe.reservationId).catch(() => undefined);
+    }
+  }
+
   private async invokeModel(
     input: GroundedModelInput,
     signal: AbortSignal,
     scope: { notebookId: string; ownerId: string },
+    usageAcc?: GuestAiUsage,
   ): Promise<GroundedDraft | null> {
     try {
       // FR-014/FR-015: attribute the model's spans and tokens; a trusted task is a Note Assistant action (FR-NM-04).
-      return await runWithTelemetryContext(
-        {
-          feature: input.task === undefined ? "chat" : "notes_assistant",
-          notebookId: scope.notebookId,
-          userId: scope.ownerId,
-        },
-        () => this.model.generate(input),
+      const ran = await runWithGuestAiContext({ maxOutputTokens: input.maxOutputTokens }, () =>
+        runWithTelemetryContext(
+          {
+            feature: input.task === undefined ? "chat" : "notes_assistant",
+            notebookId: scope.notebookId,
+            userId: scope.ownerId,
+          },
+          () => this.model.generate(input),
+        ),
       );
+      if (usageAcc) {
+        usageAcc.inputTokens += ran.usage.inputTokens;
+        usageAcc.outputTokens += ran.usage.outputTokens;
+      }
+      return ran.result;
     } catch (err) {
       if (signal.aborted) {
         throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
@@ -325,10 +356,20 @@ export class ChatService {
   }
 
   /** Query embedding (C-02 retrieval); a rate limit or outage of the embedder is a retryable dependency failure. */
-  private async embedQuery(message: string, signal: AbortSignal): Promise<number[] | undefined> {
+  private async embedQuery(
+    message: string,
+    signal: AbortSignal,
+    usageAcc?: GuestAiUsage,
+  ): Promise<number[] | undefined> {
     try {
-      const [embedding] = await this.embedder.embed([message], "RETRIEVAL_QUERY", { signal });
-      return embedding;
+      const ran = await runWithGuestAiContext({}, () =>
+        this.embedder.embed([message], "RETRIEVAL_QUERY", { signal }),
+      );
+      if (usageAcc) {
+        usageAcc.inputTokens += ran.usage.inputTokens;
+        usageAcc.outputTokens += ran.usage.outputTokens;
+      }
+      return ran.result[0];
     } catch (err) {
       if (signal.aborted) {
         throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
@@ -352,6 +393,8 @@ export class ChatService {
     computable: boolean;
     task?: string | undefined;
     preferences?: ResponsePreferences | undefined;
+    maxOutputTokens?: number | undefined;
+    usageAcc?: GuestAiUsage | undefined;
   }): AsyncGenerator<TurnEvent, GeneratedTurn> {
     const language = params.preferences?.output_language;
     const guideCandidates =
@@ -407,13 +450,24 @@ export class ChatService {
       ...(guides.length > 0 ? { guides } : {}),
       ...(params.task === undefined ? {} : { task: params.task }),
       ...(params.preferences === undefined ? {} : { preferences: params.preferences }),
+      ...(params.maxOutputTokens === undefined ? {} : { maxOutputTokens: params.maxOutputTokens }),
     };
-    const draft = await this.invokeModel(modelInput, params.signal, params.request);
+    const draft = await this.invokeModel(
+      modelInput,
+      params.signal,
+      params.request,
+      params.usageAcc,
+    );
     yield { type: "status", phase: "verifying" };
     const result = this.verify(draft, chunks);
     const generated = { modelInput, draft, result, chunks };
     if (result.kind !== "compute" || !params.computable) return generated;
-    return yield* this.expandComputeEvidence(params.snapshot, generated, params.signal);
+    return yield* this.expandComputeEvidence(
+      params.snapshot,
+      generated,
+      params.signal,
+      params.usageAcc,
+    );
   }
 
   /** FR-GC-08: never pretend a computation; whole-table calculations need the complete scoped snapshot. */
@@ -421,6 +475,7 @@ export class ChatService {
     snapshot: ScopeSnapshot,
     generated: GeneratedTurn & { modelInput: GroundedModelInput },
     signal: AbortSignal,
+    usageAcc?: GuestAiUsage,
   ): AsyncGenerator<TurnEvent, GeneratedTurn> {
     if (!this.sandbox) {
       throw new AppError(
@@ -448,16 +503,31 @@ export class ChatService {
     if (plan.kind === "complete") return generated;
     yield { type: "status", phase: "generating" };
     const modelInput: GroundedModelInput = { ...generated.modelInput, chunks: complete };
-    const draft = await this.invokeModel(modelInput, signal, {
-      notebookId: snapshot.notebook_id,
-      ownerId: snapshot.owner_id,
-    });
+    const draft = await this.invokeModel(
+      modelInput,
+      signal,
+      {
+        notebookId: snapshot.notebook_id,
+        ownerId: snapshot.owner_id,
+      },
+      usageAcc,
+    );
     yield { type: "status", phase: "verifying" };
     return { modelInput, draft, result: this.verify(draft, complete), chunks: complete };
   }
   async *runTurn(request: TurnRequest, signal?: AbortSignal): AsyncGenerator<TurnEvent> {
     if (signal?.aborted) {
       throw new AppError("GenerationCancelled", 409, "Generation was cancelled");
+    }
+
+    const guestLimits = await this.guestQuota?.getLimitsForUser(request.ownerId);
+    if (guestLimits && countCodePoints(request.message.trim()) > guestLimits.maxPromptChars) {
+      throw new AppError(
+        "GuestPromptTooLong",
+        422,
+        `Prompt exceeds the demo limit of ${guestLimits.maxPromptChars} characters.`,
+        { details: { max_prompt_chars: guestLimits.maxPromptChars } },
+      );
     }
 
     const snapshot = await captureScopeSnapshot(
@@ -477,13 +547,44 @@ export class ChatService {
       return;
     }
 
+    let reservation: GuestAiReservation | null = null;
+    if (this.guestQuota) {
+      const reserved = await this.guestQuota.reserveAiCall({
+        userId: request.ownerId,
+        feature: "chat",
+        mode: "interactive",
+      });
+      if (reserved && reserved !== "exhausted") reservation = reserved;
+    }
+
+    const usageAcc: GuestAiUsage = { inputTokens: 0, outputTokens: 0 };
+    let settled = false;
     const { controller, cleanup } = this.generations.register(
       request.notebookId,
       thread.id,
       signal,
     );
     try {
-      yield* withTurnUsage(request, this.answerTurn(request, snapshot, thread, controller.signal));
+      yield* withTurnUsage(
+        request,
+        this.answerTurn(request, snapshot, thread, controller.signal, {
+          maxOutputTokens: reservation?.maxOutputTokens,
+          usageAcc,
+        }),
+      );
+      if (reservation && this.guestQuota) {
+        await this.guestQuota.settleAiCall({
+          reservationId: reservation.reservationId,
+          inputTokens: usageAcc.inputTokens,
+          outputTokens: usageAcc.outputTokens,
+        });
+        settled = true;
+      }
+    } catch (err) {
+      if (reservation && !settled && this.guestQuota) {
+        await this.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
+      }
+      throw err;
     } finally {
       cleanup();
     }
@@ -494,11 +595,14 @@ export class ChatService {
     snapshot: ScopeSnapshot,
     thread: Thread,
     signal: AbortSignal,
+    guestOptions?: { maxOutputTokens?: number | undefined; usageAcc?: GuestAiUsage | undefined },
   ): AsyncGenerator<TurnEvent> {
+    const maxOutputTokens = guestOptions?.maxOutputTokens;
+    const usageAcc = guestOptions?.usageAcc;
     yield { type: "status", phase: "retrieving" };
     const queryEmbedding = await runWithTelemetryContext(
       { feature: "chat", notebookId: snapshot.notebook_id, userId: snapshot.owner_id },
-      () => this.embedQuery(request.message, signal),
+      () => this.embedQuery(request.message, signal, usageAcc),
     );
     const chunks = await retrieveScopedChunks(this.pool, snapshot, {
       queryText: request.message,
@@ -519,6 +623,8 @@ export class ChatService {
       signal,
       computable: true,
       preferences: await this.preferencesFor(request),
+      maxOutputTokens,
+      usageAcc,
     });
   }
 
@@ -537,6 +643,17 @@ export class ChatService {
       };
       return;
     }
+    let reservation: GuestAiReservation | null = null;
+    if (this.guestQuota) {
+      const reserved = await this.guestQuota.reserveAiCall({
+        userId: turn.ownerId,
+        feature: "notes_assistant",
+        mode: "interactive",
+      });
+      if (reserved && reserved !== "exhausted") reservation = reserved;
+    }
+    const usageAcc: GuestAiUsage = { inputTokens: 0, outputTokens: 0 };
+    let settled = false;
     const { controller, cleanup } = this.generations.register(turn.notebookId, thread.id, signal);
     const request: TurnRequest = {
       ownerId: turn.ownerId,
@@ -558,8 +675,23 @@ export class ChatService {
           computable: false,
           task: turn.task,
           preferences: turn.preferences,
+          maxOutputTokens: reservation?.maxOutputTokens,
+          usageAcc,
         }),
       );
+      if (reservation && this.guestQuota) {
+        await this.guestQuota.settleAiCall({
+          reservationId: reservation.reservationId,
+          inputTokens: usageAcc.inputTokens,
+          outputTokens: usageAcc.outputTokens,
+        });
+        settled = true;
+      }
+    } catch (err) {
+      if (reservation && !settled && this.guestQuota) {
+        await this.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
+      }
+      throw err;
     } finally {
       cleanup();
     }
@@ -576,6 +708,8 @@ export class ChatService {
     computable: boolean;
     task?: string | undefined;
     preferences?: ResponsePreferences | undefined;
+    maxOutputTokens?: number | undefined;
+    usageAcc?: GuestAiUsage | undefined;
   }): AsyncGenerator<TurnEvent> {
     const { request, snapshot } = params;
     const generated = yield* this.generateVerifiedTurn(params);
@@ -630,6 +764,8 @@ export class ChatService {
       thread: Thread;
       snapshot: ScopeSnapshot;
       signal: AbortSignal;
+      maxOutputTokens?: number | undefined;
+      usageAcc?: GuestAiUsage | undefined;
     },
     runtime: SandboxRuntimePort,
     compute: ComputeResult,
@@ -654,6 +790,8 @@ export class ChatService {
       manifest,
       chunks,
       signal: params.signal,
+      maxOutputTokens: params.maxOutputTokens,
+      usageAcc: params.usageAcc,
     });
   }
 }

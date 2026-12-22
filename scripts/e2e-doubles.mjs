@@ -112,24 +112,43 @@ export function adapters(storage) {
   };
 }
 
-/** Browser journeys change the fixture "internet" between steps through this control port. */
-export function startControlServer(port) {
+/** Browser journeys change the fixture "internet" (and seed/expire E2E guests) through this control port. */
+export function startControlServer(port, guestControl = {}) {
   const server = createServer((req, res) => {
     void (async () => {
-      if (req.method !== "POST" || req.url !== "/__e2e/web-page") {
+      if (req.method !== "POST") {
         res.writeHead(404).end();
         return;
       }
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      pages.set(body.url, {
-        status: body.status ?? 200,
-        body: body.html ?? (body.month ? roadmapHtml(body.month) : "Not found"),
-        delayMs: body.delayMs,
-        contentType: body.contentType,
-      });
-      res.writeHead(204).end();
+      const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+      if (req.url === "/__e2e/web-page") {
+        pages.set(body.url, {
+          status: body.status ?? 200,
+          body: body.html ?? (body.month ? roadmapHtml(body.month) : "Not found"),
+          delayMs: body.delayMs,
+          contentType: body.contentType,
+        });
+        res.writeHead(204).end();
+        return;
+      }
+      if (req.url === "/__e2e/guest/seed" && guestControl.seedGuest) {
+        const seeded = await guestControl.seedGuest(body);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(seeded));
+        return;
+      }
+      if (req.url === "/__e2e/guest/expire" && guestControl.expireGuest) {
+        await guestControl.expireGuest(body);
+        res.writeHead(204).end();
+        return;
+      }
+      if (req.url === "/__e2e/guest/exhaust-quota" && guestControl.exhaustGuestQuota) {
+        await guestControl.exhaustGuestQuota(body);
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(404).end();
     })().catch(() => res.writeHead(400).end());
   });
   server.listen(port, "127.0.0.1");

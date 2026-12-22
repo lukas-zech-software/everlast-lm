@@ -32,3 +32,8 @@ output "delegated_oauth_secret_id" {
   description = "Secret ID of the delegated Drive OAuth client secret; empty while ingestion is disabled."
   value       = try(google_secret_manager_secret.delegated_oauth_client[0].secret_id, "")
 }
+
+output "guest_session_secret_id" {
+  description = "Secret ID of the guest HMAC session signing secret; empty while guest access is disabled (FR-GA-01, D31)."
+  value       = try(google_secret_manager_secret.guest_session_secret[0].secret_id, "")
+}

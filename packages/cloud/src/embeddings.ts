@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { geminiEmbeddingUsage, withGenAiSpan } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
+import { reportTokenUsage } from "./ai-usage-context.ts";
 
 /**
  * Embedding boundary (D1, NFR-SEC-01). Production uses the Gemini embedding model on Vertex AI
@@ -117,6 +118,7 @@ export class VertexEmbedder implements Embedder {
           }),
         geminiEmbeddingUsage,
       );
+      reportTokenUsage(geminiEmbeddingUsage(response));
       const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
       if (
         vectors.length !== texts.length ||

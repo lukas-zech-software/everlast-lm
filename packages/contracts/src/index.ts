@@ -27,3 +27,5 @@ export * from "./studio-structure.ts";
 export * from "./context-planning.ts";
 export * from "./studio-learning.ts";
 export * from "./studio-visuals.ts";
+// Package 4.5.8 (specs/022): guest invitation, disclaimer, wake-up, and per-guest quota contracts.
+export * from "./guest.ts";

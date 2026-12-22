@@ -268,6 +268,30 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  apps/guest-admin:
+    dependencies:
+      '@everlast-lm/cloud':
+        specifier: workspace:*
+        version: link:../../packages/cloud
+      '@everlast-lm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@everlast-lm/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@nestjs/common':
+        specifier: ^12.7.2
+        version: 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.7.2
+        version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+
   apps/render:
     dependencies:
       '@everlast-lm/cloud':

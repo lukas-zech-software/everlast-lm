@@ -30,6 +30,10 @@ export interface ApiClientOptions {
   baseUrl: string;
   getToken: () => Promise<string | null>;
   onUnauthenticated?: () => void;
+  onGuestSessionExpired?: (contactEmail?: string) => void;
+  onGuestQuotaExceeded?: (details?: Record<string, unknown>) => void;
+  onDisclaimerRequired?: () => void;
+  onEnvironmentPaused?: () => void;
 }
 
 type ParamsArg<N extends EndpointName> = [keyof EndpointParams<N>] extends [never]
@@ -98,16 +102,56 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+type FailureCallbackOptions = Pick<
+  ApiClientOptions,
+  | "onUnauthenticated"
+  | "onGuestSessionExpired"
+  | "onGuestQuotaExceeded"
+  | "onDisclaimerRequired"
+  | "onEnvironmentPaused"
+>;
+
+function notifyFailureCallbacks(
+  status: number,
+  code: string,
+  details: Record<string, unknown> | undefined,
+  options: FailureCallbackOptions,
+): void {
+  if (code === "GuestSessionExpired") {
+    const email = typeof details?.contact_email === "string" ? details.contact_email : undefined;
+    options.onGuestSessionExpired?.(email);
+    return;
+  }
+  if (status === 401) {
+    options.onUnauthenticated?.();
+    return;
+  }
+  if (code === "GuestQuotaExceeded") {
+    options.onGuestQuotaExceeded?.(details);
+    return;
+  }
+  if (code === "DisclaimerRequired") {
+    options.onDisclaimerRequired?.();
+    return;
+  }
+  if (
+    status === 503 &&
+    (details?.environment_state === "paused" || details?.environment_state === "starting")
+  ) {
+    options.onEnvironmentPaused?.();
+  }
+}
+
 function throwFromFailureResponse(
   status: number,
   json: unknown,
-  onUnauthenticated?: () => void,
+  options: FailureCallbackOptions,
 ): never {
   const envelope = ErrorEnvelopeSchema.safeParse(json);
   if (!envelope.success) throw new ApiUnavailableError();
-  if (status === 401) onUnauthenticated?.();
   const { error, request_id } = envelope.data;
-  throw new ApiError(status, error.code, error.message, request_id);
+  notifyFailureCallbacks(status, error.code, error.details, options);
+  throw new ApiError(status, error.code, error.message, request_id, error.details);
 }
 
 interface SseSchemas<S, F> {
@@ -129,6 +173,7 @@ function parseSseBlock<S, F>(
   block: string,
   schemas: SseSchemas<S, F>,
   onStatus?: (event: S) => void,
+  failureCallbacks?: FailureCallbackOptions,
 ): F | null {
   let eventName = "message";
   const dataLines: string[] = [];
@@ -147,6 +192,9 @@ function parseSseBlock<S, F>(
   }
   if (eventName === "error") {
     const err = ChatTurnErrorEventSchema.parse(raw);
+    if (failureCallbacks) {
+      notifyFailureCallbacks(500, err.error.code, undefined, failureCallbacks);
+    }
     throw new ApiError(500, err.error.code, err.error.message, err.request_id);
   }
   return null;
@@ -156,6 +204,7 @@ async function readSseStream<S, F>(
   body: ReadableStream<Uint8Array>,
   schemas: SseSchemas<S, F>,
   onStatus?: (event: S) => void,
+  failureCallbacks?: FailureCallbackOptions,
 ): Promise<F> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -170,12 +219,12 @@ async function readSseStream<S, F>(
       if (splitIndex < 0) break;
       const block = buffer.slice(0, splitIndex);
       buffer = buffer.slice(splitIndex + 2);
-      const parsed = parseSseBlock(block, schemas, onStatus);
+      const parsed = parseSseBlock(block, schemas, onStatus, failureCallbacks);
       if (parsed) finalResult = parsed;
     }
   }
   if (buffer.trim()) {
-    const parsed = parseSseBlock(buffer, schemas, onStatus);
+    const parsed = parseSseBlock(buffer, schemas, onStatus, failureCallbacks);
     if (parsed) finalResult = parsed;
   }
   if (!finalResult) throw new ApiUnavailableError();
@@ -211,10 +260,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     if (!response.ok) {
       const json = await readJson(response);
-      throwFromFailureResponse(response.status, json, options.onUnauthenticated);
+      throwFromFailureResponse(response.status, json, options);
     }
     if (!response.body) throw new ApiUnavailableError();
-    return readSseStream(response.body, schemas, callbacks.onStatus);
+    return readSseStream(response.body, schemas, callbacks.onStatus, options);
   }
 
   return {
@@ -241,7 +290,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }
       const json = await readJson(response);
       if (!response.ok) {
-        throwFromFailureResponse(response.status, json, options.onUnauthenticated);
+        throwFromFailureResponse(response.status, json, options);
       }
       return endpoint.response.parse(json) as EndpointResponse<typeof name>;
     },
@@ -263,11 +312,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         throw new ApiUnavailableError();
       }
       if (!response.ok) {
-        throwFromFailureResponse(
-          response.status,
-          await readJson(response),
-          options.onUnauthenticated,
-        );
+        throwFromFailureResponse(response.status, await readJson(response), options);
       }
       return response.blob();
     },

@@ -15,6 +15,8 @@ import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { messageOf } from "../../lib/errors/messages.ts";
 import { markPendingAddSources } from "../../lib/navigation/pending-add-sources.ts";
 import { validateTitle } from "../../lib/text/title.ts";
+import { GuestCountdownBadge } from "../guest/guest-countdown-badge.tsx";
+import { GuestQuotaBanner } from "../guest/guest-quota-banner.tsx";
 import { NotebookCard } from "./notebook-card.tsx";
 import { NotebookCounter } from "./notebook-counter.tsx";
 import { SettingsMenu } from "../preferences/settings-menu.tsx";
@@ -38,7 +40,8 @@ type ListState =
   | { kind: "ready"; data: EndpointResponse<"listNotebooks"> };
 
 export function HomePage(): ReactNode {
-  const { api } = useSignedInSession();
+  const { api, accountKind, guest } = useSignedInSession();
+  const isGuest = accountKind === "guest" && guest !== undefined;
   const router = useRouter();
   const toast = useToast();
   const [state, setState] = useState<ListState>({ kind: "loading" });
@@ -191,8 +194,19 @@ export function HomePage(): ReactNode {
         >
           + New notebook
         </button>
-        <SettingsMenu />
+        {isGuest ? (
+          <GuestCountdownBadge
+            serverNow={guest.serverNow}
+            expiresAt={guest.expiresAt}
+            onExpired={guest.markExpired}
+          />
+        ) : (
+          <SettingsMenu />
+        )}
       </header>
+      {isGuest && guest.quota.exhausted ? (
+        <GuestQuotaBanner contactEmail={guest.contactEmail} />
+      ) : null}
       {notebooks.length > 0 ? (
         <div className={styles.toolbar}>
           <div role="group" aria-label="View">

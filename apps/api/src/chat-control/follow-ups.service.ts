@@ -1,11 +1,13 @@
+import { runWithGuestAiContext } from "@everlast-lm/cloud";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   AppError,
   countCodePoints,
   CurationError,
   type EndpointResponse,
   type FollowUpChip,
+  type GuestQuotaGate,
 } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
@@ -21,6 +23,7 @@ import {
 } from "@everlast-lm/db";
 import { STRUCTURED_MODEL, type StructuredModel } from "../cloud/tokens.ts";
 import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 
 /**
@@ -40,6 +43,7 @@ export class FollowUpsService {
     @Inject(DATABASE) private readonly database: Database,
     @Inject(STRUCTURED_MODEL) private readonly model: StructuredModel,
     private readonly languages: EffectiveLanguageService,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {}
 
   async get(
@@ -111,18 +115,37 @@ export class FollowUpsService {
       CHUNKS_PER_SOURCE,
     );
     const inScope = new Set(material.flatMap((m) => m.chunks.map((c) => c.chunk_id)));
+    const reserved = this.guestQuota
+      ? await this.guestQuota.reserveAiCall({
+          userId: ownerId,
+          feature: "follow_ups",
+          mode: "background",
+        })
+      : null;
+    if (reserved === "exhausted") return [];
     let generated: Awaited<ReturnType<StructuredModel["generateFollowUps"]>>;
     try {
-      generated = await runWithTelemetryContext(
-        { feature: "follow_ups", notebookId, userId: ownerId },
-        () =>
+      const ran = await runWithGuestAiContext({ maxOutputTokens: reserved?.maxOutputTokens }, () =>
+        runWithTelemetryContext({ feature: "follow_ups", notebookId, userId: ownerId }, () =>
           this.model.generateFollowUps({
             answer: message.content,
             sources: material,
             output_language: language,
           }),
+        ),
       );
+      generated = ran.result;
+      if (reserved && this.guestQuota) {
+        await this.guestQuota.settleAiCall({
+          reservationId: reserved.reservationId,
+          inputTokens: ran.usage.inputTokens,
+          outputTokens: ran.usage.outputTokens,
+        });
+      }
     } catch (err) {
+      if (reserved && this.guestQuota) {
+        await this.guestQuota.releaseAiCall(reserved.reservationId).catch(() => undefined);
+      }
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }
     const seen = new Set<string>();

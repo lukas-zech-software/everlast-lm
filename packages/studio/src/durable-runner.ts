@@ -1,4 +1,4 @@
-import { InvalidScopeError } from "@everlast-lm/contracts";
+import { InvalidScopeError, type GuestQuotaGate } from "@everlast-lm/contracts";
 import {
   captureScopeSnapshot,
   createDatabase,
@@ -19,9 +19,13 @@ import { StudioJobRunner } from "./runner.ts";
  * [018-curation-text-studio] T009: explicit pool only — the owner is the artifact's captured `owner_id` and the
  * notebook modification time is written through the pool (no ambient v2 store selection).
  */
+export interface DurableStudioRunnerOptions extends StudioRegistryOptions {
+  guestQuota?: GuestQuotaGate | undefined;
+}
+
 export function createDurableStudioRunner(
   pool: Pool,
-  options: StudioRegistryOptions = {},
+  options: DurableStudioRunnerOptions = {},
 ): { run: (id: string) => Promise<StudioArtifactRecord> } {
   const db = createDatabase(pool);
   const runner = new StudioJobRunner({
@@ -45,6 +49,7 @@ export function createDurableStudioRunner(
         });
       },
     },
+    guestQuota: options.guestQuota,
   });
   return {
     async run(id: string) {

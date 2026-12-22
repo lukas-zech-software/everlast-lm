@@ -123,6 +123,7 @@ export const StudioFailureCodeSchema = z.enum([
   "InsufficientEvidence",
   "OutputTooLarge",
   "TableBoundsExceeded",
+  "GuestQuotaExceeded",
   "GenerationError",
   "Cancelled",
 ]);

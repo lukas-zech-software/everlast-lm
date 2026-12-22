@@ -33,6 +33,9 @@
       "path": "apps/api"
     },
     {
+      "path": "apps/guest-admin"
+    },
+    {
       "path": "apps/web"
     },
     {

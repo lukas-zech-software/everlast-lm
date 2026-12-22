@@ -168,6 +168,8 @@ export interface CodeCorrectionInput {
   failedCode: string;
   stderr: string;
   signal?: AbortSignal | undefined;
+  /** Optional per-call output token ceiling (FR-GA-05). */
+  maxOutputTokens?: number | undefined;
 }
 
 /** Configurable positive integers (hobby-tier defaults, D24/DEV-07). */
@@ -261,6 +263,8 @@ export interface GroundedModelInput {
   task?: string | undefined;
   /** Stored chat configuration and effective output language (FR-GC-07, FR-UI-02); form only, never rules. */
   preferences?: ResponsePreferences | undefined;
+  /** Optional per-call output token ceiling (FR-GA-05). */
+  maxOutputTokens?: number | undefined;
 }
 
 /** Response form for one turn (FR-GC-07): only `response_length` may change trusted system instructions. */

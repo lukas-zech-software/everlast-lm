@@ -1,0 +1,19 @@
+{
+  "name": "@everlast-lm/guest-admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local owner CLI for guest invitation administration (FR-GA-01, FR-GA-02).",
+  "scripts": {
+    "test": "node --test test/guest-admin.test.mjs"
+  },
+  "dependencies": {
+    "@everlast-lm/cloud": "workspace:*",
+    "@everlast-lm/contracts": "workspace:*",
+    "@everlast-lm/db": "workspace:*",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  }
+}

@@ -33,6 +33,10 @@ locals {
     WORKER_INTERNAL_URL           = google_cloud_run_v2_service.worker.uri
     CORS_ORIGIN                   = join(",", distinct(concat([var.web_origin], var.additional_web_origins))) # FR-PL-02: only the web service origins may call the API from a browser
     PUBLIC_BASE_URL               = var.api_origin
+    GUEST_ACCESS_ENABLED          = tostring(var.guest_access_enabled)
+    GUEST_CONTACT_EMAIL           = var.guest_contact_email
+    GUEST_IDLE_PAUSE_MINUTES      = tostring(var.guest_idle_pause_minutes)
+    CLOUD_SQL_INSTANCE_NAME       = "${local.name_prefix}-pg"
     }, var.enable_v3_ingestion ? {
     # Package 3.1 delegated Drive (D11, specs/009): public OAuth/Picker identifiers only; secrets come from Secret Manager.
     GOOGLE_OAUTH_CLIENT_ID = var.google_oauth_client_id
@@ -45,9 +49,14 @@ locals {
     DELEGATED_OAUTH_CLIENT_SECRET = var.delegated_oauth_secret_id
   }
 
+  guest_session_secret_env = var.guest_access_enabled && var.mount_secrets && var.guest_session_secret_id != "" ? {
+    GUEST_SESSION_SECRET = var.guest_session_secret_id
+  } : {}
+
   worker_env_vars = merge(local.common_env_vars, {
-    SERVICE_ROLE  = "worker"
-    POSTGRES_USER = var.worker_db_iam_username
+    SERVICE_ROLE         = "worker"
+    POSTGRES_USER        = var.worker_db_iam_username
+    GUEST_ACCESS_ENABLED = tostring(var.guest_access_enabled)
     }, var.render_image == "" ? {} : {
     # Package 3.1 (specs/009): Office/audio normalization runs as everlast-render executions.
     RENDER_JOB_NAME     = "${local.name_prefix}-render"
@@ -150,6 +159,19 @@ resource "google_cloud_run_v2_service" "worker" {
       }
 
       dynamic "env" {
+        for_each = local.guest_session_secret_env
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
+          }
+        }
+      }
+
+      dynamic "env" {
         for_each = var.mount_secrets ? var.secret_ids : {}
         content {
           name = upper(env.key)
@@ -227,6 +249,11 @@ resource "google_cloud_run_v2_service" "api" {
       condition     = var.telemetry_content_mode == "redacted" || var.environment == "dev"
       error_message = "DEV-10: telemetry_content_mode = \"full\" is allowed on dev only; staging and prod must run \"redacted\" (D29, SRS §5.4)."
     }
+    # FR-GA-06, D31: fail closed when guest demo access is enabled without an owner contact email.
+    precondition {
+      condition     = !var.guest_access_enabled || trimspace(var.guest_contact_email) != ""
+      error_message = "FR-GA-06: guest_contact_email must be non-empty when guest_access_enabled = true."
+    }
   }
 
   project             = var.project_id
@@ -286,6 +313,19 @@ resource "google_cloud_run_v2_service" "api" {
 
       dynamic "env" {
         for_each = local.delegated_secret_env
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
+          }
+        }
+      }
+
+      dynamic "env" {
+        for_each = local.guest_session_secret_env
         content {
           name = env.key
           value_source {
@@ -400,6 +440,17 @@ resource "google_cloud_run_v2_service" "web" {
       env {
         name  = "API_BASE_URL"
         value = var.api_origin
+      }
+
+      dynamic "env" {
+        for_each = var.guest_access_enabled ? {
+          GUEST_ACCESS_ENABLED = "true"
+          GUEST_CONTACT_EMAIL  = var.guest_contact_email
+        } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
     }
   }

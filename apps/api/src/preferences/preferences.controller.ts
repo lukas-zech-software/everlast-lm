@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Patch, UseGuards } from "@nestjs/common";
 import type { EndpointResponse } from "@everlast-lm/contracts";
 import { CurrentUser, type AuthenticatedUser } from "../common/current-user.decorator.ts";
+import { OwnerOnly } from "../common/guest-decorators.ts";
 import { NotebookOwnershipGuard } from "../notebooks/notebook-ownership.guard.ts";
 import { PreferencesService } from "./preferences.service.ts";
 
@@ -14,11 +15,13 @@ export class PreferencesController {
   constructor(private readonly preferences: PreferencesService) {}
 
   @Get("preferences")
+  @OwnerOnly()
   getUser(@CurrentUser() user: AuthenticatedUser): Promise<EndpointResponse<"getUserPreferences">> {
     return this.preferences.getUser(user.userId);
   }
 
   @Patch("preferences")
+  @OwnerOnly()
   patchUser(
     @CurrentUser() user: AuthenticatedUser,
     @Body() raw: unknown,

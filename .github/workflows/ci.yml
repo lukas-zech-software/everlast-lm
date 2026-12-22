@@ -130,6 +130,9 @@ jobs:
       - name: Integration tests (PostgreSQL + pgvector)
         run: pnpm test:integration
 
+      - name: Owner guest CLI (FR-GA-01, FR-GA-02, FR-GA-05)
+        run: pnpm --filter @everlast-lm/guest-admin test
+
       - name: Generated table types are current (FR-031)
         run: pnpm db:types:check
 

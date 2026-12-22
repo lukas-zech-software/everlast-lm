@@ -44,6 +44,7 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
 
   private readonly pool: Pool;
   private readonly database: Database;
+  private readonly dbLifecycle: DatabaseConnection["lifecycle"];
 
   constructor(
     @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
@@ -54,6 +55,7 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   ) {
     this.pool = connection.pool;
     this.database = connection.database;
+    this.dbLifecycle = connection.lifecycle;
   }
 
   onApplicationBootstrap(): void {
@@ -74,9 +76,11 @@ export class ReadyWatcherService implements OnApplicationBootstrap, BeforeApplic
   /** One watcher pass (also driven directly by tests); returns the number of dispatched identities. */
   tick(): Promise<number> {
     if (this.stopped) return Promise.resolve(0);
+    if (!this.dbLifecycle.isReady()) return Promise.resolve(0);
     if (this.current) return this.current;
     const run = (async () => {
       await this.lifecycle.swept;
+      if (!this.dbLifecycle.isReady()) return 0;
       return (await this.pollReadySources()) + (await this.drainPublicationEvents());
     })().finally(() => {
       this.current = null;

@@ -31,4 +31,9 @@ module "v1_foundation" {
   # Package 4.5.7 (FR-033, D28, specs/021): collector sidecars on by default; false is the rollback.
   otel_enabled         = var.otel_enabled
   otel_metrics_backend = var.otel_metrics_backend
+
+  # Package 4.5.8 (FR-GA-01..06, D31): default off in prod.
+  guest_access_enabled     = var.guest_access_enabled
+  guest_contact_email      = var.guest_contact_email
+  guest_idle_pause_minutes = var.guest_idle_pause_minutes
 }

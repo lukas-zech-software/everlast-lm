@@ -1,5 +1,5 @@
 import { recordUsage } from "@everlast-lm/telemetry";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ActiveGenerations } from "../common/active-generations.ts";
 import {
   AppError,
@@ -7,6 +7,7 @@ import {
   IdempotencyKeySchema,
   SetNotebookIconBodySchema,
   type EndpointResponse,
+  type GuestQuotaGate,
   type ParsedCreateNotebookBody,
 } from "@everlast-lm/contracts";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@everlast-lm/db";
 import { JOB_NOTIFIER, type JobNotifier } from "../cloud/tokens.ts";
 import type { AuthenticatedUser } from "../common/current-user.decorator.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 
 /**
  * Notebook workflows (FR-WM-01, FR-WM-04, FR-WM-07): applies the configured limits, checks the idempotency key and
@@ -73,10 +75,21 @@ export class NotebooksService {
     @Inject(NOTEBOOK_LIMITS) private readonly limits: NotebookLimits,
     private readonly generations: ActiveGenerations,
     @Inject(JOB_NOTIFIER) private readonly notifyJobs: JobNotifier,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {}
 
-  list(user: AuthenticatedUser): Promise<EndpointResponse<"listNotebooks">> {
-    return this.repository.listNotebooks(user.userId, { notebookLimit: this.limits.notebookLimit });
+  private async effectiveLimits(userId: string): Promise<NotebookLimits> {
+    const guestLimits = await this.guestQuota?.getLimitsForUser(userId);
+    if (!guestLimits) return this.limits;
+    return {
+      notebookLimit: Math.min(this.limits.notebookLimit, guestLimits.maxNotebooks),
+      sourceLimit: Math.min(this.limits.sourceLimit, guestLimits.maxSourcesPerNotebook),
+    };
+  }
+
+  async list(user: AuthenticatedUser): Promise<EndpointResponse<"listNotebooks">> {
+    const limits = await this.effectiveLimits(user.userId);
+    return this.repository.listNotebooks(user.userId, { notebookLimit: limits.notebookLimit });
   }
 
   async create(
@@ -87,10 +100,11 @@ export class NotebooksService {
     if (idempotencyKey !== undefined && !IdempotencyKeySchema.safeParse(idempotencyKey).success) {
       throw new AppError("ValidationFailed", 422, "Idempotency-Key must be a UUID");
     }
+    const limits = await this.effectiveLimits(user.userId);
     const { notebook, replayed } = await this.repository.createNotebook(
       user.userId,
       { title: body.title },
-      { idempotencyKey, notebookLimit: this.limits.notebookLimit },
+      { idempotencyKey, notebookLimit: limits.notebookLimit },
     );
     if (!replayed) {
       recordUsage({
@@ -105,7 +119,8 @@ export class NotebooksService {
 
   async get(user: AuthenticatedUser, notebookId: string): Promise<EndpointResponse<"getNotebook">> {
     const notebook = await this.repository.getNotebook(user.userId, notebookId);
-    const quota = await this.repository.readNotebookQuota(user.userId, notebookId, this.limits);
+    const limits = await this.effectiveLimits(user.userId);
+    const quota = await this.repository.readNotebookQuota(user.userId, notebookId, limits);
     return { notebook, quota };
   }
 
@@ -129,11 +144,12 @@ export class NotebooksService {
     return deletion;
   }
 
-  quota(
+  async quota(
     user: AuthenticatedUser,
     notebookId: string,
   ): Promise<EndpointResponse<"getNotebookQuota">> {
-    return this.repository.readNotebookQuota(user.userId, notebookId, this.limits);
+    const limits = await this.effectiveLimits(user.userId);
+    return this.repository.readNotebookQuota(user.userId, notebookId, limits);
   }
 
   /** FR-WM-02: one emoji grapheme cluster becomes the custom icon; `updated_at` stays (not a content change). */

@@ -149,3 +149,32 @@ export {
 export * from "./scoped-corpus.ts";
 
 export * from "./guide-admission.ts";
+// Package 4.5.8 (specs/022): guest invitations, sessions, disclaimer, lockout, and atomic quota ledger.
+export {
+  listGuestAccounts,
+  provisionGuestInvitation,
+  redeemGuestInvitation,
+  toQuotaSummary,
+  type GuestAccountListItem,
+  type ProvisionedGuestInvitation,
+  type ProvisionGuestInvitationInput,
+  type RedeemGuestInvitationResult,
+} from "./guest/invitation-repository.ts";
+export {
+  acceptGuestDisclaimer,
+  getGuestSessionState,
+  lockExpiredGuests,
+  lockGuestAccount,
+  type AcceptGuestDisclaimerResult,
+  type GuestSessionStateRecord,
+  type LockedGuestInfo,
+} from "./guest/session-repository.ts";
+export {
+  getGuestWorkspaceLimits,
+  hasActiveOutboxJobs,
+  releaseGuestAiQuota,
+  releaseOrphanedGuestReservations,
+  reserveGuestAiQuota,
+  settleGuestAiQuota,
+  type ReserveGuestAiQuotaResult,
+} from "./guest/quota-repository.ts";

@@ -103,6 +103,7 @@ export class NotesAssistantService {
   /** Checks run before the stream starts: notes exist here, the comparison scope is valid (C-02). */
   async prepare(request: NoteAssistantRequest): Promise<PreparedNoteAssistant> {
     const { ownerId, notebookId, body } = request;
+    await this.chat.assertGuestQuotaAvailable(ownerId, "notes_assistant");
     const notes = await getNoteRecords(this.database, ownerId, notebookId, body.note_ids);
     const comparison = ACTIONS[body.action].compares
       ? await captureScopeSnapshot(this.pool, ownerId, notebookId, body.active_source_ids)
