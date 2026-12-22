@@ -1,6 +1,6 @@
 # Phase 0 Research: Guest Invitation & Time-Limited Demo Access (Package 4.5.8)
 
-**Date**: 2026-12-21 | **Spec**: [spec.md](spec.md) | **Decision**: `D31` in [`docs/solution-architecture.md`](../../docs/solution-architecture.md#d31--guest-invitation-lazy-wake-up-idle-auto-pause--atomic-quota-architecture-2026-12-21)
+**Date**: 2026-12-21 | **Spec**: [spec.md](spec.md) | **Decision**: `D32` in [`docs/solution-architecture.md`](../../docs/solution-architecture.md#d32--guest-invitation-lazy-wake-up-idle-auto-pause--atomic-quota-architecture-2026-12-21)
 
 Every architectural and ownership question raised in `spec.md` (`CC-09` unresolved ownership questions #1–#4) was resolved against the live codebase (`apps/api`, `apps/web`, `apps/worker`, `packages/*`, `infra/*`, `scripts/architecture/rules/*`).
 

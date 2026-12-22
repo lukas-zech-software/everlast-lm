@@ -1,6 +1,6 @@
 # Infrastructure Contract: OpenTofu Changes (Package 4.5.8)
 
-**Traceability**: `FR-GA-01..06`, `D3`, `D4`, `D14`, `D16`, `D29`/`DEV-10`, `D31`, `CC-07`, `CC-08`.
+**Traceability**: `FR-GA-01..06`, `D3`, `D4`, `D14`, `D16`, `D29`/`DEV-10`, `D32`, `CC-07`, `CC-08`.
 
 All changes stay inside `infra/` as OpenTofu IaC. **Zero new Google Cloud APIs** are enabled (`sqladmin.googleapis.com`, `storage.googleapis.com`, `secretmanager.googleapis.com`, `cloudtasks.googleapis.com`, and `run.googleapis.com` are already in `infra/modules/project_services/main.tf`). **Zero new Cloud Run services** and **zero new datastores** are added.
 
@@ -35,7 +35,7 @@ All changes stay inside `infra/` as OpenTofu IaC. **Zero new Google Cloud APIs**
 
 ## 4. Database Drift Protection (`infra/modules/database/main.tf`)
 
-- On `google_sql_database_instance.postgres`: add `lifecycle { ignore_changes = [settings[0].activation_policy] }` (with traceability comment referencing `FR-GA-04`, `D31`) so runtime wake-up/auto-pause transitions between `NEVER` and `ALWAYS` do not trigger unwanted restarts or drift on subsequent `tofu apply` runs.
+- On `google_sql_database_instance.postgres`: add `lifecycle { ignore_changes = [settings[0].activation_policy] }` (with traceability comment referencing `FR-GA-04`, `D32`) so runtime wake-up/auto-pause transitions between `NEVER` and `ALWAYS` do not trigger unwanted restarts or drift on subsequent `tofu apply` runs.
 
 ---
 

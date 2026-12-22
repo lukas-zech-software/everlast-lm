@@ -1,6 +1,6 @@
 # Data Model: Guest Invitation & Time-Limited Demo Access (Package 4.5.8)
 
-**Traceability**: `FR-GA-01..06`, `FR-WM-04`, `FR-WM-07`, `FR-PL-03`, `NFR-SEC-01`, `NFR-SEC-02`, `C-02`, `C-03`, `D1`, `D3`, `D4`, `D31`.
+**Traceability**: `FR-GA-01..06`, `FR-WM-04`, `FR-WM-07`, `FR-PL-03`, `NFR-SEC-01`, `NFR-SEC-02`, `C-02`, `C-03`, `D1`, `D3`, `D4`, `D32`.
 
 All relational entities live in the single `europe-west4` Cloud SQL PostgreSQL database via additive migration **`packages/db/migrations/0002_guest_access.sql`** (preserving the v4.5 baseline `0001_baseline.sql` and Kysely type generation under `FR-PL-03`). Pre-wake metadata lives in the existing `europe-west4` GCS workspace bucket under the private `guest-gate/` prefix.
 
@@ -119,7 +119,7 @@ Index: `CREATE INDEX guest_quota_reservations_open_idx ON guest_quota_reservatio
 
 ---
 
-## 2. GCS Pre-Wake Metadata Objects (`europe-west4`, `FR-GA-04`, `D3`, `D31`)
+## 2. GCS Pre-Wake Metadata Objects (`europe-west4`, `FR-GA-04`, `D3`, `D32`)
 
 Stored in the existing `GCS_WORKSPACE_BUCKET` under the private `guest-gate/` prefix (never exposed via signed URLs; accessed exclusively by `everlast-api-sa` and owner CLI `scripts/guest-admin.mjs`).
 

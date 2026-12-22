@@ -1,6 +1,6 @@
 # Validation Evidence: Guest Invitation & Time-Limited Demo Access (Package 4.5.8)
 
-**Feature**: `specs/022-guest-invitation-access` (`FR-GA-01`–`FR-GA-06`, `D31`, `DEV-10`/`D29`)
+**Feature**: `specs/022-guest-invitation-access` (`FR-GA-01`–`FR-GA-06`, `D32`, `DEV-10`/`D29`)
 **Branch**: `guest_invitation_system_spec` (dedicated Git worktree)
 **Date**: 2026-12-21
 **Scope**: `$0` local automated verification across contracts, PostgreSQL, cloud/telemetry adapters, API, worker, web UI, owner CLI, OpenTofu IaC, and Playwright E2E (`D24`, `CC-01`..`CC-09`).
@@ -40,4 +40,9 @@
 ## Convergence Audit (`T046`–`T048`)
 
 - **Pass 1 (`/speckit-converge`)**: Identified 3 partial gaps (`F1` pre-embedding quota check in `GroundedTurnService`/`NotesAssistantService` + code-correction `runWithGuestAiContext`, `F2` note-to-source guest source/byte/word/embedding caps in `packages/notes` + `NoteSourceService`, `F3` remaining time display on `<GuestDisclaimerScreen />` per `FR-011`). Appended `## Phase 9: Convergence` (`T046`–`T048`) to `tasks.md` and completed all 3 tasks via TDD (Red → Green).
-- **Pass 2 (`/speckit-converge`)**: **0 findings (`✅ Converged`)** across all 28 FRs (`FR-001`–`FR-028`), 7 SCs (`SC-001`–`SC-007`), 16 Edge Cases, `D31`, `D29`/`DEV-10`, and Constitution `CC-01`–`CC-09`.
+- **Pass 2 (`/speckit-converge`)**: **0 findings (`✅ Converged`)** across all 28 FRs (`FR-001`–`FR-028`), 7 SCs (`SC-001`–`SC-007`), 16 Edge Cases, `D32`, `D29`/`DEV-10`, and Constitution `CC-01`–`CC-09`.
+
+## Main integration (2026-12-22)
+
+- **CC-09 manual review (`FR-GA-01..06`)**: The merge keeps the guest schemas in `packages/contracts/src/guest.ts`, their public barrel export, and the five guest endpoint definitions. Studio schemas use the domain modules from `main`. The merge resolution adds no application dependencies and preserves the existing ownership of guest workflows, SQL transactions and quota settlement.
+- **CC-09 automated checks (`FR-GA-01..06`)**: All 74 architecture and spec fixtures passed. The dependency and SQL ownership checker and the artifact checker reported zero findings against `main`, with zero legacy exceptions.

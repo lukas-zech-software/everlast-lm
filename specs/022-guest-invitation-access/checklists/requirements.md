@@ -33,4 +33,4 @@
 ## Notes
 
 - All 3 clarifications (Q1 → Option A, Q2 → Option B, Q3 → Option A) were resolved by the owner on 2026-12-21 and flowed back into `specs/022-guest-invitation-access/spec.md`, `spec/requirements/v4.5/package_4_5_8_guest_invitation_access.md`, `spec/System_Requirements_Specification_Gemeni_Notebook.md` (`DEV-10`), and `docs/solution-architecture.md` (`D29`) per Constitution Principle I (`CC-01`).
-- Ready to proceed to `/speckit-plan` (including recording the companion implementation architecture decision `D31` in `docs/solution-architecture.md`).
+- Ready to proceed to `/speckit-plan` (including recording the companion implementation architecture decision `D32` in `docs/solution-architecture.md`).

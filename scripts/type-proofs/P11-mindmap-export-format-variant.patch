@@ -1,6 +1,6 @@
-diff --git a/packages/contracts/src/package-v3-3.ts b/packages/contracts/src/package-v3-3.ts
---- a/packages/contracts/src/package-v3-3.ts
-+++ b/packages/contracts/src/package-v3-3.ts
+diff --git a/packages/contracts/src/studio-structure.ts b/packages/contracts/src/studio-structure.ts
+--- a/packages/contracts/src/studio-structure.ts
++++ b/packages/contracts/src/studio-structure.ts
 @@ -494,7 +494,7 @@
    .strict();
  export type StudioDataTableParams = z.infer<typeof StudioDataTableParamsSchema>;

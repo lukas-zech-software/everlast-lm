@@ -1,6 +1,6 @@
 # Quickstart & Validation Guide: Guest Invitation & Demo Access (Package 4.5.8)
 
-**Traceability**: `FR-GA-01..06`, `SC-001`–`SC-007`, `D24`/`DEV-07`, `D31`.
+**Traceability**: `FR-GA-01..06`, `SC-001`–`SC-007`, `D24`/`DEV-07`, `D32`.
 
 Every automated test runs locally against local PostgreSQL, deterministic model doubles, and an in-memory/fake `SqlInstanceController` + `ObjectStorage` double at **$0 cloud cost**.
 

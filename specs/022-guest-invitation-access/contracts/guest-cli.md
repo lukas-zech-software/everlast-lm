@@ -1,6 +1,6 @@
 # Owner CLI Contract: `scripts/guest-admin.mjs` (Package 4.5.8)
 
-**Traceability**: `FR-GA-01`, `FR-GA-02`, `FR-GA-05`, `D22`/`DEV-06`, `D31`.
+**Traceability**: `FR-GA-01`, `FR-GA-02`, `FR-GA-05`, `D22`/`DEV-06`, `D32`.
 
 `scripts/guest-admin.mjs` is the owner-only administrative utility for provisioning guest accounts, generating one-time invitation links, auditing active/locked guests, and revoking access. It runs locally against the target database (`DATABASE_URL` or Cloud SQL Proxy) and GCS workspace bucket (`GCS_WORKSPACE_BUCKET`) with keyless ADC — exposing zero public admin HTTP endpoints.
 

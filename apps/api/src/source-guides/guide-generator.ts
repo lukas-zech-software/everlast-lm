@@ -7,6 +7,7 @@ import {
 import { logFailure } from "@everlast-lm/cloud/log";
 import {
   captureScopeSnapshot,
+  getSource,
   listSnapshotChunks,
   verifyScopeSnapshot,
   type Pool,
@@ -199,18 +200,15 @@ export function createGuideReader(pool: Pool): GuideReader {
       if (snapshot.sources.length !== 1 || pair?.revision !== target.revision) {
         throw new SourceSnapshotInvalidError("Requested source revision is not current");
       }
-      const [chunks, meta] = await Promise.all([
+      const [chunks, source] = await Promise.all([
         listSnapshotChunks(pool, snapshot),
-        pool.query<{ title: string; word_count: number | null }>(
-          "SELECT title, word_count FROM sources WHERE id = $1 AND notebook_id = $2",
-          [target.sourceId, target.notebookId],
-        ),
+        getSource(pool, target.ownerId, target.notebookId, target.sourceId),
       ]);
       return {
         source_id: target.sourceId,
         revision: target.revision,
-        title: meta.rows[0]?.title ?? "",
-        word_count: meta.rows[0]?.word_count ?? 0,
+        title: source.title,
+        word_count: source.word_count ?? 0,
         chunks: chunks.map((c) => ({
           chunk_id: c.chunk_id,
           text: c.text,

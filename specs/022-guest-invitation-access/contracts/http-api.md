@@ -1,6 +1,6 @@
 # HTTP API & Error Contracts: Guest Invitation & Demo Access (Package 4.5.8)
 
-**Traceability**: `FR-GA-01..06`, `FR-PL-01`, `FR-PL-03`, `NFR-SEC-01`, `NFR-SEC-02`, `D26`, `D31`.
+**Traceability**: `FR-GA-01..06`, `FR-PL-01`, `FR-PL-03`, `NFR-SEC-01`, `NFR-SEC-02`, `D26`, `D32`.
 
 All schemas live once in `packages/contracts/src/guest.ts` (exported from `@everlast-lm/contracts`) and are registered in `packages/contracts/src/endpoints.ts` so backend controllers and the Next.js API client stay type-locked (`FR-PL-03`).
 
@@ -35,7 +35,7 @@ Existing `ServiceUnavailable` (`503`) is returned on standard workspace routes w
   ```
 
 ### `POST /guest/wake` (`@Public()`, rate-limited, works while DB paused)
-- **Purpose**: Pre-wake authorization gate and idempotent Cloud SQL wake trigger (`FR-GA-04`, `D31`). Never opens a DB connection before validating the caller.
+- **Purpose**: Pre-wake authorization gate and idempotent Cloud SQL wake trigger (`FR-GA-04`, `D32`). Never opens a DB connection before validating the caller.
 - **Request**:
   - Either body `{ "code": "<activation_code>" }` (validates `SHA-256(code)` against `guest-gate/invitations/<hash>.json`),
   - OR `Authorization: Bearer <everlast_gst_v1.*>` (validates HMAC + `exp` + absence of `guest-gate/revoked/<uid>.json`),
@@ -110,7 +110,7 @@ Existing `ServiceUnavailable` (`503`) is returned on standard workspace routes w
 ## 3. Internal Idle Auto-Pause Endpoint (`apps/api/src/guest/idle-controller.controller.ts`)
 
 ### `POST /internal/idle-check` (`@Public()`, guarded by `InternalTasksOidcGuard`, works while DB paused)
-- **Purpose**: Cloud Tasks delayed self-check for automatic 30-minute Cloud SQL idle pause (`FR-GA-04`, Q3 → A, `D31`).
+- **Purpose**: Cloud Tasks delayed self-check for automatic 30-minute Cloud SQL idle pause (`FR-GA-04`, Q3 → A, `D32`).
 - **Authentication**:
   - Production/Cloud Run: Verifies Google OIDC JWT in `Authorization: Bearer <jwt>` (`iss = https://accounts.google.com`, `aud = ${PUBLIC_BASE_URL}/internal/idle-check`, `email === CLOUD_TASKS_INVOKER_SA_EMAIL`, `email_verified === true`). Unauthenticated or wrong-identity requests receive `403 Forbidden`.
   - Local dev/test: Explicit `x-everlast-dev-idle-check: 1` header when `!K_SERVICE && NODE_ENV !== "production"` (same pattern as `apps/worker/src/server.ts`).

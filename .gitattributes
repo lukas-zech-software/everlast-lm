@@ -11,5 +11,5 @@
 spec/**                    linguist-documentation=false linguist-detectable
 docs/**                    linguist-documentation=false linguist-detectable
 
-# Generated banner (rendered from docs/assets/social-preview.html); not project code.
+# README header and social preview images; not project code.
 docs/assets/**             linguist-vendored

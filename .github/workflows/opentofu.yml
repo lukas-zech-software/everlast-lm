@@ -6,11 +6,13 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/opentofu.yml"
+      - ".github/actions/setup-opentofu/**"
   push:
     branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/opentofu.yml"
+      - ".github/actions/setup-opentofu/**"
   workflow_dispatch:
     inputs:
       environment:
@@ -42,7 +44,6 @@ concurrency:
 
 env:
   TF_IN_AUTOMATION: "true"
-  OPENTOFU_VERSION: "1.10.0"
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -65,10 +66,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ env.OPENTOFU_VERSION }}
-          tofu_wrapper: false
+        uses: ./.github/actions/setup-opentofu
 
       - name: Check OpenTofu formatting (repo-wide)
         if: matrix.environment == 'dev'
@@ -134,10 +132,7 @@ jobs:
 
       - name: Setup OpenTofu
         if: steps.wif_check.outputs.configured == 'true'
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ env.OPENTOFU_VERSION }}
-          tofu_wrapper: false
+        uses: ./.github/actions/setup-opentofu
 
       - name: Authenticate to Google Cloud via Workload Identity Federation
         if: steps.wif_check.outputs.configured == 'true'
@@ -198,10 +193,7 @@ jobs:
 
       - name: Setup OpenTofu
         if: steps.wif_check.outputs.configured == 'true'
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ env.OPENTOFU_VERSION }}
-          tofu_wrapper: false
+        uses: ./.github/actions/setup-opentofu
 
       - name: Authenticate to Google Cloud via Workload Identity Federation
         if: steps.wif_check.outputs.configured == 'true'

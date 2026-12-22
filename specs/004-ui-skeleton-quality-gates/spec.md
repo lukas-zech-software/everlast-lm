@@ -266,3 +266,9 @@ changed/new features without CC-09 evidence fail, and CLI/CI propagate nonzero s
 Under ARCH-01..04, workspace manifests and consumers use `@everlast-lm/*`.
 Obsolete scope references fail architecture validation. The scope change preserves
 the exact D21 exception identities, dependency directions, and public subpath contracts.
+
+### SQL ownership and contract module names (CC-09, D31)
+
+- **ARCH-06 (C-01..C-03, FR-SI-01, FR-SI-02)**: Reject SQL statements and query builders in production modules outside
+  `packages/db`. Tests, `@everlast-lm/evals` and `@everlast-lm/testkit` stay exempt. Contract modules are named by domain;
+  exported names and schemas do not change.

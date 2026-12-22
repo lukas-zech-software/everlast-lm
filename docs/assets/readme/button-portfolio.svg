@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="48" viewBox="0 0 236 48">
+  <title>Explore the portfolio</title>
+  <rect x="0.75" y="0.75" width="234.5" height="46.5" rx="11" fill="#0F172A" stroke="#22D3EE" stroke-width="1.5"/>
+  <text x="24" y="29.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#F8FAFC">Explore the portfolio<tspan dx="10" fill="#22D3EE">→</tspan></text>
+</svg>

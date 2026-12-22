@@ -32,12 +32,12 @@ import {
   SourceRenameInputSchema,
   SourceSyncAcceptedSchema,
   SourceSyncRequestSchema,
-} from "./package-v3-1.ts";
+} from "./source-import.ts";
 import {
   MindmapDrilldownRequestSchema,
   MindmapExportRequestSchema,
   StudioMindmapExportSceneSchema,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 import {
   ConvertNotesToSourceBodySchema,
   CreateNoteBodySchema,
@@ -72,11 +72,11 @@ import {
   RecordLearningProgressRequestSchema,
   ResetLearningProgressRequestSchema,
   StudioExplainRequestSchema,
-} from "./package-v4-1.ts";
+} from "./studio-learning.ts";
 import {
   InfographicExportRequestSchema,
   StudioInfographicExportSceneSchema,
-} from "./package-v4-2.ts";
+} from "./studio-visuals.ts";
 import {
   AcceptGuestDisclaimerBodySchema,
   AcceptGuestDisclaimerResponseSchema,
