@@ -6,6 +6,74 @@
       {
         "xPos": 0,
         "yPos": 0,
+        "width": 48,
+        "height": 4,
+        "widget": {
+          "title": "1. Cloud Costs & Billable Compute",
+          "sectionHeader": {
+            "subtitle": "Cloud Run billable instance time & cost attribution guide (authoritative invoice spend lives in Cloud Billing / BigQuery)",
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 4,
+        "width": 24,
+        "height": 12,
+        "widget": {
+          "title": "Cloud Cost Attribution Guide",
+          "text": {
+            "content": "### Cost Reporting Sources\n\nCloud Monitoring tracks compute activity, while authoritative invoice spend lives in **Cloud Billing**:\n\n- **By Google Cloud Service & Product:** Open **Billing → Reports**, group by *Service*, and filter by label `app:everlast-lm` (and `environment`).\n- **Curated BI View (BigQuery):** Query `everlast_bi_<env>.v_cloud_costs_daily` when BigQuery BI export is enabled (`business-intelligence/README.md`).\n- **Vertex AI / Gemini Attribution:** Combine token totals from Section 2 (`everlast.genai.token.usage`) with model SKU pricing for per-feature and per-notebook estimates.",
+            "format": "MARKDOWN"
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 4,
+        "width": 24,
+        "height": 12,
+        "widget": {
+          "title": "Cloud Run billable instance time by service (api, worker, web)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/billable_instance_time\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_RATE",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.\"service_name\""]
+                    }
+                  }
+                },
+                "plotType": "STACKED_AREA",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 48,
+        "height": 4,
+        "widget": {
+          "title": "2. AI Usage",
+          "sectionHeader": {
+            "subtitle": "Gemini token consumption, GenAI latency with trace exemplars, and notebook product activity",
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 20,
         "width": 24,
         "height": 16,
         "widget": {
@@ -24,7 +92,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 0,
+        "yPos": 20,
         "width": 24,
         "height": 16,
         "widget": {
@@ -43,7 +111,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 16,
+        "yPos": 36,
         "width": 24,
         "height": 16,
         "widget": {
@@ -62,7 +130,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 16,
+        "yPos": 36,
         "width": 24,
         "height": 16,
         "widget": {
@@ -81,7 +149,212 @@
       },
       {
         "xPos": 0,
-        "yPos": 32,
+        "yPos": 52,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gemini tokens by notebook (per day)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.token.kind\") (increase({\"everlast.genai.token.usage\"}[1d]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 52,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Notebook actions by notebook (per day)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.action\") (increase({\"everlast.notebook.actions\"}[1d]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 68,
+        "width": 48,
+        "height": 4,
+        "widget": {
+          "title": "3. API & Web Health, Response Time, Load & Total Requests",
+          "sectionHeader": {
+            "subtitle": "Cloud Run request totals, latency, and container load across web, api, and worker plus route-level OTel spanmetrics",
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 72,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cloud Run request count by service & status class (web, api, worker)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_RATE",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.\"service_name\"", "metric.label.\"response_code_class\""]
+                    }
+                  }
+                },
+                "plotType": "STACKED_BAR",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 72,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cloud Run P95 request latency by service (web, api, worker)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_DELTA",
+                      "crossSeriesReducer": "REDUCE_PERCENTILE_95",
+                      "groupByFields": ["resource.label.\"service_name\""]
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 88,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cloud Run container instances by service (Load)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_MAX",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.\"service_name\"", "metric.label.\"state\""]
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 88,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cloud Run P95 CPU utilization by service (Load)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/cpu/utilizations\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_DELTA",
+                      "crossSeriesReducer": "REDUCE_PERCENTILE_95",
+                      "groupByFields": ["resource.label.\"service_name\""]
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 104,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP requests by route (api \u0026 worker)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 104,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP latency P95 by route (api \u0026 worker)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, http_route) (rate(traces_span_metrics_duration_seconds_bucket{span_kind=\"SPAN_KIND_SERVER\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 120,
         "width": 24,
         "height": 16,
         "widget": {
@@ -100,7 +373,58 @@
       },
       {
         "xPos": 24,
-        "yPos": 32,
+        "yPos": 120,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Google Cloud latency P95 by service",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, gcp_client_service) (rate(traces_span_metrics_duration_seconds_bucket{gcp_client_service!=\"\"}[5m])))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 136,
+        "width": 48,
+        "height": 4,
+        "widget": {
+          "title": "4. Errors — Count & Severity",
+          "sectionHeader": {
+            "subtitle": "Route-level 5xx rates, outbound GCP errors, Error Reporting groups, and WARNING/ERROR/CRITICAL structured logs",
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 140,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "HTTP 5xx by route (api \u0026 worker)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[5m]))" },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": { "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 140,
         "width": 24,
         "height": 16,
         "widget": {
@@ -119,115 +443,23 @@
       },
       {
         "xPos": 0,
-        "yPos": 48,
+        "yPos": 156,
         "width": 24,
         "height": 16,
         "widget": {
-          "title": "Google Cloud latency P95 by service",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, gcp_client_service) (rate(traces_span_metrics_duration_seconds_bucket{gcp_client_service!=\"\"}[5m])))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
-          }
+          "title": "Error Reporting Groups",
+          "errorReportingPanel": {}
         }
       },
       {
         "xPos": 24,
-        "yPos": 48,
+        "yPos": 156,
         "width": 24,
         "height": 16,
         "widget": {
-          "title": "HTTP requests by route",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[5m]))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
-          }
-        }
-      },
-      {
-        "xPos": 0,
-        "yPos": 64,
-        "width": 24,
-        "height": 16,
-        "widget": {
-          "title": "HTTP 5xx by route",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[5m]))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
-          }
-        }
-      },
-      {
-        "xPos": 24,
-        "yPos": 64,
-        "width": 24,
-        "height": 16,
-        "widget": {
-          "title": "HTTP latency P95 by route",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "histogram_quantile(0.95, sum by (le, http_route) (rate(traces_span_metrics_duration_seconds_bucket{span_kind=\"SPAN_KIND_SERVER\"}[5m])))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
-          }
-        }
-      },
-      {
-        "xPos": 0,
-        "yPos": 80,
-        "width": 24,
-        "height": 16,
-        "widget": {
-          "title": "Notebook actions by notebook (per day)",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.action\") (increase({\"everlast.notebook.actions\"}[1d]))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
-          }
-        }
-      },
-      {
-        "xPos": 24,
-        "yPos": 80,
-        "width": 24,
-        "height": 16,
-        "widget": {
-          "title": "Gemini tokens by notebook (per day)",
-          "xyChart": {
-            "dataSets": [
-              {
-                "timeSeriesQuery": { "prometheusQuery": "sum by (\"everlast.notebook.id\", \"everlast.token.kind\") (increase({\"everlast.genai.token.usage\"}[1d]))" },
-                "plotType": "LINE",
-                "targetAxis": "Y1"
-              }
-            ],
-            "yAxis": { "scale": "LINEAR" }
+          "title": "Warning, Error & Critical Logs (api, worker, web, render)",
+          "logsPanel": {
+            "filter": "(resource.type=\"cloud_run_revision\" OR resource.type=\"cloud_run_job\")\nseverity>=WARNING"
           }
         }
       }

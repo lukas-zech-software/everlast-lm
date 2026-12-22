@@ -1,0 +1,64 @@
+{#- Weaver-generated query manifest consumed by `business-intelligence/scripts/bi-report.mjs`.
+    Keeps local BI report queries synchronized with `telemetry/registry` for both metrics backends. -#}
+{%- macro label(m, name, backend) -%}
+{%- if m.source == "collector" and backend == "managed_prometheus" -%}{{ name | replace(".", "_") }}{%- else -%}"{{ name }}"{%- endif -%}
+{%- endmacro -%}
+{%- macro series(m, suffix, matchers, backend) -%}
+{%- if m.source == "collector" and backend == "managed_prometheus" -%}
+{{ m.name | replace(".", "_") }}{% if m.unit == "s" %}_seconds{% endif %}{% if m.instrument == "counter" %}_total{% endif %}{{ suffix }}{% if matchers %}{{ "{" }}{% for k, op, v in matchers %}{{ k | replace(".", "_") }}{{ op }}"{{ v }}"{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}
+{%- else -%}
+{{ "{" }}"{{ m.name }}{{ suffix }}"{% for k, op, v in matchers %}, "{{ k }}"{{ op }}"{{ v }}"{% endfor %}{{ "}" }}
+{%- endif -%}
+{%- endmacro -%}
+{%- set calls = ctx["traces.span.metrics.calls"] -%}
+{%- set duration = ctx["traces.span.metrics.duration"] -%}
+{%- set input_tokens = ctx["gen_ai.client.inference.operation.input_tokens"] -%}
+{%- set output_tokens = ctx["gen_ai.client.inference.operation.output_tokens"] -%}
+{%- set embed_tokens = ctx["gen_ai.client.embeddings.operation.input_tokens"] -%}
+{%- set token_usage = ctx["everlast.genai.token.usage"] -%}
+{%- set actions = ctx["everlast.notebook.actions"] -%}
+{%- set genai = [["gen_ai.request.model", "!=", ""]] -%}
+{%- set google = [["gcp.client.service", "!=", ""]] -%}
+{%- set google_errors = [["gcp.client.service", "!=", ""], ["status.code", "=", "STATUS_CODE_ERROR"]] -%}
+{%- set server = [["span.kind", "=", "SPAN_KIND_SERVER"]] -%}
+{%- set server_errors = [["span.kind", "=", "SPAN_KIND_SERVER"], ["http.response.status_code", "=~", "5.."]] -%}
+{
+  "generatedFrom": "telemetry/registry (OpenTelemetry Weaver)",
+  "windowPlaceholder": "__WINDOW__",
+  "backends": {
+{% for backend in ["telemetry_api", "managed_prometheus"] %}
+    {{ backend | tojson }}: {
+      "ai": {
+        "tokensByModelFeatureKind": {{ ("sum by (" ~ label(token_usage, "gen_ai.request.model", backend) ~ ", " ~ label(token_usage, "everlast.feature", backend) ~ ", " ~ label(token_usage, "everlast.token.kind", backend) ~ ") (increase(" ~ series(token_usage, "", [], backend) ~ "[__WINDOW__]))") | tojson }},
+        "inferenceInputTokens": {{ ("sum by (" ~ label(input_tokens, "gen_ai.request.model", backend) ~ ", " ~ label(input_tokens, "everlast.feature", backend) ~ ") (increase(" ~ series(input_tokens, "_sum", [], backend) ~ "[__WINDOW__]))") | tojson }},
+        "inferenceOutputTokens": {{ ("sum by (" ~ label(output_tokens, "gen_ai.request.model", backend) ~ ", " ~ label(output_tokens, "everlast.feature", backend) ~ ") (increase(" ~ series(output_tokens, "_sum", [], backend) ~ "[__WINDOW__]))") | tojson }},
+        "embeddingInputTokens": {{ ("sum by (" ~ label(embed_tokens, "gen_ai.request.model", backend) ~ ", " ~ label(embed_tokens, "everlast.feature", backend) ~ ") (increase(" ~ series(embed_tokens, "_sum", [], backend) ~ "[__WINDOW__]))") | tojson }},
+        "genaiLatencyP50ByModel": {{ ("histogram_quantile(0.50, sum by (le, " ~ label(duration, "gen_ai.request.model", backend) ~ ") (rate(" ~ series(duration, "_bucket", genai, backend) ~ "[__WINDOW__])))") | tojson }},
+        "genaiLatencyP95ByModel": {{ ("histogram_quantile(0.95, sum by (le, " ~ label(duration, "gen_ai.request.model", backend) ~ ") (rate(" ~ series(duration, "_bucket", genai, backend) ~ "[__WINDOW__])))") | tojson }},
+        "notebookActions": {{ ("sum by (" ~ label(actions, "everlast.action", backend) ~ ", " ~ label(actions, "everlast.outcome", backend) ~ ") (increase(" ~ series(actions, "", [], backend) ~ "[__WINDOW__]))") | tojson }}
+      },
+      "apiWeb": {
+        "httpRequestsByRoute": {{ ("sum by (" ~ label(calls, "http.route", backend) ~ ", " ~ label(calls, "http.response.status_code", backend) ~ ") (increase(" ~ series(calls, "", server, backend) ~ "[__WINDOW__]))") | tojson }},
+        "httpLatencyP95ByRoute": {{ ("histogram_quantile(0.95, sum by (le, " ~ label(duration, "http.route", backend) ~ ") (rate(" ~ series(duration, "_bucket", server, backend) ~ "[__WINDOW__])))") | tojson }},
+        "gcpCallsByService": {{ ("sum by (" ~ label(calls, "gcp.client.service", backend) ~ ") (increase(" ~ series(calls, "", google, backend) ~ "[__WINDOW__]))") | tojson }},
+        "gcpLatencyP95ByService": {{ ("histogram_quantile(0.95, sum by (le, " ~ label(duration, "gcp.client.service", backend) ~ ") (rate(" ~ series(duration, "_bucket", google, backend) ~ "[__WINDOW__])))") | tojson }}
+      },
+      "errors": {
+        "http5xxByRoute": {{ ("sum by (" ~ label(calls, "http.route", backend) ~ ") (increase(" ~ series(calls, "", server_errors, backend) ~ "[__WINDOW__]))") | tojson }},
+        "gcpErrorsByService": {{ ("sum by (" ~ label(calls, "gcp.client.service", backend) ~ ", " ~ label(calls, "error.type", backend) ~ ") (increase(" ~ series(calls, "", google_errors, backend) ~ "[__WINDOW__]))") | tojson }}
+      }
+    }{% if not loop.last %},{% endif %}
+
+{% endfor %}
+  },
+  "cloudRun": {
+    "requestsByServiceAndStatus": "sum by (service_name, response_code_class) (increase(run_googleapis_com:request_count{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "latencyP95ByServiceMs": "histogram_quantile(0.95, sum by (le, service_name) (rate(run_googleapis_com:request_latencies_bucket{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__])))",
+    "maxInstancesByService": "max by (service_name) (max_over_time(run_googleapis_com:container_instance_count{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "billableInstanceSecondsByService": "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "cpuUtilizationP95ByService": "histogram_quantile(0.95, sum by (le, service_name) (rate(run_googleapis_com:container_cpu_utilizations_bucket{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__])))"
+  },
+  "logging": {
+    "errorEntriesFilter": "((resource.type=\"cloud_run_revision\" AND resource.labels.service_name=~\"^everlast-__ENV__-(api|worker|web)$\") OR (resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"everlast-__ENV__-render\")) AND severity>=WARNING AND timestamp>=\"__START_ISO__\""
+  }
+}

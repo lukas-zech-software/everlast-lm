@@ -272,3 +272,21 @@ variable "otel_metrics_backend" {
     error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }
+
+variable "enable_bi_bigquery" {
+  description = "Opt-in Business Intelligence BigQuery Data Product (linked EU log dataset + everlast_bi_dev views). Default false."
+  type        = bool
+  default     = false
+}
+
+variable "bi_billing_export_table" {
+  description = "Optional BigQuery Cloud Billing export table (<dataset>.<table>) for everlast_bi_dev.v_cloud_costs_daily."
+  type        = string
+  default     = ""
+}
+
+variable "bi_trace_linked_dataset_id" {
+  description = "Optional BigQuery linked dataset ID for the EU _Trace bucket used by everlast_bi_dev.v_ai_usage_daily."
+  type        = string
+  default     = ""
+}

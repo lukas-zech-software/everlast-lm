@@ -68,6 +68,7 @@ infra/**/tfplan*
 .local/
 .tsbuild/
 /reports/
+/business-intelligence/reports/
 /apps/*/reports/
 /packages/*/reports/
 # Stupid Antigravity or AGy keeps adding.

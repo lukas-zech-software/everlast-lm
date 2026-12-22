@@ -84,3 +84,36 @@ run "reject_multiregion_for_regional_storage" {
   }
   expect_failures = [google_observability_bucket.trace, google_logging_project_bucket_config.app_logs]
 }
+
+run "bi_log_analytics_dashboard_is_created_and_bigquery_is_opt_in" {
+  command = plan
+  assert {
+    condition     = jsondecode(google_monitoring_dashboard.bi_log_analytics.dashboard_json).displayName == "everlast-dev-bi-log-analytics"
+    error_message = "The companion Log Analytics BI dashboard is named per environment."
+  }
+  assert {
+    condition     = length(google_bigquery_dataset.bi) == 0 && length(google_logging_linked_dataset.app_logs) == 0
+    error_message = "BigQuery BI dataset and log link stay opt-in (enable_bi_bigquery = false by default)."
+  }
+}
+
+run "bi_bigquery_data_product_creates_eu_linked_dataset_and_curated_views" {
+  command = plan
+  variables {
+    enable_bi_bigquery         = true
+    bi_billing_export_table    = "billing_export.gcp_billing_export_v1_000000"
+    bi_trace_linked_dataset_id = "everlast_dev_trace_linked"
+  }
+  assert {
+    condition     = google_bigquery_dataset.bi[0].dataset_id == "everlast_bi_dev" && google_bigquery_dataset.bi[0].location == "europe-west4"
+    error_message = "BI BigQuery dataset is named everlast_bi_<env> and pinned to europe-west4 (D3, D28)."
+  }
+  assert {
+    condition     = google_logging_linked_dataset.app_logs[0].link_id == "everlast_dev_logs_linked" && google_logging_linked_dataset.app_logs[0].location == "europe-west4"
+    error_message = "Zero-copy Log Analytics link stays in europe-west4."
+  }
+  assert {
+    condition     = length(google_bigquery_table.v_errors_daily) == 1 && length(google_bigquery_table.v_api_web_health_daily) == 1 && length(google_bigquery_table.v_product_usage_daily) == 1 && length(google_bigquery_table.v_ai_usage_daily) == 1 && length(google_bigquery_table.v_cloud_costs_daily) == 1
+    error_message = "All five curated BI views are planned when trace and billing inputs are configured."
+  }
+}

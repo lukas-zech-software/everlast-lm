@@ -52,4 +52,9 @@ module "v1_foundation" {
   # DEV-10 (D29): development content mode; remove when the deviation closes (SRS §5.4).
   telemetry_content_mode = var.telemetry_content_mode
   otel_metrics_backend   = var.otel_metrics_backend
+
+  # Business Intelligence Data Product (opt-in BigQuery views; business-intelligence/README.md).
+  enable_bi_bigquery         = var.enable_bi_bigquery
+  bi_billing_export_table    = var.bi_billing_export_table
+  bi_trace_linked_dataset_id = var.bi_trace_linked_dataset_id
 }

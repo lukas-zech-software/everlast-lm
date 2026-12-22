@@ -1,0 +1,22 @@
+# Weaver templates for Business Intelligence data product artifacts (`business-intelligence/`).
+# Generated from `telemetry/registry` by `pnpm telemetry:generate` so BI contracts, BigQuery SQL views,
+# and local reporting queries never drift from the application's telemetry definitions.
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: data-product.yaml.j2
+    filter: "."
+    application_mode: single
+    file_name: "contracts/data-product.yaml"
+  - template: queries.json.j2
+    filter: >
+      [.groups[] | select(.type == "metric")
+       | {key: .metric_name, value: {name: .metric_name, instrument, unit, source: .annotations.everlast.source}}]
+      | from_entries
+    application_mode: single
+    file_name: "contracts/queries.json"
+  - template: everlast_bi_views.sql.j2
+    filter: "."
+    application_mode: single
+    file_name: "sql/everlast_bi_views.sql"

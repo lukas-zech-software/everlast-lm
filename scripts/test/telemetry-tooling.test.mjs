@@ -105,6 +105,15 @@ test("generate renders one dashboard per metrics backend into the observability 
   ]);
 });
 
+test("generate renders Business Intelligence contracts and SQL views from the registry", async () => {
+  const { deps, calls } = harness();
+  assert.equal(await runTelemetryCli(["generate"], deps), 0);
+  const biTargets = dockerRuns(calls)
+    .filter((c) => c.args.includes("generate") && c.args.at(-2) === "bi")
+    .map((c) => c.args.at(-1));
+  assert.deepEqual(biTargets, ["/work/business-intelligence"]);
+});
+
 test("diff compares the registry with the base ref (FR-029)", async () => {
   const report = JSON.stringify({ changes: { metrics: [] } });
   const { deps, calls } = harness(
