@@ -21,6 +21,18 @@ export function getAvailableMigrations(): string[] {
     .map((file) => join(getMigrationsDirectory(), file));
 }
 
+/** Lists migrations this checkout has that the database does not. Read-only: it never creates or changes anything. */
+export async function getPendingMigrations(pool: Pool): Promise<string[]> {
+  const available = getAvailableMigrations().map((file) => basename(file));
+  const table = await pool.query<{ present: boolean }>(
+    "SELECT to_regclass('schema_migrations') IS NOT NULL AS present",
+  );
+  if (!table.rows[0]?.present) return available;
+  const { rows } = await pool.query<{ version: string }>("SELECT version FROM schema_migrations");
+  const applied = new Set(rows.map(({ version }) => version));
+  return available.filter((version) => !applied.has(version));
+}
+
 export async function runMigrations(pool: Pool): Promise<string[]> {
   const client = await pool.connect();
   const applied: string[] = [];

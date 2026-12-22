@@ -133,4 +133,51 @@ describe("guest-admin standalone process with PostgreSQL and local object storag
     assert.equal(failedGuest?.guestStatus, "locked");
     assert.equal(failedGuest.invitationStatus, "revoked");
   });
+
+  // [022-guest-invitation-access] FR-GA-01, FR-GA-02, D32: the CLI never changes the schema.
+  describe("with pending migrations", () => {
+    const commands = [["create"], ["list"], ["revoke", "00000000-0000-4000-8000-000000000000"]];
+    let pendingDb;
+
+    before(async () => {
+      pendingDb = await createTestDatabase();
+    });
+
+    after(async () => {
+      if (pendingDb) await pendingDb.drop();
+    });
+
+    function assertRefused(pattern) {
+      for (const command of commands) {
+        const result = run(command, { ...env, DATABASE_URL: pendingDb.url });
+        assert.equal(result.status, 1, `${command[0]} must fail`);
+        assert.equal(result.stdout, "");
+        assert.match(result.stderr, pattern);
+      }
+    }
+
+    it("refuses every command when one migration is missing and leaves it unapplied", async () => {
+      const removed = await pendingDb.pool.query(
+        "DELETE FROM schema_migrations WHERE version = '0002_guest_access.sql'",
+      );
+      assert.equal(removed.rowCount, 1);
+      assertRefused(/pending migrations: 0002_guest_access\.sql\./);
+      const { rows } = await pendingDb.pool.query("SELECT version FROM schema_migrations");
+      assert.equal(
+        rows.some(({ version }) => version === "0002_guest_access.sql"),
+        false,
+      );
+      const guests = await pendingDb.pool.query("SELECT 1 FROM guest_invitations");
+      assert.equal(guests.rowCount, 0);
+    });
+
+    it("refuses every command on an empty database and creates no tables", async () => {
+      await pendingDb.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+      assertRefused(/pending migrations: 0001_baseline\.sql, 0002_guest_access\.sql/);
+      const { rows } = await pendingDb.pool.query(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.deepEqual(rows, []);
+    });
+  });
 });

@@ -157,11 +157,13 @@ The previous reply stays visible, but the next turn leaves that source out of bo
 | Path | Contents |
 | :-- | :-- |
 | [`apps/`](apps/) | Deployable services: `web` (Next.js SPA), `api` (NestJS), `worker` (durable jobs), `render` (Office conversion and export) |
+| [`apps/guest-admin/`](apps/guest-admin/README.md) | Local owner CLI that creates, lists and revokes time-limited guest invitations. It is not deployed. |
 | [`packages/`](packages/) | Shared libraries: `contracts`, `db`, `studio`, `notes`, `evals`, `telemetry`, `cloud`, `testkit` |
 | [`spec/`](spec/) | System requirements specification and FR cards per release |
 | [`specs/`](specs/) | Spec Kit feature packages with spec, plan and tasks |
 | [`docs/`](docs/) | Architecture decisions, gate evaluations, design notes and runbooks |
 | [`infra/`](infra/README.md) · [`telemetry/`](telemetry/) | OpenTofu infrastructure and the Weaver signal registry |
+| [`business-intelligence/`](business-intelligence/README.md) | Reporting on cost, AI usage, service health and errors: data contract, BigQuery views and a local HTML report with an offline demo (`pnpm bi:report:demo`) |
 | [`site/`](site/) | Astro source of the GitHub Pages portfolio |
 
 ### Run locally
