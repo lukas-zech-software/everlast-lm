@@ -2,7 +2,7 @@
 /**
  * Local Business Intelligence report generator for Everlast LM.
  *
- * Fetches KPI data across all 4 BI sections from Google Cloud (or runs in `--demo` mode with a synthetic fixture),
+ * Fetches KPI data across the BI sections from Google Cloud (or runs in `--demo` mode with a synthetic fixture),
  * stores the raw dataset (`data.json`), and renders a self-contained HTML report (`report.html`) next to it inside
  * the gitignored `business-intelligence/reports/` folder.
  *
@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { completeUtcDays, DAY_MS } from "./daily-traffic.mjs";
 import { buildConsoleLinks, buildDemoReportData } from "./demo-fixture.mjs";
 import { renderHtmlReport } from "./render-html.mjs";
 
@@ -45,7 +46,8 @@ Options:
   --region <region>             EU region label (default: europe-west4)
   --days <N>                    Lookback window in days (default: 7)
   --backend <name>              Metrics backend: telemetry_api | managed_prometheus (default: telemetry_api)
-  --billing-table <ds.table>    Optional BigQuery Cloud Billing export table (e.g. billing_export.gcp_billing_export_v1_XXX)
+  --billing-table <table>       BigQuery billing export (dataset.table or project.dataset.table)
+                                Supports standard, detailed, and FOCUS exports.
   --from-data <path>            Re-render report.html from an existing local data.json file
   --out <dir>                   Custom output directory (default: business-intelligence/reports/<timestamp>-<env>)
   --help                        Show this help text`;
@@ -210,6 +212,63 @@ async function queryPromQl(httpFetch, { projectId, token, query }) {
   return json.data?.result ?? [];
 }
 
+async function queryDailyWebTraffic(httpFetch, { projectId, token, filter, window }) {
+  const params = new URLSearchParams({
+    filter,
+    "interval.startTime": window.start.toISOString(),
+    "interval.endTime": window.end.toISOString(),
+    "aggregation.alignmentPeriod": `${DAY_MS / 1000}s`,
+    "aggregation.perSeriesAligner": "ALIGN_SUM",
+    "aggregation.crossSeriesReducer": "REDUCE_SUM",
+    "aggregation.groupByFields": "metric.labels.response_code_class",
+  });
+  const url = `https://monitoring.googleapis.com/v3/projects/${encodeURIComponent(projectId)}/timeSeries`;
+  const series = [];
+  do {
+    const response = await httpFetch(`${url}?${params}`, {
+      headers: { Authorization: `Bearer ${token}`, "X-Goog-User-Project": projectId },
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Cloud Monitoring timeSeries HTTP ${response.status}: ${text.slice(0, 240)}`);
+    }
+    const page = await response.json();
+    if (page.executionErrors?.length || page.unreachable?.length) {
+      throw new Error("Cloud Monitoring returned incomplete daily web traffic data.");
+    }
+    series.push(...(page.timeSeries ?? []));
+    params.delete("pageToken");
+    if (page.nextPageToken) {
+      params.set("pageToken", page.nextPageToken);
+    }
+  } while (params.has("pageToken"));
+
+  return buildDailyTrafficSection(window, series);
+}
+
+function buildDailyTrafficSection({ start, byDay }, series) {
+  // Monitoring timestamps each aligned bucket by its end, midnight after the displayed day.
+  const dayByEnd = new Map(
+    byDay.map((day, index) => [start.getTime() + (index + 1) * DAY_MS, day]),
+  );
+  let hasMetrics = false;
+  for (const { metric, points } of series) {
+    const isError = ["4xx", "5xx"].includes(metric?.labels?.response_code_class);
+    for (const { interval, value } of points ?? []) {
+      const day = dayByEnd.get(Date.parse(interval?.endTime));
+      const count = Number(value?.int64Value);
+      if (!day || !Number.isSafeInteger(count) || count < 0) {
+        continue;
+      }
+      hasMetrics = true;
+      day.totalRequests += count;
+      day.errorRequests += isError ? count : 0;
+    }
+  }
+
+  return hasMetrics ? { status: "LIVE", byDay } : { status: "NO_DATA", byDay: [] };
+}
+
 async function queryLoggingErrors(httpFetch, { projectId, token, filter }) {
   const url = "https://logging.googleapis.com/v2/entries:list";
   const response = await httpFetch(url, {
@@ -238,36 +297,87 @@ async function queryBigQueryBilling(
   httpFetch,
   { projectId, token, billingTable, environment, days },
 ) {
-  const url = `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(projectId)}/queries`;
+  const reference = billingTable.split(".");
+  if (reference.length === 2) {
+    reference.unshift(projectId);
+  }
+  if (reference.length !== 3 || reference.some((part) => !part || /[`\\]/.test(part))) {
+    throw new Error("--billing-table must be dataset.table or project.dataset.table.");
+  }
+
+  const [tableProject, dataset, table] = reference.map(encodeURIComponent);
+  const api = "https://bigquery.googleapis.com/bigquery/v2/projects";
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    "X-Goog-User-Project": projectId,
+  };
+  const metadataUrl = `${api}/${tableProject}/datasets/${dataset}/tables/${table}?fields=location,schema(fields(name))`;
+  const metadataResponse = await httpFetch(metadataUrl, { method: "GET", headers });
+  if (!metadataResponse.ok) {
+    const text = await metadataResponse.text();
+    throw new Error(
+      `BigQuery Billing table metadata HTTP ${metadataResponse.status}: ${text.slice(0, 240)}`,
+    );
+  }
+  const { location, schema } = await metadataResponse.json();
+  if (!location) {
+    throw new Error(`BigQuery did not report a location for billing table ${reference.join(".")}.`);
+  }
+
+  const isFocus = schema?.fields?.some(({ name }) => name === "BilledCost");
+  const service = isFocus ? "ServiceName" : "service.description";
+  const labels = isFocus ? "x_Labels" : "labels";
+  const currency = isFocus ? "BillingCurrency" : "currency";
+  const chargeStart = isFocus ? "ChargePeriodStart" : "usage_start_time";
+  const usageProject = isFocus ? "SubAccountId" : "project.id";
+  const credits = isFocus ? "x_Credits" : "credits";
+  const totalCredits = `IFNULL(SUM((SELECT SUM(c.amount) FROM UNNEST(${credits}) AS c)), 0)`;
+  // FOCUS BilledCost already includes credits. Reverse them to recover the pre-credit cost.
+  const grossCost = isFocus ? `SUM(BilledCost) - ${totalCredits}` : "SUM(cost)";
+  const netCost = isFocus ? "SUM(BilledCost)" : `SUM(cost) + ${totalCredits}`;
   const sql = `
     SELECT
-      service.description AS service_name,
-      COALESCE((SELECT value FROM UNNEST(labels) WHERE key = 'app' LIMIT 1), 'project-level') AS label_scope,
-      currency,
-      ROUND(SUM(cost), 4) AS gross_cost,
-      ROUND(SUM(cost) + IFNULL(SUM((SELECT SUM(c.amount) FROM UNNEST(credits) AS c)), 0), 4) AS net_cost
-    FROM \`${projectId}.${billingTable}\`
-    WHERE usage_start_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${days} DAY)
-      AND project.id = '${projectId}'
+      ${service} AS service_name,
+      COALESCE((SELECT value FROM UNNEST(${labels}) WHERE key = 'app' LIMIT 1), 'project-level') AS label_scope,
+      ${currency},
+      ROUND(${grossCost}, 4) AS gross_cost,
+      ROUND(${netCost}, 4) AS net_cost
+    FROM \`${reference.join(".")}\`
+    WHERE ${chargeStart} >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @days DAY)
+      AND ${usageProject} = @projectId
       AND (
-        EXISTS (SELECT 1 FROM UNNEST(labels) WHERE key = 'app' AND value = 'everlast-lm')
-        OR service.description IN ('Vertex AI', 'Cloud Document AI', 'Cloud Speech-to-Text')
+        EXISTS (SELECT 1 FROM UNNEST(${labels}) WHERE key = 'app' AND value = 'everlast-lm')
+        OR ${service} IN ('Vertex AI', 'Cloud Document AI', 'Cloud Speech-to-Text')
       )
       AND (
-        NOT EXISTS (SELECT 1 FROM UNNEST(labels) WHERE key = 'environment')
-        OR EXISTS (SELECT 1 FROM UNNEST(labels) WHERE key = 'environment' AND value = '${environment}')
+        NOT EXISTS (SELECT 1 FROM UNNEST(${labels}) WHERE key = 'environment')
+        OR EXISTS (SELECT 1 FROM UNNEST(${labels}) WHERE key = 'environment' AND value = @environment)
       )
     GROUP BY 1, 2, 3
     ORDER BY net_cost DESC
   `;
-  const response = await httpFetch(url, {
+  const response = await httpFetch(`${api}/${encodeURIComponent(projectId)}/queries`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "X-Goog-User-Project": projectId,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ query: sql, useLegacySql: false }),
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: sql,
+      useLegacySql: false,
+      location,
+      parameterMode: "NAMED",
+      queryParameters: [
+        { name: "days", parameterType: { type: "INT64" }, parameterValue: { value: String(days) } },
+        {
+          name: "projectId",
+          parameterType: { type: "STRING" },
+          parameterValue: { value: projectId },
+        },
+        {
+          name: "environment",
+          parameterType: { type: "STRING" },
+          parameterValue: { value: environment },
+        },
+      ],
+    }),
   });
   if (!response.ok) {
     const text = await response.text();
@@ -565,12 +675,12 @@ function buildErrorsSectionFromEntries({ logEntries, gcpErrorSamples }) {
   };
 }
 
-async function safeQuery(label, fn, warnings) {
+async function safeQuery(label, fn, warnings, fallback = []) {
   try {
     return await fn();
   } catch (error) {
     warnings.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
-    return [];
+    return fallback;
   }
 }
 
@@ -587,7 +697,7 @@ export async function collectLiveReportData(options, deps = {}) {
   const manifest = JSON.parse(await readFile(queriesPath, "utf8"));
   const generatedAt = deps.generatedAt ?? new Date().toISOString();
   const endDate = new Date(generatedAt);
-  const startDate = new Date(endDate.getTime() - options.days * 86_400_000);
+  const startDate = new Date(endDate.getTime() - options.days * DAY_MS);
   const vars = {
     windowStr: `${options.days}d`,
     environment: options.environment,
@@ -625,6 +735,7 @@ export async function collectLiveReportData(options, deps = {}) {
     gcpErrorSamples,
     logEntries,
     billingRows,
+    dailyTraffic,
   ] = await Promise.all([
     runProm("ai.tokens", backendQueries.ai.tokensByModelFeatureKind),
     runProm("ai.p50", backendQueries.ai.genaiLatencyP50ByModel),
@@ -664,6 +775,18 @@ export async function collectLiveReportData(options, deps = {}) {
           warnings,
         )
       : Promise.resolve([]),
+    safeQuery(
+      "cr.dailyWebTraffic",
+      () =>
+        queryDailyWebTraffic(httpFetch, {
+          projectId: options.projectId,
+          token,
+          filter: fillQueryTemplate(manifest.cloudRun.dailyWebRequestFilter, vars),
+          window: completeUtcDays(generatedAt, options.days),
+        }),
+      warnings,
+      { status: "UNAVAILABLE", byDay: [] },
+    ),
   ]);
 
   const aiUsage = buildAiSectionFromSamples({
@@ -726,6 +849,7 @@ export async function collectLiveReportData(options, deps = {}) {
     },
     consoleLinks: buildConsoleLinks(options.projectId),
     sections: {
+      dailyTraffic,
       cloudCosts,
       aiUsage,
       apiWebHealth,

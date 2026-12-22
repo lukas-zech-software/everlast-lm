@@ -1,0 +1,811 @@
+{
+  "meta": {
+    "mode": "live",
+    "projectId": "lukas-gcloud-playground",
+    "environment": "dev",
+    "region": "europe-west4",
+    "backend": "telemetry_api",
+    "windowDays": 30,
+    "windowStartIso": "2026-11-22T15:37:11.274Z",
+    "windowEndIso": "2026-12-22T15:37:11.274Z",
+    "generatedAt": "2026-12-22T15:37:11.274Z",
+    "contractSource": "business-intelligence/contracts/queries.json (OpenTelemetry Weaver)",
+    "warnings": [],
+    "note": "Repository snapshot of aggregate development metrics. Individual log entries and the billing export identifier were omitted."
+  },
+  "consoleLinks": {
+    "monitoringDashboards": "https://console.cloud.google.com/monitoring/dashboards?project=lukas-gcloud-playground",
+    "billingReports": "https://console.cloud.google.com/billing/reports?project=lukas-gcloud-playground",
+    "traceExplorer": "https://console.cloud.google.com/traces/explorer?project=lukas-gcloud-playground",
+    "logAnalytics": "https://console.cloud.google.com/logs/analytics?project=lukas-gcloud-playground",
+    "errorReporting": "https://console.cloud.google.com/errors?project=lukas-gcloud-playground",
+    "bigqueryStudio": "https://console.cloud.google.com/bigquery?project=lukas-gcloud-playground",
+    "lookerStudio": "https://lookerstudio.google.com/datasources/create"
+  },
+  "sections": {
+    "dailyTraffic": {
+      "status": "LIVE",
+      "byDay": [
+        {
+          "date": "2026-11-22",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-23",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-24",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-25",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-26",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-27",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-28",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-29",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-11-30",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-01",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-02",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-03",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-04",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-05",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-06",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-07",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-08",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-09",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-10",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-11",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-12",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-13",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-14",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-15",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-16",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-17",
+          "totalRequests": 0,
+          "errorRequests": 0
+        },
+        {
+          "date": "2026-12-18",
+          "totalRequests": 64,
+          "errorRequests": 3
+        },
+        {
+          "date": "2026-12-19",
+          "totalRequests": 765,
+          "errorRequests": 233
+        },
+        {
+          "date": "2026-12-20",
+          "totalRequests": 723,
+          "errorRequests": 596
+        },
+        {
+          "date": "2026-12-21",
+          "totalRequests": 264,
+          "errorRequests": 207
+        }
+      ]
+    },
+    "cloudCosts": {
+      "status": "LIVE",
+      "source": "Cloud Billing BigQuery FOCUS export + Cloud Run billable instance time",
+      "currency": "EUR",
+      "totalNetCostUsd": -0.0015,
+      "estimatedAiCostUsd": 0.2257,
+      "byService": [
+        {
+          "service": "Secret Manager",
+          "labelScope": "everlast-lm",
+          "currency": "EUR",
+          "grossCostUsd": 0,
+          "netCostUsd": 0
+        },
+        {
+          "service": "Artifact Registry",
+          "labelScope": "everlast-lm",
+          "currency": "EUR",
+          "grossCostUsd": 0.0019,
+          "netCostUsd": 0
+        },
+        {
+          "service": "Cloud Storage",
+          "labelScope": "everlast-lm",
+          "currency": "EUR",
+          "grossCostUsd": 0.0001,
+          "netCostUsd": 0
+        },
+        {
+          "service": "Vertex AI",
+          "labelScope": "project-level",
+          "currency": "EUR",
+          "grossCostUsd": 3.0115,
+          "netCostUsd": 0
+        },
+        {
+          "service": "Cloud SQL",
+          "labelScope": "everlast-lm",
+          "currency": "EUR",
+          "grossCostUsd": 13.4858,
+          "netCostUsd": -0.0015
+        }
+      ],
+      "billableInstanceSeconds": [
+        {
+          "service": "everlast-dev-api",
+          "seconds": 27948
+        },
+        {
+          "service": "everlast-dev-worker",
+          "seconds": 399
+        },
+        {
+          "service": "everlast-dev-web",
+          "seconds": 293
+        }
+      ]
+    },
+    "aiUsage": {
+      "status": "LIVE",
+      "source": "Cloud Monitoring PromQL (Weaver metrics: everlast.genai.token.usage, traces.span.metrics.duration, everlast.notebook.actions)",
+      "totalInputTokens": 229010,
+      "totalOutputTokens": 63650,
+      "totalCacheReadTokens": 0,
+      "totalReasoningTokens": 1027,
+      "totalTokens": 293687,
+      "byModelAndFeature": [
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "chat",
+          "inputTokens": 88004,
+          "outputTokens": 10976,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 1027,
+          "estimatedCostUsd": 0.0538
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "report",
+          "inputTokens": 53693,
+          "outputTokens": 19391,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0646
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "feature": "source_guide",
+          "inputTokens": 32535,
+          "outputTokens": 5982,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0247
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "mindmap",
+          "inputTokens": 8488,
+          "outputTokens": 10077,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0277
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "feature": "follow_ups",
+          "inputTokens": 12951,
+          "outputTokens": 1122,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0067
+        },
+        {
+          "model": "gemini-embedding-001",
+          "feature": "ingestion",
+          "inputTokens": 13371,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.002
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "feature": "overview",
+          "inputTokens": 7570,
+          "outputTokens": 1206,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0053
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "quiz",
+          "inputTokens": 2840,
+          "outputTokens": 4212,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0114
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "learning_overview",
+          "inputTokens": 2176,
+          "outputTokens": 3549,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0095
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "flashcards",
+          "inputTokens": 2268,
+          "outputTokens": 2311,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0065
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "slide_deck",
+          "inputTokens": 1483,
+          "outputTokens": 2072,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0056
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "data_table",
+          "inputTokens": 1063,
+          "outputTokens": 1673,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0045
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "feature": "infographic",
+          "inputTokens": 1453,
+          "outputTokens": 1069,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0031
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "feature": "topic_emoji",
+          "inputTokens": 602,
+          "outputTokens": 10,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0002
+        },
+        {
+          "model": "gemini-embedding-001",
+          "feature": "chat",
+          "inputTokens": 513,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "reasoningTokens": 0,
+          "estimatedCostUsd": 0.0001
+        }
+      ],
+      "latencyByModel": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "p50Seconds": 1.111,
+          "p95Seconds": 2.411
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "p50Seconds": 1.4,
+          "p95Seconds": 9.984
+        },
+        {
+          "model": "gemini-embedding-001",
+          "p50Seconds": 0.153,
+          "p95Seconds": 0.247
+        }
+      ],
+      "notebookActions": [
+        {
+          "action": "studio.requested",
+          "outcome": "none",
+          "count": 50
+        },
+        {
+          "action": "studio.finished",
+          "outcome": "completed",
+          "count": 43
+        },
+        {
+          "action": "chat.turn",
+          "outcome": "answered",
+          "count": 34
+        },
+        {
+          "action": "source.added",
+          "outcome": "none",
+          "count": 32
+        },
+        {
+          "action": "notebook.created",
+          "outcome": "none",
+          "count": 12
+        },
+        {
+          "action": "notebook.opened",
+          "outcome": "none",
+          "count": 12
+        },
+        {
+          "action": "notebook.deleted",
+          "outcome": "none",
+          "count": 10
+        },
+        {
+          "action": "studio.finished",
+          "outcome": "failed",
+          "count": 7
+        },
+        {
+          "action": "chat.turn",
+          "outcome": "refused",
+          "count": 3
+        },
+        {
+          "action": "note.saved",
+          "outcome": "none",
+          "count": 1
+        }
+      ]
+    },
+    "apiWebHealth": {
+      "status": "LIVE",
+      "source": "Cloud Monitoring PromQL (Cloud Run platform metrics for web/api/worker + OTel spanmetrics)",
+      "totalRequests": 3893,
+      "errorRatePercent": 0.1,
+      "byCloudRunService": [
+        {
+          "service": "everlast-dev-api",
+          "requests2xx": 1993,
+          "requests4xx": 32,
+          "requests5xx": 4,
+          "p95LatencyMs": 239,
+          "maxInstances": 1,
+          "cpuP95Ratio": 0.053
+        },
+        {
+          "service": "everlast-dev-web",
+          "requests2xx": 686,
+          "requests4xx": 1051,
+          "requests5xx": 0,
+          "p95LatencyMs": 103,
+          "maxInstances": 3,
+          "cpuP95Ratio": 0.02
+        },
+        {
+          "service": "everlast-dev-worker",
+          "requests2xx": 127,
+          "requests4xx": 0,
+          "requests5xx": 0,
+          "p95LatencyMs": 854,
+          "maxInstances": 1,
+          "cpuP95Ratio": 0.145
+        }
+      ],
+      "byHttpRoute": [
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId",
+          "requests": 608,
+          "errors5xx": 0,
+          "p95Seconds": 0.048
+        },
+        {
+          "route": "unmatched",
+          "requests": 169,
+          "errors5xx": 0,
+          "p95Seconds": 0.005
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources",
+          "requests": 129,
+          "errors5xx": 0,
+          "p95Seconds": 0.194
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts",
+          "requests": 104,
+          "errors5xx": 0,
+          "p95Seconds": 0.184
+        },
+        {
+          "route": "/tasks/drain",
+          "requests": 92,
+          "errors5xx": 0,
+          "p95Seconds": 0.892
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources/:sourceId/guide",
+          "requests": 53,
+          "errors5xx": 0,
+          "p95Seconds": 0.279
+        },
+        {
+          "route": "/auth/config",
+          "requests": 42,
+          "errors5xx": 0,
+          "p95Seconds": 0.02
+        },
+        {
+          "route": "/api/notebooks/:notebookId/quota",
+          "requests": 37,
+          "errors5xx": 0,
+          "p95Seconds": 0.054
+        },
+        {
+          "route": "/api/notebooks/:notebookId/chat/turns",
+          "requests": 34,
+          "errors5xx": 0,
+          "p95Seconds": 23
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources/text",
+          "requests": 29,
+          "errors5xx": 0,
+          "p95Seconds": 0.44
+        },
+        {
+          "route": "/api/notebooks",
+          "requests": 24,
+          "errors5xx": 0,
+          "p95Seconds": 0.45
+        },
+        {
+          "route": "/api/notebooks/:notebookId",
+          "requests": 23,
+          "errors5xx": 0,
+          "p95Seconds": 0.356
+        },
+        {
+          "route": "/api/preferences",
+          "requests": 22,
+          "errors5xx": 0,
+          "p95Seconds": 0.072
+        },
+        {
+          "route": "/api/notebooks/:notebookId/notes",
+          "requests": 19,
+          "errors5xx": 0,
+          "p95Seconds": 0.421
+        },
+        {
+          "route": "/api/notebooks/:notebookId/chat/configuration",
+          "requests": 17,
+          "errors5xx": 0,
+          "p95Seconds": 0.218
+        },
+        {
+          "route": "/api/notebooks/:notebookId/chat",
+          "requests": 12,
+          "errors5xx": 0,
+          "p95Seconds": 0.35
+        },
+        {
+          "route": "/api/notebooks/:notebookId/preferences",
+          "requests": 12,
+          "errors5xx": 0,
+          "p95Seconds": 0.228
+        },
+        {
+          "route": "/api/notebooks/:notebookId/opened",
+          "requests": 12,
+          "errors5xx": 0,
+          "p95Seconds": 0.047
+        },
+        {
+          "route": "/api/connections/google-drive",
+          "requests": 11,
+          "errors5xx": 0,
+          "p95Seconds": 0.362
+        },
+        {
+          "route": "/api/notebooks/:notebookId/overview",
+          "requests": 9,
+          "errors5xx": 0,
+          "p95Seconds": 2.331
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/export-slides",
+          "requests": 9,
+          "errors5xx": 0,
+          "p95Seconds": 0.089
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/progress",
+          "requests": 9,
+          "errors5xx": 0,
+          "p95Seconds": 0.044
+        },
+        {
+          "route": "/api/notebooks/:notebookId/chat/messages/:messageId/follow-ups",
+          "requests": 7,
+          "errors5xx": 0,
+          "p95Seconds": 2.325
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/grade",
+          "requests": 7,
+          "errors5xx": 0,
+          "p95Seconds": 0.198
+        },
+        {
+          "route": "/",
+          "requests": 7,
+          "errors5xx": 0,
+          "p95Seconds": 0.046
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/explain",
+          "requests": 6,
+          "errors5xx": 0,
+          "p95Seconds": 4.25
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/export-infographic",
+          "requests": 6,
+          "errors5xx": 0,
+          "p95Seconds": 0.049
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources/:sourceId/content",
+          "requests": 4,
+          "errors5xx": 0,
+          "p95Seconds": 0.22
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources/:sourceId/complete",
+          "requests": 3,
+          "errors5xx": 0,
+          "p95Seconds": 0.228
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/progress/reset",
+          "requests": 3,
+          "errors5xx": 0,
+          "p95Seconds": 0.049
+        },
+        {
+          "route": "/api/connections/google-drive/authorize",
+          "requests": 3,
+          "errors5xx": 1,
+          "p95Seconds": 0.048
+        },
+        {
+          "route": "/api/notebooks/:notebookId/notes/:noteId",
+          "requests": 2,
+          "errors5xx": 0,
+          "p95Seconds": 0.024
+        },
+        {
+          "route": "/api/notebooks/:notebookId/sources/uploads",
+          "requests": 2,
+          "errors5xx": 0,
+          "p95Seconds": 0.487
+        },
+        {
+          "route": "/api/notebooks/:notebookId/studio/artifacts/:artifactId/retry",
+          "requests": 2,
+          "errors5xx": 0,
+          "p95Seconds": 0.235
+        },
+        {
+          "route": "/api/connections/google-drive/start",
+          "requests": 2,
+          "errors5xx": 0,
+          "p95Seconds": 0.024
+        },
+        {
+          "route": "/api/connections/google-drive/callback",
+          "requests": 2,
+          "errors5xx": 0,
+          "p95Seconds": 0.235
+        },
+        {
+          "route": "/api/notebooks/:notebookId/chat/messages/:messageId/note",
+          "requests": 1,
+          "errors5xx": 0,
+          "p95Seconds": 0.098
+        }
+      ],
+      "outboundGcpServices": [
+        {
+          "service": "cloudsql",
+          "calls": 27562,
+          "p95Seconds": 0.008
+        },
+        {
+          "service": "aiplatform",
+          "calls": 517,
+          "p95Seconds": 8.737
+        },
+        {
+          "service": "storage",
+          "calls": 153,
+          "p95Seconds": 0.107
+        },
+        {
+          "service": "cloudtasks",
+          "calls": 92,
+          "p95Seconds": 0.475
+        },
+        {
+          "service": "identitytoolkit",
+          "calls": 69,
+          "p95Seconds": 0.247
+        },
+        {
+          "service": "securetoken",
+          "calls": 7,
+          "p95Seconds": 0.098
+        },
+        {
+          "service": "iamcredentials",
+          "calls": 3,
+          "p95Seconds": 0.098
+        },
+        {
+          "service": "oauth2",
+          "calls": 1,
+          "p95Seconds": 0.242
+        }
+      ]
+    },
+    "errors": {
+      "status": "LIVE",
+      "source": "Cloud Logging entries (severity >= WARNING, latest 500 sampled) + OTel spanmetrics errors",
+      "totalEntries": 500,
+      "bySeverity": [
+        {
+          "severity": "ERROR",
+          "count": 10
+        },
+        {
+          "severity": "WARNING",
+          "count": 490
+        }
+      ],
+      "byServiceAndSeverity": [
+        {
+          "service": "everlast-dev-web",
+          "severity": "WARNING",
+          "count": 486
+        },
+        {
+          "service": "everlast-dev-api",
+          "severity": "ERROR",
+          "count": 10
+        },
+        {
+          "service": "everlast-dev-api",
+          "severity": "WARNING",
+          "count": 4
+        }
+      ],
+      "outboundGcpErrors": [
+        {
+          "service": "aiplatform",
+          "errorType": "400",
+          "count": 48
+        },
+        {
+          "service": "aiplatform",
+          "errorType": "504",
+          "count": 5
+        },
+        {
+          "service": "oauth2",
+          "errorType": "401",
+          "count": 1
+        },
+        {
+          "service": "aiplatform",
+          "errorType": "429",
+          "count": 1
+        }
+      ],
+      "recentSamples": []
+    }
+  }
+}

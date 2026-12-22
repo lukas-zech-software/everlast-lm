@@ -23,12 +23,15 @@ function formatNumber(value, decimals = 0) {
   });
 }
 
-function formatUsd(value) {
+function formatCurrency(value, currency = "USD") {
   const num = Number(value);
   if (!Number.isFinite(num)) {
     return "—";
   }
-  return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return num.toLocaleString("en-US", {
+    style: "currency",
+    currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+  });
 }
 
 function formatCompact(value) {
@@ -122,6 +125,104 @@ function renderTable(headers, rows, emptyText = "No rows returned for this windo
   return `<div class="table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
 }
 
+function renderDailyTrafficChart(days, peak, median) {
+  const width = Math.max(560, 78 + days.length * 26);
+  const height = 276;
+  const left = 60;
+  const right = width - 18;
+  const top = 27;
+  const bottom = height - 46;
+  const step = (right - left) / days.length;
+  const barWidth = Math.min(42, step * 0.7);
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, peak / 4)));
+  const tickStep = [1, 2, 5, 10].map((factor) => factor * magnitude).find((n) => n >= peak / 4);
+  const tickCount = Math.max(1, Math.ceil(peak / tickStep));
+  const y = (count) => bottom - (count / (tickCount * tickStep)) * (bottom - top);
+  const grid = Array.from({ length: tickCount + 1 }, (_, index) => {
+    const count = index * tickStep;
+    return `<line class="daily-traffic-grid" x1="${left}" y1="${y(count)}" x2="${right}" y2="${y(count)}" />
+      <text x="${left - 8}" y="${y(count) + 4}" text-anchor="end">${formatNumber(count)}</text>`;
+  }).join("");
+  const labelEvery = Math.ceil(days.length / 8);
+  const bars = days
+    .map(({ date, totalRequests, errorRequests }, index) => {
+      const center = left + (index + 0.5) * step;
+      const x = center - barWidth / 2;
+      const otherRequests = totalRequests - errorRequests;
+      const showDate =
+        index === days.length - 1 ||
+        (index % labelEvery === 0 && days.length - 1 - index >= labelEvery);
+      return `<g>
+      <title>${escapeHtml(date)}: ${formatNumber(totalRequests)} requests, ${formatNumber(errorRequests)} errors</title>
+      <rect x="${center - step / 2}" y="${top}" width="${step}" height="${bottom - top}" fill="transparent" />
+      <rect class="daily-traffic-requests" x="${x}" y="${y(otherRequests)}" width="${barWidth}" height="${bottom - y(otherRequests)}" />
+      <rect class="daily-traffic-errors" x="${x}" y="${y(totalRequests)}" width="${barWidth}" height="${y(otherRequests) - y(totalRequests)}" />
+      ${showDate ? `<text x="${center}" y="${bottom + 18}" text-anchor="middle">${escapeHtml(date.slice(5))}</text>` : ""}
+    </g>`;
+    })
+    .join("");
+  return `<div class="daily-chart" tabindex="0" role="region" aria-label="Daily web traffic chart">
+    <svg role="img" aria-labelledby="daily-chart-title" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+      <title id="daily-chart-title">Daily total and error requests with a median line</title>
+      <text x="${left}" y="14">Requests</text>
+      ${grid}
+      ${bars}
+      <line class="daily-traffic-median" x1="${left}" y1="${y(median)}" x2="${right}" y2="${y(median)}" />
+      <text x="${(left + right) / 2}" y="${height - 6}" text-anchor="middle">Date (UTC)</text>
+    </svg>
+  </div>`;
+}
+
+function renderDailyTraffic(traffic) {
+  const days = traffic?.byDay ?? [];
+  const heading = '<h2 id="daily-traffic-heading">Daily web traffic</h2>';
+  if (days.length === 0) {
+    const messages = {
+      NO_DATA: "Cloud Monitoring returned no daily web traffic for this period.",
+      UNAVAILABLE: "Daily web traffic could not be retrieved from Cloud Monitoring.",
+    };
+    return `<section class="card" id="section-daily-traffic" aria-labelledby="daily-traffic-heading">
+      ${heading}
+      <p class="empty">${messages[traffic?.status] ?? "This snapshot has no daily traffic data."}</p>
+    </section>`;
+  }
+
+  const sortedCounts = days.map(({ totalRequests }) => totalRequests).sort((a, b) => a - b);
+  const median =
+    (sortedCounts[Math.floor((days.length - 1) / 2)] + sortedCounts[Math.floor(days.length / 2)]) /
+    2;
+  const peak = sortedCounts.at(-1);
+  const peakDays = days.filter(({ totalRequests }) => totalRequests === peak);
+  const peakLabel = peakDays.map(({ date }) => date).join(", ");
+  const medianLabel = formatNumber(median, Number.isInteger(median) ? 0 : 1);
+  return `<section class="card" id="section-daily-traffic" aria-labelledby="daily-traffic-heading">
+    ${heading}
+    <p class="sub">Web service requests for complete UTC days. Days with no recorded requests show zero.</p>
+    <p><strong>Peak traffic</strong> ${formatNumber(peak)} requests${peak ? ` on ${escapeHtml(peakLabel)}` : ""}</p>
+    <ul class="daily-traffic-legend" aria-label="Chart legend">
+      <li><span class="daily-traffic-requests" aria-hidden="true"></span>Requests without errors</li>
+      <li><span class="daily-traffic-errors" aria-hidden="true"></span>HTTP 4xx and 5xx errors</li>
+      <li><span class="daily-traffic-median" aria-hidden="true"></span>Median daily requests (${medianLabel})</li>
+    </ul>
+    ${renderDailyTrafficChart(days, peak, median)}
+    <details class="daily-traffic-details">
+      <summary>Exact daily counts</summary>
+      ${renderTable(
+        [
+          { label: "Date (UTC)" },
+          { label: "Total requests", align: "right" },
+          { label: "HTTP errors", align: "right" },
+        ],
+        days.map(({ date, totalRequests, errorRequests }) => [
+          date,
+          formatNumber(totalRequests),
+          formatNumber(errorRequests),
+        ]),
+      )}
+    </details>
+  </section>`;
+}
+
 function renderCostsSection(costs) {
   const costBars = (costs.byService ?? []).map((row) => ({
     label: row.service,
@@ -136,8 +237,8 @@ function renderCostsSection(costs) {
   const serviceRows = (costs.byService ?? []).map((row) => [
     row.service,
     row.labelScope,
-    formatUsd(row.grossCostUsd),
-    formatUsd(row.netCostUsd),
+    formatCurrency(row.grossCostUsd, row.currency ?? costs.currency),
+    formatCurrency(row.netCostUsd, row.currency ?? costs.currency),
   ]);
 
   return `<section class="card" id="section-costs">
@@ -151,7 +252,7 @@ function renderCostsSection(costs) {
     <div class="two-col">
       <div>
         <h3>Spend by Google Cloud Service (${escapeHtml(costs.currency ?? "USD")})</h3>
-        ${renderHorizontalBars(costBars, { valueFormatter: formatUsd })}
+        ${renderHorizontalBars(costBars, { valueFormatter: (v) => formatCurrency(v, costs.currency) })}
       </div>
       <div>
         <h3>Cloud Run Billable Instance Hours</h3>
@@ -198,7 +299,7 @@ function renderAiSection(ai) {
     formatNumber(row.inputTokens),
     formatNumber(row.outputTokens),
     formatNumber(row.cacheReadTokens ?? 0),
-    formatUsd(row.estimatedCostUsd),
+    formatCurrency(row.estimatedCostUsd),
   ]);
 
   const actionRows = (ai.notebookActions ?? []).map((row) => [
@@ -402,11 +503,12 @@ function renderSummaryCards(data) {
   const criticalAndError = (errors.bySeverity ?? [])
     .filter((row) => row.severity === "CRITICAL" || row.severity === "ERROR")
     .reduce((acc, row) => acc + (Number(row.count) || 0), 0);
-  const topCost = cloudCosts.totalNetCostUsd ?? cloudCosts.estimatedAiCostUsd;
-  const costLabel =
-    cloudCosts.totalNetCostUsd === null || cloudCosts.totalNetCostUsd === undefined
-      ? "Est. AI Token Spend"
-      : "Total Net Cloud Cost";
+  const hasBilledCost =
+    cloudCosts.totalNetCostUsd !== null && cloudCosts.totalNetCostUsd !== undefined;
+  const topCost = hasBilledCost
+    ? formatCurrency(cloudCosts.totalNetCostUsd, cloudCosts.currency)
+    : formatCurrency(cloudCosts.estimatedAiCostUsd);
+  const costLabel = hasBilledCost ? "Total Net Cloud Cost" : "Est. AI Token Spend";
   const topModelLatency = (aiUsage.latencyByModel ?? []).reduce(
     (max, row) => Math.max(max, Number(row.p95Seconds) || 0),
     0,
@@ -415,8 +517,8 @@ function renderSummaryCards(data) {
   return `<div class="kpi-grid">
     <a class="kpi" href="#section-costs">
       <div class="kpi-label">${escapeHtml(costLabel)}</div>
-      <div class="kpi-value">${escapeHtml(formatUsd(topCost))}</div>
-      <div class="kpi-meta">Est. AI tokens: ${escapeHtml(formatUsd(cloudCosts.estimatedAiCostUsd))}</div>
+      <div class="kpi-value">${escapeHtml(topCost)}</div>
+      <div class="kpi-meta">Est. AI tokens: ${escapeHtml(formatCurrency(cloudCosts.estimatedAiCostUsd))}</div>
     </a>
     <a class="kpi" href="#section-ai">
       <div class="kpi-label">Total AI Tokens</div>
@@ -453,6 +555,7 @@ export function renderHtmlReport(data) {
     :root {
       --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0; --text: #0f172a;
       --muted: #475569; --track: #e2e8f0; --accent: #2563eb;
+      --traffic-requests: #2563eb; --traffic-errors: #c2410c; --traffic-median: #0f172a;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -495,6 +598,21 @@ export function renderHtmlReport(data) {
     .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bar-svg { width: 100%; height: 14px; display: block; }
     .bar-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .daily-chart { overflow-x: auto; }
+    .daily-chart svg { display: block; max-width: none; }
+    .daily-chart text { fill: var(--muted); font-size: 11px; }
+    .daily-traffic-grid { stroke: var(--border); }
+    .daily-traffic-requests { fill: var(--traffic-requests); }
+    .daily-traffic-errors { fill: var(--traffic-errors); }
+    .daily-traffic-median { stroke: var(--traffic-median); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+    .daily-traffic-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; }
+    .daily-traffic-legend li { display: inline-flex; gap: 8px; align-items: center; }
+    .daily-traffic-legend span { display: inline-block; width: 18px; height: 9px; }
+    .daily-traffic-legend .daily-traffic-requests { background: var(--traffic-requests); }
+    .daily-traffic-legend .daily-traffic-errors { background: var(--traffic-errors); }
+    .daily-traffic-legend .daily-traffic-median { border-top: 2px dashed var(--traffic-median); height: 0; }
+    .daily-traffic-details { margin-top: 12px; }
+    .daily-traffic-details summary { cursor: pointer; color: var(--accent); }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
@@ -534,6 +652,7 @@ export function renderHtmlReport(data) {
     </header>
     ${modeBanner}
     ${renderSummaryCards(data)}
+    ${renderDailyTraffic(sections.dailyTraffic)}
     ${renderCostsSection(sections.cloudCosts)}
     ${renderAiSection(sections.aiUsage)}
     ${renderApiWebSection(sections.apiWebHealth)}

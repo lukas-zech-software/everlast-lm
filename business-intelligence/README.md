@@ -151,16 +151,31 @@ pnpm bi:report:demo
 # 2. Live Google Cloud report (last 7 days from dev using gcloud ADC credentials)
 pnpm bi:report --project lukas-gcloud-playground --env dev --days 7
 
-# 3. Live report including exact Cloud Billing totals from a BigQuery billing export table
+# 3. Live report with Cloud Billing totals from a regional FOCUS export
 pnpm bi:report \
   --project lukas-gcloud-playground \
   --env dev \
   --days 30 \
-  --billing-table billing_export.gcp_billing_export_v1_XXXXXX
+  --billing-table lukas-gcloud-playground.gcp_billing_immutable_XXXXXX_XXXXXX_XXXXXX_europe_west4.gcp_billing_export_focus_XXXXXX_XXXXXX_XXXXXX
 
 # 4. Re-render HTML from a previously saved local data.json (no network calls)
 pnpm bi:report --from-data business-intelligence/reports/latest/data.json
 ```
+
+Copy the FOCUS table's full `project.dataset.table` ID from BigQuery Studio to replace the example. Standard and detailed billing exports also work. Use `dataset.table` as shorthand when the export is in the report project. You can set the same value in `EVERLAST_BI_BILLING_TABLE` for repeated runs.
+
+The script reads the export's location from BigQuery and runs the query there. `--project` still selects the project whose usage the report covers, even when the export is stored in another project.
+
+### Daily Web Traffic
+
+The chart shows the last `--days` complete UTC calendar days for the environment's Cloud Run web service. Each bar includes all HTTP requests, with HTTP 4xx and 5xx responses stacked within the total. The dashed line marks the median daily total, including days with zero recorded requests. Expand **Exact daily counts** to inspect the figures behind the chart.
+
+### Saved Report
+
+The development snapshot from December 22, 2026 preserves aggregate metrics from the live report. Individual log entries and the billing export identifier were omitted.
+
+- [HTML report](examples/2026-12-22-dev/report.html)
+- [Data JSON](examples/2026-12-22-dev/data.json)
 
 ### Authentication for Live Mode
 
