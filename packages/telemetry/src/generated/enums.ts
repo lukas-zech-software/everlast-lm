@@ -67,6 +67,8 @@ export const EVERLAST_GCP_OPERATION_VALUES = [
   "files_export",
   "token",
   "query",
+  "get_instance",
+  "patch_instance",
   "other",
 ] as const;
 export type EverlastGcpOperation = (typeof EVERLAST_GCP_OPERATION_VALUES)[number];
@@ -124,6 +126,7 @@ export const GCP_CLIENT_SERVICE_VALUES = [
   "secretmanager",
   "securetoken",
   "speech",
+  "sqladmin",
   "storage",
 ] as const;
 export type GcpClientService = (typeof GCP_CLIENT_SERVICE_VALUES)[number];

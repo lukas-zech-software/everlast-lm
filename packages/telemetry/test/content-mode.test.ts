@@ -268,6 +268,25 @@ describe("credential masking (FR-038)", () => {
     value.self = value;
     expect(() => JSON.stringify(maskCredentials(value))).not.toThrow();
   });
+
+  it("masks guest session tokens, /invite/<code> URLs, and activation_code/invite_code keys (FR-GA-01, SC-002)", () => {
+    const guestToken = `everlast_gst_v1.${"p".repeat(20)}.${"s".repeat(43)}`;
+    const inviteCode = `c${"z".repeat(28)}`;
+    const text = `Visited /invite/${inviteCode} with ${guestToken} and activation_code=${inviteCode}`;
+    const masked = maskCredentialText(text);
+    expect(masked).not.toContain(guestToken);
+    expect(masked).not.toContain(inviteCode);
+    const obj = maskCredentials({
+      activation_code: inviteCode,
+      invite_code: inviteCode,
+      guest_token: guestToken,
+      ok: "kept",
+    }) as Record<string, unknown>;
+    expect(obj.activation_code).toBe("[masked]");
+    expect(obj.invite_code).toBe("[masked]");
+    expect(obj.guest_token).toBe("[masked]");
+    expect(obj.ok).toBe("kept");
+  });
 });
 
 describe("capText (FR-039)", () => {

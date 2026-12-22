@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
+import type { GuestQuotaGate } from "@everlast-lm/contracts";
 import { sweepInterruptedStudioArtifacts, type Database, type Pool } from "@everlast-lm/db";
 import { ChatModule } from "../chat/chat.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import {
   DATA_TABLE_MODEL,
   JOB_NOTIFIER,
@@ -77,13 +79,21 @@ const INLINE_STUDIO_MODELS = Symbol("INLINE_STUDIO_MODELS");
     },
     {
       provide: STUDIO_RUNTIME,
-      inject: [PG_POOL, DATABASE, INLINE_STUDIO_MODELS, JOB_NOTIFIER],
+      inject: [
+        PG_POOL,
+        DATABASE,
+        INLINE_STUDIO_MODELS,
+        JOB_NOTIFIER,
+        { token: GUEST_QUOTA_GATE, optional: true },
+      ],
       useFactory: (
         pool: Pool,
         database: Database,
         models: InlineStudioModels,
         notifyJobs: JobNotifier,
-      ): InlineStudioRuntime => createInlineStudioRuntime(pool, database, models, notifyJobs),
+        guestQuota?: GuestQuotaGate,
+      ): InlineStudioRuntime =>
+        createInlineStudioRuntime(pool, database, models, notifyJobs, guestQuota),
     },
   ],
   exports: [StudioService],

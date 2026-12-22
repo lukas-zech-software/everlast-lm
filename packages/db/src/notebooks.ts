@@ -80,12 +80,36 @@ export async function requireOwnedNotebook(
 ): Promise<NotebookRow> {
   if (!isUuid(notebookId)) throw new NotebookNotFoundError();
   const suffix = lockSuffix(lock);
-  const result = await db.query<NotebookRow>(
-    `SELECT id, owner_id, title, created_at, updated_at FROM notebooks WHERE id = $1${suffix}`,
+  const result = await db.query<
+    NotebookRow & {
+      account_type: "owner" | "guest";
+      guest_status: string | null;
+      guest_expires_at: Date | null;
+    }
+  >(
+    `SELECT n.id, n.owner_id, n.title, n.created_at, n.updated_at,
+            u.account_type, u.guest_status, u.guest_expires_at
+     FROM notebooks n
+     JOIN users u ON u.id = n.owner_id
+     WHERE n.id = $1${suffix ? `${suffix} OF n` : ""}`,
     [notebookId],
   );
   const row = result.rows[0];
   if (!row) throw new NotebookNotFoundError();
   if (row.owner_id !== ownerId) throw new NotebookForbiddenError();
-  return row;
+  // FR-GA-02 / C-02: locked or expired guest accounts are fenced from reads and background publication.
+  if (
+    row.account_type === "guest" &&
+    (row.guest_status !== "active" ||
+      (row.guest_expires_at !== null && row.guest_expires_at.getTime() <= Date.now()))
+  ) {
+    throw new NotebookForbiddenError("Guest demo session has expired or been locked");
+  }
+  return {
+    id: row.id,
+    owner_id: row.owner_id,
+    title: row.title,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
 }

@@ -10,7 +10,7 @@ import {
   type CopiedTextInput,
   type ActiveSourceSelection,
   type SourceInspectorQuery,
-} from "../src/package-v1-2.ts";
+} from "../src/sources.ts";
 import { countCodePoints } from "../src/text-limits.ts";
 
 describe("Package 1.2 Contracts: Text/PDF Ingestion & Inspector", () => {

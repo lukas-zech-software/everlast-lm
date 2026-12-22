@@ -1,5 +1,5 @@
 import { recordUsage } from "@everlast-lm/telemetry";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   AppError,
   CurationError,
@@ -8,6 +8,7 @@ import {
   countNoteWords,
   noteSourceTitle,
   stripCitationMarkers,
+  type GuestQuotaGate,
   type NoteSourceOrigin,
   type SourceDto,
 } from "@everlast-lm/contracts";
@@ -19,6 +20,7 @@ import {
 } from "@everlast-lm/db";
 import { NoteSourceIngestionError, type NoteSourceStore } from "@everlast-lm/notes";
 import { DATABASE } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 
 /**
  * Notes → one `note_markdown` source (FR-NM-03, FR-WM-07, C-01, D16; [018-curation-text-studio] T033). Limits are
@@ -53,6 +55,7 @@ export class NoteSourceService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(NOTE_SOURCE_STORE) private readonly store: NoteSourceStore,
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
   ) {}
 
   slots(notebookId: string): Promise<{ used: number; limit: number }> {
@@ -109,12 +112,27 @@ export class NoteSourceService {
     if (notes.length === 0 || notes.every((n) => n.content_md.trim() === "")) {
       throw new CurationError("EmptyNoteContent", "The selected notes have no content to convert");
     }
+    const guestLimits = await this.guestQuota?.getLimitsForUser(ownerId);
+    const maxBytes = guestLimits
+      ? Math.min(NOTE_SOURCE_MAX_BYTES, guestLimits.maxSourceBytes)
+      : NOTE_SOURCE_MAX_BYTES;
+    const maxWords = guestLimits
+      ? Math.min(NOTE_SOURCE_MAX_WORDS, guestLimits.maxSourceWords)
+      : NOTE_SOURCE_MAX_WORDS;
     const markdown = composeNoteMarkdown(notes);
-    if (Buffer.byteLength(markdown, "utf8") > NOTE_SOURCE_MAX_BYTES) {
-      throw new AppError("SourceOversized", 422, "Combined notes exceed 200,000,000 bytes");
+    if (Buffer.byteLength(markdown, "utf8") > maxBytes) {
+      throw new AppError(
+        "SourceOversized",
+        422,
+        `Combined notes exceed ${maxBytes.toLocaleString("en-US")} bytes`,
+      );
     }
-    if (countNoteWords(markdown) > NOTE_SOURCE_MAX_WORDS) {
-      throw new AppError("SourceOversizedWords", 422, "Combined notes exceed 500,000 words");
+    if (countNoteWords(markdown) > maxWords) {
+      throw new AppError(
+        "SourceOversizedWords",
+        422,
+        `Combined notes exceed ${maxWords.toLocaleString("en-US")} words`,
+      );
     }
     const origins: NoteSourceOrigin[] = notes.map((n) => ({
       note_id: n.id,

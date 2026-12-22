@@ -1,4 +1,8 @@
-import { InvalidScopeError, type StudioPluginRegistry } from "@everlast-lm/contracts";
+import {
+  InvalidScopeError,
+  type GuestQuotaGate,
+  type StudioPluginRegistry,
+} from "@everlast-lm/contracts";
 import {
   type Database,
   PostgresStudioArtifactRepository,
@@ -73,6 +77,7 @@ export function createInlineStudioRuntime(
   database: Database,
   models: InlineStudioModels,
   notifyWorker: () => void,
+  guestQuota?: GuestQuotaGate,
 ): InlineStudioRuntime {
   const repo = new PostgresStudioArtifactRepository(pool);
   const registry = createStudioPluginRegistry(models);
@@ -84,6 +89,7 @@ export function createInlineStudioRuntime(
     // NFR-PERF-01: without a context runtime every job is read as ChunkMapReduce.
     contextRuntime: models.reportModel.contextRuntime,
     access,
+    guestQuota,
   });
   // A finished or failed job changes the artifact, so it advances the notebook's modified time (FR-WM-02).
   const inline = new InlineStudioDispatcher({

@@ -262,3 +262,17 @@ Frozen install, `pnpm lint`, `pnpm build`, and the Render workspace filter passe
 `pnpm test:unit` passed 644 tests. `pnpm test:integration` passed 891 with four
 skipped. Chromium passed all 70 tests. `pnpm eval:deterministic` passed its
 deterministic checks. Vertex AI judged metrics were outside this run.
+
+## Architecture Boundary Evidence — SQL ownership and contract modules (CC-09, D31, ARCH-06)
+
+| SRS / contract | Module path and owner | Responsibility | Public exports / ports | Allowed consumers / dependencies | Composition root | Regression evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| CC-09, C-01..C-03 | `scripts/architecture/rules/no-sql-outside-db.mjs`, project owner | Reject production SQL outside `packages/db` | Rule registry | Node and the pinned `typescript-compiler` alias | `scripts/check-architecture.mjs` | `scripts/test/architecture-rules.test.mjs` |
+| FR-SI-02, C-02 | `apps/api/src/source-guides/guide-generator.ts`, API | Read guide material through `getSource`, after the C-02 snapshot capture | Existing `GuideReader` port | `@everlast-lm/db` | `SourceGuidesService` | Source Guide and integration suites in `apps/api/test` |
+| FR-SI-01, NFR-SEC-02 | `apps/worker/src/ingestion/drive.ts`, worker | Resolve the notebook owner through `findNotebookOwner` | Existing `createDriveAdapter` | `@everlast-lm/db` | `apps/worker/src/server.ts` | `apps/worker/test/ingestion-drive.test.ts` |
+| C-01..C-03 | `packages/contracts/src`, project owner | Domain-named schema modules (mapping in D31) | Unchanged `packages/contracts/src/index.ts` exports | `zod` and sibling modules | Not applicable | `packages/contracts/test`, type proofs P7, P11 and P12 |
+
+The rule was added first and reported exactly the two existing queries; both findings disappeared with the repository
+calls. No dependency edge, public export, transaction, quota, cancellation or publication path changes, and no D21
+exception is added. If a source disappears between snapshot capture and the title read, the guide read now fails with
+`SourceNotFound` instead of continuing with an empty title; the pipeline records `GuideFailed` as before.

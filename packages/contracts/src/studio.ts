@@ -4,7 +4,7 @@ import { VisibleChatMessageSchema } from "./chat.ts";
 import { SourceRevisionPairSchema, type SourceRevisionPair } from "./scoped-context.ts";
 import { countCodePoints } from "./text-limits.ts";
 import { NoteDtoSchema } from "./notes.ts";
-import { SourceDtoSchema } from "./package-v1-2.ts";
+import { SourceDtoSchema } from "./sources.ts";
 import { OutputLanguageSchema } from "./preferences.ts";
 import {
   DataTableFocusPromptSchema,
@@ -21,7 +21,7 @@ import {
   type StudioDataTablePayload,
   type StudioMindmapPayload,
   type StudioPluginType,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 import {
   LearningProgressDtoSchema,
   FlashcardCountInputSchema,
@@ -45,7 +45,7 @@ import {
   type StudioFlashcardsPayload,
   type StudioLearningOverviewPayload,
   type StudioQuizPayload,
-} from "./package-v4-1.ts";
+} from "./studio-learning.ts";
 import {
   InfographicStyleSchema,
   SLIDE_COUNT_MAX,
@@ -61,14 +61,14 @@ import {
   type InfographicStyle,
   type StudioInfographicPayload,
   type StudioSlideDeckPayload,
-} from "./package-v4-2.ts";
+} from "./studio-visuals.ts";
 
 /**
  * Package 2.4 — Studio Text Synthesis & Reports (FR-ST-10, FR-ST-11, C-02, C-03).
  * Defines C-03 StudioGeneratorPlugin, the StudioPluginRegistry and report DTOs once (D2).
  */
 
-export { STUDIO_REPORT_PLUGIN_TYPE } from "./package-v3-3.ts";
+export { STUDIO_REPORT_PLUGIN_TYPE } from "./studio-structure.ts";
 export const CUSTOM_REPORT_PROMPT_MAX = 5000;
 
 export const ReportTemplateTypeSchema = z.enum(["briefing_doc", "study_guide", "faq", "timeline"]);
@@ -123,6 +123,7 @@ export const StudioFailureCodeSchema = z.enum([
   "InsufficientEvidence",
   "OutputTooLarge",
   "TableBoundsExceeded",
+  "GuestQuotaExceeded",
   "GenerationError",
   "Cancelled",
 ]);

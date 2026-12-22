@@ -43,15 +43,18 @@ export const FULL_TELEMETRY_CONTENT = TELEMETRY_CONTENT_MODE === "full";
 // Credential masking (FR-038), applied to everything mode `full` adds.
 
 const CREDENTIAL_KEY =
-  /^(?:authorization|proxy[-_]?authorization|cookie|set[-_]?cookie|password|passwd|secret|token|signature|credentials?|private[-_]?key|api[-_]?key|x[-_]goog[-_]api[-_]key|x[-_]api[-_]key)$|(?:[-_.]|(?<=[a-z]))(?:token|secret|password)$/i;
+  /^(?:authorization|proxy[-_]?authorization|cookie|set[-_]?cookie|password|passwd|secret|token|signature|credentials?|private[-_]?key|api[-_]?key|x[-_]goog[-_]api[-_]key|x[-_]api[-_]key|activation[-_]?code|invite[-_]?code|guest[-_]?(?:session[-_]?)?token)$|(?:[-_.]|(?<=[a-z]))(?:token|secret|password|invite[-_]?code|activation[-_]?code)$/i;
 
 const QUERY_CREDENTIALS =
-  "code|access_token|refresh_token|id_token|client_secret|assertion|client_assertion|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential";
+  "code|activation_code|invite_code|guest_token|access_token|refresh_token|id_token|client_secret|assertion|client_assertion|token|key|sig|signature|password|X-Goog-Signature|X-Goog-Credential|X-Amz-Signature|X-Amz-Credential";
 
 const CREDENTIAL_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [masked]"],
   // Query strings, fragments and form bodies, also at the start of the text or a line.
   [new RegExp(`((?:^|[?&#;\\s])(?:${QUERY_CREDENTIALS})=)[^&#\\s"']+`, "gim"), "$1[masked]"],
+  // Guest invitation URLs (/invite/<code>) and bare guest session tokens (FR-GA-01, SC-002).
+  [/(\/invite\/)[A-Za-z0-9_-]{8,}/g, "$1[masked]"],
+  [/\beverlast_gst_v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[masked]"],
   // Bare tokens: JWTs, Google OAuth access and refresh tokens, Google API keys, PEM private keys.
   [/\beyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*/g, "[masked]"],
   [/\bya29\.[A-Za-z0-9._-]+/g, "[masked]"],

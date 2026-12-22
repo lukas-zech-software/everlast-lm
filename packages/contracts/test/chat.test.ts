@@ -8,7 +8,7 @@ import {
   type ChatMessage,
   type ChatThread,
   type UserMessageInput,
-} from "../src/package-v1-3.ts";
+} from "../src/chat.ts";
 import { countCodePoints } from "../src/text-limits.ts";
 
 describe("FR-GC-01, FR-GC-02, FR-GC-03, FR-GC-06: Package 1.3 Contracts", () => {

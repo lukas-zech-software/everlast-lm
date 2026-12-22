@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { HydratedCitationDtoSchema, VisibleChatMessageSchema } from "./chat.ts";
-import { CitationSchema } from "./package-v1-3.ts";
+import { CitationSchema, HydratedCitationDtoSchema, VisibleChatMessageSchema } from "./chat.ts";
 import { MAX_SOURCE_BYTES, MAX_SOURCE_WORDS } from "./source-admission.ts";
 import { countCodePoints, toCodePoints } from "./text-limits.ts";
 

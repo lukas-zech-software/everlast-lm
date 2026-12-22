@@ -6,6 +6,7 @@ import type { ApiConfig } from "./config/api-config.ts";
 import { ConfigModule } from "./config/config.module.ts";
 import { DatabaseModule } from "./database/database.module.ts";
 import { HealthModule } from "./health/health.module.ts";
+import { GuestModule, type GuestOverrides } from "./guest/guest.module.ts";
 import { LifecycleModule } from "./lifecycle/lifecycle.module.ts";
 import { NotebooksModule } from "./notebooks/notebooks.module.ts";
 import { SourcesModule } from "./sources/sources.module.ts";
@@ -26,7 +27,7 @@ import { TelemetryModule } from "./telemetry/telemetry.module.ts";
  * feature modules. Ports are replaced only through the explicit `AppOverrides` (tests and harnesses).
  */
 
-export interface AppOverrides extends CloudOverrides {
+export interface AppOverrides extends CloudOverrides, GuestOverrides {
   restartSweeps?: readonly RestartSweep[] | undefined;
   /** Replaces the token verifier (e.g. identity-platform mode in tests without Google keys). */
   tokenVerifier?: IdentityVerifier | undefined;
@@ -42,13 +43,17 @@ export interface AppModuleOptions {
 @Module({})
 export class AppModule {
   static register(config: ApiConfig, options: AppModuleOptions = {}): DynamicModule {
+    const lazyDb =
+      config.guestAccessEnabled &&
+      (Boolean(config.cloudSqlInstanceName) || Boolean(options.overrides?.sqlController));
     return {
       module: AppModule,
       imports: [
         ConfigModule.register(config),
         TelemetryModule,
-        DatabaseModule.register({ databaseUrl: options.databaseUrl }),
+        DatabaseModule.register({ databaseUrl: options.databaseUrl, lazy: lazyDb }),
         CloudModule.register(options.overrides),
+        GuestModule.register(options.overrides),
         LifecycleModule.register([
           ...SOURCE_GUIDE_RESTART_SWEEPS,
           ...STUDIO_RESTART_SWEEPS,

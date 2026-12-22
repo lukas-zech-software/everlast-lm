@@ -210,6 +210,31 @@ resource "google_secret_manager_secret_iam_member" "delegated_oauth_client" {
   member    = "serviceAccount:${each.value}"
 }
 
+# Package 4.5.8 (FR-GA-01, D3, D31, CC-07): HMAC signing secret for everlast_gst_v1.* guest session tokens.
+# EU-replicated and accessible ONLY by everlast-api-sa (never web, worker, or render).
+resource "google_secret_manager_secret" "guest_session_secret" {
+  count     = var.guest_access_enabled ? 1 : 0
+  project   = var.project_id
+  secret_id = "${local.name_prefix}-guest-session-secret"
+  labels    = var.labels
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "api_guest_session_secret" {
+  count     = var.guest_access_enabled ? 1 : 0
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.guest_session_secret[0].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.api_service_account_email}"
+}
+
 # 4. Document AI Layout Parser Processor for Scanned/Tabular PDFs (FR-SI-01 Subset A, Gate v1.0 #1)
 locals {
   # Document AI uses multi-regional "eu" location for European data residency

@@ -241,3 +241,24 @@ resource "google_project_iam_member" "delegated_secrets" {
     }
   }
 }
+
+# Package 4.5.8 (FR-GA-04, D31, CC-07): minimal Cloud SQL lifecycle control (get/update activationPolicy only)
+# granted exclusively to everlast-api-sa when guest access is enabled. everlast-web-sa remains logWriter-only.
+resource "google_project_iam_custom_role" "sql_lifecycle" {
+  count       = var.guest_access_enabled ? 1 : 0
+  project     = var.project_id
+  role_id     = "everlast_${var.environment}_sql_lifecycle"
+  title       = "Everlast LM Cloud SQL lifecycle (${var.environment})"
+  description = "Least-privilege role allowing everlast-api to start and pause Cloud SQL on demand (FR-GA-04, D31)."
+  permissions = [
+    "cloudsql.instances.get",
+    "cloudsql.instances.update",
+  ]
+}
+
+resource "google_project_iam_member" "api_sql_lifecycle" {
+  count   = var.guest_access_enabled ? 1 : 0
+  project = var.project_id
+  role    = google_project_iam_custom_role.sql_lifecycle[0].name
+  member  = "serviceAccount:${google_service_account.api.email}"
+}

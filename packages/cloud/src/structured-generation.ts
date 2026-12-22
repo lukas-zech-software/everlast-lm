@@ -19,6 +19,7 @@ import {
   type EnterpriseGeminiConfig,
   type GeminiModelRole,
 } from "./gemini-config.ts";
+import { capMaxOutputTokens, reportTokenUsage } from "./ai-usage-context.ts";
 
 /**
  * FR-SI-02, FR-GC-04/05, NFR-SEC-01: enterprise structured generation.
@@ -477,6 +478,7 @@ export class VertexStructuredGenerationClient<
     let text: string;
     try {
       const client = this.client;
+      const effectiveMaxOutputTokens = capMaxOutputTokens(extra?.maxOutputTokens);
       const request = {
         model: this.model,
         contents: JSON.stringify(input.contents),
@@ -484,9 +486,9 @@ export class VertexStructuredGenerationClient<
           ...(input.cachedContent ? { cachedContent: input.cachedContent } : {}),
           ...(input.systemInstruction ? { systemInstruction: input.systemInstruction } : {}),
           ...(thinkingConfig ? { thinkingConfig } : {}),
-          ...(extra?.maxOutputTokens === undefined
+          ...(effectiveMaxOutputTokens === undefined
             ? {}
-            : { maxOutputTokens: extra.maxOutputTokens }),
+            : { maxOutputTokens: effectiveMaxOutputTokens }),
           temperature: 0,
           candidateCount: 1,
           responseMimeType: "application/json",
@@ -500,6 +502,7 @@ export class VertexStructuredGenerationClient<
         () => client.models.generateContent(request),
         geminiUsage,
       );
+      reportTokenUsage(geminiUsage(response));
       text = response.text ?? "";
     } catch (error) {
       logUpstreamFailure(this.model, error, Boolean(input.cachedContent));

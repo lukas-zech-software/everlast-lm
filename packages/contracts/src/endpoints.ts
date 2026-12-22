@@ -32,12 +32,12 @@ import {
   SourceRenameInputSchema,
   SourceSyncAcceptedSchema,
   SourceSyncRequestSchema,
-} from "./package-v3-1.ts";
+} from "./source-import.ts";
 import {
   MindmapDrilldownRequestSchema,
   MindmapExportRequestSchema,
   StudioMindmapExportSceneSchema,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 import {
   ConvertNotesToSourceBodySchema,
   CreateNoteBodySchema,
@@ -72,11 +72,21 @@ import {
   RecordLearningProgressRequestSchema,
   ResetLearningProgressRequestSchema,
   StudioExplainRequestSchema,
-} from "./package-v4-1.ts";
+} from "./studio-learning.ts";
 import {
   InfographicExportRequestSchema,
   StudioInfographicExportSceneSchema,
-} from "./package-v4-2.ts";
+} from "./studio-visuals.ts";
+import {
+  AcceptGuestDisclaimerBodySchema,
+  AcceptGuestDisclaimerResponseSchema,
+  GuestConfigResponseSchema,
+  GuestRedeemBodySchema,
+  GuestRedeemResponseSchema,
+  GuestSessionResponseSchema,
+  GuestWakeBodySchema,
+  GuestWakeResponseSchema,
+} from "./guest.ts";
 import { HealthResponseSchema, ReadinessResponseSchema } from "./health.ts";
 import {
   CreateNotebookBodySchema,
@@ -629,6 +639,45 @@ export const ENDPOINTS = {
     successStatus: 200,
     body: InfographicExportRequestSchema,
     response: StudioInfographicExportSceneSchema,
+  },
+  // Package 4.5.8 (FR-GA-01..06; specs/022 contracts/http-api.md)
+  guestConfig: {
+    method: "GET",
+    path: "/guest/config",
+    public: true,
+    successStatus: 200,
+    response: GuestConfigResponseSchema,
+  },
+  guestWake: {
+    method: "POST",
+    path: "/guest/wake",
+    public: true,
+    successStatus: 200,
+    body: GuestWakeBodySchema,
+    response: GuestWakeResponseSchema,
+  },
+  guestRedeem: {
+    method: "POST",
+    path: "/guest/redeem",
+    public: true,
+    successStatus: 200,
+    body: GuestRedeemBodySchema,
+    response: GuestRedeemResponseSchema,
+  },
+  guestSession: {
+    method: "GET",
+    path: "/guest/session",
+    public: false,
+    successStatus: 200,
+    response: GuestSessionResponseSchema,
+  },
+  acceptGuestDisclaimer: {
+    method: "POST",
+    path: "/guest/disclaimer/accept",
+    public: false,
+    successStatus: 200,
+    body: AcceptGuestDisclaimerBodySchema,
+    response: AcceptGuestDisclaimerResponseSchema,
   },
 } as const satisfies Record<string, EndpointDefinition>;
 

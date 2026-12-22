@@ -1,11 +1,15 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import type { Request } from "express";
 
-/** The verified caller, provisioned by `AuthGuard` (FR-009, FR-WM-04). Identity is `(issuer, subject)`. */
+/** The verified caller, provisioned by `AuthGuard` (FR-009, FR-WM-04, FR-GA-01). Identity is `(issuer, subject)`. */
 export interface AuthenticatedUser {
   userId: string;
   issuer: string;
   subject: string;
+  accountType?: "owner" | "guest" | undefined;
+  guestSessionId?: string | undefined;
+  guestExpiresAt?: Date | undefined;
+  disclaimerAccepted?: boolean | undefined;
 }
 
 const users = new WeakMap<Request, AuthenticatedUser>();

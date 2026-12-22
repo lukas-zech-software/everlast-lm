@@ -7,7 +7,7 @@ import {
   StudioCoverageManifestSchema,
   StudioEvidenceRefSchema,
   type StudioEvidenceRef,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 import type { SourceRevisionPair } from "./scoped-context.ts";
 import { countCodePoints, toCodePoints } from "./text-limits.ts";
 
@@ -22,7 +22,7 @@ export {
   STUDIO_FLASHCARDS_PLUGIN_TYPE,
   STUDIO_LEARNING_OVERVIEW_PLUGIN_TYPE,
   STUDIO_QUIZ_PLUGIN_TYPE,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 
 export const PEDAGOGY_FOCUS_PROMPT_MAX = 1000;
 export const QUIZ_SHORT_ANSWER_MAX = 1000;

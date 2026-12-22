@@ -5,13 +5,13 @@ import {
   STUDIO_NODE_ID_PATTERN,
   StudioCoverageManifestSchema,
   StudioEvidenceRefSchema,
-} from "./package-v3-3.ts";
+} from "./studio-structure.ts";
 import {
   escapeXmlText,
   validateSafeDeterministicSvg,
   verifyStudioCitations,
   wrapDiagramText,
-} from "./package-v4-1.ts";
+} from "./studio-learning.ts";
 import type { SourceRevisionPair } from "./scoped-context.ts";
 import { countCodePoints, countWords, toCodePoints } from "./text-limits.ts";
 
@@ -22,7 +22,10 @@ import { countCodePoints, countWords, toCodePoints } from "./text-limits.ts";
  * Purity rule (`contracts-only`): imports ONLY `zod` and relative `./...` contract modules.
  */
 
-export { STUDIO_INFOGRAPHIC_PLUGIN_TYPE, STUDIO_SLIDE_DECK_PLUGIN_TYPE } from "./package-v3-3.ts";
+export {
+  STUDIO_INFOGRAPHIC_PLUGIN_TYPE,
+  STUDIO_SLIDE_DECK_PLUGIN_TYPE,
+} from "./studio-structure.ts";
 
 export const SLIDE_COUNT_MIN = 5;
 export const SLIDE_COUNT_MAX = 20;

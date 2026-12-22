@@ -15,6 +15,7 @@ import {
   type ReportSubtype,
 } from "@everlast-lm/contracts";
 import {
+  capMaxOutputTokens,
   createEnterpriseStructuredGenerator,
   resolveEnterpriseGeminiConfig,
   StructuredGenerationError,
@@ -232,8 +233,11 @@ export class VertexReportModel implements ReportModelClient {
 
   private async callWithRetries<T>(options: ReportModelCallOptions<T>): Promise<T> {
     const { operation, contents, responseSchema, schema, signal, cachedContent } = options;
+    const effectiveMaxOutputTokens =
+      capMaxOutputTokens(REPORT_GENERATION_CONFIG.maxOutputTokens) ??
+      REPORT_GENERATION_CONFIG.maxOutputTokens;
     const envelope = Buffer.byteLength(JSON.stringify(contents)) + Buffer.byteLength(REPORT_SYSTEM_INSTRUCTION);
-    if (envelope + REPORT_GENERATION_CONFIG.maxOutputTokens > REPORT_CONTEXT_LIMIT) {
+    if (envelope + effectiveMaxOutputTokens > REPORT_CONTEXT_LIMIT) {
       throw new ReportGenerationError("Complete serialized model envelope exceeds capacity");
     }
     const deadline = performance.now() + REPORT_TIMEOUT_MS;
@@ -242,7 +246,14 @@ export class VertexReportModel implements ReportModelClient {
       const started = performance.now();
       if (attempt > 0 && started >= deadline) throw new ReportGenerationError();
       try {
-        const result = await this.client.generateStructured({ systemInstruction: REPORT_SYSTEM_INSTRUCTION, contents, responseSchema, schema, generationConfig: REPORT_GENERATION_CONFIG, cachedContent });
+        const result = await this.client.generateStructured({
+          systemInstruction: REPORT_SYSTEM_INSTRUCTION,
+          contents,
+          responseSchema,
+          schema,
+          generationConfig: { ...REPORT_GENERATION_CONFIG, maxOutputTokens: effectiveMaxOutputTokens },
+          cachedContent,
+        });
         signal.throwIfAborted();
         return result;
       } catch (error) {

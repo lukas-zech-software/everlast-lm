@@ -273,6 +273,24 @@ variable "otel_metrics_backend" {
   }
 }
 
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-01..06, D31): enables time-limited guest demo invitations and lazy Cloud SQL wake/auto-pause."
+  type        = bool
+  default     = false
+}
+
+variable "guest_contact_email" {
+  description = "Owner contact email displayed to guests on disclaimer, quota-exhausted, expired, and invalid screens (FR-GA-06)."
+  type        = string
+  default     = ""
+}
+
+variable "guest_idle_pause_minutes" {
+  description = "Minutes of zero authenticated traffic and zero active jobs before Cloud SQL auto-pauses (FR-GA-04, Q3 -> A)."
+  type        = number
+  default     = 30
+}
+
 variable "enable_bi_bigquery" {
   description = "Opt-in Business Intelligence BigQuery Data Product (linked EU log dataset + everlast_bi_dev views). Default false."
   type        = bool

@@ -19,6 +19,7 @@ const EXPECTED_RULE_IDS = new Set([
   "browser-safe",
   "no-production-testkit",
   "no-production-harness-import",
+  "no-sql-outside-db",
   "public-entrypoint",
   "unscanned-module",
   "outside-workspace",
@@ -89,7 +90,7 @@ function runSingleRule(root, ruleId) {
   return inspectArchitecture(root, { rules: [rule] });
 }
 
-test("architecture rule registry and docs cover all 15 rules", () => {
+test("architecture rule registry and docs cover all 16 rules", () => {
   assert.equal(ARCHITECTURE_RULES.length, EXPECTED_RULE_IDS.size);
   assert.equal(RULES_BY_ID.size, ARCHITECTURE_RULES.length);
   const readme = readFileSync(join(REPO_ROOT, "docs/architecture-rules/README.md"), "utf8");
@@ -250,6 +251,46 @@ test("no-production-testkit blocks testkit/evals in production code but allows t
     "apps/api/test/a.test.ts": "import '@everlast-lm/testkit'; import '@everlast-lm/evals';",
   });
   assert.deepEqual(runSingleRule(validRoot, "no-production-testkit"), []);
+});
+
+test("no-sql-outside-db rejects SQL in production modules outside packages/db (ARCH-06, D31)", (t) => {
+  for (const [label, content] of [
+    [
+      "query call",
+      'export const q = (p) => p.query("SELECT id FROM notebooks WHERE id = $1", []);',
+    ],
+    ["lower-case query call", "export const q = (p) => p.query(`select 1`);"],
+    ["constant", 'export const SQL = "DELETE FROM sources WHERE id = $1";'],
+    ["interpolated table", "export const sql = (t) => `SELECT id FROM ${t} WHERE id = $1`;"],
+    [
+      "common table expression",
+      "export const SQL = `WITH scope AS (SELECT 1) SELECT * FROM scope`;",
+    ],
+    ["query builder", 'export const q = (db) => db.selectFrom("notebooks").select("id");'],
+  ]) {
+    const root = createFixture(t, { "apps/worker/src/job.ts": content });
+    assert.deepEqual(
+      runSingleRule(root, "no-sql-outside-db").map((v) => [v.rule, v.from, v.count]),
+      [["no-sql-outside-db", "apps/worker/src/job.ts", 1]],
+      label,
+    );
+  }
+});
+
+test("no-sql-outside-db allows persistence, harness code and prose (ARCH-06, D31)", (t) => {
+  const statement = 'export const q = (p) => p.query("SELECT id FROM notebooks", []);';
+  const root = createFixture(t, {
+    "packages/db/src/repository.ts": statement,
+    "packages/evals/src/runner.ts": statement,
+    "packages/testkit/src/seed.ts": statement,
+    "apps/worker/test/job.test.ts": statement,
+    "apps/api/src/copy.ts": [
+      'export const hint = "Select a source from the list";',
+      'export const prompt = "Update the summary with new facts";',
+      'export const url = (u) => u.query("page");',
+    ].join("\n"),
+  });
+  assert.deepEqual(runSingleRule(root, "no-sql-outside-db"), []);
 });
 
 test("public-entrypoint enforces declared non-wildcard package exports", (t) => {

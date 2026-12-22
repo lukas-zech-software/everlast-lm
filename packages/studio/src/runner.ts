@@ -2,9 +2,12 @@ import { StudioContextSessions, type StudioContextRuntime } from "./context-cach
 import type { CorpusTokenizer } from "@everlast-lm/db";
 import type { ScopedCorpusManifest } from "@everlast-lm/contracts";
 import {
+  AppError,
   InvalidScopeError,
   requiredReportSections,
   SourceSnapshotInvalidError,
+  type GuestAiReservation,
+  type GuestQuotaGate,
   type SourceRevisionPair,
   type StudioFailure,
   type StudioPayloadJson,
@@ -13,6 +16,7 @@ import {
   type StudioReportPayload,
   type UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
+import { runWithGuestAiContext } from "@everlast-lm/cloud";
 import {
   StudioLeaseFenceError,
   type StudioArtifactRecord,
@@ -112,6 +116,8 @@ export interface StudioJobRunnerDeps {
   access: StudioAccessVerifier;
   validators?: Partial<Record<StudioPluginType, StudioPayloadValidator>> | undefined;
   leaseDurationSeconds?: number | undefined;
+  /** Optional per-guest AI quota gate (FR-GA-05, C-03, CC-09). */
+  guestQuota?: GuestQuotaGate | undefined;
 }
 
 class CancelledSignal extends Error {}
@@ -328,6 +334,9 @@ function validateStreamingCoverage(
 }
 
 function classifyRunError(err: unknown, pluginType: StudioPluginType): StudioFailure {
+  if (err instanceof AppError && err.code === "GuestQuotaExceeded") {
+    return { code: "GuestQuotaExceeded", message: err.message };
+  }
   if (err instanceof SourceSnapshotInvalidError) {
     return { code: "SourceChanged", message: err.message };
   }
@@ -600,39 +609,50 @@ export class StudioJobRunner {
       streamState.complete = true;
     };
     const plugin = registry.get(artifact.plugin_type);
-    const outcome = await plugin.generate({
-      artifact_id: artifact.id,
-      notebook_id: artifact.notebook_id,
-      subtype: artifact.subtype,
-      params_json: artifact.params_json,
-      snapshot,
-      chunks,
-      ...(session ? { cached_context: session.handle, before_model_call: session.beforeCall } : {}),
-      ...(streaming
-        ? {
-            original_chunks: originals(
-              scopedContext.streamOriginals?.(artifact.owner_id, artifact.notebook_id, snapshot) ??
-                (async function* () {
-                  // empty fallback
-                })(),
-            ),
-            load_cited_chunks: (citedIds: string[]) =>
-              scopedContext.loadCitedChunks?.(
-                artifact.owner_id,
-                artifact.notebook_id,
-                snapshot,
-                citedIds,
-              ) ?? Promise.resolve([]),
+    const generation = await this.generateWithGuestQuota(artifact, (maxOutputTokens) =>
+      plugin.generate({
+        artifact_id: artifact.id,
+        notebook_id: artifact.notebook_id,
+        subtype: artifact.subtype,
+        params_json: artifact.params_json,
+        snapshot,
+        chunks,
+        ...(session
+          ? { cached_context: session.handle, before_model_call: session.beforeCall }
+          : {}),
+        ...(streaming
+          ? {
+              original_chunks: originals(
+                scopedContext.streamOriginals?.(
+                  artifact.owner_id,
+                  artifact.notebook_id,
+                  snapshot,
+                ) ??
+                  (async function* () {
+                    // empty fallback
+                  })(),
+              ),
+              load_cited_chunks: (citedIds: string[]) =>
+                scopedContext.loadCitedChunks?.(
+                  artifact.owner_id,
+                  artifact.notebook_id,
+                  snapshot,
+                  citedIds,
+                ) ?? Promise.resolve([]),
+            }
+          : {}),
+        output_language: artifact.output_language ?? undefined,
+        ...(maxOutputTokens === undefined ? {} : { max_output_tokens: maxOutputTokens }),
+        signal,
+        reportProgress: (stage, percent) => {
+          if (!signal.aborted) {
+            void repo.updateProgress(artifact.id, { stage, percent }).catch(() => undefined);
           }
-        : {}),
-      output_language: artifact.output_language ?? undefined,
-      signal,
-      reportProgress: (stage, percent) => {
-        if (!signal.aborted) {
-          void repo.updateProgress(artifact.id, { stage, percent }).catch(() => undefined);
-        }
-      },
-    });
+        },
+      }),
+    );
+    if ("failure" in generation) return generation.failure;
+    const outcome = generation.outcome;
     guard();
     if (outcome.status === "refused") return { code: outcome.code, message: outcome.message };
 
@@ -660,5 +680,51 @@ export class StudioJobRunner {
 
     await this.publishCompleted(artifact, outcome.payload, leaseToken);
     return null;
+  }
+
+  private async generateWithGuestQuota<T>(
+    artifact: StudioArtifactRecord,
+    run: (maxOutputTokens?: number) => Promise<T>,
+  ): Promise<{ outcome: T } | { failure: StudioFailure }> {
+    const quota = this.deps.guestQuota;
+    let reservation: GuestAiReservation | null = null;
+    if (quota) {
+      const reserved = await quota.reserveAiCall({
+        userId: artifact.owner_id,
+        feature: STUDIO_FEATURE[artifact.plugin_type],
+        mode: "interactive",
+      });
+      if (reserved === "exhausted") {
+        return {
+          failure: {
+            code: "GuestQuotaExceeded",
+            message: "Demo AI usage limit reached. No further AI requests can be processed.",
+          },
+        };
+      }
+      reservation = reserved;
+    }
+
+    let settled = false;
+    try {
+      const ran = await runWithGuestAiContext(
+        { maxOutputTokens: reservation?.maxOutputTokens },
+        () => run(reservation?.maxOutputTokens),
+      );
+      if (reservation && quota) {
+        await quota.settleAiCall({
+          reservationId: reservation.reservationId,
+          inputTokens: ran.usage.inputTokens,
+          outputTokens: ran.usage.outputTokens,
+        });
+        settled = true;
+      }
+      return { outcome: ran.result };
+    } catch (err) {
+      if (reservation && !settled && quota) {
+        await quota.releaseAiCall(reservation.reservationId).catch(() => undefined);
+      }
+      throw err;
+    }
   }
 }

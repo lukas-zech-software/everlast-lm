@@ -71,3 +71,9 @@ variable "otel_metrics_backend" {
     error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }
+
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-04, D31): grants api-sa the minimal SQL lifecycle custom role (cloudsql.instances.get, cloudsql.instances.update) for on-demand wake-up and idle auto-pause."
+  type        = bool
+  default     = false
+}

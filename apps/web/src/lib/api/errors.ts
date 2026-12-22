@@ -5,13 +5,21 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: AppErrorCode;
   readonly requestId: string;
+  readonly details?: Record<string, unknown> | undefined;
 
-  constructor(status: number, code: AppErrorCode, message: string, requestId: string) {
+  constructor(
+    status: number,
+    code: AppErrorCode,
+    message: string,
+    requestId: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.details = details;
   }
 }
 

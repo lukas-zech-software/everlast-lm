@@ -309,6 +309,8 @@ registrySignals:
       - "files_export"
       - "token"
       - "query"
+      - "get_instance"
+      - "patch_instance"
       - "other"
     everlast.job.kind:
       - "ingest"

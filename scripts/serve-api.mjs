@@ -24,8 +24,8 @@ if (!existsSync(testingEntry)) {
 
 const [
   { createTestApp, DeterministicReportModel, DeterministicStructuredModel },
-  { createTestDatabase },
-  { HashingTestEmbedder, LocalObjectStorage },
+  { createTestDatabase, seedTestGuestInvitation },
+  { GcsGuestGateStorage, HashingTestEmbedder, LocalObjectStorage },
   { createWorkerHandler },
   { createDurableStudioRunner },
   {
@@ -154,7 +154,35 @@ const studioModels = {
   mindmapModel: new DeterministicMindmapModel(),
   dataTableModel: new DeterministicDataTableModel(),
 };
-const control = doubles.startControlServer(port + 1);
+const guestGate = new GcsGuestGateStorage(storage);
+const control = doubles.startControlServer(port + 1, {
+  async seedGuest(body = {}) {
+    const seeded = await seedTestGuestInvitation(database.pool, body);
+    await guestGate.putInvitationManifest({
+      codeHash: seeded.codeHash,
+      invitationId: seeded.invitationId,
+      guestUserId: seeded.guestUserId,
+      inviteExpiresAt: seeded.inviteExpiresAt,
+    });
+    return {
+      code: seeded.code,
+      guestUserId: seeded.guestUserId,
+      invitationId: seeded.invitationId,
+    };
+  },
+  async expireGuest(body = {}) {
+    await database.pool.query(
+      `UPDATE users SET guest_expires_at = now() - interval '1 minute' WHERE id = $1`,
+      [body.guestUserId],
+    );
+  },
+  async exhaustGuestQuota(body = {}) {
+    await database.pool.query(
+      `UPDATE guest_quota_ledgers SET requests_used = max_ai_requests WHERE guest_user_id = $1`,
+      [body.guestUserId],
+    );
+  },
+});
 const worker = createWorkerHandler(
   {
     pool: database.pool,
@@ -165,7 +193,7 @@ const worker = createWorkerHandler(
     screener: doubles.screener,
     studioRunner: createDurableStudioRunner(database.pool, { ...studioModels, ...learningModels }),
   },
-  { NODE_ENV: "test" },
+  { NODE_ENV: "test", GUEST_ACCESS_ENABLED: "true" },
 );
 
 let draining = Promise.resolve();
@@ -182,6 +210,9 @@ const testApp = await createTestApp({
     AUTH_MODE: "local",
     CORS_ORIGIN: corsOrigin,
     DRIVE_OAUTH_STATE_SECRET: "e2e-drive-oauth-state-secret-0123456789",
+    GUEST_ACCESS_ENABLED: "true",
+    GUEST_CONTACT_EMAIL: "demo-owner@example.com",
+    GUEST_SESSION_SECRET: "e2e-guest-session-secret-0123456789abcdef",
   },
   overrides: {
     storage,

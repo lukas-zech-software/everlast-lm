@@ -35,9 +35,11 @@ export class AuthModule {
     }
     return {
       module: AuthModule,
+      global: true,
       controllers: [AuthController],
       providers,
-      exports: config.authMode === "local" ? [LOCAL_IDENTITY_ISSUER] : [],
+      exports:
+        config.authMode === "local" ? [LOCAL_IDENTITY_ISSUER, TOKEN_VERIFIER] : [TOKEN_VERIFIER],
     };
   }
 }

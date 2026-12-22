@@ -310,3 +310,34 @@ variable "otel_collector_memory" {
   default     = "256Mi"
 }
 
+# --- Guest Invitation & Time-Limited Demo Access (Package 4.5.8; FR-GA-01..06, D31) -------------------------------
+
+variable "guest_access_enabled" {
+  description = "Master switch for time-limited guest demo invitations and lazy Cloud SQL wake/auto-pause (FR-GA-01..06, D31)."
+  type        = bool
+  default     = false
+}
+
+variable "guest_contact_email" {
+  description = "Owner contact email displayed to guests on disclaimer, quota-exhausted, expired, and invalid screens (FR-GA-06). Required when guest_access_enabled = true."
+  type        = string
+  default     = ""
+}
+
+variable "guest_idle_pause_minutes" {
+  description = "Minutes of zero authenticated traffic and zero active jobs before Cloud SQL auto-pauses (FR-GA-04, Q3 -> A)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.guest_idle_pause_minutes >= 5 && var.guest_idle_pause_minutes <= 240
+    error_message = "guest_idle_pause_minutes must be between 5 and 240."
+  }
+}
+
+variable "guest_session_secret_id" {
+  description = "Secret Manager secret ID for GUEST_SESSION_SECRET on everlast-api (FR-GA-01, D31)."
+  type        = string
+  default     = ""
+}
+
