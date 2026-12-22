@@ -79,7 +79,11 @@ test("demo mode writes data.json and report.html side-by-side in the reports sub
 
 test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery responses", async () => {
   const stubFetch = async (url, init = {}) => {
-    if (url.includes("/prometheus/api/v1/query")) {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === "monitoring.googleapis.com" &&
+      parsed.pathname.endsWith("/prometheus/api/v1/query")
+    ) {
       const query = new URLSearchParams(String(init.body ?? "")).get("query") ?? "";
       if (query.includes("everlast.genai.token.usage")) {
         return Response.json({
@@ -125,7 +129,7 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
       }
       return Response.json({ status: "success", data: { result: [] } });
     }
-    if (url.includes("logging.googleapis.com")) {
+    if (parsed.hostname === "logging.googleapis.com") {
       return Response.json({
         entries: [
           {
@@ -143,7 +147,7 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
         ],
       });
     }
-    if (url.includes("bigquery.googleapis.com")) {
+    if (parsed.hostname === "bigquery.googleapis.com") {
       return Response.json({
         rows: [
           {
