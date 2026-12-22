@@ -46,3 +46,9 @@
 
 - **CC-09 manual review (`FR-GA-01..06`)**: The merge keeps the guest schemas in `packages/contracts/src/guest.ts`, their public barrel export, and the five guest endpoint definitions. Studio schemas use the domain modules from `main`. The merge resolution adds no application dependencies and preserves the existing ownership of guest workflows, SQL transactions and quota settlement.
 - **CC-09 automated checks (`FR-GA-01..06`)**: All 74 architecture and spec fixtures passed. The dependency and SQL ownership checker and the artifact checker reported zero findings against `main`, with zero legacy exceptions.
+
+## Standalone owner CLI (2026-12-22)
+
+- **CC-09 manual review (`FR-GA-01`, `FR-GA-02`, `FR-GA-05`)**: The CLI transport validates input and owns stdout, stderr and exit status. `GuestAdminService` coordinates invitation publication and revocation through repository and storage ports. Listing is a single owner-authorized repository query. The Nest composition root uses the public DB and cloud entry points, runs migrations and drains its own PostgreSQL pool on context shutdown. The DB repositories still own transaction boundaries. The application opens no HTTP server and does not import the API. No boundary exceptions were added.
+- **Process integration**: All three CLI tests passed against an isolated PostgreSQL 16 database and local object storage. Coverage includes the old and new entry points, credential-free help, quota overrides, JSON and table output, failed manifest publication and storage repair on a repeated revocation. The PostgreSQL CI job runs this suite with `TEST_DATABASE_URL` set.
+- **API image**: A local build of `apps/api/Dockerfile` succeeded. The resulting image contained the API entry point and excluded both `/app/apps/guest-admin` and `/app/scripts/guest-admin.mjs`.

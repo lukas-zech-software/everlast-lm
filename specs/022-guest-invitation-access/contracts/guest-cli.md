@@ -1,8 +1,8 @@
-# Owner CLI Contract: `scripts/guest-admin.mjs` (Package 4.5.8)
+# Owner CLI Contract (Package 4.5.8)
 
 **Traceability**: `FR-GA-01`, `FR-GA-02`, `FR-GA-05`, `D22`/`DEV-06`, `D32`.
 
-`scripts/guest-admin.mjs` is the owner-only administrative utility for provisioning guest accounts, generating one-time invitation links, auditing active/locked guests, and revoking access. It runs locally against the target database (`DATABASE_URL` or Cloud SQL Proxy) and GCS workspace bucket (`GCS_WORKSPACE_BUCKET`) with keyless ADC — exposing zero public admin HTTP endpoints.
+`node scripts/guest-admin.mjs` starts the owner-only NestJS standalone app in `apps/guest-admin` for provisioning guest accounts, generating one-time invitation links, auditing active/locked guests, and revoking access. It runs locally against the target database (`DATABASE_URL` or Cloud SQL Proxy) and GCS workspace bucket (`GCS_WORKSPACE_BUCKET`) with keyless ADC. It has no HTTP listener and ships separately from the API image.
 
 ---
 
@@ -29,8 +29,8 @@ node scripts/guest-admin.mjs create \
 - **Behavior**:
   1. Generates 32 bytes (256 bits) of cryptographic randomness encoded as URL-safe base64 (`code`) and computes `code_hash = sha256(code)`.
   2. Inside a single PostgreSQL transaction: inserts `users` (`account_type = 'guest'`, `guest_status = 'provisioned'`, `issuer = 'everlast:guest'`, `subject = 'guest:<uuid>'`, `email = NULL`), `guest_quota_ledgers` (with defaults or flag overrides), and `guest_invitations` (`status = 'pending'`, `code_hash`).
-  3. Writes the GCS pre-wake manifest `guest-gate/invitations/<code_hash>.json` (`status: "pending"`). If GCS write fails, rolls back/marks the invitation revoked and exits non-zero.
-  4. Prints the guest UUID, configured limits, invite expiry, and the **one-time invitation URL** (`${webOrigin}/invite/${code}`) **once** to stdout (never stored in plaintext).
+  3. Writes the GCS pre-wake manifest `guest-gate/invitations/<code_hash>.json` (`status: "pending"`). If the GCS write fails, locks the guest in a compensating database transaction and exits non-zero without printing an invitation.
+  4. Prints the guest and invitation UUIDs, session duration, invite expiry, and the **one-time invitation URL** (`${webOrigin}/invite/${code}`) **once** to stdout (never stored in plaintext).
 - **Exit codes**: `0` on success; `1` on validation, DB, or GCS error.
 
 ### 2. List Guest Accounts & Usage (`list`)
