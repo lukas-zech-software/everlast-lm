@@ -52,4 +52,13 @@ module "v1_foundation" {
   # DEV-10 (D29): development content mode; remove when the deviation closes (SRS §5.4).
   telemetry_content_mode = var.telemetry_content_mode
   otel_metrics_backend   = var.otel_metrics_backend
+
+  # Cloud Monitoring error alerting rules, notification channels, and escalation workflow.
+  alerting_enabled            = var.alerting_enabled
+  alert_thresholds            = var.alert_thresholds
+  alert_severities            = var.alert_severities
+  alert_strategy              = var.alert_strategy
+  alert_notification_channels = var.alert_notification_channels
+  alert_notification_secrets  = var.alert_notification_secrets
+  alert_maintenance_snoozes   = var.alert_maintenance_snoozes
 }

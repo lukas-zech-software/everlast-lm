@@ -193,15 +193,24 @@ module "compute" {
   depends_on = [module.observability]
 }
 
-# [021-observability-telemetry] T075 (FR-033, FR-035, D3, D28): EU trace and log storage and the dashboard. Independent
-# of otel_enabled, so a rollback keeps the stored telemetry.
+# [021-observability-telemetry] T075 (FR-033, FR-035, D3, D28): EU trace and log storage, dashboard, and error alerting.
+# Independent of otel_enabled, so a rollback keeps the stored telemetry and non-OTel alerting rules.
 module "observability" {
   source = "../../modules/observability"
 
-  project_id      = var.project_id
-  environment     = var.environment
-  region          = var.region
-  metrics_backend = var.otel_metrics_backend
+  project_id                  = var.project_id
+  environment                 = var.environment
+  region                      = var.region
+  metrics_backend             = var.otel_metrics_backend
+  otel_enabled                = var.otel_enabled
+  db_active                   = var.db_activation_policy == "ALWAYS"
+  alerting_enabled            = var.alerting_enabled
+  alert_thresholds            = var.alert_thresholds
+  alert_severities            = var.alert_severities
+  alert_strategy              = var.alert_strategy
+  alert_notification_channels = var.alert_notification_channels
+  alert_notification_secrets  = var.alert_notification_secrets
+  alert_maintenance_snoozes   = var.alert_maintenance_snoozes
 
   depends_on = [module.project_services]
 }

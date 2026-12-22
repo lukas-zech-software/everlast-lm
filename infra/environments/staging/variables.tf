@@ -168,3 +168,88 @@ variable "otel_metrics_backend" {
     error_message = "otel_metrics_backend must be telemetry_api or managed_prometheus."
   }
 }
+
+variable "alerting_enabled" {
+  description = "Master switch for Cloud Monitoring error alerting policies (defaults to true)."
+  type        = bool
+  default     = true
+}
+
+variable "alert_thresholds" {
+  description = "Error count thresholds and evaluation windows for staging Cloud Monitoring alerting policies."
+  type = object({
+    critical_log_count         = optional(number, 1)
+    error_log_count            = optional(number, 5)
+    http_5xx_count             = optional(number, 5)
+    gcp_dependency_error_count = optional(number, 5)
+    task_failure_count         = optional(number, 3)
+    render_failure_count       = optional(number, 2)
+    alignment_period           = optional(string, "300s")
+    db_down_duration           = optional(string, "120s")
+  })
+  default = {}
+}
+
+variable "alert_severities" {
+  description = "Cloud Monitoring incident severity (CRITICAL, ERROR, WARNING) per error alerting rule."
+  type = object({
+    critical_logs        = optional(string, "CRITICAL")
+    error_logs           = optional(string, "ERROR")
+    http_5xx             = optional(string, "ERROR")
+    gcp_dependency_error = optional(string, "WARNING")
+    async_failures       = optional(string, "WARNING")
+    database_unavailable = optional(string, "CRITICAL")
+  })
+  default = {}
+}
+
+variable "alert_strategy" {
+  description = "Incident lifecycle, re-notification cadence, and tier-2 escalation settings."
+  type = object({
+    auto_close                 = optional(string, "3600s")
+    critical_renotify_interval = optional(string, "1800s")
+    error_renotify_interval    = optional(string, "3600s")
+    warning_renotify_interval  = optional(string, "14400s")
+    escalate_on_error          = optional(bool, false)
+  })
+  default = {}
+}
+
+variable "alert_notification_channels" {
+  description = "Non-sensitive Primary (Tier 1) and Escalation (Tier 2) notification channel definitions."
+  type = object({
+    primary_emails         = optional(list(string), [])
+    escalation_emails      = optional(list(string), [])
+    slack_channel_name     = optional(string, "")
+    enable_pagerduty       = optional(bool, false)
+    primary_webhooks       = optional(list(string), [])
+    escalation_webhooks    = optional(list(string), [])
+    pubsub_topic           = optional(string, "")
+    primary_channel_ids    = optional(list(string), [])
+    escalation_channel_ids = optional(list(string), [])
+  })
+  default = {}
+}
+
+variable "alert_notification_secrets" {
+  description = "Sensitive credentials for Slack, PagerDuty, and HTTPS webhook notification channels."
+  type = object({
+    slack_auth_token      = optional(string, "")
+    pagerduty_service_key = optional(string, "")
+    webhook_urls          = optional(map(string), {})
+  })
+  default   = {}
+  sensitive = true
+}
+
+variable "alert_maintenance_snoozes" {
+  description = "Optional declarative Cloud Monitoring snoozes for planned maintenance windows (RFC 3339 timestamps)."
+  type = map(object({
+    display_name = string
+    start_time   = string
+    end_time     = string
+    scope        = optional(string, "all")
+    policy_keys  = optional(list(string), [])
+  }))
+  default = {}
+}

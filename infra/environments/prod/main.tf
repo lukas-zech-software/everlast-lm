@@ -31,4 +31,13 @@ module "v1_foundation" {
   # Package 4.5.7 (FR-033, D28, specs/021): collector sidecars on by default; false is the rollback.
   otel_enabled         = var.otel_enabled
   otel_metrics_backend = var.otel_metrics_backend
+
+  # Cloud Monitoring error alerting rules, notification channels, and escalation workflow.
+  alerting_enabled            = var.alerting_enabled
+  alert_thresholds            = var.alert_thresholds
+  alert_severities            = var.alert_severities
+  alert_strategy              = var.alert_strategy
+  alert_notification_channels = var.alert_notification_channels
+  alert_notification_secrets  = var.alert_notification_secrets
+  alert_maintenance_snoozes   = var.alert_maintenance_snoozes
 }

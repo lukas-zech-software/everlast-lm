@@ -53,3 +53,30 @@ drive_webhook_address   = ""
 enable_v3_code_execution              = false
 create_code_execution_parent_runtime = false # With enable=true, choose this OR an existing runtime name
 code_execution_reasoning_engine       = ""    # Existing bare parent in europe-west4; mutually exclusive with creation
+
+# Error alerting & notification channels (Cloud Monitoring; see infra/README.md §8).
+alerting_enabled = true
+
+# Optional: override default error counts/severities or configure notification channels.
+# alert_notification_channels = {
+#   primary_emails    = ["ops@example.com"]
+#   escalation_emails = ["oncall@example.com"]
+#   # slack_channel_name     = "#everlast-dev-alerts"
+#   # enable_pagerduty       = false
+#   # primary_webhooks       = ["ops-bridge"]
+#   # escalation_webhooks    = ["urgent-bridge"]
+#   # pubsub_topic           = "projects/<project>/topics/everlast-dev-alerts"
+#   # primary_channel_ids    = ["projects/<project>/notificationChannels/<id>"]
+#   # escalation_channel_ids = ["projects/<project>/notificationChannels/<id>"]
+# }
+#
+# Keep channel tokens, service keys, and webhook URLs exclusively in gitignored opentofu.auto.tfvars
+# or the GitHub Environment secret OPENTOFU_TFVARS:
+# alert_notification_secrets = {
+#   # slack_auth_token      = "<slack-bot-oauth-token>"
+#   # pagerduty_service_key = "<integration-key>"
+#   # webhook_urls = {
+#   #   ops-bridge    = "https://hooks.example.com/primary?token=<secret>"
+#   #   urgent-bridge = "https://hooks.example.com/escalation?token=<secret>"
+#   # }
+# }
