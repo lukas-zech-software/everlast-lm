@@ -1,0 +1,20 @@
+name: Setup OpenTofu
+description: >-
+  Installs the official OpenTofu release binary, pinned by version and SHA-256. The repository's Actions policy admits
+  only GitHub-owned, verified and own actions, so opentofu/setup-opentofu would fail a workflow at startup.
+
+runs:
+  using: composite
+  steps:
+    - name: Install OpenTofu 1.10.0
+      shell: bash
+      env:
+        TOFU_VERSION: "1.10.0"
+        # From tofu_1.10.0_SHA256SUMS; update together with the version.
+        TOFU_SHA256: ff8aebfd069f15f3f9ba7814444c8cae05428314c2ded0faedb9d040f6936cdb
+      run: |
+        curl -fsSLo "$RUNNER_TEMP/tofu.zip" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+        echo "${TOFU_SHA256}  $RUNNER_TEMP/tofu.zip" | sha256sum -c -
+        unzip -q -o "$RUNNER_TEMP/tofu.zip" tofu -d "$RUNNER_TEMP/tofu"
+        echo "$RUNNER_TEMP/tofu" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/tofu/tofu" version
