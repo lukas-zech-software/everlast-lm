@@ -36,3 +36,16 @@ mount_secrets        = false
 max_sources_per_notebook = 50
 max_notebooks_per_user   = 100
 deletion_protection      = true
+
+# Error alerting & notification channels (Cloud Monitoring; see infra/README.md §8).
+# Prod defaults: error_log_count = 3, http_5xx_count = 3, escalate_on_error = true.
+alerting_enabled = true
+
+# alert_notification_channels = {
+#   primary_emails    = ["ops@example.com"]
+#   escalation_emails = ["oncall@example.com"]
+#   enable_pagerduty  = true
+# }
+# alert_notification_secrets = {
+#   pagerduty_service_key = "<pagerduty-integration-key>"
+# }

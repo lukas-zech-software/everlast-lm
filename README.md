@@ -129,6 +129,16 @@ flowchart LR
 
 All Studio jobs share one [plugin contract (`C-03`)](packages/contracts/src/studio.ts) for their lifecycle and publication. The API and the worker export telemetry through OpenTelemetry Collector sidecars, and the [Weaver registry](telemetry/registry/everlast.yaml) defines which signals exist. Export is redacted by default; full content is only allowed in a [development-only mode](docs/solution-architecture.md#d29--development-content-mode-for-telemetry-2026-12-15).
 
+### Error alerting and incident escalation
+
+Cloud Monitoring error alerting, notification channels, and maintenance snoozes are managed declaratively in OpenTofu ([`infra/modules/observability/`](infra/modules/observability/)).
+
+- **How alerting is organized:** Two EU bucket-scoped log metrics (`everlast_<env>_critical_log_count` and `everlast_<env>_error_log_count` on `everlast-<env>-logs`, extracting only content-free service/job/severity labels) pair with six Cloud Monitoring alert policies covering critical logs (`>= 1` in 5 min, `CRITICAL`), Cloud SQL unavailability (`>= 2` min down, `CRITICAL`, auto-disabled during FinOps pauses), elevated error logs (`>= 5` in 5 min in `dev`/`staging`, `>= 3` in `prod`, `ERROR`), Cloud Run HTTP `5xx` (`>= 5` / `>= 3` in 5 min, `ERROR`), outbound Google Cloud / Vertex AI OTel `spanmetrics` errors (`>= 5` in 5 min, `WARNING`, auto-disabled when OTel is off), and Cloud Tasks / `render` job failures (`>= 3` tasks or `>= 2` render failures in 5 min, `WARNING`).
+- **Notification channels:** Channels are split into **Tier 1 (Primary)** — Email, Slack, HTTPS Webhooks, Cloud Pub/Sub, and external pre-verified Console channels (e.g., Google Chat / Cloud Mobile App) — and **Tier 2 (Escalation)** — Escalation Email, PagerDuty, Escalation Webhooks, and Console-verified SMS/Mobile channels. Credentials stay in sensitive variables (`opentofu.auto.tfvars` / `OPENTOFU_TFVARS`).
+- **Incident alerting, notification, and escalation:** When a policy breaches its count threshold outside an active `google_monitoring_snooze` maintenance window, Cloud Monitoring opens an incident with an embedded Markdown triage runbook and links to EU Logs Explorer, Cloud Trace, and the observability dashboard. `WARNING` notifies Tier 1 only; `ERROR` notifies Tier 1 in `dev`/`staging` and escalates to Tier 2 in `prod` (`escalate_on_error = true`); `CRITICAL` always notifies Tier 1 and Tier 2 immediately. Open incidents send periodic reminder re-notifications by severity (`30 min` / `1 h` / `4 h`), delegate multi-step human on-call escalation to PagerDuty, webhooks, or Pub/Sub, and auto-close cleanly with a `CLOSED` notification once errors subside (`1 h` scale-to-zero `auto_close` on metric policies).
+
+See [Section 8 of the infrastructure guide](infra/README.md#8-error-alerting-notification-channels--incident-escalation) for the full rule matrix, channel configuration, workflow diagram, and `opentofu.auto.tfvars` reference.
+
 <details>
 <summary><strong>Follow one answer: what happens when you deselect a source?</strong></summary>
 

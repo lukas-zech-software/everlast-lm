@@ -53,6 +53,15 @@ module "v1_foundation" {
   telemetry_content_mode = var.telemetry_content_mode
   otel_metrics_backend   = var.otel_metrics_backend
 
+  # Cloud Monitoring error alerting rules, notification channels, and escalation workflow.
+  alerting_enabled            = var.alerting_enabled
+  alert_thresholds            = var.alert_thresholds
+  alert_severities            = var.alert_severities
+  alert_strategy              = var.alert_strategy
+  alert_notification_channels = var.alert_notification_channels
+  alert_notification_secrets  = var.alert_notification_secrets
+  alert_maintenance_snoozes   = var.alert_maintenance_snoozes
+
   # Package 4.5.8 (FR-GA-01..06, D31): time-limited guest demo invitations & lazy Cloud SQL wake/pause.
   guest_access_enabled     = var.guest_access_enabled
   guest_contact_email      = var.guest_contact_email

@@ -36,3 +36,11 @@ mount_secrets        = false
 max_sources_per_notebook = 50
 max_notebooks_per_user   = 100
 deletion_protection      = false
+
+# Error alerting & notification channels (Cloud Monitoring; see infra/README.md §8).
+alerting_enabled = true
+
+# alert_notification_channels = {
+#   primary_emails    = ["ops@example.com"]
+#   escalation_emails = ["oncall@example.com"]
+# }

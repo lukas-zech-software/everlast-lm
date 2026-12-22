@@ -104,3 +104,13 @@ output "telemetry" {
     content_mode                  = module.compute.telemetry_content_mode # DEV-10 (D29)
   }
 }
+
+output "alerting" {
+  description = "Cloud Monitoring error alerting policies, EU log metrics, notification channels, and effective configuration."
+  value = {
+    log_metric_names           = module.observability.log_metric_names
+    alert_policy_names         = module.observability.alert_policy_names
+    notification_channel_names = module.observability.notification_channel_names
+    summary                    = module.observability.alerting_summary
+  }
+}

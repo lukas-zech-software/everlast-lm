@@ -78,3 +78,8 @@ output "telemetry" {
   description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend (specs/021)."
   value       = module.v1_foundation.telemetry
 }
+
+output "alerting" {
+  description = "Cloud Monitoring error alerting policies, EU log metrics, notification channels, and effective configuration."
+  value       = module.v1_foundation.alerting
+}

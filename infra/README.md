@@ -41,7 +41,13 @@ infra/
 │   │   └── versions.tf
 │   ├── code_execution/                        # Optional Vertex AI sandbox parent (FR-GC-08), off by default
 │   ├── ingestion_screening/                   # Optional Model Armor template for imported content (FR-SI-01)
-│   ├── observability/                         # EU trace and log storage, generated dashboards (D28)
+│   ├── observability/                         # EU trace & log storage, dashboards, error alerting & notification channels (D28)
+│   │   ├── main.tf                            # EU _Trace bucket, EU app log bucket/sink, Weaver dashboard
+│   │   ├── alerting.tf                        # EU bucket-scoped log metrics, 6 error alert policies, maintenance snoozes
+│   │   ├── notification_channels.tf           # Tier-1 (Primary) & Tier-2 (Escalation) notification channels and routing
+│   │   ├── outputs.tf
+│   │   ├── variables.tf
+│   │   └── versions.tf
 │   └── compute/                               # Cloud Run v2: api and web (public), worker (internal), render job
 │       ├── main.tf
 │       ├── outputs.tf
@@ -106,7 +112,7 @@ Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an S
 | `compute` | `google_cloud_run_v2_job.render`, `google_compute_network.render_isolated` | Office conversion and export job on an isolated network, started by the worker. | `FR-SI-01` |
 | `ingestion_screening` | `google_model_armor_template.ingestion` | Optional prompt-injection screening of imported content. | `FR-SI-01`, `D3` |
 | `code_execution` | `google_vertex_ai_reasoning_engine.parent` | Optional EU parent runtime for the code execution sandbox. | `FR-GC-08`, `D18`–`D20` |
-| `observability` | `google_observability_bucket.trace`, `google_logging_project_bucket_config.app_logs`, `google_monitoring_dashboard.observability` | Trace and log storage in `europe-west4`, plus the dashboard generated from the Weaver registry. | `NFR-OBS-02..04`, `D28` |
+| `observability` | `google_observability_bucket.trace`, `google_logging_project_bucket_config.app_logs`, `google_monitoring_dashboard.observability`, `google_logging_metric.{critical_log_count,error_log_count}`, `google_monitoring_alert_policy.*`, `google_monitoring_notification_channel.*`, `google_monitoring_snooze.maintenance` | Trace and log storage in `europe-west4`, dashboard generated from the Weaver registry, EU bucket-scoped log error counters, 6 Cloud Monitoring error alerting policies, two-tier notification channels, and optional declarative maintenance snoozes. | `NFR-OBS-01..04`, `NFR-SEC-01`, `D3`, `D4`, `D24`, `D28` |
 
 ---
 
@@ -358,3 +364,153 @@ identity and accepted managed sandbox profile. Prepare a real saved-state plan a
 obtain required resource/workload approval before apply. Offline policy checks:
 node scripts/test-v3-code-execution-infra.mjs. See the Package010 quickstart for
 private collection/qualification prerequisites; no R6 gate is reinstated.
+
+---
+
+## 8. Error Alerting, Notification Channels & Incident Escalation
+
+Error alerting is provisioned declaratively in [`infra/modules/observability/`](./modules/observability/) (`alerting.tf` and `notification_channels.tf`) and wired through `infra/stacks/v1_foundation` into `dev`, `staging`, and `prod`. It relies exclusively on APIs already in `baseline_v1_apis` (`monitoring.googleapis.com` and `logging.googleapis.com`), adds `$0` fixed idle cost (`D4`, `D24`), and preserves EU log residency (`D3`, `D28`).
+
+### 8.1 How Error Alerting Is Organized
+
+Everlast LM separates **signal collection**, **alerting rules**, **notification routing**, and **maintenance suppression** inside `modules/observability`:
+
+1. **EU Bucket-Scoped Log-Based Error Counters (`google_logging_metric`)**: Application logs from `api`, `worker`, `web`, and `render` are routed into the EU bucket `everlast-<env>-logs` (`europe-west4`) and excluded from `_Default`. Because direct log-based alert conditions (`condition_matched_log`) do not evaluate logs excluded from `_Default`, OpenTofu defines two bucket-scoped counter metrics (`everlast_<env>_critical_log_count` and `everlast_<env>_error_log_count`) bound to `projects/<project>/locations/<region>/buckets/everlast-<env>-logs`. They extract only bounded, content-free labels (`service_name`, `job_name`, `severity`) so no prompts, documents, or user content ever leave the EU log bucket (`NFR-SEC-01`, `D28`).
+2. **Six Layered Alerting Policies (`google_monitoring_alert_policy`)**: Rules cover application logs, Cloud Run HTTP `5xx` responses (including OOM/proxy errors that never reach app logs), outbound Google Cloud / Vertex AI client errors via OTel `spanmetrics` PromQL, asynchronous Cloud Tasks and `render` job failures, and Cloud SQL PostgreSQL availability.
+3. **Environment-Aware Defaults & Operational Guards**:
+   - All rules are enabled by default (`alerting_enabled = true`) with conservative noise-resistant thresholds in `dev`/`staging` and tighter thresholds plus Tier-2 error escalation in `prod`.
+   - Pausing Cloud SQL via `pnpm infra:pause` (`db_activation_policy = "NEVER"`) automatically disables the `database_unavailable` policy (`db_active = false`) to prevent false alarms during idle FinOps windows.
+   - Rolling back OpenTelemetry (`otel_enabled = false`) automatically disables the `gcp_dependency_errors` PromQL policy, and `metrics_backend` (`telemetry_api` vs `managed_prometheus`) automatically adapts its PromQL metric and label syntax.
+   - Metric-threshold policies use `auto_close = "3600s"` (1 hour) instead of Google's 7-day default so scale-to-zero Cloud Run services close resolved incidents promptly when traffic stops.
+4. **Embedded Triage Runbooks (`documentation`)**: Every policy ships Markdown triage instructions with dynamic label interpolation and direct Console links to the EU Logs Explorer bucket, Cloud Trace Explorer, the `everlast-<env>-observability` dashboard, and Cloud Monitoring Incidents.
+
+| Rule Key | Policy Name | Signal / Source | Default Count & Window (`dev`/`staging` → `prod`) | Default Severity | Routing Tier | Re-notify Interval |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `critical_logs` | `[everlast-<env>] Critical application log errors` | EU bucket log metric `everlast_<env>_critical_log_count` (`severity >= CRITICAL`) | `>= 1` in `300s` (5 min) → `>= 1` | `CRITICAL` | Primary + Escalation | `1800s` (30 min) |
+| `database_unavailable` | `[everlast-<env>] Cloud SQL PostgreSQL unavailable` | `cloudsql.googleapis.com/database/up` (`ALIGN_FRACTION_TRUE < 1`, auto-disabled when paused) | Down `>= 120s` (2 min) → `>= 120s` | `CRITICAL` | Primary + Escalation | `1800s` (30 min) |
+| `error_logs` | `[everlast-<env>] Elevated application error logs` | EU bucket log metric `everlast_<env>_error_log_count` (`severity = ERROR`) | `>= 5` / service in `300s` → `>= 3` | `ERROR` | Primary (`prod`: + Escalation) | `3600s` (1 h) |
+| `http_5xx` | `[everlast-<env>] Cloud Run HTTP 5xx server errors` | `run.googleapis.com/request_count` (`response_code_class = "5xx"`, `api\|worker\|web`) | `>= 5` / service in `300s` → `>= 3` | `ERROR` | Primary (`prod`: + Escalation) | `3600s` (1 h) |
+| `gcp_dependency_error` | `[everlast-<env>] Google Cloud and Vertex AI dependency errors` | OTel `spanmetrics` PromQL (`STATUS_CODE_ERROR`, auto-disabled when `otel_enabled = false`) | `>= 5` / service in `300s` → `>= 5` | `WARNING` | Primary | `14400s` (4 h) |
+| `async_failures` | `[everlast-<env>] Async Cloud Tasks and render job failures` | `cloudtasks.googleapis.com/queue/task_attempt_count` (`!= OK`) OR `run.googleapis.com/job/completed_task_attempt_count` (`failed`) | `>= 3` tasks OR `>= 2` render failures in `300s` | `WARNING` | Primary | `14400s` (4 h) |
+
+All thresholds, severities, evaluation windows, `auto_close`, and `renotify_interval` values are overridable per environment via `alert_thresholds`, `alert_severities`, and `alert_strategy` in `opentofu.auto.tfvars`. Changing a rule's severity automatically updates its routing tier, `user_labels`, subject prefix, and re-notification cadence.
+
+### 8.2 Notification Channels
+
+Notification channels are grouped into two routing tiers in [`infra/modules/observability/notification_channels.tf`](./modules/observability/notification_channels.tf). Non-sensitive routing config lives in `alert_notification_channels`; secret credentials live in `alert_notification_secrets` (`sensitive = true`, supplied exclusively via gitignored `opentofu.auto.tfvars` or the GitHub Environment secret `OPENTOFU_TFVARS`).
+
+| Tier | Channel Type | OpenTofu Resource / Input | Purpose & Prerequisites |
+| :--- | :--- | :--- | :--- |
+| **Tier 1 — Primary** | **Email** (`email`) | `alert_notification_channels.primary_emails` | Primary operator inbox(es) notified on all severities (`WARNING`, `ERROR`, `CRITICAL`). |
+| **Tier 1 — Primary** | **Slack** (`slack`) | `slack_channel_name` + `alert_notification_secrets.slack_auth_token` | ChatOps visibility for real-time triage (Slack Bot OAuth token stored in `sensitive_labels`). |
+| **Tier 1 — Primary** | **HTTPS Webhook** (`webhook_tokenauth`) | `primary_webhooks` (names) + `alert_notification_secrets.webhook_urls` | Generic HTTPS integrations (Discord, Microsoft Teams, n8n, custom ticketing bridges). |
+| **Tier 1 — Primary** | **Cloud Pub/Sub** (`pubsub`) | `pubsub_topic` (existing `projects/<id>/topics/<topic>`) | Event-driven automation (Cloud Run / Workflows remediation, custom escalation timers, audit sinks). Requires granting `roles/pubsub.publisher` to `service-<project-number>@gcp-sa-monitoring-notification.iam.gserviceaccount.com` on the topic. |
+| **Tier 1 — Primary (BYO)** | **External pre-verified channels** | `primary_channel_ids` (`projects/<id>/notificationChannels/<id>`) | Console-verified channels that require interactive OAuth or device enrollment (Google Chat, Google Cloud Mobile App). |
+| **Tier 2 — Escalation** | **Escalation Email** (`email`) | `alert_notification_channels.escalation_emails` | Secondary inbox or on-call alias notified on `CRITICAL` incidents (and `ERROR` when `alert_strategy.escalate_on_error = true`). |
+| **Tier 2 — Escalation** | **PagerDuty** (`pagerduty`) | `enable_pagerduty = true` + `alert_notification_secrets.pagerduty_service_key` | Full on-call scheduling, phone/SMS paging, acknowledgment timers, and multi-level human escalation chains. |
+| **Tier 2 — Escalation** | **Escalation Webhook** (`webhook_tokenauth`) | `escalation_webhooks` (names) + `alert_notification_secrets.webhook_urls` | Dedicated high-priority HTTPS endpoints (e.g., Opsgenie/Incident.io bridge or urgent pager webhook). |
+| **Tier 2 — Escalation (BYO)** | **External pre-verified escalation channels** | `escalation_channel_ids` (`projects/<id>/notificationChannels/<id>`) | Console-verified SMS or Cloud Mobile App channels reserved strictly for high-severity escalations to prevent alert fatigue. |
+
+If no channels are configured yet (default bootstrap state), OpenTofu still creates all 6 policies cleanly with `notification_channels = []` and omits `notification_channel_strategy` so incidents remain visible in **Cloud Monitoring → Alerting → Incidents** until channels are added.
+
+### 8.3 Incident Alerting, Notification & Escalation Workflow
+
+```mermaid
+flowchart TD
+    S["Signals: EU Logs, Cloud Run 5xx,<br/>OTel spanmetrics, Cloud Tasks, Cloud SQL"] --> E["Cloud Monitoring Policy Evaluation<br/>(error count >= threshold in window)"]
+    E --> M{"Active Snooze<br/>(Maintenance Window)?"}
+    M -- "Yes" --> Sup["Incident suppressed<br/>(no notification)"]
+    M -- "No" --> Open["Incident OPENED<br/>(severity + Markdown runbook + deep links)"]
+
+    Open --> Sev{"Incident Severity"}
+    Sev -- "WARNING" --> T1W["Tier 1: Primary Channels<br/>(Email, Slack, Webhook, Pub/Sub)<br/>Re-notify every 4 h"]
+    Sev -- "ERROR" --> ErrEsc{"escalate_on_error?<br/>(dev: false, prod: true)"}
+    ErrEsc -- "false" --> T1E["Tier 1: Primary Channels<br/>Re-notify every 1 h"]
+    ErrEsc -- "true" --> T2["Tier 1 + Tier 2 Escalation<br/>(Escalation Email, PagerDuty,<br/>Escalation Webhook, SMS/Mobile)"]
+    Sev -- "CRITICAL" --> T2C["Tier 1 + Tier 2 Escalation<br/>Re-notify every 30 min"]
+
+    T2 --> PD["External On-Call Escalation<br/>(PagerDuty / Webhook / Pub/Sub)<br/>Ack timeout -> Phone/SMS -> Backup"]
+    T2C --> PD
+
+    T1W --> Triage["Operator Triage<br/>1. EU Logs Explorer (everlast-env-logs)<br/>2. Cloud Trace waterfall & code.*<br/>3. Observability dashboard"]
+    T1E --> Triage
+    PD --> Triage
+
+    Triage --> Ack["Acknowledge in Console / PagerDuty<br/>(or apply google_monitoring_snooze)"]
+    Ack --> Fix{"Condition cleared or<br/>no new errors for auto_close (1 h)?"}
+    Fix -- "No (still firing)" --> Remind["Reminder Notification sent<br/>on severity renotify_interval"]
+    Remind --> Triage
+    Fix -- "Yes" --> Close["Incident CLOSED<br/>(CLOSED notification sent to channels)"]
+```
+
+#### Step-by-Step Incident Lifecycle
+
+1. **Detection & Aggregation:** Cloud Monitoring continuously evaluates each policy over its `alignment_period` (`300s` by default for error counts, `60s` alignment / `120s` sustained duration for Cloud SQL `database/up`). Transient single-request glitches below the configured count threshold do not page anyone.
+2. **Incident Opening & Runbook Delivery:** Once a threshold is breached (and no `google_monitoring_snooze` covers the policy), Cloud Monitoring opens an incident tagged with `severity`, `environment`, and `rule` labels, attaches the policy's Markdown triage runbook and deep links, and emits an `OPENED` notification.
+3. **Tiered Notification Routing:**
+   - **`WARNING`** incidents notify **Tier 1 (Primary)** channels only (`gcp_dependency_error`, `async_failures`).
+   - **`ERROR`** incidents notify **Tier 1** in `dev`/`staging` (`escalate_on_error = false`) and **Tier 1 + Tier 2 (Escalation)** in `prod` (`escalate_on_error = true`).
+   - **`CRITICAL`** incidents always notify **Tier 1 + Tier 2 (Escalation)** immediately (`critical_logs`, `database_unavailable`).
+4. **Escalation & Reminder Cadence (What OpenTofu Covers vs. External Tools):**
+   - **Native Cloud Monitoring via OpenTofu:** Google Cloud Monitoring does not include a built-in on-call rotation calendar or multi-person phone-tree escalation engine. Everything Cloud Monitoring supports natively is configured in OpenTofu: severity-based Tier-1 vs. Tier-2 channel separation, `escalate_on_error` promotion, per-tier `notification_channel_strategy.renotify_interval` reminders (`1800s` / 30 min for `CRITICAL`, `3600s` / 1 h for `ERROR`, `14400s` / 4 h for `WARNING`; set `""` to disable reminders for a tier), `notification_prompts = ["OPENED", "CLOSED"]`, and declarative `google_monitoring_snooze` maintenance windows.
+   - **Multi-Step Human / Automated Escalation:** For true timed escalation chains (e.g., primary responder does not acknowledge within 10 minutes → phone call → secondary responder), wire Tier 2 to **PagerDuty** (`enable_pagerduty = true`), an **Escalation Webhook** (`escalation_webhooks`), or **Cloud Pub/Sub** (`pubsub_topic`) driving a custom escalation/remediation workflow.
+   - **Interactive Console-Only Channels:** SMS verification codes and Google Cloud Mobile App device pairing require interactive human verification in Cloud Console; once verified, pass their resource IDs via `primary_channel_ids` or `escalation_channel_ids` so OpenTofu attaches and manages them declaratively on every policy.
+5. **Triage & Correlation:** Operators follow the notification's deep links straight into the EU Logs Explorer bucket (`everlast-<env>-logs`), follow `logging.googleapis.com/trace` into Cloud Trace (to inspect `@google/adk` / Vertex AI waterfalls and exact `code.file.path` / `code.line.number`), and inspect `everlast-<env>-observability` charts.
+6. **Planned Maintenance Suppression (`google_monitoring_snooze`):** Before planned cutovers or migrations, add an entry to `alert_maintenance_snoozes` in `opentofu.auto.tfvars` (targeting `scope = "all"`, `scope = "non_critical"`, or specific `policy_keys`) and apply via OpenTofu so suppression windows are audited and versioned.
+7. **Auto-Close & Recovery Notification:** When errors cease, PromQL policies close automatically after `max(270s, 2 × evaluation_interval)` and metric-threshold policies close automatically after `alert_strategy.auto_close` (`3600s` default — avoiding stale 7-day incidents on scale-to-zero Cloud Run services), dispatching a `CLOSED` notification to every notified channel.
+
+### 8.4 Example `opentofu.auto.tfvars` Alerting Configuration
+
+```hcl
+alerting_enabled = true
+
+# Optional: override default counts or severities
+alert_thresholds = {
+  critical_log_count         = 1
+  error_log_count            = 5
+  http_5xx_count             = 5
+  gcp_dependency_error_count = 5
+  task_failure_count         = 3
+  render_failure_count       = 2
+  alignment_period           = "300s"
+  db_down_duration           = "120s"
+}
+
+alert_strategy = {
+  auto_close                 = "3600s"  # Scale-to-zero friendly (1 h)
+  critical_renotify_interval = "1800s"  # Remind every 30 min while open
+  error_renotify_interval    = "3600s"  # Remind every 1 h while open
+  warning_renotify_interval  = "14400s" # Remind every 4 h (set "" to disable)
+  escalate_on_error          = false    # true by default in prod
+}
+
+alert_notification_channels = {
+  primary_emails         = ["ops@example.com"]
+  escalation_emails      = ["oncall@example.com"]
+  slack_channel_name     = "#everlast-alerts"
+  enable_pagerduty       = true
+  primary_webhooks       = ["ops-bridge"]
+  escalation_webhooks    = ["urgent-bridge"]
+  # pubsub_topic           = "projects/<project>/topics/everlast-alerts"
+  # escalation_channel_ids = ["projects/<project>/notificationChannels/<console-verified-sms-id>"]
+}
+
+# Keep strictly in gitignored opentofu.auto.tfvars or GitHub Environment secret OPENTOFU_TFVARS
+alert_notification_secrets = {
+  slack_auth_token      = "<slack-bot-oauth-token>"
+  pagerduty_service_key = "<pagerduty-integration-key>"
+  webhook_urls = {
+    ops-bridge    = "https://hooks.example.com/primary?token=..."
+    urgent-bridge = "https://hooks.example.com/escalation?token=..."
+  }
+}
+```
+
+### 8.5 Offline Alerting Verification
+
+All alerting policies, EU log metrics, notification channels, routing tiers, validation constraints, and environment wiring (`dev` FinOps pause and OTel rollback guards) are verified offline with mocked providers in CI and locally:
+
+```bash
+tofu -chdir=infra/modules/observability test
+tofu -chdir=infra/environments/dev test
+```
