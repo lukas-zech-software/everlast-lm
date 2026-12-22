@@ -2,10 +2,10 @@ import type { DynamicModule, OnApplicationShutdown } from "@nestjs/common";
 import { createObjectStorage, GcsGuestGateStorage } from "@everlast-lm/cloud";
 import {
   createPool,
+  getPendingMigrations,
   listGuestAccounts,
   lockGuestAccount,
   provisionGuestInvitation,
-  runMigrations,
 } from "@everlast-lm/db";
 import { GuestAdminService } from "./guest-admin.service.ts";
 
@@ -13,8 +13,14 @@ import { GuestAdminService } from "./guest-admin.service.ts";
 export class GuestAdminModule implements OnApplicationShutdown {
   private readonly pool = createPool();
 
-  async migrate(): Promise<void> {
-    await runMigrations(this.pool);
+  /** The CLI never changes the schema; an outdated database is an error (D32). */
+  async assertSchemaCurrent(): Promise<void> {
+    const pending = await getPendingMigrations(this.pool);
+    if (pending.length > 0) {
+      throw new Error(
+        `The database has pending migrations: ${pending.join(", ")}. guest-admin never applies migrations. No command was run.`,
+      );
+    }
   }
 
   async onApplicationShutdown(): Promise<void> {

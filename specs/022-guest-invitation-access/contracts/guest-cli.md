@@ -4,6 +4,8 @@
 
 `node scripts/guest-admin.mjs` starts the owner-only NestJS standalone app in `apps/guest-admin` for provisioning guest accounts, generating one-time invitation links, auditing active/locked guests, and revoking access. It runs locally against the target database (`DATABASE_URL` or Cloud SQL Proxy) and GCS workspace bucket (`GCS_WORKSPACE_BUCKET`) with keyless ADC. It has no HTTP listener and ships separately from the API image.
 
+**Schema precondition**: Before `create`, `list` or `revoke`, the CLI checks `schema_migrations` read-only. If any migration in the checkout is not applied, it names the pending migrations on stderr and exits `1` without running the command. It never applies migrations. `--help` and argument errors need no database.
+
 ---
 
 ## Commands

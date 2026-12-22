@@ -15,7 +15,7 @@ try {
     options.abortOnError = false;
     const app = await NestFactory.createApplicationContext(GuestAdminModule.register(), options);
     try {
-      await app.get(GuestAdminModule).migrate();
+      await app.get(GuestAdminModule).assertSchemaCurrent();
       await executeCommand(command, app.get(GuestAdminService));
     } finally {
       await app.close();
