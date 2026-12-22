@@ -1,0 +1,343 @@
+# generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
+#
+# Everlast LM Business Intelligence Data Product Contract
+# Demonstrates domain-owned KPI publication from OpenTelemetry Weaver definitions to a company data lake.
+apiVersion: v1
+kind: DataProductContract
+metadata:
+  name: everlast-lm-business-intelligence
+  version: "1.0.0"
+  status: learning-exercise
+  domain: everlast-lm
+  owner: Everlast LM Product Engineering
+  repository: https://github.com/lukas-zech-software/everlast-lm
+  sourceRegistry: telemetry/registry/everlast.yaml
+  governance:
+    residency: europe-west4
+    privacyClass: content-free
+    piiIncluded: false
+    breakingChangeGate: "pnpm telemetry:diff"
+    liveValidationGate: "pnpm telemetry:live-check"
+    authoritativeRefs:
+      - NFR-OBS-01..05
+      - NFR-SEC-01
+      - D3
+      - D28
+
+externalInterface:
+  recommendedPlatform: Google Cloud BigQuery
+  datasetPattern: "<project_id>.everlast_bi_<env>"
+  region: europe-west4
+  lakeSharingPattern:
+    gcpNative: "BigQuery Sharing (Analytics Hub) + Dataplex Universal Catalog (zero-copy subscription)"
+    openTableAlternative: "Scheduled BigQuery EXPORT DATA to GCS Parquet / BigLake Apache Iceberg"
+  upstreamLinkedSources:
+    applicationLogs:
+      bucket: "everlast-<env>-logs"
+      region: europe-west4
+      linkedDataset: "everlast_<env>_logs_linked"
+      view: "_AllLogs"
+    distributedTraces:
+      bucket: "_Trace"
+      region: europe-west4
+      linkedDataset: "everlast_<env>_trace_linked"
+      view: "_AllSpans"
+    cloudBilling:
+      source: "Cloud Billing Export to BigQuery (Standard / Detailed / FOCUS)"
+      productLabelFilter:
+        app: "everlast-lm"
+        environment: "<env>"
+
+biSections:
+  - id: cloud_costs
+    title: "1. Cloud Costs by Service or Product"
+    primaryView: "everlast_bi_<env>.v_cloud_costs_daily"
+    nativeGcpConsole: "Cloud Billing Reports (filter: app=everlast-lm)"
+    description: >-
+      Authoritative daily net cloud spend grouped by Google Cloud service and product labels
+      (app, environment), complemented by estimated Vertex AI / Gemini token cost attribution
+      derived from OpenTelemetry token metrics.
+  - id: ai_usage
+    title: "2. AI Usage"
+    primaryView: "everlast_bi_<env>.v_ai_usage_daily"
+    nativeGcpConsole: "Cloud Monitoring (everlast-<env>-observability) & Cloud Trace"
+    description: >-
+      Gemini inference and embeddings token consumption, request counts, finish reasons,
+      P50/P95 latency, and notebook product actions by model and application feature.
+  - id: api_web_health
+    title: "3. API & Web Health, Response Time, Load & Total Requests"
+    primaryView: "everlast_bi_<env>.v_api_web_health_daily"
+    nativeGcpConsole: "Cloud Monitoring (Cloud Run platform metrics + OTel spanmetrics)"
+    description: >-
+      Total inbound HTTP requests, status code distributions, P50/P95 response times,
+      container instance count, CPU/memory utilization across everlast-web, everlast-api,
+      and everlast-worker, plus outbound Google Cloud API call health.
+  - id: errors
+    title: "4. Errors — Count & Severity"
+    primaryView: "everlast_bi_<env>.v_errors_daily"
+    nativeGcpConsole: "Cloud Logging Log Analytics & Cloud Error Reporting"
+    description: >-
+      Daily structured log counts by severity (WARNING, ERROR, CRITICAL) and service
+      (api, worker, web, render), paired with HTTP 5xx and outbound GCP span error counts.
+
+publishedViews:
+  - name: v_cloud_costs_daily
+    section: cloud_costs
+    grain: [usage_date, service_description, sku_description, environment]
+    source: cloud_billing_export
+  - name: v_ai_usage_daily
+    section: ai_usage
+    grain: [usage_date, service_name, gen_ai_request_model, everlast_feature, gen_ai_operation_name]
+    source: linked_trace_spans
+  - name: v_product_usage_daily
+    section: ai_usage
+    grain: [usage_date, everlast_action, everlast_outcome, everlast_studio_artifact_type]
+    source: linked_application_logs
+  - name: v_api_web_health_daily
+    section: api_web_health
+    grain: [usage_date, service_name, http_method, status_class]
+    source: linked_application_logs
+  - name: v_errors_daily
+    section: errors
+    grain: [usage_date, service_name, severity]
+    source: linked_application_logs
+
+registrySignals:
+  metrics:
+    - name: "traces.span.metrics.calls"
+      instrument: "counter"
+      unit: "{call}"
+      source: "collector"
+      brief: "M1: span count per service, span name, kind, status and the R12 dimensions (FR-013, FR-020)."
+      attributes:
+        - "error.type"
+        - "everlast.feature"
+        - "everlast.gcp.operation"
+        - "gcp.client.service"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+        - "http.request.method"
+        - "http.response.status_code"
+        - "http.route"
+    - name: "traces.span.metrics.duration"
+      instrument: "histogram"
+      unit: "s"
+      source: "collector"
+      brief: "M2: span duration histogram (5 ms … 120 s) with exemplars linking to the span (FR-013, FR-020)."
+      attributes:
+        - "error.type"
+        - "everlast.feature"
+        - "everlast.gcp.operation"
+        - "gcp.client.service"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+        - "http.request.method"
+        - "http.response.status_code"
+        - "http.route"
+    - name: "gen_ai.client.embeddings.operation.input_tokens"
+      instrument: "histogram"
+      unit: "{token}"
+      source: "sdk"
+      brief: "M3c: input tokens per successful embeddings operation (semconv-genai v0.1.0)."
+      attributes:
+        - "everlast.feature"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+    - name: "gen_ai.client.inference.operation.input_tokens"
+      instrument: "histogram"
+      unit: "{token}"
+      source: "sdk"
+      brief: "M3a: input tokens per successful Gemini inference operation (semconv-genai v0.1.0)."
+      attributes:
+        - "everlast.feature"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+    - name: "gen_ai.client.inference.operation.output_tokens"
+      instrument: "histogram"
+      unit: "{token}"
+      source: "sdk"
+      brief: "M3b: output tokens per successful Gemini inference operation (semconv-genai v0.1.0)."
+      attributes:
+        - "everlast.feature"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+    - name: "everlast.genai.token.usage"
+      instrument: "counter"
+      unit: "{token}"
+      source: "sdk"
+      brief: "M4: Gemini tokens by model, feature, token kind and (for notebook work) notebook and user (FR-015, FR-023)."
+      attributes:
+        - "everlast.feature"
+        - "everlast.notebook.id"
+        - "everlast.token.kind"
+        - "gen_ai.operation.name"
+        - "gen_ai.provider.name"
+        - "gen_ai.request.model"
+        - "user.id"
+    - name: "everlast.notebook.actions"
+      instrument: "counter"
+      unit: "{action}"
+      source: "sdk"
+      brief: "M5: notebook usage actions per notebook and user (FR-022)."
+      attributes:
+        - "everlast.action"
+        - "everlast.notebook.id"
+        - "everlast.outcome"
+        - "everlast.source.media_type"
+        - "everlast.studio.artifact_type"
+        - "user.id"
+    - name: "gen_ai.execute_tool.duration"
+      instrument: "histogram"
+      unit: "s"
+      source: "library"
+      brief: "Library (ADK 2.5.0): duration of a tool call."
+      attributes:
+        - "error.type"
+        - "gen_ai.agent.name"
+        - "gen_ai.tool.name"
+        - "gen_ai.tool.type"
+    - name: "gen_ai.invoke_agent.duration"
+      instrument: "histogram"
+      unit: "s"
+      source: "library"
+      brief: "Library (ADK 2.5.0): duration of an agent invocation."
+      attributes:
+        - "error.type"
+        - "gen_ai.agent.name"
+    - name: "gen_ai.invoke_agent.inference_calls"
+      instrument: "histogram"
+      unit: "1"
+      source: "library"
+      brief: "Library (ADK 2.5.0): model calls per agent invocation."
+      attributes:
+        - "gen_ai.agent.name"
+    - name: "gen_ai.invoke_agent.tool_calls"
+      instrument: "histogram"
+      unit: "1"
+      source: "library"
+      brief: "Library (ADK 2.5.0): tool calls per agent invocation."
+      attributes:
+        - "gen_ai.agent.name"
+    - name: "gen_ai.invoke_workflow.duration"
+      instrument: "histogram"
+      unit: "s"
+      source: "library"
+      brief: "Library (ADK 2.5.0): duration of one workflow invocation."
+      attributes:
+        - "error.type"
+        - "gen_ai.operation.name"
+        - "gen_ai.workflow.name"
+        - "gen_ai.workflow.nested"
+  events:
+    - name: "exception"
+      brief: "Exception recorded on a span; frame lines only, never the message (FR-030, research R8)."
+      attributes:
+        - "exception.stacktrace"
+        - "exception.type"
+    - name: "everlast.usage"
+      brief: "L1: one structured log line per usage action (FR-024), stored in the EU log bucket."
+      attributes:
+        - "everlast.action"
+        - "everlast.notebook.id"
+        - "everlast.outcome"
+        - "everlast.source.media_type"
+        - "everlast.studio.artifact_type"
+        - "user.id"
+  customEnumerations:
+    everlast.action:
+      - "notebook.created"
+      - "notebook.opened"
+      - "notebook.deleted"
+      - "source.added"
+      - "source.removed"
+      - "chat.turn"
+      - "note.saved"
+      - "studio.requested"
+      - "studio.finished"
+    everlast.feature:
+      - "chat"
+      - "code_execution"
+      - "source_guide"
+      - "topic_emoji"
+      - "overview"
+      - "follow_ups"
+      - "report_suggestions"
+      - "quiz_grading"
+      - "notes_assistant"
+      - "ingestion"
+      - "report"
+      - "mindmap"
+      - "data_table"
+      - "flashcards"
+      - "quiz"
+      - "learning_overview"
+      - "slide_deck"
+      - "infographic"
+    everlast.gcp.operation:
+      - "generate_content"
+      - "count_tokens"
+      - "embed_content"
+      - "sandbox_create"
+      - "sandbox_execute"
+      - "sandbox_delete"
+      - "sanitize_user_prompt"
+      - "sanitize_model_response"
+      - "process"
+      - "recognize"
+      - "batch_recognize"
+      - "upload"
+      - "download"
+      - "delete"
+      - "get_metadata"
+      - "sign_blob"
+      - "create_task"
+      - "run_job"
+      - "get_operation"
+      - "accounts_lookup"
+      - "accounts_update"
+      - "config"
+      - "public_keys"
+      - "access_version"
+      - "add_version"
+      - "create_secret"
+      - "files_get"
+      - "files_export"
+      - "token"
+      - "query"
+      - "get_instance"
+      - "patch_instance"
+      - "other"
+    everlast.job.kind:
+      - "ingest"
+      - "sync"
+      - "cleanup"
+      - "studio"
+    everlast.outcome:
+      - "none"
+      - "answered"
+      - "refused"
+      - "failed"
+      - "completed"
+      - "cancelled"
+    everlast.studio.artifact_type:
+      - "report"
+      - "mindmap"
+      - "data_table"
+      - "flashcards"
+      - "quiz"
+      - "learning_overview"
+      - "slide_deck"
+      - "infographic"
+    everlast.telemetry.content_mode:
+      - "redacted"
+      - "full"
+    everlast.token.kind:
+      - "input"
+      - "output"
+      - "cache_read_input"
+      - "reasoning_output"

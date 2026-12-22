@@ -37,6 +37,7 @@ module "project_services" {
   enable_model_armor = var.enable_model_armor || var.enable_v3_ingestion
   # Package 3.1 ingestion APIs stay disabled until the project owner records approval (specs/009).
   enable_v3_ingestion_apis = var.enable_v3_ingestion
+  enable_bi_bigquery       = var.enable_bi_bigquery
 }
 
 module "iam_identity" {
@@ -204,10 +205,14 @@ module "compute" {
 module "observability" {
   source = "../../modules/observability"
 
-  project_id      = var.project_id
-  environment     = var.environment
-  region          = var.region
-  metrics_backend = var.otel_metrics_backend
+  project_id                 = var.project_id
+  environment                = var.environment
+  region                     = var.region
+  metrics_backend            = var.otel_metrics_backend
+  labels                     = local.common_labels
+  enable_bi_bigquery         = var.enable_bi_bigquery
+  bi_billing_export_table    = var.bi_billing_export_table
+  bi_trace_linked_dataset_id = var.bi_trace_linked_dataset_id
 
   depends_on = [module.project_services]
 }

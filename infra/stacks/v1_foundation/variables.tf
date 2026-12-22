@@ -306,3 +306,21 @@ variable "guest_idle_pause_minutes" {
     error_message = "guest_idle_pause_minutes must be between 5 and 240."
   }
 }
+
+variable "enable_bi_bigquery" {
+  description = "Opt-in Business Intelligence BigQuery Data Product (linked EU log dataset + everlast_bi_<env> views). Zero idle cost; default false."
+  type        = bool
+  default     = false
+}
+
+variable "bi_billing_export_table" {
+  description = "Optional BigQuery Cloud Billing export table (<dataset>.<table>) for everlast_bi_<env>.v_cloud_costs_daily."
+  type        = string
+  default     = ""
+}
+
+variable "bi_trace_linked_dataset_id" {
+  description = "Optional BigQuery linked dataset ID for the EU _Trace bucket used by everlast_bi_<env>.v_ai_usage_daily."
+  type        = string
+  default     = ""
+}
