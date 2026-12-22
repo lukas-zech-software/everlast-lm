@@ -1,7 +1,7 @@
-diff --git a/packages/contracts/src/package-v1-2.ts b/packages/contracts/src/package-v1-2.ts
---- a/packages/contracts/src/package-v1-2.ts
-+++ b/packages/contracts/src/package-v1-2.ts
-@@ -46,7 +46,7 @@ export const SourceMediaTypeSchema = z.enum([
+diff --git a/packages/contracts/src/sources.ts b/packages/contracts/src/sources.ts
+--- a/packages/contracts/src/sources.ts
++++ b/packages/contracts/src/sources.ts
+@@ -49,7 +49,7 @@
  ]);
  export type SourceMediaType = z.infer<typeof SourceMediaTypeSchema>;
  

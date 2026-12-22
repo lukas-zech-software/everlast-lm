@@ -1,7 +1,7 @@
-diff --git a/packages/contracts/src/package-v4-1.ts b/packages/contracts/src/package-v4-1.ts
+diff --git a/packages/contracts/src/studio-learning.ts b/packages/contracts/src/studio-learning.ts
 index f617885..767df27 100644
---- a/packages/contracts/src/package-v4-1.ts
-+++ b/packages/contracts/src/package-v4-1.ts
+--- a/packages/contracts/src/studio-learning.ts
++++ b/packages/contracts/src/studio-learning.ts
 @@ -408,7 +408,7 @@ export const LearningProgressDtoSchema = z
      user_id: z.uuid(),
      artifact_id: z.uuid(),

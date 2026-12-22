@@ -11,7 +11,7 @@ import {
   ContextPlanSchema,
   OriginalCoverageSchema,
   ContextCacheEntrySchema,
-} from "../src/package-v3-4.ts";
+} from "../src/context-planning.ts";
 const a = "00000000-0000-4000-8000-000000000001";
 const b = "00000000-0000-4000-8000-000000000002";
 describe("NFR-PERF-01 C-02/C-03 scale records", () => {
