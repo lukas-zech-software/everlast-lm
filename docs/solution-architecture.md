@@ -39,6 +39,7 @@
 | **D28** | **Observability architecture: OpenTelemetry sidecar (2026-12-14)** | Project-owner decision ([ADR-001](adr/ADR-001-observability-architecture-nestjs-cloud-run.md), SRS §4.4 `NFR-OBS-01..05`, package 4.5.7, Gate v4.5 #5): `api` and `worker` emit OpenTelemetry spans and SDK metrics over OTLP to a collector sidecar that forwards them to the Telemetry API; the collector derives latency histograms with exemplars from spans (`spanmetrics`); logs stay JSON on stdout with Cloud Logging trace, span and source-location fields; an OpenTelemetry Weaver registry governs every custom signal. See the [D28 section](#d28--observability-architecture-opentelemetry-sidecar-2026-12-14). |
 | **D29** | **Development content mode for telemetry (2026-12-15)** | Project-owner decision (`DEV-10`, `NFR-SEC-01`, SRS §4.4/§5.4, package 4.5.7): a deploy-time switch `EVERLAST_TELEMETRY_CONTENT` (`redacted` default, `full` on `dev` only) lets `api`, `worker` and `render` log and trace complete error details and GenAI content while there are no real users. Credentials stay masked, metrics stay content-free, and the open deviation blocks every production release. See the [D29 section](#d29--development-content-mode-for-telemetry-2026-12-15). |
 | **D30** | **Static project portfolio (2026-12-19)** | Use Astro and GitHub Pages for public editorial content in `site/`. Keep the private Next.js application and NestJS API isolated. See the [portfolio plan](portfolio-site.md). |
+| **D31** | **SQL ownership, domain-named contracts and merge gates (2026-12-22)** | Only `packages/db` contains production SQL, enforced by the `no-sql-outside-db` rule. Contract modules are named by domain, not by release. All pull request test jobs block a merge to `main`, without a bypass. |
 
 
 ---
@@ -719,3 +720,37 @@ A separate Next.js static export could reuse framework knowledge but would still
 and editorial conventions. Astro provides static routes and validated Markdown collections for the journal.
 The trade-off is another toolchain and a Pages workflow to maintain. Keep dependencies local to the site,
 check the project URL prefix and link technical claims back to authoritative evidence.
+
+## D31 — SQL ownership, domain-named contracts and merge gates (2026-12-22)
+
+**Traceability.** Constitution IV/`CC-09`, `C-01`..`C-03`, `FR-SI-01`, `FR-SI-02`, `NFR-EVAL-02/04`; `ARCH-06` in
+[specs/004](../specs/004-ui-skeleton-quality-gates/spec.md). Project-owner decision, 2026-12-22.
+
+**SQL ownership.** Two production queries had been written outside `packages/db`: the notebook owner lookup in the Drive
+import and the source title lookup in the Source Guide reader. Both now use existing repository functions. The
+[`no-sql-outside-db`](architecture-rules/no-sql-outside-db.md) rule rejects new ones. Tests, `@everlast-lm/evals` and
+`@everlast-lm/testkit` are exempt because they seed and inspect the database directly.
+
+**Contract modules.** `packages/contracts/src` files are named by domain. Exported names, schemas and the package entry
+point are unchanged. Historical specs and validation records keep the old names:
+
+| Former module | Current module |
+| :- | :- |
+| `package-v1-2.ts` | `sources.ts` |
+| `package-v1-3.ts` | `chat.ts` |
+| `package-v1-4.ts` | `viewport.ts`, `eval-metrics.ts` |
+| `package-v3-1.ts` | `source-import.ts` |
+| `package-v3-2.ts` | `code-execution.ts` |
+| `package-v3-3.ts` | `studio-structure.ts` |
+| `package-v3-4.ts` | `context-planning.ts` |
+| `package-v4-1.ts` | `studio-learning.ts` |
+| `package-v4-2.ts` | `studio-visuals.ts` |
+
+**Merge gates.** Pull request #268 was merged with a failing lint job, because only the spec integrity and Gitleaks checks
+were required. A separate ruleset for `main`, without bypass actors, now also requires lint, unit, integration, type-proof,
+deterministic evaluation, E2E and telemetry jobs. Required checks match by job name: renaming one of these jobs in
+`ci.yml` needs a matching ruleset change. The judged evaluation (release gate only) and the Pages checks (path-filtered)
+stay optional. Code-owner review is not required while the project has one maintainer, who cannot approve their own pull
+requests.
+
+**Trade-off.** A flaky job blocks a merge until it is rerun.
