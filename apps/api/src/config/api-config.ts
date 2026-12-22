@@ -144,6 +144,15 @@ function nonEmptyEnv(value: string | undefined): string | undefined {
   return value !== undefined && value.length > 0 ? value : undefined;
 }
 
+function isValidEmailAddress(value: string): boolean {
+  if (value.length === 0 || value.length > 320 || /\s/.test(value)) return false;
+  const at = value.indexOf("@");
+  if (at <= 0 || at !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(at + 1);
+  const dot = domain.indexOf(".");
+  return dot > 0 && dot < domain.length - 1 && !domain.endsWith(".") && !domain.includes("..");
+}
+
 function parseGuestConfig(env: NodeJS.ProcessEnv): {
   guestAccessEnabled: boolean;
   guestContactEmail: string;
@@ -155,10 +164,7 @@ function parseGuestConfig(env: NodeJS.ProcessEnv): {
 } {
   const guestAccessEnabled = env.GUEST_ACCESS_ENABLED === "true";
   const guestContactEmail = (env.GUEST_CONTACT_EMAIL ?? "").trim();
-  if (
-    guestAccessEnabled &&
-    (!guestContactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestContactEmail))
-  ) {
+  if (guestAccessEnabled && !isValidEmailAddress(guestContactEmail)) {
     throw new Error(
       "GUEST_CONTACT_EMAIL must be a valid email address when GUEST_ACCESS_ENABLED=true (FR-GA-06)",
     );

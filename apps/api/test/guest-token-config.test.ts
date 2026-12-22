@@ -51,13 +51,22 @@ describe("GuestTokenService & ApiConfig guest settings (FR-GA-01, FR-GA-02, FR-G
       }),
     ).toThrow(/GUEST_CONTACT_EMAIL/);
 
-    expect(() =>
-      loadApiConfig({
-        AUTH_MODE: "local",
-        GUEST_ACCESS_ENABLED: "true",
-        GUEST_CONTACT_EMAIL: "not-an-email",
-      }),
-    ).toThrow(/GUEST_CONTACT_EMAIL/);
+    for (const badEmail of [
+      "not-an-email",
+      "a@b@c.com",
+      "owner@.example.com",
+      "owner@example.",
+      "owner@a..b.com",
+      `!@!.${"!.".repeat(5_000)}`,
+    ]) {
+      expect(() =>
+        loadApiConfig({
+          AUTH_MODE: "local",
+          GUEST_ACCESS_ENABLED: "true",
+          GUEST_CONTACT_EMAIL: badEmail,
+        }),
+      ).toThrow(/GUEST_CONTACT_EMAIL/);
+    }
 
     expect(() =>
       loadApiConfig({
