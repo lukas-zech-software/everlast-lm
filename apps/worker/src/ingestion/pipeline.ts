@@ -3,8 +3,10 @@ import type { Pool } from "@everlast-lm/db";
 import { runWithTelemetryContext, setActiveNotebook } from "@everlast-lm/telemetry";
 import {
   claimSourceOperation,
+  createDatabase,
   failSource,
   failSourceOperation,
+  findNotebookOwner,
   getSourceById,
   publishReadySource,
   releaseOperationLease,
@@ -24,10 +26,17 @@ import {
   MAX_SOURCE_WORDS,
   isAudioMediaType,
   isOfficeMediaType,
+  type GuestAiReservation,
+  type GuestQuotaGate,
   type SourceProgress,
   type ViewerKind,
 } from "@everlast-lm/contracts";
-import type { Embedder, ObjectStorage, OcrEngine } from "@everlast-lm/cloud";
+import {
+  runWithGuestAiContext,
+  type Embedder,
+  type ObjectStorage,
+  type OcrEngine,
+} from "@everlast-lm/cloud";
 import {
   IngestionFailure,
   MSG_NO_TEXT,
@@ -94,6 +103,8 @@ export interface IngestionDeps {
   screener?: ContentScreener | undefined;
   /** Lease for linked-import operations (seconds). */
   leaseSeconds?: number;
+  /** Optional per-guest source & AI quota gate (FR-GA-05, CC-09). */
+  guestQuota?: GuestQuotaGate | undefined;
 }
 
 export type IngestOutcome =
@@ -186,6 +197,116 @@ export interface PreparedRevision {
   manifest: RevisionManifest;
 }
 
+async function resolveIngestionLimits(
+  deps: IngestionDeps,
+  notebookId: string,
+): Promise<{
+  ownerId: string | null;
+  isGuest: boolean;
+  maxBytes: number;
+  maxWords: number;
+}> {
+  if (!deps.guestQuota) {
+    return {
+      ownerId: null,
+      isGuest: false,
+      maxBytes: MAX_SOURCE_BYTES,
+      maxWords: MAX_SOURCE_WORDS,
+    };
+  }
+  const ownerId = await findNotebookOwner(createDatabase(deps.pool), notebookId);
+  const guestLimits = ownerId ? await deps.guestQuota.getLimitsForUser(ownerId) : null;
+  return {
+    ownerId,
+    isGuest: guestLimits !== null,
+    maxBytes: guestLimits
+      ? Math.min(MAX_SOURCE_BYTES, guestLimits.maxSourceBytes)
+      : MAX_SOURCE_BYTES,
+    maxWords: guestLimits
+      ? Math.min(MAX_SOURCE_WORDS, guestLimits.maxSourceWords)
+      : MAX_SOURCE_WORDS,
+  };
+}
+
+async function screenNormalizedDocument(
+  deps: IngestionDeps,
+  doc: NormalizedSource["doc"],
+): Promise<void> {
+  if (!deps.screener) {
+    throw new IngestionFailure(
+      "ScreeningUnavailable",
+      "Content safety screening is unavailable; the source was not indexed",
+    );
+  }
+  let verdict;
+  try {
+    verdict = await deps.screener.screen(doc.pages.map((p) => p.text));
+  } catch {
+    throw new IngestionFailure(
+      "ScreeningUnavailable",
+      "Content safety screening is unavailable; the source was not indexed",
+    );
+  }
+  if (verdict.verdict !== "clean") {
+    throw new IngestionFailure("ContentQuarantined", CONTENT_QUARANTINED_MESSAGE);
+  }
+}
+
+async function reserveIngestionQuota(
+  deps: IngestionDeps,
+  ownerId: string | null,
+): Promise<GuestAiReservation | null> {
+  if (!ownerId || !deps.guestQuota) return null;
+  try {
+    const reserved = await deps.guestQuota.reserveAiCall({
+      userId: ownerId,
+      feature: "ingestion",
+      mode: "interactive",
+    });
+    if (reserved === "exhausted") {
+      throw new IngestionFailure("GuestQuotaExceeded", "Demo AI usage limit reached.");
+    }
+    return reserved;
+  } catch (err) {
+    if (
+      err instanceof AppError &&
+      (err.code === "GuestQuotaExceeded" || err.code === "GuestSessionExpired")
+    ) {
+      throw new IngestionFailure(err.code, err.message);
+    }
+    throw err;
+  }
+}
+
+async function embedChunksWithGuestQuota(
+  deps: IngestionDeps,
+  notebookId: string,
+  ownerId: string | null,
+  texts: string[],
+): Promise<number[][]> {
+  const reservation = await reserveIngestionQuota(deps, ownerId);
+  try {
+    const ran = await runWithGuestAiContext({ maxOutputTokens: reservation?.maxOutputTokens }, () =>
+      runWithTelemetryContext({ feature: "ingestion", notebookId }, () =>
+        deps.embedder.embed(texts, "RETRIEVAL_DOCUMENT"),
+      ),
+    );
+    if (reservation && deps.guestQuota) {
+      await deps.guestQuota.settleAiCall({
+        reservationId: reservation.reservationId,
+        inputTokens: ran.usage.inputTokens,
+        outputTokens: ran.usage.outputTokens,
+      });
+    }
+    return ran.result;
+  } catch (err) {
+    if (reservation && deps.guestQuota) {
+      await deps.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
+    }
+    throw err;
+  }
+}
+
 /**
  * Validates, screens, chunks and embeds a normalized source for a given revision. Throws IngestionFailure for
  * every user-visible rejection; nothing is written.
@@ -196,31 +317,28 @@ export async function prepareRevision(
   normalized: NormalizedSource,
   revision: number,
 ): Promise<PreparedRevision> {
-  if (normalized.byteSize > MAX_SOURCE_BYTES)
-    throw new IngestionFailure("SourceOversized", "Exceeds 200,000,000 bytes limit");
+  const { ownerId, isGuest, maxBytes, maxWords } = await resolveIngestionLimits(
+    deps,
+    source.notebook_id,
+  );
+  if (normalized.byteSize > maxBytes) {
+    throw new IngestionFailure(
+      "SourceOversized",
+      `Exceeds ${maxBytes.toLocaleString("en-US")} bytes limit`,
+    );
+  }
   const doc = normalized.doc;
   const words = doc.pages.reduce((sum, page) => sum + countWords(page.text), 0);
   if (words === 0) throw new IngestionFailure("NoExtractableText", MSG_NO_TEXT);
-  if (words > MAX_SOURCE_WORDS)
-    throw new IngestionFailure("SourceOversizedWords", MSG_TOO_MANY_WORDS);
+  if (words > maxWords) {
+    throw new IngestionFailure(
+      "SourceOversizedWords",
+      isGuest ? `Exceeds ${maxWords.toLocaleString("en-US")} words limit` : MSG_TOO_MANY_WORDS,
+    );
+  }
 
   if (normalized.screen) {
-    if (!deps.screener)
-      throw new IngestionFailure(
-        "ScreeningUnavailable",
-        "Content safety screening is unavailable; the source was not indexed",
-      );
-    let verdict;
-    try {
-      verdict = await deps.screener.screen(doc.pages.map((p) => p.text));
-    } catch {
-      throw new IngestionFailure(
-        "ScreeningUnavailable",
-        "Content safety screening is unavailable; the source was not indexed",
-      );
-    }
-    if (verdict.verdict !== "clean")
-      throw new IngestionFailure("ContentQuarantined", CONTENT_QUARANTINED_MESSAGE);
+    await screenNormalizedDocument(deps, doc);
   }
 
   const anchored =
@@ -228,13 +346,11 @@ export async function prepareRevision(
       ? chunkTranscript(doc, source.id, revision)
       : chunkDocumentAnchored(doc, source.id, revision, deps.chunker);
   if (anchored.length === 0) throw new IngestionFailure("NoExtractableText", MSG_NO_TEXT);
-  const embeddings = await runWithTelemetryContext(
-    { feature: "ingestion", notebookId: source.notebook_id },
-    () =>
-      deps.embedder.embed(
-        anchored.map((c) => c.chunk.text),
-        "RETRIEVAL_DOCUMENT",
-      ),
+  const embeddings = await embedChunksWithGuestQuota(
+    deps,
+    source.notebook_id,
+    ownerId,
+    anchored.map((c) => c.chunk.text),
   );
   const chunks: PublishChunk[] = anchored.map((c, i) => {
     const embedding = embeddings[i];

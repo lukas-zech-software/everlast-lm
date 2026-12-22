@@ -51,6 +51,10 @@ export class ActiveGenerations {
       this.abortThread(threadId, "Notebook deleted");
     }
   }
+
+  hasActive(): boolean {
+    return this.byThread.size > 0;
+  }
 }
 
 @Module({ providers: [ActiveGenerations], exports: [ActiveGenerations] })

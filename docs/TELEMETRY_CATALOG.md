@@ -552,7 +552,7 @@ Values: `chat`, `code_execution`, `source_guide`, `topic_emoji`, `overview`, `fo
 ### `everlast.gcp.operation`
 
 Bounded operation of a Google Cloud client call (FR-012, research R9).
-Values: `generate_content`, `count_tokens`, `embed_content`, `sandbox_create`, `sandbox_execute`, `sandbox_delete`, `sanitize_user_prompt`, `sanitize_model_response`, `process`, `recognize`, `batch_recognize`, `upload`, `download`, `delete`, `get_metadata`, `sign_blob`, `create_task`, `run_job`, `get_operation`, `accounts_lookup`, `accounts_update`, `config`, `public_keys`, `access_version`, `add_version`, `create_secret`, `files_get`, `files_export`, `token`, `query`, `other`.
+Values: `generate_content`, `count_tokens`, `embed_content`, `sandbox_create`, `sandbox_execute`, `sandbox_delete`, `sanitize_user_prompt`, `sanitize_model_response`, `process`, `recognize`, `batch_recognize`, `upload`, `download`, `delete`, `get_metadata`, `sign_blob`, `create_task`, `run_job`, `get_operation`, `accounts_lookup`, `accounts_update`, `config`, `public_keys`, `access_version`, `add_version`, `create_secret`, `files_get`, `files_export`, `token`, `query`, `get_instance`, `patch_instance`, `other`.
 
 ### `everlast.job.attempt`
 

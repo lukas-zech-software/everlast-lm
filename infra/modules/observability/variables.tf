@@ -241,4 +241,29 @@ variable "alert_maintenance_snoozes" {
     ])
     error_message = "Each alert_maintenance_snoozes entry must use RFC 3339 start_time/end_time, scope 'all' or 'non_critical', and valid policy_keys."
   }
+
+}
+
+variable "labels" {
+  description = "Common non-sensitive resource labels applied to BI datasets."
+  type        = map(string)
+  default     = {}
+}
+
+variable "enable_bi_bigquery" {
+  description = "Opt-in Business Intelligence BigQuery Data Product (linked EU log dataset + everlast_bi_<env> curated views). Zero idle cost; default false."
+  type        = bool
+  default     = false
+}
+
+variable "bi_billing_export_table" {
+  description = "Optional BigQuery table path (<dataset>.<table>) for Cloud Billing Export used by v_cloud_costs_daily when enable_bi_bigquery = true."
+  type        = string
+  default     = ""
+}
+
+variable "bi_trace_linked_dataset_id" {
+  description = "Optional BigQuery linked dataset ID mapped to the EU _Trace observability bucket used by v_ai_usage_daily when enable_bi_bigquery = true."
+  type        = string
+  default     = ""
 }

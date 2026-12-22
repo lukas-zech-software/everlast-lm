@@ -7,7 +7,7 @@ import {
   type Pool,
   type ScopeSnapshot,
 } from "@everlast-lm/db";
-import type { ObjectStorage } from "@everlast-lm/cloud";
+import { runWithGuestAiContext, type GuestAiUsage, type ObjectStorage } from "@everlast-lm/cloud";
 import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import type { CodeCorrectionInput, GroundedModel } from "../../cloud/tokens.ts";
@@ -80,14 +80,24 @@ function abandonReasonForError(
 function correctWithTelemetry(
   model: GroundedModel,
   thread: ChatThreadRecord,
+  maxOutputTokens?: number,
+  usageAcc?: GuestAiUsage,
 ): ((input: CodeCorrectionInput) => Promise<string>) | undefined {
   const correct = model.correctCode?.bind(model);
   if (!correct) return undefined;
-  return (input) =>
-    runWithTelemetryContext(
-      { feature: "code_execution", notebookId: thread.notebook_id, userId: thread.user_id },
-      () => correct(input),
+  return async (input) => {
+    const ran = await runWithGuestAiContext({ maxOutputTokens }, () =>
+      runWithTelemetryContext(
+        { feature: "code_execution", notebookId: thread.notebook_id, userId: thread.user_id },
+        () => correct(input),
+      ),
     );
+    if (usageAcc) {
+      usageAcc.inputTokens += ran.usage.inputTokens;
+      usageAcc.outputTokens += ran.usage.outputTokens;
+    }
+    return ran.result;
+  };
 }
 
 export interface ComputeTurnInput {
@@ -101,6 +111,8 @@ export interface ComputeTurnInput {
   manifest: InputManifest;
   chunks: UnifiedDocumentChunk[];
   signal: AbortSignal;
+  maxOutputTokens?: number | undefined;
+  usageAcc?: GuestAiUsage | undefined;
 }
 
 /** Streams truthful progress while the controller runs and resolves with its result. */
@@ -124,7 +136,12 @@ async function* runController(
       code: input.compute.computation.code,
       manifest: input.manifest,
       messageId,
-      correct: correctWithTelemetry(input.model, input.thread),
+      correct: correctWithTelemetry(
+        input.model,
+        input.thread,
+        input.maxOutputTokens,
+        input.usageAcc,
+      ),
       signal: input.signal,
       onStatus: (status) => {
         queue.push(status);

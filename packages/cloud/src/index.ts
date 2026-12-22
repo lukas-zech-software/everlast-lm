@@ -9,3 +9,6 @@ export {
   type GeminiModelRole,
 } from "./gemini-config.ts";
 export * from "./structured-generation.ts";
+export * from "./ai-usage-context.ts";
+export * from "./sql-lifecycle.ts";
+export * from "./guest-gate-storage.ts";

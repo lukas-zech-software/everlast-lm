@@ -1,23 +1,17 @@
+import { Module, type DynamicModule } from "@nestjs/common";
+import type { Database, Pool } from "@everlast-lm/db";
 import {
-  Inject,
-  Injectable,
-  Module,
-  type DynamicModule,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
-import { logFailure } from "@everlast-lm/cloud/log";
-import {
-  createDatabase,
-  createPool,
-  databaseConfigFromEnv,
-  runMigrations,
-  type Database,
-  type Pool,
-} from "@everlast-lm/db";
+  createLazyDatabaseProxy,
+  createLazyPoolProxy,
+  DATABASE_LIFECYCLE,
+  DatabaseLifecycle,
+} from "./database-lifecycle.ts";
 
 /**
- * Database wiring (FR-014, FR-PL-03): the pool is created and the migration chain applied inside the async provider
- * factory, so no provider can use the database before migrations finish. The pool closes on shutdown.
+ * Database wiring (FR-014, FR-PL-03, FR-GA-04, D31):
+ * - Standard mode (`lazy !== true`): opens pool and runs migrations eagerly inside the async provider factory.
+ * - Lazy guest-gate mode (`lazy === true`): boots with 0 DB connections and exposes proxy-backed `PG_POOL`/`DATABASE`
+ *   that activate on demand via `DatabaseLifecycle.ensureReady()` and close cleanly on idle auto-pause `suspend()`.
  */
 
 export const PG_POOL = Symbol("PG_POOL");
@@ -28,38 +22,14 @@ export const DATABASE_CONNECTION = Symbol("DATABASE_CONNECTION");
 export interface DatabaseConnection {
   pool: Pool;
   database: Database;
+  lifecycle: DatabaseLifecycle;
 }
 
 export interface DatabaseModuleOptions {
   /** Explicit database (tests and harnesses); otherwise `DATABASE_URL`/`PG*`/Cloud SQL from the environment. */
   databaseUrl?: string | undefined;
-}
-
-@Injectable()
-class PoolCloser implements OnApplicationShutdown {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
-
-  async onApplicationShutdown(): Promise<void> {
-    if (!this.pool.ended) await this.pool.end();
-  }
-}
-
-async function openMigratedPool(options: DatabaseModuleOptions): Promise<Pool> {
-  const pool = createPool(
-    options.databaseUrl === undefined
-      ? databaseConfigFromEnv()
-      : { connectionString: options.databaseUrl, max: 10 },
-  );
-  pool.on("error", (err) => {
-    logFailure("db.pool", {}, err, "WARNING", { messages: "none" });
-  });
-  try {
-    await runMigrations(pool);
-  } catch (err) {
-    await pool.end();
-    throw err;
-  }
-  return pool;
+  /** When true, defer connecting and migrating until `DatabaseLifecycle.ensureReady()` is called. */
+  lazy?: boolean | undefined;
 }
 
 @Module({})
@@ -69,16 +39,39 @@ export class DatabaseModule {
       module: DatabaseModule,
       global: true,
       providers: [
-        { provide: PG_POOL, useFactory: () => openMigratedPool(options) },
-        { provide: DATABASE, useFactory: createDatabase, inject: [PG_POOL] },
+        {
+          provide: DATABASE_LIFECYCLE,
+          useFactory: async (): Promise<DatabaseLifecycle> => {
+            const lifecycle = new DatabaseLifecycle(options);
+            if (!lifecycle.isLazy) {
+              await lifecycle.ensureReady();
+            }
+            return lifecycle;
+          },
+        },
+        {
+          provide: PG_POOL,
+          inject: [DATABASE_LIFECYCLE],
+          useFactory: (lifecycle: DatabaseLifecycle): Pool =>
+            lifecycle.isLazy ? createLazyPoolProxy(lifecycle) : lifecycle.requirePool(),
+        },
+        {
+          provide: DATABASE,
+          inject: [DATABASE_LIFECYCLE],
+          useFactory: (lifecycle: DatabaseLifecycle): Database =>
+            lifecycle.isLazy ? createLazyDatabaseProxy(lifecycle) : lifecycle.requireDatabase(),
+        },
         {
           provide: DATABASE_CONNECTION,
-          useFactory: (pool: Pool, database: Database): DatabaseConnection => ({ pool, database }),
-          inject: [PG_POOL, DATABASE],
+          useFactory: (
+            pool: Pool,
+            database: Database,
+            lifecycle: DatabaseLifecycle,
+          ): DatabaseConnection => ({ pool, database, lifecycle }),
+          inject: [PG_POOL, DATABASE, DATABASE_LIFECYCLE],
         },
-        PoolCloser,
       ],
-      exports: [PG_POOL, DATABASE, DATABASE_CONNECTION],
+      exports: [DATABASE_LIFECYCLE, PG_POOL, DATABASE, DATABASE_CONNECTION],
     };
   }
 }

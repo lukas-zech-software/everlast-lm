@@ -95,6 +95,7 @@ export default tseslint.config(
       "**/build/**",
       "**/coverage/**",
       "reports/**",
+      "business-intelligence/reports/**",
       "test-results/**",
       "playwright-report/**",
       // Upstream GSAP bundled for the standalone HyperFrames projects.
@@ -248,6 +249,7 @@ export default tseslint.config(
     files: [
       ...CLI_AND_SERVER_ENTRYPOINTS,
       "scripts/**/*.{js,mjs,cjs}",
+      "business-intelligence/scripts/**/*.{js,mjs,cjs}",
       "specs/**/evidence/**/*.{js,mjs,cjs}",
     ],
     rules: {

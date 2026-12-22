@@ -1,0 +1,58 @@
+{
+  "generatedFrom": "telemetry/registry (OpenTelemetry Weaver)",
+  "windowPlaceholder": "__WINDOW__",
+  "backends": {
+    "telemetry_api": {
+      "ai": {
+        "tokensByModelFeatureKind": "sum by (\"gen_ai.request.model\", \"everlast.feature\", \"everlast.token.kind\") (increase({\"everlast.genai.token.usage\"}[__WINDOW__]))",
+        "inferenceInputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.input_tokens_sum\"}[__WINDOW__]))",
+        "inferenceOutputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.output_tokens_sum\"}[__WINDOW__]))",
+        "embeddingInputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.embeddings.operation.input_tokens_sum\"}[__WINDOW__]))",
+        "genaiLatencyP50ByModel": "histogram_quantile(0.50, sum by (le, \"gen_ai.request.model\") (rate({\"traces.span.metrics.duration_bucket\", \"gen_ai.request.model\"!=\"\"}[__WINDOW__])))",
+        "genaiLatencyP95ByModel": "histogram_quantile(0.95, sum by (le, \"gen_ai.request.model\") (rate({\"traces.span.metrics.duration_bucket\", \"gen_ai.request.model\"!=\"\"}[__WINDOW__])))",
+        "notebookActions": "sum by (\"everlast.action\", \"everlast.outcome\") (increase({\"everlast.notebook.actions\"}[__WINDOW__]))"
+      },
+      "apiWeb": {
+        "httpRequestsByRoute": "sum by (\"http.route\", \"http.response.status_code\") (increase({\"traces.span.metrics.calls\", \"span.kind\"=\"SPAN_KIND_SERVER\"}[__WINDOW__]))",
+        "httpLatencyP95ByRoute": "histogram_quantile(0.95, sum by (le, \"http.route\") (rate({\"traces.span.metrics.duration_bucket\", \"span.kind\"=\"SPAN_KIND_SERVER\"}[__WINDOW__])))",
+        "gcpCallsByService": "sum by (\"gcp.client.service\") (increase({\"traces.span.metrics.calls\", \"gcp.client.service\"!=\"\"}[__WINDOW__]))",
+        "gcpLatencyP95ByService": "histogram_quantile(0.95, sum by (le, \"gcp.client.service\") (rate({\"traces.span.metrics.duration_bucket\", \"gcp.client.service\"!=\"\"}[__WINDOW__])))"
+      },
+      "errors": {
+        "http5xxByRoute": "sum by (\"http.route\") (increase({\"traces.span.metrics.calls\", \"span.kind\"=\"SPAN_KIND_SERVER\", \"http.response.status_code\"=~\"5..\"}[__WINDOW__]))",
+        "gcpErrorsByService": "sum by (\"gcp.client.service\", \"error.type\") (increase({\"traces.span.metrics.calls\", \"gcp.client.service\"!=\"\", \"status.code\"=\"STATUS_CODE_ERROR\"}[__WINDOW__]))"
+      }
+    },
+    "managed_prometheus": {
+      "ai": {
+        "tokensByModelFeatureKind": "sum by (\"gen_ai.request.model\", \"everlast.feature\", \"everlast.token.kind\") (increase({\"everlast.genai.token.usage\"}[__WINDOW__]))",
+        "inferenceInputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.input_tokens_sum\"}[__WINDOW__]))",
+        "inferenceOutputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.inference.operation.output_tokens_sum\"}[__WINDOW__]))",
+        "embeddingInputTokens": "sum by (\"gen_ai.request.model\", \"everlast.feature\") (increase({\"gen_ai.client.embeddings.operation.input_tokens_sum\"}[__WINDOW__]))",
+        "genaiLatencyP50ByModel": "histogram_quantile(0.50, sum by (le, gen_ai_request_model) (rate(traces_span_metrics_duration_seconds_bucket{gen_ai_request_model!=\"\"}[__WINDOW__])))",
+        "genaiLatencyP95ByModel": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(traces_span_metrics_duration_seconds_bucket{gen_ai_request_model!=\"\"}[__WINDOW__])))",
+        "notebookActions": "sum by (\"everlast.action\", \"everlast.outcome\") (increase({\"everlast.notebook.actions\"}[__WINDOW__]))"
+      },
+      "apiWeb": {
+        "httpRequestsByRoute": "sum by (http_route, http_response_status_code) (increase(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[__WINDOW__]))",
+        "httpLatencyP95ByRoute": "histogram_quantile(0.95, sum by (le, http_route) (rate(traces_span_metrics_duration_seconds_bucket{span_kind=\"SPAN_KIND_SERVER\"}[__WINDOW__])))",
+        "gcpCallsByService": "sum by (gcp_client_service) (increase(traces_span_metrics_calls_total{gcp_client_service!=\"\"}[__WINDOW__]))",
+        "gcpLatencyP95ByService": "histogram_quantile(0.95, sum by (le, gcp_client_service) (rate(traces_span_metrics_duration_seconds_bucket{gcp_client_service!=\"\"}[__WINDOW__])))"
+      },
+      "errors": {
+        "http5xxByRoute": "sum by (http_route) (increase(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[__WINDOW__]))",
+        "gcpErrorsByService": "sum by (gcp_client_service, error_type) (increase(traces_span_metrics_calls_total{gcp_client_service!=\"\", status_code=\"STATUS_CODE_ERROR\"}[__WINDOW__]))"
+      }
+    }
+  },
+  "cloudRun": {
+    "requestsByServiceAndStatus": "sum by (service_name, response_code_class) (increase(run_googleapis_com:request_count{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "latencyP95ByServiceMs": "histogram_quantile(0.95, sum by (le, service_name) (rate(run_googleapis_com:request_latencies_bucket{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__])))",
+    "maxInstancesByService": "max by (service_name) (max_over_time(run_googleapis_com:container_instance_count{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "billableInstanceSecondsByService": "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__]))",
+    "cpuUtilizationP95ByService": "histogram_quantile(0.95, sum by (le, service_name) (rate(run_googleapis_com:container_cpu_utilizations_bucket{service_name=~\"everlast-__ENV__-(api|worker|web)\"}[__WINDOW__])))"
+  },
+  "logging": {
+    "errorEntriesFilter": "((resource.type=\"cloud_run_revision\" AND resource.labels.service_name=~\"^everlast-__ENV__-(api|worker|web)$\") OR (resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"everlast-__ENV__-render\")) AND severity>=WARNING AND timestamp>=\"__START_ISO__\""
+  }
+}

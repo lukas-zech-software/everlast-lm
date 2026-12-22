@@ -91,6 +91,14 @@ function securetoken(path: string): EverlastGcpOperation | undefined {
   return path === "/v1/token" ? "token" : undefined;
 }
 
+function sqladmin(path: string, method: string): EverlastGcpOperation | undefined {
+  if (/^\/v1\/projects\/[^/]+\/instances\/[^/]+$/.test(path)) {
+    if (method === "GET") return "get_instance";
+    if (method === "PATCH") return "patch_instance";
+  }
+  return LONG_RUNNING.test(path) ? "get_operation" : undefined;
+}
+
 const RULES: Readonly<Record<GcpClientService, OperationRule>> = {
   aiplatform,
   modelarmor: withOperations([
@@ -119,6 +127,7 @@ const RULES: Readonly<Record<GcpClientService, OperationRule>> = {
   oauth2: (path) => (path === "/token" || path === "/oauth2/v4/token" ? "token" : undefined),
   metadata: (path) => (path.endsWith("/token") ? "token" : undefined),
   cloudsql: () => "query",
+  sqladmin,
   other: () => undefined,
 };
 
@@ -134,6 +143,7 @@ const SERVICE_BY_LABEL: ReadonlySet<string> = new Set([
   "secretmanager",
   "securetoken",
   "speech",
+  "sqladmin",
   "storage",
 ]);
 

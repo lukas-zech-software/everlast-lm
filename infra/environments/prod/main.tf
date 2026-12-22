@@ -40,4 +40,9 @@ module "v1_foundation" {
   alert_notification_channels = var.alert_notification_channels
   alert_notification_secrets  = var.alert_notification_secrets
   alert_maintenance_snoozes   = var.alert_maintenance_snoozes
+
+  # Package 4.5.8 (FR-GA-01..06, D31): default off in prod.
+  guest_access_enabled     = var.guest_access_enabled
+  guest_contact_email      = var.guest_contact_email
+  guest_idle_pause_minutes = var.guest_idle_pause_minutes
 }

@@ -30,3 +30,9 @@ variable "enable_v3_ingestion_apis" {
   type        = bool
   default     = false
 }
+
+variable "enable_bi_bigquery" {
+  description = "Owner-approval gate for enabling the BigQuery API for the curated Business Intelligence data product (everlast_bi_<env>). Default false."
+  type        = bool
+  default     = false
+}

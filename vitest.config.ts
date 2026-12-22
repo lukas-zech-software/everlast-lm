@@ -74,6 +74,11 @@ const UNIT = [
   "packages/cloud/test/genai-telemetry.test.ts",
   "packages/studio/test/vertex-model-telemetry.test.ts",
   "packages/studio/test/runner-usage.test.ts",
+  // Package 4.5.8 (specs/022): guest invitation contracts, token/config, and cloud lifecycle unit tests.
+  "packages/contracts/test/guest.test.ts",
+  "apps/api/test/guest-token-config.test.ts",
+  "packages/cloud/test/sql-lifecycle.test.ts",
+  "packages/cloud/test/guest-gate-storage.test.ts",
 ];
 
 /**

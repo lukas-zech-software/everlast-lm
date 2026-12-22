@@ -252,4 +252,23 @@ variable "alert_maintenance_snoozes" {
     policy_keys  = optional(list(string), [])
   }))
   default = {}
+
+}
+
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-01..06, D31): enables time-limited guest demo invitations."
+  type        = bool
+  default     = false
+}
+
+variable "guest_contact_email" {
+  description = "Owner contact email displayed to guests (FR-GA-06)."
+  type        = string
+  default     = ""
+}
+
+variable "guest_idle_pause_minutes" {
+  description = "Minutes of idle time before Cloud SQL auto-pauses (FR-GA-04)."
+  type        = number
+  default     = 30
 }

@@ -367,4 +367,46 @@ variable "alert_maintenance_snoozes" {
     policy_keys  = optional(list(string), [])
   }))
   default = {}
+
+}
+
+variable "guest_access_enabled" {
+  description = "Package 4.5.8 (FR-GA-01..06, D31): enables time-limited guest demo invitations and lazy Cloud SQL wake/auto-pause."
+  type        = bool
+  default     = false
+}
+
+variable "guest_contact_email" {
+  description = "Owner contact email displayed to guests on disclaimer, quota-exhausted, expired, and invalid screens (FR-GA-06)."
+  type        = string
+  default     = ""
+}
+
+variable "guest_idle_pause_minutes" {
+  description = "Minutes of zero authenticated traffic and zero active jobs before Cloud SQL auto-pauses (FR-GA-04, Q3 -> A)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.guest_idle_pause_minutes >= 5 && var.guest_idle_pause_minutes <= 240
+    error_message = "guest_idle_pause_minutes must be between 5 and 240."
+  }
+}
+
+variable "enable_bi_bigquery" {
+  description = "Opt-in Business Intelligence BigQuery Data Product (linked EU log dataset + everlast_bi_<env> views). Zero idle cost; default false."
+  type        = bool
+  default     = false
+}
+
+variable "bi_billing_export_table" {
+  description = "Optional BigQuery Cloud Billing export table (<dataset>.<table>) for everlast_bi_<env>.v_cloud_costs_daily."
+  type        = string
+  default     = ""
+}
+
+variable "bi_trace_linked_dataset_id" {
+  description = "Optional BigQuery linked dataset ID for the EU _Trace bucket used by everlast_bi_<env>.v_ai_usage_daily."
+  type        = string
+  default     = ""
 }

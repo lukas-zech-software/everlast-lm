@@ -80,3 +80,8 @@ alerting_enabled = true
 #   #   urgent-bridge = "https://hooks.example.com/escalation?token=<secret>"
 #   # }
 # }
+
+# Package 4.5.8 (FR-GA-01..06, D31): time-limited guest demo invitations & on-demand Cloud SQL wake/auto-pause.
+guest_access_enabled     = false
+guest_contact_email      = "" # Required when guest_access_enabled = true
+guest_idle_pause_minutes = 30

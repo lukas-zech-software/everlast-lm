@@ -91,13 +91,17 @@ output "browser_origins" {
 output "telemetry" {
   description = "Collector sidecars, telemetry write roles, EU log bucket and metrics backend."
   value = {
-    sidecars         = module.compute.otel_sidecars
-    collector_config = module.compute.otel_collector_config
-    writer_roles     = module.iam_identity.telemetry_roles
-    app_logs_bucket  = module.observability.app_logs_bucket
-    metrics_backend  = module.observability.metrics_backend
-    dashboard_id     = module.observability.dashboard_id
-    content_mode     = module.compute.telemetry_content_mode # DEV-10 (D29)
+    sidecars                      = module.compute.otel_sidecars
+    collector_config              = module.compute.otel_collector_config
+    writer_roles                  = module.iam_identity.telemetry_roles
+    app_logs_bucket               = module.observability.app_logs_bucket
+    metrics_backend               = module.observability.metrics_backend
+    dashboard_id                  = module.observability.dashboard_id
+    bi_log_analytics_dashboard_id = module.observability.bi_log_analytics_dashboard_id
+    bi_dataset_id                 = module.observability.bi_dataset_id
+    logs_linked_dataset_id        = module.observability.logs_linked_dataset_id
+    console_urls                  = module.observability.console_urls
+    content_mode                  = module.compute.telemetry_content_mode # DEV-10 (D29)
   }
 }
 

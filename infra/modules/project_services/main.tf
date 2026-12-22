@@ -27,7 +27,10 @@ locals {
   # import APIs. Billable/new APIs need recorded project-owner approval, so they stay off unless explicitly enabled.
   v3_ingestion_apis = var.enable_v3_ingestion_apis ? ["speech.googleapis.com", "drive.googleapis.com", "youtube.googleapis.com", "compute.googleapis.com"] : []
 
-  required_apis = toset(concat(local.baseline_v1_apis, local.optional_v1_apis, local.v3_ingestion_apis))
+  # Business Intelligence data product (business-intelligence/README.md): opt-in BigQuery API (zero idle cost).
+  bi_apis = var.enable_bi_bigquery ? ["bigquery.googleapis.com"] : []
+
+  required_apis = toset(concat(local.baseline_v1_apis, local.optional_v1_apis, local.v3_ingestion_apis, local.bi_apis))
 }
 
 resource "google_project_service" "v1_apis" {

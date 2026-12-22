@@ -1,11 +1,14 @@
 import { recordUsage } from "@everlast-lm/telemetry";
-import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
+import { Inject, Injectable, Optional, type BeforeApplicationShutdown } from "@nestjs/common";
 import {
+  AppError,
+  countCodePoints,
   InvalidStudioTransitionError,
   CurationError,
   SourceSnapshotInvalidError,
   StudioParamsError,
   type Citation,
+  type GuestQuotaGate,
   type StudioGeneratorPlugin,
   type EndpointResponse,
   type ParsedCreateStudioArtifactBody,
@@ -29,7 +32,8 @@ import {
   type StudioArtifactRecord,
 } from "@everlast-lm/db";
 import { RequestValidationError } from "../common/error-envelope.ts";
-import { DATABASE, PG_POOL } from "../database/database.module.ts";
+import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
+import { GUEST_QUOTA_GATE } from "../guest/tokens.ts";
 import { NoteSourceService } from "../notes/note-source.service.ts";
 import { recordNoteSaved } from "../notes/note-usage.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
@@ -100,13 +104,19 @@ function jobParams(body: ParsedCreateStudioArtifactBody) {
 
 @Injectable()
 export class StudioService implements BeforeApplicationShutdown {
+  private readonly database: Database;
+  private readonly pool: Pool;
+
   constructor(
-    @Inject(DATABASE) private readonly database: Database,
-    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
     @Inject(STUDIO_RUNTIME) private readonly runtime: InlineStudioRuntime,
     private readonly languages: EffectiveLanguageService,
     private readonly noteSources: NoteSourceService,
-  ) {}
+    @Optional() @Inject(GUEST_QUOTA_GATE) private readonly guestQuota?: GuestQuotaGate,
+  ) {
+    this.database = connection.database;
+    this.pool = connection.pool;
+  }
 
   private get repo(): InlineStudioRuntime["repo"] {
     return this.runtime.repo;
@@ -182,6 +192,39 @@ export class StudioService implements BeforeApplicationShutdown {
     return { artifact: toStudioArtifactDto(row) };
   }
 
+  private async enforceGuestCreateLimits(
+    userId: string,
+    pluginType: string,
+    params: Record<string, unknown>,
+  ): Promise<void> {
+    if (!this.guestQuota) return;
+    const limits = await this.guestQuota.getLimitsForUser(userId);
+    if (!limits) return;
+    let promptValue: string | undefined;
+    if (typeof params.custom_prompt === "string") {
+      promptValue = params.custom_prompt;
+    } else if (typeof params.focus_prompt === "string") {
+      promptValue = params.focus_prompt;
+    }
+    if (promptValue && countCodePoints(promptValue.trim()) > limits.maxPromptChars) {
+      throw new AppError(
+        "GuestPromptTooLong",
+        422,
+        `Prompt exceeds the demo limit of ${limits.maxPromptChars} characters.`,
+        { details: { max_prompt_chars: limits.maxPromptChars } },
+      );
+    }
+    // Fail fast on exhausted guest quota before enqueueing a doomed artifact.
+    const probe = await this.guestQuota.reserveAiCall({
+      userId,
+      feature: pluginType,
+      mode: "interactive",
+    });
+    if (probe && probe !== "exhausted") {
+      await this.guestQuota.releaseAiCall(probe.reservationId).catch(() => undefined);
+    }
+  }
+
   async create(
     caller: StudioCaller,
     body: ParsedCreateStudioArtifactBody,
@@ -192,6 +235,8 @@ export class StudioService implements BeforeApplicationShutdown {
       body.request_id,
     );
     if (prior) return this.visibleArtifact(caller, prior);
+    const { params, field } = jobParams(body);
+    await this.enforceGuestCreateLimits(caller.userId, body.plugin_type, params);
     const snapshot = (
       await captureScopeSnapshot(
         this.pool,
@@ -202,7 +247,6 @@ export class StudioService implements BeforeApplicationShutdown {
     ).sources;
     const outputLanguage = await this.language(caller, body.output_language);
     let plan: ReturnType<StudioGeneratorPlugin["triggerJob"]>;
-    const { params, field } = jobParams(body);
     try {
       plan = this.registry.get(body.plugin_type).triggerJob({
         notebook_id: caller.notebookId,

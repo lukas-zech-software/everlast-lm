@@ -1,0 +1,143 @@
+# generated — do not edit. Source: telemetry/registry (Weaver); regenerate with `pnpm telemetry:generate`.
+#
+# Everlast LM Business Intelligence Data Product Contract
+# Demonstrates domain-owned KPI publication from OpenTelemetry Weaver definitions to a company data lake.
+apiVersion: v1
+kind: DataProductContract
+metadata:
+  name: everlast-lm-business-intelligence
+  version: "1.0.0"
+  status: learning-exercise
+  domain: everlast-lm
+  owner: Everlast LM Product Engineering
+  repository: https://github.com/lukas-zech-software/everlast-lm
+  sourceRegistry: telemetry/registry/everlast.yaml
+  governance:
+    residency: europe-west4
+    privacyClass: content-free
+    piiIncluded: false
+    breakingChangeGate: "pnpm telemetry:diff"
+    liveValidationGate: "pnpm telemetry:live-check"
+    authoritativeRefs:
+      - NFR-OBS-01..05
+      - NFR-SEC-01
+      - D3
+      - D28
+
+externalInterface:
+  recommendedPlatform: Google Cloud BigQuery
+  datasetPattern: "<project_id>.everlast_bi_<env>"
+  region: europe-west4
+  lakeSharingPattern:
+    gcpNative: "BigQuery Sharing (Analytics Hub) + Dataplex Universal Catalog (zero-copy subscription)"
+    openTableAlternative: "Scheduled BigQuery EXPORT DATA to GCS Parquet / BigLake Apache Iceberg"
+  upstreamLinkedSources:
+    applicationLogs:
+      bucket: "everlast-<env>-logs"
+      region: europe-west4
+      linkedDataset: "everlast_<env>_logs_linked"
+      view: "_AllLogs"
+    distributedTraces:
+      bucket: "_Trace"
+      region: europe-west4
+      linkedDataset: "everlast_<env>_trace_linked"
+      view: "_AllSpans"
+    cloudBilling:
+      source: "Cloud Billing Export to BigQuery (Standard / Detailed / FOCUS)"
+      productLabelFilter:
+        app: "everlast-lm"
+        environment: "<env>"
+
+biSections:
+  - id: cloud_costs
+    title: "1. Cloud Costs by Service or Product"
+    primaryView: "everlast_bi_<env>.v_cloud_costs_daily"
+    nativeGcpConsole: "Cloud Billing Reports (filter: app=everlast-lm)"
+    description: >-
+      Authoritative daily net cloud spend grouped by Google Cloud service and product labels
+      (app, environment), complemented by estimated Vertex AI / Gemini token cost attribution
+      derived from OpenTelemetry token metrics.
+  - id: ai_usage
+    title: "2. AI Usage"
+    primaryView: "everlast_bi_<env>.v_ai_usage_daily"
+    nativeGcpConsole: "Cloud Monitoring (everlast-<env>-observability) & Cloud Trace"
+    description: >-
+      Gemini inference and embeddings token consumption, request counts, finish reasons,
+      P50/P95 latency, and notebook product actions by model and application feature.
+  - id: api_web_health
+    title: "3. API & Web Health, Response Time, Load & Total Requests"
+    primaryView: "everlast_bi_<env>.v_api_web_health_daily"
+    nativeGcpConsole: "Cloud Monitoring (Cloud Run platform metrics + OTel spanmetrics)"
+    description: >-
+      Total inbound HTTP requests, status code distributions, P50/P95 response times,
+      container instance count, CPU/memory utilization across everlast-web, everlast-api,
+      and everlast-worker, plus outbound Google Cloud API call health.
+  - id: errors
+    title: "4. Errors — Count & Severity"
+    primaryView: "everlast_bi_<env>.v_errors_daily"
+    nativeGcpConsole: "Cloud Logging Log Analytics & Cloud Error Reporting"
+    description: >-
+      Daily structured log counts by severity (WARNING, ERROR, CRITICAL) and service
+      (api, worker, web, render), paired with HTTP 5xx and outbound GCP span error counts.
+
+publishedViews:
+  - name: v_cloud_costs_daily
+    section: cloud_costs
+    grain: [usage_date, service_description, sku_description, environment]
+    source: cloud_billing_export
+  - name: v_ai_usage_daily
+    section: ai_usage
+    grain: [usage_date, service_name, gen_ai_request_model, everlast_feature, gen_ai_operation_name]
+    source: linked_trace_spans
+  - name: v_product_usage_daily
+    section: ai_usage
+    grain: [usage_date, everlast_action, everlast_outcome, everlast_studio_artifact_type]
+    source: linked_application_logs
+  - name: v_api_web_health_daily
+    section: api_web_health
+    grain: [usage_date, service_name, http_method, status_class]
+    source: linked_application_logs
+  - name: v_errors_daily
+    section: errors
+    grain: [usage_date, service_name, severity]
+    source: linked_application_logs
+
+registrySignals:
+  metrics:
+{% for group in ctx.groups %}
+{% if group.type == "metric" %}
+    - name: {{ group.metric_name | tojson }}
+      instrument: {{ group.instrument | tojson }}
+      unit: {{ group.unit | tojson }}
+      source: {{ (group.annotations.everlast.source | default("library")) | tojson }}
+      brief: {{ group.brief | trim | tojson }}
+      attributes:
+{% for attr in group.attributes | sort(attribute="name") %}
+        - {{ attr.name | tojson }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+  events:
+{% for group in ctx.groups %}
+{% if group.type == "event" %}
+    - name: {{ group.name | tojson }}
+      brief: {{ group.brief | trim | tojson }}
+      attributes:
+{% for attr in group.attributes | sort(attribute="name") %}
+        - {{ attr.name | tojson }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+  customEnumerations:
+{% for group in ctx.groups %}
+{% if group.id == "registry.everlast" %}
+{% for attr in group.attributes | sort(attribute="name") %}
+{% if attr.type is mapping and attr.type.members %}
+    {{ attr.name }}:
+{% for m in attr.type.members %}
+      - {{ m.value | tojson }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}

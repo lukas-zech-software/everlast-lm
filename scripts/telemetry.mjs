@@ -42,6 +42,8 @@ const GENERATE_TARGETS = [
     "/work/infra/modules/observability/dashboards",
     ["-D", "backend=managed_prometheus"],
   ],
+  // Business Intelligence data product contract, BigQuery SQL views, and local query manifest.
+  ["bi", "/work/business-intelligence", []],
 ];
 
 const USAGE =
@@ -113,10 +115,11 @@ async function generate(deps) {
     "--write",
     join(deps.root, "packages/telemetry/src/generated"),
     join(deps.root, "infra/modules/observability/dashboards"),
+    join(deps.root, "business-intelligence/contracts"),
   ]);
   if (formatted.status !== 0) return reportFailure(deps, "prettier --write (generated)", formatted);
   deps.log(
-    "telemetry generate: PASS (packages/telemetry/src/generated, docs/TELEMETRY_CATALOG.md, infra/modules/observability/dashboards)",
+    "telemetry generate: PASS (packages/telemetry/src/generated, docs/TELEMETRY_CATALOG.md, infra/modules/observability/dashboards, business-intelligence/contracts, business-intelligence/sql)",
   );
   return 0;
 }

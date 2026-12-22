@@ -41,6 +41,7 @@ export class GroundedTurnService {
   ) {}
 
   async publish(caller: StudioCaller, turn: StudioTurn): Promise<VisibleChatMessageDto[]> {
+    await this.chat.assertGuestQuotaAvailable(caller.userId, "chat");
     const outputLanguage = await this.languages.resolve({
       userId: caller.userId,
       notebookId: caller.notebookId,

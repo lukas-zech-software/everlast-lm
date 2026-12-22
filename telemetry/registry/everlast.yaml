@@ -439,6 +439,18 @@ groups:
               }
             - { id: query, value: query, brief: "Cloud SQL statement.", stability: development }
             - {
+                id: get_instance,
+                value: get_instance,
+                brief: "Cloud SQL Admin instance status lookup.",
+                stability: development,
+              }
+            - {
+                id: patch_instance,
+                value: patch_instance,
+                brief: "Cloud SQL Admin instance settings update (wake/pause).",
+                stability: development,
+              }
+            - {
                 id: other,
                 value: other,
                 brief: "Unclassified operation of a known or unknown Google host.",
@@ -610,6 +622,7 @@ groups:
             secretmanager,
             securetoken,
             speech,
+            sqladmin,
             storage,
           ]
       - ref: everlast.gcp.operation

@@ -68,6 +68,12 @@ resource "google_sql_database_instance" "postgres" {
       update_track = "stable"
     }
   }
+
+  # FR-GA-04, D31: runtime wake-up and 30-min idle auto-pause toggle activation_policy (NEVER <-> ALWAYS)
+  # without causing unwanted restarts or plan drift on subsequent OpenTofu runs.
+  lifecycle {
+    ignore_changes = [settings[0].activation_policy]
+  }
 }
 
 resource "google_sql_database" "everlast" {
