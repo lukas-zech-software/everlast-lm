@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { TOKENS } from "../../business-intelligence/pricing/page-style.mjs";
+import { escapeHtml } from "../../business-intelligence/scripts/html.mjs";
 import { renderPricingReport } from "../../business-intelligence/pricing/render.mjs";
 import { promoReportData } from "./helpers/pricing-report.mjs";
 
@@ -247,7 +248,7 @@ test("FR-BI-03: the limits are stated", () => {
   ]) {
     assert.match(limits, expected);
   }
-  for (const limit of data.limits) assert.ok(allText(html).includes(limit.replace("'", "&#39;")));
+  for (const limit of data.limits) assert.ok(allText(html).includes(escapeHtml(limit)));
 });
 
 test("FR-BI-03 / SC-007: ratings are readable without colour", () => {
