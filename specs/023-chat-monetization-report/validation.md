@@ -88,7 +88,7 @@ Building added `report-data.mjs`, `user.mjs` and `queryHosting` to the design. T
 Both changes are in the spec, the requirement card and the code. `D34` needed no change. The analysis was repeated for these two only: all 35 requirements and
 10 success criteria still have tasks.
 
-**Open:** T049 (reading test), T050 (dates, accounts, budget), T051 (euro prices), then the simulated week. `Gate v4.6` #3 stays open until then.
+**Open:** T050 (dates, accounts, budget), T051 (euro prices), then the simulated week. T049 (reading test) was done later, see below. `Gate v4.6` #3 stays open until then.
 
 ## Page rebuilt after the owner's review (T054, T055, `FR-BI-03`, FR-022, FR-023, SC-007)
 
@@ -119,3 +119,7 @@ amounts need 3 days.
 | After the change | PASS: all of them, and `pnpm test:scripts` 296 of 296 |
 | `pnpm lint` | PASS |
 | Same widths, themes and print as before | PASS. All bars start at the same position |
+
+## Reading test (T049, `FR-BI-03`, SC-006, SC-007)
+
+2026-12-23, on the page after the second review. The owner reported: **PASS**. The time needed and the reader's answers were not recorded.

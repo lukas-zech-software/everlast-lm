@@ -171,7 +171,7 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 - [X] T055 Rebuild the page in the application's design (`FR-BI-03`, FR-021 to FR-023, FR-028; R9) in `business-intelligence/pricing/render.mjs` and `business-intelligence/pricing/page-style.mjs`, with the two fonts in `package.json` (T054 green)
 - [X] T056 Write failing tests for the owner's second review: validity of the current prices instead of an empty row, costs sorted, no headers above a single value column, and the note on final hosting amounts (`FR-BI-02`, `FR-BI-03`, FR-015, FR-023, FR-027) in `scripts/test/pricing-kpis.test.mjs` and `scripts/test/pricing-render.test.mjs`
 - [X] T057 Implement these changes (`FR-BI-02`, `FR-BI-03`, FR-015, FR-023, FR-027) in `business-intelligence/pricing/{kpis,report-data,render,page-style}.mjs` (T056 green)
-- [ ] T049 OWNER: Read the synthetic report offline, at both widths and in the print preview. Let someone without a technical background find the rating and reasons in under 3 minutes (`FR-BI-03`, SC-006, SC-007) in `specs/023-chat-monetization-report/validation.md`
+- [X] T049 OWNER: Read the synthetic report offline, at both widths and in the print preview. Let someone without a technical background find the rating and reasons in under 3 minutes (`FR-BI-03`, SC-006, SC-007) in `specs/023-chat-monetization-report/validation.md`
 
 ### Simulated week on `dev`
 
