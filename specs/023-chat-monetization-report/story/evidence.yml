@@ -33,3 +33,13 @@ steps:
     agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
     turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step. After the first version, the synthetic dataset became the calculation test only, and a pilot was added before the specification. The pilot showed that the answer model doubles in price on 1 January 2027.
     capture: { file: 03-requirements.png, state: planned }
+  - id: 4
+    title: Specification
+    question: What exactly will be built, and how is it tested?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: null # Lukas to fill in after the review
+    agent_work: Turned the three cards into four user stories, 35 requirements and 10 success criteria. Added rules for the simulated week to the card.
+    turning_point: The cards had no rules for the simulation itself, although the release gate depends on it.
+    capture: { file: 04-specification.png, state: planned }

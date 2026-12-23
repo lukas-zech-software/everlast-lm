@@ -18,6 +18,7 @@
 - **Read-only.** Creating a report never changes application data, telemetry, quotas or cloud resources.
 - **No content (`NFR-SEC-01`).** The report and its data file contain no prompts, answers, source text, titles, file names, names, email addresses or credentials. Accounts and notebooks appear as neutral labels such as "Account 1", never with their internal ID.
 - **No guessing.** A value that cannot be calculated is shown as "not available" with the reason. It is never shown as zero.
+- **Simulated week (Gate v4.6 #3).** The simulation uses the application only as a user can, keeps its own log of every attempt, and never writes telemetry, changes outcomes or stages failures. It runs only against a local copy or `dev`, needs an explicit confirmation for `dev`, and stops at its limits on attempts, time or consecutive failures (`D24`).
 - **No idle cost (`D4`, `CC-08`).** The package adds no permanently running or paid resource.
 
 ---
@@ -188,6 +189,8 @@ Scenario: Hosting cost is missing
 
 **Edge & error cases**
 - A user leaves before the answer is finished, and the service completes it → it counts as the outcome that was recorded. The [pilot](../../../specs/023-chat-monetization-report/story/pilot-plan.md#results) showed this on `dev`.
+- Chat replies with a question of its own → the telemetry records it as answered, and the report follows it. The report's limits mention it.
+- A model has several later prices → the report shows the next one.
 - A cancelled attempt used tokens → it is not an attempt. Its cost is shown separately and belongs to the Chat group.
 - A price changes during the period → each call uses the price that applied on its day.
 - Prices and hosting use different currencies → no estimated full cost, with the reason.
