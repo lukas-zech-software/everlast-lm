@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,6 @@
 
 ## Notes
 
-- Three markers remain on purpose, for `/speckit-clarify`: currency of model prices (FR-009), cancelled attempts (FR-012) and the hosting share (FR-014).
-  These three requirements are not final until then.
+- The three markers for `/speckit-clarify` (FR-009, FR-012, FR-014) were resolved by the owner on 2026-12-23.
 - The recorded feature names in the cost groups come from the FR card. They define which cost belongs to which group.
 - Reviewed by the agent that wrote the specification. The owner has not reviewed it yet.

@@ -116,7 +116,8 @@ Scenario: Nobody used Chat
 
 **Requirement (EARS)**
 - *Ubiquitous:* The system shall calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens shall be charged only at the cached price, and reasoning tokens only as part of output.
-- *Ubiquitous:* Every price shall state its currency, source and the date from which it applies.
+- *Ubiquitous:* Every price shall state its currency, source and the date from which it applies. All prices used in one report shall have the same currency. Reports on real telemetry use euros, like the billing export.
+- *Unwanted:* If the prices used have different currencies, then the system shall create no report and shall name the currencies.
 - *Event:* When a report is requested, the system shall assign the AI cost of each attempt to that attempt's outcome. The cost of an attempt covers the question embedding, answer generation, code correction and the follow-up suggestions for its answer.
 - *Event:* When a report is requested, the system shall calculate the usable answer rate, the AI cost per answer (cost of all attempts divided by answered attempts) and the unpaid cost share (cost of refused and failed attempts divided by the cost of all attempts).
 - *Event:* When a report is requested, the system shall divide total AI cost into Chat, Documents, Studio and Other, and shall show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
@@ -180,6 +181,12 @@ Scenario: A model has no price
   Then no report is created
   And the error message names the model
 
+Scenario: Cancelled attempts are shown separately
+  Given cancelled attempts that used tokens
+  When the owner creates the report
+  Then their cost is shown separately
+  And neither the AI cost per answer nor the unpaid cost share includes it
+
 Scenario: Hosting cost is missing
   Given no hosting cost is available for the period
   When the owner creates the report
@@ -191,7 +198,7 @@ Scenario: Hosting cost is missing
 - A user leaves before the answer is finished, and the service completes it → it counts as the outcome that was recorded. The [pilot](../../../specs/023-chat-monetization-report/story/pilot-plan.md#results) showed this on `dev`.
 - Chat replies with a question of its own → the telemetry records it as answered, and the report follows it. The report's limits mention it.
 - A model has several later prices → the report shows the next one.
-- A cancelled attempt used tokens → it is not an attempt. Its cost is shown separately and belongs to the Chat group.
+- A cancelled attempt used tokens → it is not an attempt. Its cost is shown separately and belongs to the Chat group. It does not count toward the AI cost per answer or the unpaid cost share.
 - A price changes during the period → each call uses the price that applied on its day.
 - Prices and hosting use different currencies → no estimated full cost, with the reason.
 - An AI call fails → it records no tokens, so its cost is unknown. The report states the number of failed AI calls.
@@ -206,10 +213,10 @@ Scenario: Hosting cost is missing
 
 **Out of scope:** Gross margin, since no price exists yet; automatic price updates; currency conversion.
 
-**Open questions:**
-1. Should the cost of cancelled attempts count as unpaid Chat cost? *Proposed:* no, show it separately. In the promo week, counting it moves the unpaid cost share from Ready to Watchlist.
-2. Is sharing hosting by Chat's share of AI cost acceptable? *Proposed:* yes, as a labelled estimate that does not affect the rating.
-3. The billing export is in euros. Should model prices be entered in euros too? *Proposed:* yes. With prices in dollars, the rule against silent conversion would leave the estimated full cost "not available".
+**Open questions:** None. Decided by the owner on 2026-12-23 in `/speckit-clarify`:
+1. The cost of cancelled attempts is shown separately and does not count as unpaid Chat cost.
+2. Chat carries the same share of hosting as its share of AI cost. The result is a labelled estimate and does not affect the rating.
+3. Model prices are entered in euros, like the billing export. The synthetic dataset keeps its made-up dollar prices.
 
 ---
 

@@ -85,14 +85,16 @@ Decided on 2026-12-23, before any results existed.
 | 2 | Is AI cost enough, or is full cost needed? | **Show both.** This changes my proposal of AI cost only | AI cost per answer stays the headline. An estimate including hosting appears beside it and needs a rule for sharing hosting costs |
 | 3 | Are the readiness rules and minimum sample acceptable? | **Yes, unchanged.** | They apply to this first report and are reviewed afterwards |
 | 4 | Where does the usage data come from? | **Real cloud data from simulated users.** This changes my proposal of a synthetic dataset | The dataset stays as the test of the calculations. A [pilot](pilot-plan.md) comes before the specification |
+| 5 | Do cancelled attempts count as unpaid cost? | **No, show them separately.** | Their cost stays visible, but does not raise the unpaid cost share |
 
 ### How hosting cost is shared
 
-This is my proposal, to be settled in the clarify step.
+The CEO accepted this rule on 2026-12-23, in the clarify step.
 
 - Hosting cost is what the database, servers and storage cost during the reporting week, before credits and discounts.
 - Chat carries the same share of hosting as its share of total AI cost (KPI 3a).
 - Estimated full cost per answer = (AI cost of Chat + Chat's share of hosting) ÷ answered attempts.
+- Everything is calculated in euros, like the bill.
 - It is labelled as an estimate and does not affect the readiness rating. Hosting is mostly fixed, so this cost per answer falls as usage grows.
 
 ## Where the data comes from

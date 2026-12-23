@@ -138,7 +138,7 @@ The rating for 1b still rests on only two accounts, and the report must say so.
 | Ignoring refused and failed attempts | 2b = $0.0117 |
 | Including notebooks without attempts in the median | 1a per notebook = 1.5 |
 
-## Effect of the open questions
+## Effect of the clarify decisions
 
-If the CEO decides that cancelled attempts count as unpaid Chat cost, 2b becomes $0.0130 and 2c becomes 10.1%. **2c then moves from
-Ready to Watchlist.** The overall rating stays Watchlist.
+The owner decided on 2026-12-23 that cancelled attempts do not count as unpaid Chat cost. The expected results above already follow that rule and did not
+change. With the opposite rule, 2b would be $0.0130 and 2c 10.1%, and **2c would move from Ready to Watchlist.** The overall rating would stay Watchlist.

@@ -37,9 +37,19 @@ steps:
     title: Specification
     question: What exactly will be built, and how is it tested?
     date: 2026-12-23
-    commit: null
+    commit: 86adce7124d62170aa16b4208bbb1d88b39ff8ec
     links: []
     my_decision: null # Lukas to fill in after the review
     agent_work: Turned the three cards into four user stories, 35 requirements and 10 success criteria. Added rules for the simulated week to the card.
     turning_point: The cards had no rules for the simulation itself, although the release gate depends on it.
     capture: { file: 04-specification.png, state: planned }
+  - id: 5
+    title: Clarification
+    question: Which decisions would change the result?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: Show cancelled attempts separately, give Chat the same share of hosting as its share of AI cost, and calculate in euros.
+    agent_work: Asked three questions with options and their effect on the numbers, then updated the specification, the card, the brief and the dataset.
+    turning_point: Counting cancelled attempts as unpaid would have moved that KPI from Ready to Watchlist in the test dataset.
+    capture: { file: 05-clarification.png, state: planned }

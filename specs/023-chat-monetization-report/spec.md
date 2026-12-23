@@ -22,7 +22,15 @@
 - **Within-Release Prerequisites (`spec/requirements/README.md`)**: The usage and token signals of package 4.5.7 (`NFR-OBS-02`, `NFR-OBS-04`) and a passed `Gate v4.5`. Both exist. `C-01`..`C-03` are not used or changed.
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Owner-only. Only the project owner, who can already read the telemetry, creates a report. The CEO receives the finished file. No application role changes.
 - **Data Residency (`D3`)**: No new storage. Telemetry stays where `D28` places it. Reports are stored on the owner's computer.
-- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. Three open questions remain and are marked below. `CC-06`: the constitution does not list `v4.6` in its release order yet. That amendment must be merged before `/speckit-plan`.
+- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. The three open questions were answered on 2026-12-23 and are in the FR card, the brief and the dataset. `CC-06`: the constitution does not list `v4.6` in its release order yet. Planning may run ahead (Principle V). The amendment must be merged before implementation starts.
+
+## Clarifications
+
+### Session 2026-12-23
+
+- Q: Should the AI cost of cancelled chat attempts count as unpaid cost? → A: No. It is shown separately and counts toward Chat's share of AI cost.
+- Q: How much of the hosting cost should Chat carry in the estimated full cost per answer? → A: The same share as its share of AI cost.
+- Q: In which currency should the report calculate AI cost? → A: Euros throughout, like the billing export. The synthetic dataset keeps its made-up dollar prices.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -64,7 +72,8 @@ with documents and Studio, and what happens to the cost when a known price chang
 2. **Given** one call with 10,000 input tokens, of which 2,000 are cached, and 750 output tokens, and prices of $1.00, $0.10 and $4.00 per 1,000,000 tokens, **When** its cost is calculated, **Then** the cost is $0.0112 (`FR-BI-02`)
 3. **Given** a price list with a higher price for the answer model from 2027-01-01, **When** the owner creates a report for a week in December 2026, **Then** the AI cost per answer uses the December price, and the cost per answer from 2027-01-01 is shown beside it (`FR-BI-02`)
 4. **Given** a model in the data that is missing from the price list, **When** the owner creates the report, **Then** no report is created and the error message names the model (`FR-BI-02`)
-5. **Given** no hosting cost for the period, **When** the owner creates the report, **Then** the AI cost per answer is shown, and the estimated full cost per answer is "not available" with the reason (`FR-BI-02`)
+5. **Given** cancelled attempts that used tokens, **When** the owner creates the report, **Then** their cost is shown separately, and neither the AI cost per answer nor the unpaid cost share includes it (`FR-BI-02`)
+6. **Given** no hosting cost for the period, **When** the owner creates the report, **Then** the AI cost per answer is shown, and the estimated full cost per answer is "not available" with the reason (`FR-BI-02`)
 
 ---
 
@@ -125,6 +134,7 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 - **Attempt that fails before any AI call**: It counts as an attempt with a cost of 0.
 - **Price change during the period**: Each call uses the price that applied on its day.
 - **Different currencies for prices and hosting**: No estimated full cost, with the reason.
+- **Prices in different currencies**: No report. The message names the currencies.
 
 **Report (`FR-BI-03`, `NFR-SEC-01`)**
 
@@ -160,12 +170,12 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 **Cost**
 
 - **FR-008 (`FR-BI-02`)**: *(Ubiquitous)* The system MUST calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens MUST be charged only at the cached price, and reasoning tokens only as part of output.
-- **FR-009 (`FR-BI-02`)**: *(Ubiquitous)* Every price MUST be 0 or higher per 1,000,000 tokens and state its currency, its source and the date from which it applies. [NEEDS CLARIFICATION: The billing export is in euros, but Google publishes prices in dollars. In which currency are model prices entered? Proposed: euros]
+- **FR-009 (`FR-BI-02`)**: *(Ubiquitous)* Every price MUST be 0 or higher per 1,000,000 tokens and state its currency, its source and the date from which it applies. All prices used in one report MUST have the same currency, otherwise the system MUST create no report. Reports on real telemetry use euros, like the billing export.
 - **FR-010 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST assign the AI cost of each attempt to its outcome. This cost covers the question embedding, the answer, code correction and the follow-up suggestions for that answer.
 - **FR-011 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST calculate the usable answer rate (answered ÷ all attempts), the AI cost per answer (cost of all attempts ÷ answered attempts) and the unpaid cost share (cost of refused and failed attempts ÷ cost of all attempts).
-- **FR-012 (`FR-BI-02`)**: *(Event-driven)* When the data contains cancelled attempts, the system MUST show their cost separately and include it in the Chat group. [NEEDS CLARIFICATION: Does the cost of cancelled attempts also count as unpaid cost? Proposed: no]
+- **FR-012 (`FR-BI-02`)**: *(Event-driven)* When the data contains cancelled attempts, the system MUST show their cost separately and include it in the Chat group. This cost MUST NOT count toward the AI cost per answer or the unpaid cost share.
 - **FR-013 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST divide total AI cost into the four groups below. It MUST also show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
-- **FR-014 (`FR-BI-02`)**: *(Event-driven)* When hosting cost for the period is available, the system MUST show an estimated full cost per answer: (Chat's AI cost + Chat's share of hosting) ÷ answered attempts. The estimate MUST NOT affect the rating. [NEEDS CLARIFICATION: Does Chat carry the same share of hosting as its share of AI cost? Proposed: yes]
+- **FR-014 (`FR-BI-02`)**: *(Event-driven)* When hosting cost for the period is available, the system MUST show an estimated full cost per answer: (Chat's AI cost + Chat's share of hosting) ÷ answered attempts. Chat's share of hosting MUST equal its share of total AI cost. The report MUST label the value as an estimate, and it MUST NOT affect the rating.
 - **FR-015 (`FR-BI-02`)**: *(Event-driven)* When the price list contains a later price for a model in the data, the system MUST also show the AI cost per answer at that price and the date from which it applies. This value MUST NOT affect the rating.
 - **FR-016 (`FR-BI-02`)**: *(Unwanted)* If a model in the data has no price for the period, then the system MUST create no report and name the model. It MUST NOT use another model's price.
 - **FR-017 (`FR-BI-02`)**: *(Unwanted)* If the outcome of a chat call that used tokens cannot be determined, then the system MUST show its cost as "not assigned" and never add it to answered attempts.
