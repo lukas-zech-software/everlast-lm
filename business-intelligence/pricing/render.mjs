@@ -1,8 +1,9 @@
 /**
  * Renders the report for the CEO from the content of `data.json` only (FR-BI-03, D34, research R9): one page with
- * built-in styles and SVG charts, no script, no link and no network request.
+ * built-in styles and charts, no script, no link and no network request.
  */
 import { escapeHtml, formatCurrency, formatNumber } from "../scripts/html.mjs";
+import { STYLE } from "./page-style.mjs";
 
 const RATING_TEXT = {
   ready: "Ready to price",
@@ -11,349 +12,587 @@ const RATING_TEXT = {
   not_rated: "Not rated",
 };
 const RATING_SIGN = { ready: "✓", watchlist: "!", blocker: "✕", not_rated: "–" };
-const KPI_NAMES = {
-  medianPerAccount: "Attempts per account, median",
-  top10AveragePerAccount: "Attempts per account, average of the top 10%",
-  medianPerNotebook: "Attempts per notebook, median",
-  top10AveragePerNotebook: "Attempts per notebook, average of the top 10%",
-  top10AccountShare: "Share of attempts from the top 10% of accounts",
-  top10NotebookShare: "Share of attempts from the top 10% of notebooks",
-  usableAnswerRate: "Usable answer rate",
-  aiCostPerAnswer: "AI cost per answer",
-  aiCostPerAnswerLater: "AI cost per answer with the next known prices",
-  unpaidCostShare: "Share of cost for refused and failed attempts",
-  fullCostPerAnswer: "Full cost per answer with hosting, estimated",
-  chatShareOfAiCost: "Chat's share of AI cost",
-  documentsShare: "Documents' share of AI cost",
-  studioShare: "Studio's share of AI cost",
-  otherShare: "Other features' share of AI cost",
-  lowChatNotebooks: "Notebooks with document or Studio cost and at most one attempt",
-  lowChatCostShare: "Their document and Studio cost, as a share of token cost",
+const SEVERITY = { blocker: 0, watchlist: 1, not_rated: 1, ready: 2 };
+/** The rated KPIs in the order of the requirement card. */
+const RATED_NAMES = {
+  usableAnswerRate: "Attempts with a usable answer",
+  unpaidCostShare: "Cost of refused and failed attempts",
+  top10AccountShare: "Attempts made by the busiest 10% of accounts",
+  chatShareOfAiCost: "AI cost caused by Chat",
   chatAdoption: "Active notebooks that used Chat",
-  oneAttempt: "Chat notebooks with one attempt",
-  twoToFourAttempts: "Chat notebooks with two to four attempts",
-  fiveOrMoreAttempts: "Chat notebooks with five or more attempts",
   twoOrMoreAttempts: "Chat notebooks with two or more attempts",
-  twoOrMoreDays: "Chat notebooks used on two or more days",
 };
-const SAMPLE_NAMES = {
-  chatAccounts: "accounts that used Chat",
-  chatNotebooks: "notebooks that used Chat",
-  activeNotebooks: "active notebooks",
-  attempts: "attempts",
-  answers: "answers",
-  aiCalls: "AI calls",
-  lowChatNotebooks: "notebooks",
+const GROUPS = {
+  chat: { name: "Chat", share: "chatShareOfAiCost" },
+  documents: { name: "Documents", share: "documentsShare" },
+  studio: { name: "Studio", share: "studioShare" },
+  other: { name: "Other", share: "otherShare" },
 };
-const GROUP_NAMES = { chat: "Chat", documents: "Documents", studio: "Studio", other: "Other" };
+const MAX_ACCOUNT_BARS = 8;
+const NONE = "–";
 
 const plural = (count, one, many = `${one}s`) =>
   `${formatNumber(count)} ${count === 1 ? one : many}`;
 const was = (count, one) => `${plural(count, one)} ${count === 1 ? "was" : "were"}`;
-const lastDay = ({ toExclusive }) =>
-  new Date(Date.parse(toExclusive) - 86_400_000).toISOString().slice(0, 10);
 const isAvailable = (...kpis) => kpis.every(({ status }) => status === "available");
-/** Small amounts need four decimals, larger ones would only look more exact than they are. */
-const money = (data, amount) =>
-  formatCurrency(amount, data.costs.currency, Number(amount) >= 0.1 ? 2 : 4);
-const valueText = (kpi) =>
-  isAvailable(kpi) ? kpi.display : `Not available: ${kpi.reason.replace(/\.$/, "")}.`;
+const display = (kpi) => (isAvailable(kpi) ? kpi.display : NONE);
+const share = (kpi) => (isAvailable(kpi) ? Number(kpi.value) : 0);
+const attemptsOf = ({ attempts }) => attempts.answered + attempts.refused + attempts.failed;
+const paragraph = (text, className = "") =>
+  `<p${className && ` class="${className}"`}>${escapeHtml(text)}</p>`;
 
-const badge = (rating) =>
-  `<span class="badge ${rating}"><span aria-hidden="true">${RATING_SIGN[rating]}</span> ${RATING_TEXT[rating]}</span>`;
-
-function sampleText({ sample }) {
-  if (!sample) return "";
-  const group = sample.groupSize ? `${formatNumber(sample.groupSize)} of ` : "";
-  return `${group}${formatNumber(sample.count)} ${SAMPLE_NAMES[sample.of]}`;
+/** For example "14–20 Dec 2026". */
+function periodText({ from, toExclusive }) {
+  const lastDay = new Date(Date.parse(toExclusive) - 86_400_000);
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+    .formatRange(new Date(from), lastDay)
+    .replaceAll(/\s*–\s*/g, "–");
 }
 
-function kpiTable(data, names) {
-  const rows = names.map((name) => {
-    const kpi = data.kpis[name];
-    const from = kpi.validFrom ? ` (from ${kpi.validFrom})` : "";
-    const rating = kpi.rating
-      ? `${badge(kpi.rating)}<span class="note">Ready: ${escapeHtml(kpi.readyAt)}</span>`
-      : "";
-    return `<tr><th scope="row">${escapeHtml(KPI_NAMES[name] + from)}</th>
-      <td class="value">${escapeHtml(valueText(kpi))}</td>
-      <td>${escapeHtml(sampleText(kpi))}</td><td>${rating}</td></tr>`;
+/** Amounts of one column get the same number of decimals: two, or four where two would hide small amounts. */
+function moneyColumn(data, amounts) {
+  const values = amounts.map(Number);
+  const smallest = Math.min(...values.filter((value) => value > 0));
+  const decimals = Math.max(...values) >= 1 && smallest >= 0.005 ? 2 : 4;
+  return values.map((value) => formatCurrency(value, data.costs.currency, decimals));
+}
+
+/** Plain numbers of one column get the same number of decimals. Missing ones become a dash. */
+function numberColumn(texts) {
+  const decimals = Math.max(...texts.map((text = "") => text.split(".")[1]?.length ?? 0));
+  return texts.map((text) =>
+    text === undefined || text === NONE ? NONE : formatNumber(text, decimals),
+  );
+}
+
+const ratingText = (rating) =>
+  `<span aria-hidden="true">${RATING_SIGN[rating]}</span> ${RATING_TEXT[rating]}`;
+
+/** Names the values a table shows as a dash, with their reasons. */
+function missingNotes(kpis) {
+  return Object.entries(kpis)
+    .filter(([, kpi]) => !isAvailable(kpi))
+    .map(
+      ([name, { reason }]) =>
+        `<p class="note"><strong>${escapeHtml(name)}</strong> Not available: ${escapeHtml(reason)}</p>`,
+    )
+    .join("");
+}
+
+/**
+ * A bar from 0 to `part` (0 to 1). `whole` shows what 100% would be, `mark` draws a target, and `context` greys out
+ * rows that are only there for comparison.
+ */
+function bar({ part, whole = false, context = false, mark }) {
+  const width = (Math.min(Math.max(part, 0), 1) * 100).toFixed(2);
+  const className = ["bar", whole && "whole", context && "context"].filter(Boolean).join(" ");
+  const fill = part > 0 ? `<i style="width:${width}%"></i>` : "";
+  const target = mark === undefined ? "" : `<b style="left:${mark}%"></b>`;
+  return `<span class="${className}">${fill}${target}</span>`;
+}
+
+/**
+ * Every table of the page. Each column holds one kind of value in one format, and a chart is one of the columns, so
+ * that names, bars and numbers line up.
+ *
+ * @param {{ name: string, kind?: "number" | "target" | "rating" | "date" | "text" }[]} columns
+ * @param {{ name: string, bar?: object, cells: string[] }[]} rows Cells of the kind "rating" are markup
+ */
+function table({ caption, hint = "", first, columns, rows }) {
+  const hasBars = rows.some((row) => row.bar);
+  const hasText = columns.some(({ kind }) => kind === "text");
+  const hasFixedWidths = hasBars || columns.some(({ kind }) => kind === "date");
+  const className = (kind = "number") => (kind === "text" ? "" : kind);
+  const classes = [columns.length === 1 && "single", hasText && "described"].filter(Boolean);
+  const headers = [
+    `<th scope="col" class="name">${escapeHtml(first)}</th>`,
+    hasBars ? '<th aria-hidden="true"></th>' : "",
+    ...columns.map(
+      ({ name, kind }) =>
+        `<th scope="col" class="${className(kind)} ${hasFixedWidths ? "column" : ""}">${escapeHtml(name)}</th>`,
+    ),
+  ];
+  const body = rows.map(({ name, bar: chart, cells }) => {
+    const values = cells.map((cell, index) => {
+      const { name: column, kind } = columns[index];
+      return `<td class="${className(kind)}" data-name="${escapeHtml(column)}">${kind === "rating" ? cell : escapeHtml(cell)}</td>`;
+    });
+    const chartCell = hasBars ? `<td class="chart" aria-hidden="true">${bar(chart)}</td>` : "";
+    return `<tr><th scope="row">${escapeHtml(name)}</th>${chartCell}${values.join("")}</tr>`;
   });
-  return table(["Measure", "Value", "Based on", "Rating"], rows);
+  return `<table class="${classes.join(" ")}">
+    <caption>${escapeHtml(caption)}${hint && `<small>${hint}</small>`}</caption>
+    <thead><tr>${headers.join("")}</tr></thead>
+    <tbody>${body.join("\n")}</tbody></table>`;
 }
 
-const table = (headers, rows) => `<div class="scroll"><table>
-    <thead><tr>${headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.join("")}</tbody></table></div>`;
+const facts = (entries, className = "") =>
+  `<dl class="facts ${className}">${entries
+    .map(([name, value]) => `<div><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .join("")}</dl>`;
 
-/** Horizontal bars. Positions are percentages, so that text keeps its size at every width. */
-function barChart(title, bars) {
-  const largest = Math.max(...bars.map(({ value }) => value), 0) || 1;
-  const rows = bars.map(
-    ({ label, value, text }, index) =>
-      `<text x="0" y="${index * 44 + 14}">${escapeHtml(label)}: ${escapeHtml(text)}</text>
-      <rect class="track" x="0" y="${index * 44 + 21}" width="100%" height="12" rx="3"/>
-      <rect class="bar" x="0" y="${index * 44 + 21}" width="${((value / largest) * 100).toFixed(2)}%" height="12" rx="3"/>`,
-  );
-  return `<svg role="img" aria-label="${escapeHtml(title)}" width="100%" height="${bars.length * 44}">${rows.join("")}</svg>`;
-}
-
-const answer = (title, lead, ...content) => `<section class="answer">
-    <h2>${escapeHtml(title)}</h2>
+const answer = (title, lead, intro, content) => `<section class="answer panel columns">
+    <div class="intro"><h2>${escapeHtml(title)}</h2>
     <p class="lead">${escapeHtml(lead)}</p>
-    ${content.filter(Boolean).join("\n")}
+    ${intro.filter(Boolean).join("\n")}</div>
+    <div class="content">${content.filter(Boolean).join("\n")}</div>
   </section>`;
-const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
 
-function reasonText(data, name) {
-  if (name === "sample") {
-    return "The sample is too small: at least 30 active notebooks and 200 attempts are needed.";
-  }
-  const { rating, readyAt } = data.kpis[name];
-  const value = valueText(data.kpis[name]).replace(/\.$/, "");
-  return rating === "not_rated"
-    ? `${KPI_NAMES[name]} is not rated. ${value}.`
-    : `${KPI_NAMES[name]}: ${value}. Ready to price needs ${readyAt}.`;
-}
-
-function renderSelection({ selection }) {
-  if (!selection.limited) return "";
-  return paragraph(
-    `Only the listed accounts are counted. ${was(selection.otherActiveAccounts, "other active account")} left out. ${was(selection.inactiveListedAccounts, "listed account")} not active.`,
-  );
-}
-
-function renderTop(data) {
-  const { rating, sample, period } = data;
-  const reasons = rating.reasons.map((name) => `<li>${escapeHtml(reasonText(data, name))}</li>`);
-  return `<header>
-    <h1>Is Chat ready to be priced?</h1>
-    <p class="rating">${badge(rating.overall)} <span class="label">${escapeHtml(data.label)}</span></p>
-    ${reasons.length > 0 ? `<ul class="reasons">${reasons.join("")}</ul>` : paragraph("All six rated values are in the ready range.")}
-    ${paragraph(
-      `Period: ${period.from} to ${lastDay(period)} (${plural(period.days, "full day")}, UTC). Sample: ${plural(sample.activeNotebooks, "active notebook")} of ${plural(sample.activeAccounts, "account")} with ${plural(sample.attempts.total, "chat attempt")}.`,
-    )}
-    ${sample.directional ? '<p class="warning">The sample is small, so all results are directional only.</p>' : ""}
-    ${renderSelection(data)}
+function renderTop({ rating, label }) {
+  return `<header class="top">
+    <div><p class="brand"><span class="brand-mark" aria-hidden="true">E</span> Everlast LM</p>
+    <h1>Is Chat ready to be priced?</h1></div>
+    <p class="verdict"><span class="${rating.overall}">${ratingText(rating.overall)}</span> <span class="label">${escapeHtml(label)}</span></p>
   </header>`;
 }
 
+/** The four values the owner wants to see first. */
+function renderHeroes({ kpis, costs }) {
+  const target = ({ rating, readyAt }) =>
+    rating === "ready"
+      ? `<span class="ready">✓ Meets the target of ${readyAt}</span>`
+      : `<span class="${rating}">${RATING_SIGN[rating]} Misses the target of ${readyAt}</span>`;
+  const { medianPerAccount, top10AveragePerAccount, usableAnswerRate } = kpis;
+  const { chatShareOfAiCost, twoOrMoreDays } = kpis;
+  const [chatCost, totalCost] = moneyColumn({ costs }, [costs.groups.chat.cost, costs.total]);
+  const heroes = [
+    {
+      kpi: medianPerAccount,
+      name: `chat ${medianPerAccount.value === "1" ? "attempt" : "attempts"} by a typical account`,
+      note: () => `The busiest 10% made ${display(top10AveragePerAccount)} on average`,
+    },
+    {
+      kpi: usableAnswerRate,
+      name: "of attempts got a usable answer",
+      note: () => target(usableAnswerRate),
+    },
+    {
+      kpi: chatShareOfAiCost,
+      name: "of the AI cost comes from Chat",
+      note: () => `${chatCost} of ${totalCost}`,
+    },
+    {
+      kpi: twoOrMoreDays,
+      name: "of chat notebooks came back on another day",
+      note: () => `${plural(twoOrMoreDays.sample.count, "notebook")} used Chat`,
+    },
+  ];
+  const boxes = heroes.map(
+    ({ kpi, name, note }) =>
+      `<li class="hero"><strong>${escapeHtml(display(kpi))}</strong><span class="hero-name">${name}</span>
+      <span class="hero-note">${isAvailable(kpi) ? note() : `Not available: ${escapeHtml(kpi.reason)}`}</span></li>`,
+  );
+  return `<ul class="heroes">${boxes.join("\n")}</ul>`;
+}
+
+const CHECK_TITLES = {
+  ready: "Why it is ready",
+  watchlist: "Why it is on the watchlist",
+  blocker: "Why it is blocked",
+};
+
+function checkSummary({ rating, sample }, ratings) {
+  const missed = ratings.filter((value) => value === "watchlist" || value === "blocker").length;
+  const unrated = ratings.filter((value) => value === "not_rated").length;
+  const total = ratings.length;
+  return [
+    missed > 0
+      ? `${missed} of ${total} values ${missed === 1 ? "misses its" : "miss their"} target.`
+      : unrated === 0 && `All ${total} values meet their target.`,
+    unrated > 0 &&
+      `${unrated} of ${total} values ${unrated === 1 ? "is" : "are"} not available, so ${unrated === 1 ? "it is" : "they are"} not rated.`,
+    rating.reasons.includes("sample") && "The sample is too small.",
+    sample.directional &&
+      "All results are directional only. At least 30 active notebooks and 200 attempts are needed.",
+  ].filter(Boolean);
+}
+
+function renderChecks(data) {
+  const { kpis, rating, sample, selection, period } = data;
+  const checks = Object.entries(RATED_NAMES)
+    .map(([key, name]) => ({ name, kpi: kpis[key], isReason: rating.reasons.includes(key) }))
+    .toSorted((a, b) => b.isReason - a.isReason || SEVERITY[a.kpi.rating] - SEVERITY[b.kpi.rating]);
+  const [lead, ...more] = checkSummary(
+    data,
+    checks.map(({ kpi }) => kpi.rating),
+  );
+  return `<section class="panel columns">
+    <div class="intro"><h2>${CHECK_TITLES[rating.overall]}</h2>
+    ${paragraph(lead, "lead")}
+    ${more.map((text) => paragraph(text, "warning")).join("")}
+    ${selection.limited ? paragraph(`Only the listed accounts are counted. ${was(selection.otherActiveAccounts, "other active account")} left out. ${was(selection.inactiveListedAccounts, "listed account")} not active.`, "muted") : ""}
+    </div>
+    <div class="content">${table({
+      caption: "Six values decide the rating",
+      hint: '<span class="key tick"></span>The line in each bar is the target.',
+      first: "Value",
+      columns: [
+        { name: "Result" },
+        { name: "Target", kind: "target" },
+        { name: "Rating", kind: "rating" },
+      ],
+      rows: checks.map(({ name, kpi }) => ({
+        name,
+        bar: { part: share(kpi), whole: true, mark: Number(/\d+/.exec(kpi.readyAt)[0]) },
+        cells: [
+          display(kpi),
+          kpi.readyAt,
+          `<span class="${kpi.rating}">${ratingText(kpi.rating)}</span>`,
+        ],
+      })),
+    })}
+    ${missingNotes(Object.fromEntries(checks.map(({ name, kpi }) => [name, kpi])))}</div>
+    ${facts([
+      [`Period, ${plural(period.days, "full day")} in UTC`, periodText(period)],
+      ["Active accounts", formatNumber(sample.activeAccounts)],
+      ["Active notebooks", formatNumber(sample.activeNotebooks)],
+      ["Chat attempts", formatNumber(sample.attempts.total)],
+    ])}
+  </section>`;
+}
+
+function accountBars({ kpis, accounts }) {
+  const active = accounts.filter((account) => attemptsOf(account) > 0);
+  const shown = active.slice(0, MAX_ACCOUNT_BARS);
+  const rest = active.slice(MAX_ACCOUNT_BARS);
+  const busiest = kpis.top10AccountShare.sample.groupSize;
+  const restAttempts = rest.reduce((sum, account) => sum + attemptsOf(account), 0);
+  const chart = table({
+    caption: "Attempts of the most active accounts",
+    hint: '<span class="key"></span>Busiest 10% &nbsp; <span class="key context"></span>Other accounts',
+    first: "Account",
+    columns: [{ name: "Attempts" }],
+    rows: shown.map((account, index) => ({
+      name: account.label,
+      bar: { part: attemptsOf(account) / attemptsOf(shown[0]), context: index >= busiest },
+      cells: [formatNumber(attemptsOf(account))],
+    })),
+  });
+  return rest.length === 0
+    ? chart
+    : chart +
+        paragraph(
+          `${plural(rest.length, "more account")} made ${plural(restAttempts, "attempt")} in total.`,
+          "note",
+        );
+}
+
 function renderUsage(data) {
-  const { kpis, accounts } = data;
-  const { medianPerAccount: median, top10AveragePerAccount: top, top10AccountShare: share } = kpis;
-  const lead = isAvailable(median, top)
-    ? `A typical account made ${plural(Number(median.value), "chat attempt")}, and the top 10% made ${top.display} on average.`
-    : "Nobody used Chat in this period.";
-  const size = share.sample?.groupSize;
-  const attemptsOf = ({ attempts }) => attempts.answered + attempts.refused + attempts.failed;
+  const { kpis } = data;
+  const { medianPerAccount, top10AveragePerAccount, top10AccountShare } = kpis;
+  const { medianPerNotebook, top10AveragePerNotebook, top10NotebookShare } = kpis;
+  const hasChat = isAvailable(medianPerAccount, top10AveragePerAccount, top10AccountShare);
+  const size = top10AccountShare.sample?.groupSize;
+  const medians = numberColumn([medianPerAccount, medianPerNotebook].map(display));
+  const averages = numberColumn([top10AveragePerAccount, top10AveragePerNotebook].map(display));
+  const sampleSize = ({ sample }, key) => (sample ? formatNumber(sample[key]) : NONE);
   return answer(
     "How much is Chat used?",
-    lead,
-    isAvailable(share) &&
-      paragraph(
-        `The top 10% of accounts made ${share.display} of all attempts. ${size <= 3 ? `This rests on only ${plural(size, "account")}, so one person can change it.` : `This rests on ${size} accounts.`}`,
-      ),
-    isAvailable(share) &&
-      barChart(
-        "Attempts of the most active accounts",
-        accounts.slice(0, 5).map((account) => ({
-          label: account.label,
-          value: attemptsOf(account),
-          text: plural(attemptsOf(account), "attempt"),
+    hasChat
+      ? `A typical account made ${plural(Number(medianPerAccount.value), "chat attempt")}, and the top 10% made ${top10AveragePerAccount.display} on average.`
+      : "Nobody used Chat in this period.",
+    [
+      hasChat &&
+        paragraph(
+          size <= 3
+            ? `The top 10% rests on only ${plural(size, "account")}, so one person can change it.`
+            : `The top 10% rests on ${size} accounts.`,
+          "muted",
+        ),
+    ],
+    [
+      hasChat && accountBars(data),
+      table({
+        caption: "Typical use and the busiest 10%",
+        first: "Attempts per",
+        columns: [
+          { name: "Typical (median)" },
+          { name: "Busiest 10%, average" },
+          { name: "Busiest 10%, share of all" },
+          { name: "Number that used Chat" },
+          { name: "Number in the busiest 10%" },
+        ],
+        rows: [
+          ["Account", top10AccountShare],
+          ["Notebook", top10NotebookShare],
+        ].map(([name, kpi], index) => ({
+          name,
+          cells: [
+            medians[index],
+            averages[index],
+            display(kpi),
+            sampleSize(kpi, "count"),
+            sampleSize(kpi, "groupSize"),
+          ],
         })),
-      ),
-    kpiTable(data, [
-      "medianPerAccount",
-      "top10AveragePerAccount",
-      "medianPerNotebook",
-      "top10AveragePerNotebook",
-      "top10AccountShare",
-      "top10NotebookShare",
-    ]),
+      }),
+      missingNotes({ "Attempts per account": medianPerAccount }),
+    ],
   );
 }
 
 /** Cost that does not belong to a recorded attempt, and calls whose cost is unknown. */
 function costNotes(data) {
   const { cancelled, notAssigned, unknownAccount, failedCalls, otherServices } = data.costs;
-  const notes = [
-    `Cancelled attempts cost ${money(data, cancelled)}. They count towards Chat, but not towards an answer.`,
-  ];
-  if (Number(notAssigned) > 0) {
-    notes.push(`${money(data, notAssigned)} of Chat's cost could not be assigned to an attempt.`);
-  }
-  if (Number(unknownAccount) > 0) {
-    notes.push(`${money(data, unknownAccount)} is left out, because its account is unknown.`);
-  }
-  if (failedCalls > 0) {
-    notes.push(`${plural(failedCalls, "AI call")} failed. Their cost is unknown.`);
-  }
-  if (otherServices.length > 0) {
-    notes.push(`Not included from the bill: ${otherServices.join(", ")}.`);
-  }
-  return paragraph(notes.join(" "));
+  const [cancelledText, notAssignedText, unknownText] = [
+    cancelled,
+    notAssigned,
+    unknownAccount,
+  ].map((amount) => moneyColumn(data, [amount])[0]);
+  return [
+    `Cancelled attempts cost ${cancelledText}. They count towards Chat, but not towards an answer.`,
+    Number(notAssigned) > 0 &&
+      `${notAssignedText} of Chat's cost could not be assigned to an attempt.`,
+    Number(unknownAccount) > 0 && `${unknownText} is left out, because its account is unknown.`,
+    failedCalls > 0 && `${plural(failedCalls, "AI call")} failed. Their cost is unknown.`,
+    otherServices.length > 0 && `Not included from the bill: ${otherServices.join(", ")}.`,
+  ]
+    .filter(Boolean)
+    .map((text) => paragraph(text, "note"))
+    .join("");
 }
 
 function renderCost(data) {
-  const { aiCostPerAnswer, aiCostPerAnswerLater, usableAnswerRate, unpaidCostShare } = data.kpis;
-  const lead = isAvailable(aiCostPerAnswer)
-    ? `One useful answer costs ${aiCostPerAnswer.display} in AI use.`
-    : "There is no cost per answer for this period.";
+  const { aiCostPerAnswer, aiCostPerAnswerLater, fullCostPerAnswer, unpaidCostShare } = data.kpis;
+  const { attempts } = data.sample;
+  const perAnswer = {
+    "AI use": aiCostPerAnswer,
+    [aiCostPerAnswerLater.validFrom
+      ? `AI use with the prices from ${aiCostPerAnswerLater.validFrom}`
+      : "AI use with the next known prices"]: aiCostPerAnswerLater,
+    "AI use and hosting, estimated": fullCostPerAnswer,
+  };
+  const highest = Math.max(...Object.values(perAnswer).map(share)) || 1;
+  const outcomes = ["answered", "refused", "failed"];
+  const outcomeCosts = moneyColumn(
+    data,
+    outcomes.map((outcome) => data.costs.attempts[outcome]),
+  );
   return answer(
     "What does a useful answer cost?",
-    lead,
-    isAvailable(usableAnswerRate, unpaidCostShare) &&
-      paragraph(
-        `${usableAnswerRate.display} of all attempts ended with an answer. Attempts without one caused ${unpaidCostShare.display} of the cost of all attempts, and the cost per answer includes them.`,
-      ),
-    isAvailable(aiCostPerAnswerLater) &&
-      paragraph(
-        `From ${aiCostPerAnswerLater.validFrom}, new prices change this to ${aiCostPerAnswerLater.display}.`,
-      ),
-    costNotes(data),
-    kpiTable(data, [
-      "usableAnswerRate",
-      "aiCostPerAnswer",
-      "aiCostPerAnswerLater",
-      "unpaidCostShare",
-      "fullCostPerAnswer",
-    ]),
+    isAvailable(aiCostPerAnswer)
+      ? `One useful answer costs ${aiCostPerAnswer.display} in AI use.`
+      : "There is no cost per answer for this period.",
+    [
+      isAvailable(aiCostPerAnswer, unpaidCostShare) &&
+        paragraph(
+          `This includes the attempts without an answer. They caused ${unpaidCostShare.display} of the cost of all attempts.`,
+          "muted",
+        ),
+    ],
+    [
+      table({
+        caption: "Cost per useful answer",
+        hint: `Based on ${plural(attempts.answered, "answer")}`,
+        first: "What is included",
+        columns: [{ name: "Per answer" }],
+        rows: Object.entries(perAnswer).map(([name, kpi]) => ({
+          name,
+          bar: { part: share(kpi) / highest },
+          cells: [display(kpi)],
+        })),
+      }),
+      missingNotes(perAnswer),
+      table({
+        caption: `How ${plural(attempts.total, "attempt")} ended`,
+        first: "Outcome",
+        columns: [{ name: "Attempts" }, { name: "AI cost" }],
+        rows: outcomes.map((outcome, index) => ({
+          name: `${outcome[0].toUpperCase()}${outcome.slice(1)}`,
+          bar: { part: attempts[outcome] / (attempts.total || 1), whole: true },
+          cells: [formatNumber(attempts[outcome]), outcomeCosts[index]],
+        })),
+      }),
+      costNotes(data),
+    ],
   );
 }
 
 function renderFeatures(data) {
-  const { chatShareOfAiCost, lowChatNotebooks, lowChatCostShare } = data.kpis;
-  const { groups, total, documentRecognition } = data.costs;
-  const bars = Object.entries(GROUP_NAMES).map(([group, label]) => ({
-    label,
-    value: Number(groups[group].cost),
-    text: money(data, groups[group].cost),
-  }));
-  const features = Object.entries(groups).flatMap(([group, { features: costs }]) =>
-    Object.entries(costs).map(
-      ([feature, cost]) =>
-        `<tr><th scope="row">${escapeHtml(feature)}</th><td>${GROUP_NAMES[group]}</td><td class="value">${escapeHtml(money(data, cost))}</td></tr>`,
-    ),
+  const { kpis, costs } = data;
+  const { chatShareOfAiCost, lowChatNotebooks, lowChatCostShare } = kpis;
+  const groups = Object.entries(GROUPS);
+  const groupCosts = moneyColumn(
+    data,
+    groups.map(([group]) => costs.groups[group].cost),
   );
+  const features = groups.flatMap(([group, { name }]) =>
+    Object.entries(costs.groups[group].features).map(([feature, cost]) => ({
+      name: `${feature[0].toUpperCase()}${feature.slice(1).replaceAll("_", " ")}`,
+      group: name,
+      cost,
+    })),
+  );
+  const featureCosts = moneyColumn(
+    data,
+    features.map(({ cost }) => cost),
+  );
+  const { calls, cost: recognitionCost } = costs.documentRecognition;
   return answer(
     "Which features cause the cost?",
     isAvailable(chatShareOfAiCost)
-      ? `Chat causes ${chatShareOfAiCost.display} of the total AI cost of ${money(data, total)}.`
+      ? `Chat causes ${chatShareOfAiCost.display} of the total AI cost of ${moneyColumn(data, [costs.total])[0]}.`
       : "There was no AI cost in this period.",
-    documentRecognition.calls > 0 &&
-      paragraph(
-        `Documents include up to ${money(data, documentRecognition.cost)} for recognising scanned pages. This is an upper estimate.`,
-      ),
-    isAvailable(lowChatCostShare) &&
-      paragraph(
-        `${plural(Number(lowChatNotebooks.value), "notebook")} caused document or Studio cost with at most one chat attempt.`,
-      ),
-    barChart("AI cost by group of features", bars),
-    kpiTable(data, [
-      "chatShareOfAiCost",
-      "documentsShare",
-      "studioShare",
-      "otherShare",
-      "lowChatNotebooks",
-      "lowChatCostShare",
-    ]),
-    `<details><summary>Cost of each feature</summary>${table(["Feature", "Group", "Cost"], features)}</details>`,
+    [
+      calls > 0 &&
+        paragraph(
+          `Documents include up to ${moneyColumn(data, [recognitionCost])[0].replace(/00$/, "")} for recognising scanned pages. This is an upper estimate.`,
+          "muted",
+        ),
+    ],
+    [
+      table({
+        caption: "AI cost by group of features",
+        hint: isAvailable(chatShareOfAiCost)
+          ? `Based on ${plural(chatShareOfAiCost.sample.count, "AI call")}`
+          : "",
+        first: "Group",
+        columns: [{ name: "AI cost" }, { name: "Share" }],
+        rows: groups.map(([, { name, share: key }], index) => ({
+          name,
+          bar: { part: share(kpis[key]), whole: true },
+          cells: [groupCosts[index], display(kpis[key])],
+        })),
+      }),
+      missingNotes({ "Shares of AI cost": chatShareOfAiCost }),
+      isAvailable(lowChatNotebooks, lowChatCostShare) &&
+        facts(
+          [
+            [
+              `of ${plural(lowChatNotebooks.sample.count, "active notebook")} caused document or Studio cost with at most one chat attempt`,
+              lowChatNotebooks.display,
+            ],
+            ["of the token cost is their document and Studio cost", lowChatCostShare.display],
+          ],
+          "two",
+        ),
+      features.length > 0 &&
+        `<details><summary>Cost of each feature</summary>${table({
+          caption: "AI cost by feature",
+          first: "Feature",
+          columns: [{ name: "Group", kind: "text" }, { name: "AI cost" }],
+          rows: features.map(({ name, group }, index) => ({
+            name,
+            cells: [group, featureCosts[index]],
+          })),
+        })}</details>`,
+    ],
   );
 }
 
 function renderRepeatUse(data) {
   const { chatAdoption, twoOrMoreAttempts, twoOrMoreDays } = data.kpis;
-  const lead = isAvailable(twoOrMoreDays)
-    ? `${twoOrMoreDays.display} of the notebooks that used Chat did so on two or more days.`
-    : "Repeat use cannot be shown, because nobody used Chat.";
+  const { oneAttempt, twoToFourAttempts, fiveOrMoreAttempts } = data.kpis;
+  const shareRows = (entries, cells) =>
+    Object.entries(entries).map(([name, kpi]) => ({
+      name,
+      bar: { part: share(kpi), whole: true },
+      cells: cells(kpi),
+    }));
+  const comeBack = {
+    "Active notebooks that used Chat": chatAdoption,
+    "Chat notebooks with two or more attempts": twoOrMoreAttempts,
+    "Chat notebooks used on two or more days": twoOrMoreDays,
+  };
   return answer(
     "Do people come back?",
-    lead,
-    isAvailable(chatAdoption, twoOrMoreAttempts) &&
-      paragraph(
-        `${chatAdoption.display} of all active notebooks used Chat, and ${twoOrMoreAttempts.display} of those made two or more attempts.`,
-      ),
-    kpiTable(data, [
-      "chatAdoption",
-      "oneAttempt",
-      "twoToFourAttempts",
-      "fiveOrMoreAttempts",
-      "twoOrMoreAttempts",
-      "twoOrMoreDays",
-    ]),
+    isAvailable(twoOrMoreDays)
+      ? `${twoOrMoreDays.display} of the notebooks that used Chat did so on two or more days.`
+      : "Repeat use cannot be shown, because nobody used Chat.",
+    [],
+    [
+      table({
+        caption: "From the first attempt to regular use",
+        first: "Notebooks",
+        columns: [{ name: "Notebooks counted" }, { name: "Share" }],
+        rows: shareRows(comeBack, (kpi) => [
+          kpi.sample ? formatNumber(kpi.sample.count) : NONE,
+          display(kpi),
+        ]),
+      }),
+      missingNotes(comeBack),
+      isAvailable(oneAttempt) &&
+        table({
+          caption: "Attempts per chat notebook",
+          hint: `Based on ${plural(oneAttempt.sample.count, "notebook")} that used Chat`,
+          first: "Attempts",
+          columns: [{ name: "Share" }],
+          rows: shareRows(
+            {
+              One: oneAttempt,
+              "Two to four": twoToFourAttempts,
+              "Five or more": fiveOrMoreAttempts,
+            },
+            (kpi) => [kpi.display],
+          ),
+        }),
+    ],
   );
+}
+
+function priceTables({ prices }) {
+  const models = prices.filter(({ model }) => model);
+  const services = prices.filter(({ model }) => !model);
+  const priceTable = ({ caption, rows, first, amounts }) => {
+    const columns = amounts.map(([, key]) => numberColumn(rows.map((price) => price[key])));
+    return table({
+      caption,
+      first,
+      columns: [
+        ...amounts.map(([name]) => ({ name })),
+        { name: "Valid from", kind: "date" },
+        { name: "Source", kind: "text" },
+      ],
+      rows: rows.map((price, index) => ({
+        name: price.model ?? "Document recognition",
+        cells: [...columns.map((column) => column[index]), price.validFrom, price.source],
+      })),
+    });
+  };
+  return [
+    models.length > 0 &&
+      priceTable({
+        caption: `Models, ${models[0].currency} per 1,000,000 tokens`,
+        rows: models,
+        first: "Model",
+        amounts: [
+          ["Input", "input"],
+          ["Cached input", "cachedInput"],
+          ["Output", "output"],
+        ],
+      }),
+    services.length > 0 &&
+      priceTable({
+        caption: `Services, ${services[0].currency} per 1,000 pages`,
+        rows: services,
+        first: "Service",
+        amounts: [["Price", "per1000Pages"]],
+      }),
+  ].filter(Boolean);
 }
 
 function renderDetails(data) {
-  const usageRows = [...data.accounts, ...data.notebooks].map(
-    ({ label, attempts, days }) =>
-      `<tr><th scope="row">${escapeHtml(label)}</th>${[attempts.answered, attempts.refused, attempts.failed, days].map((count) => `<td class="value">${formatNumber(count)}</td>`).join("")}</tr>`,
-  );
-  const priceRows = data.prices.map((price) => {
-    const amounts = price.model
-      ? [price.input, price.cachedInput, price.output].map((amount = "none") => amount).join(" / ")
-      : `${price.per1000Pages} per 1,000 pages`;
-    return `<tr><th scope="row">${escapeHtml(price.model ?? "Document recognition")}</th><td>${escapeHtml(`${amounts} ${price.currency}`)}</td><td class="date">${escapeHtml(price.validFrom)}</td><td>${escapeHtml(price.source)}</td></tr>`;
-  });
-  return `<section>
-    <h2>Details</h2>
-    <details><summary>Prices used, per 1,000,000 tokens (input / cached input / output)</summary>
-      ${table(["Model", "Price", "Valid from", "Source"], priceRows)}</details>
-    <details><summary>Accounts and notebooks</summary>
-      ${table(["Name", "Answered", "Refused", "Failed", "Days with an attempt"], usageRows)}</details>
+  const usage = (caption, first, rows) =>
+    table({
+      caption,
+      first,
+      columns: ["Answered", "Refused", "Failed", "Days with an attempt"].map((name) => ({ name })),
+      rows: rows.map(({ label, attempts, days }) => ({
+        name: label,
+        cells: [attempts.answered, attempts.refused, attempts.failed, days].map((count) =>
+          formatNumber(count),
+        ),
+      })),
+    });
+  return `<section class="panel columns">
+    <div class="intro"><h2>Details</h2></div>
+    <div class="content">
+    <details><summary>Prices used</summary>${priceTables(data).join("\n")}</details>
+    <details><summary>Accounts</summary>${usage("Attempts per account", "Account", data.accounts)}</details>
+    <details><summary>Notebooks</summary>${usage("Attempts per notebook", "Notebook", data.notebooks)}</details>
+    </div>
   </section>`;
 }
-
-const STYLE = `
-  :root { color-scheme: light; --ink: #1c2430; --muted: #55606f; --line: #d9dee6; --accent: #2f5fd0; }
-  * { box-sizing: border-box; }
-  body { margin: 0; color: var(--ink); background: #fff; font: 16px/1.55 system-ui, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; }
-  h2 { margin: 0 0 8px; font-size: 21px; }
-  section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
-  p { margin: 0 0 12px; }
-  .lead { font-size: 18px; font-weight: 600; }
-  .rating { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 20px; }
-  .badge { display: inline-block; padding: 2px 10px; border: 1px solid; border-radius: 6px; font-weight: 650; white-space: nowrap; }
-  .ready { color: #14663a; background: #e8f6ee; }
-  .watchlist { color: #7a4b00; background: #fff4dc; }
-  .blocker { color: #9b1c1c; background: #fdeaea; }
-  .not_rated { color: var(--muted); background: #f1f3f6; }
-  .label { padding: 2px 10px; border: 1px dashed var(--ink); border-radius: 6px; font-weight: 650; }
-  .warning { font-weight: 600; }
-  .note { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
-  .scroll { overflow-x: auto; margin: 12px 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  tbody th { font-weight: 500; }
-  .value { font-variant-numeric: tabular-nums; font-weight: 650; }
-  .date { white-space: nowrap; }
-  svg { display: block; margin: 16px 0; overflow: visible; }
-  svg text { fill: var(--ink); font-size: 14px; }
-  .track { fill: #edf0f5; }
-  .bar { fill: var(--accent); }
-  details { margin: 12px 0; }
-  summary { cursor: pointer; font-weight: 600; }
-  .print-label { display: none; }
-  @media (max-width: 560px) {
-    main { padding: 20px 16px 48px; }
-    h1 { font-size: 25px; }
-    thead { display: none; }
-    tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-    th, td { padding: 0; border: 0; }
-    td:empty { display: none; }
-    td.value, td:last-child { text-align: right; }
-  }
-  @media print {
-    main { max-width: none; padding: 0 12mm 0 0; } /* The label has this column for itself. */
-    h2, .lead { break-after: avoid; }
-    tr, svg, li { break-inside: avoid; }
-    details::details-content { display: block; content-visibility: visible; }
-    .scroll { overflow: visible; }
-    .print-label { display: block; position: fixed; top: 0; right: 0; padding: 8px 2px; writing-mode: vertical-rl; border: 1px dashed #000; background: #fff; font-weight: 650; }
-  }
-`;
 
 /** @param {ReturnType<typeof import("./report-data.mjs").buildReportData>} data */
 export function renderPricingReport(data) {
@@ -362,7 +601,7 @@ export function renderPricingReport(data) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
 <title>Chat pricing report, ${escapeHtml(data.label)}</title>
 <style>${STYLE}</style>
 </head>
@@ -370,13 +609,15 @@ export function renderPricingReport(data) {
 <div class="print-label" aria-hidden="true">${escapeHtml(data.label)}</div>
 <main>
   ${renderTop(data)}
+  ${renderHeroes(data)}
+  ${renderChecks(data)}
   ${renderUsage(data)}
   ${renderCost(data)}
   ${renderFeatures(data)}
   ${renderRepeatUse(data)}
-  <section>
-    <h2>What this report cannot show</h2>
-    <ul>${data.limits.map((limit) => `<li>${escapeHtml(limit)}</li>`).join("")}</ul>
+  <section class="panel columns">
+    <div class="intro"><h2>What this report cannot show</h2></div>
+    <ul class="content limits">${data.limits.map((limit) => `<li>${escapeHtml(limit)}</li>`).join("")}</ul>
   </section>
   ${renderDetails(data)}
 </main>

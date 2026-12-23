@@ -236,7 +236,9 @@ test("NFR-SEC-01 / SC-008: neither the files nor the messages contain internal d
   const parent = await newFolder();
   const { output } = await run(["--synthetic", "--out", parent]);
   const { dataText, html } = await readReport(parent);
-  for (const text of [output, dataText, html]) {
+  // The built-in fonts are public files, and their encoded bytes can look like an ID.
+  const page = html.replaceAll(/url\(data:font\/woff2;base64,[^)]*\)/g, "");
+  for (const text of [output, dataText, page]) {
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-/i, "an internal ID");
     assert.doesNotMatch(text, /[0-9a-f]{32}/i, "a trace ID");
     assert.doesNotMatch(text, /[\w.]@[a-z]/i, "an email address");

@@ -139,7 +139,7 @@ test("FR-BI-03: the four answers follow in order, and each starts with a sentenc
     "Do people come back?",
     "What this report cannot show",
   ]);
-  const answers = [...html.matchAll(/<section class="answer"[\s\S]*?<\/section>/g)];
+  const answers = [...html.matchAll(/<section class="answer\b[\s\S]*?<\/section>/g)];
   assert.equal(answers.length, 4);
   for (const [section] of answers) {
     assert.match(section, /<\/h2>\s*<p class="lead">[A-Z0-9][^<]+\.<\/p>/);

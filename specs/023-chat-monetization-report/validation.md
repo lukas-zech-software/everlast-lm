@@ -89,3 +89,21 @@ Both changes are in the spec, the requirement card and the code. `D34` needed no
 10 success criteria still have tasks.
 
 **Open:** T049 (reading test), T050 (dates, accounts, budget), T051 (euro prices), then the simulated week. `Gate v4.6` #3 stays open until then.
+
+## Page rebuilt after the owner's review (T054, T055, `FR-BI-03`, FR-022, FR-023, SC-007)
+
+2026-12-23. The owner looked at the page before the reading test and asked for the application's design, four key values on top, better charts and
+tables with comparable columns. The requirements were changed first, then the tests.
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the code | FAIL: 5 of 18 in `pricing-render.test.mjs` |
+| After the change | PASS: all 18, and `pnpm test:scripts` 292 of 292 |
+| `pnpm lint`, `node scripts/check-spec-integrity.mjs` | PASS |
+| 11 widths from 320 px to 1440 px | No text is cut off and the page never scrolls sideways |
+| Light, dark, and print from a dark screen | Readable. Print is always light, with the label on all 7 pages |
+| Without a network | Everything is there, including the fonts |
+| No chat use at all | Dashes with their reasons. The rating is "Blocker" |
+
+Two existing tests changed: one follows a new class name, and the search for internal IDs skips the built-in fonts, because their encoded bytes can look
+like an ID. The browser tests of the application were not repeated, because the application did not change.
