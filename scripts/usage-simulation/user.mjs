@@ -56,6 +56,7 @@ async function askOnWebsite(page, { webUrl, notebook, text }) {
   const isPost = (path) => (response) =>
     response.url().endsWith(path) && response.request().method() === "POST";
   const turn = page.waitForResponse(isPost("/chat/turns"), { timeout: ANSWER_TIMEOUT_MS });
+  turn.catch(() => {}); // If typing or sending fails, nobody waits for it any more.
   const followUps = page
     .waitForResponse(isPost("/follow-ups"), { timeout: ANSWER_TIMEOUT_MS + FOLLOW_UPS_TIMEOUT_MS })
     .catch(() => {});
@@ -78,7 +79,7 @@ export async function connectUser({ apiUrl, webUrl, credentials, openBrowser }) 
   let page;
   return {
     createNotebook: (title) => createNotebook(client, title),
-    addDocument: (notebook, text) => addTextSource(client, notebook, text),
+    addDocument: (notebook, text, attemptId) => addTextSource(client, notebook, text, attemptId),
     createReport: (notebook, sources) =>
       createArtifact(client, notebook, sources, { plugin_type: "report", subtype: "briefing_doc" }),
     async ask({ via, ...question }) {

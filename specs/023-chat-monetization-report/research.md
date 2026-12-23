@@ -68,7 +68,7 @@ Reading the code changed three assumptions.
 ## R8. Hosting and document recognition (`FR-BI-02`, FR-014, FR-018, FR-020)
 
 - **Decision:** Extend the existing billing query so that it accepts an exact period. Cloud services labelled `app=everlast-lm` count as hosting. Vertex AI and Document AI are left out, because their cost is calculated from tokens and calls. Any other project-level service is named in the report and not added.
-- **Late data:** The bill arrives hours to days later. If it has no entry for the last day of the period, hosting is "not available".
+- **Late data:** The bill arrives hours to days later. If it has no entry for the last day of the period, hosting is "not available". A query that is still running is not an empty bill: its result is requested again for about five minutes, and then the command stops.
 - **Document recognition (owner's decision, 2026-12-23):** Number of calls on `dev` × 15 pages × price per page. 15 is the most pages one call can send (`ONLINE_PAGE_LIMIT` in `packages/cloud/src/ocr.ts`). The telemetry has no page count, and at the expected use the cost is too small to matter, so the worst case is good enough.
 - **Price:** Google lists the Layout Parser, which `dev` uses, at $10.00 (read on 2026-12-23), so one call costs at most $0.15. The row names no unit. Per 1,000 pages is inferred from another example on the page, and the owner confirms it when entering the euro price.
 - **Effect on the rating:** Too many pages can only make Chat's share look smaller. The estimate therefore cannot turn "Watchlist" into "Ready". Close to the 60% threshold it could do the opposite.
@@ -95,7 +95,7 @@ Reading the code changed three assumptions.
 
 ## R11. Simulated week (`Gate v4.6` #3, FR-033 to FR-035)
 
-- **Decision:** `pnpm simulate:usage`, started once per simulated day, because repeat use is measured in UTC days. A fixed plan lists accounts, notebooks and questions for each day. Progress is saved, so an interrupted day continues without asking a question twice. On `dev`, a day runs only on its planned UTC date.
+- **Decision:** `pnpm simulate:usage`, started once per simulated day, because repeat use is measured in UTC days. A fixed plan lists accounts, notebooks and questions for each day. Progress is saved, so an interrupted day continues without asking a question or adding a document twice. On `dev`, a day runs only on its planned UTC date.
 - **Reused:** The existing API test client in `scripts/cloud-dev/`, Playwright, and what the pilot script taught us. Most questions go through the API and some through the browser.
 - **Account list:** The application does not show internal account IDs. A second command finds them through the notebooks in the simulation log.
 - **Rejected:** One long run with a changed clock, because Google records real time. A scheduled cloud job, because it would add infrastructure and run without the owner.

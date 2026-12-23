@@ -243,3 +243,13 @@ Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull
 
 - [X] T058 Repeat the boundary review on the final diff, because `page-style.mjs` and the two font packages were added after T046 (`FR-BI-03`), in `specs/023-chat-monetization-report/validation.md` per plan: Dependency review, `CC-09` (partial)
 - [X] T059 Give `nextPriceDate` and `laterCostPerAnswer` one correct comment each (`FR-BI-02`) in `business-intelligence/pricing/kpis.mjs` per FR-015 (partial)
+
+## Phase 9: Code Review
+
+Findings of the code review of pull request 283. The tests came first.
+
+- [X] T060 Use the exact median in the sentence about typical use (`FR-BI-01`, `FR-BI-03`) in `business-intelligence/pricing/render.mjs`
+- [X] T061 Show amounts for scanned pages with at least two decimals (`FR-BI-02`, `FR-BI-03`) in `business-intelligence/pricing/render.mjs`
+- [X] T062 Wait for a slow billing query instead of reading it as an empty bill (`FR-BI-02`, FR-018) in `business-intelligence/scripts/google-api.mjs`
+- [X] T063 Repeat the same upload request when a day continues, so that no document is added twice (`Gate v4.6` #3, FR-033) in `scripts/usage-simulation/runner.mjs`, `scripts/usage-simulation/user.mjs` and `scripts/cloud-dev/stages.mjs`
+- [X] T064 Let a browser question that cannot be typed or sent fail alone (`Gate v4.6` #3, FR-033) in `scripts/usage-simulation/user.mjs`

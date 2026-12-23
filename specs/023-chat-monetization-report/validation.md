@@ -146,3 +146,17 @@ need the owner's decisions and the simulated week. Two small gaps were found and
 | `pnpm eval:deterministic` | PASS, 108 of 108, after the same correction |
 | `pnpm bi:report:demo` | PASS |
 | `pnpm test:e2e` | Not repeated locally, because the application did not change. CI runs it on the pull request |
+
+## Code review (T060 to T064, `FR-BI-01..03`, `Gate v4.6` #3)
+
+2026-12-23. The review of pull request 283 found five problems. All are fixed.
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the code | FAIL: 7 of 67 in `pricing-billing.test.mjs`, `pricing-render.test.mjs` and `usage-simulation.test.mjs` |
+| After the change | PASS: all of them, and `pnpm test:scripts` 303 of 303 |
+| `pnpm lint`, `node scripts/check-spec-integrity.mjs`, `pnpm bi:report:demo`, `pnpm bi:pricing --synthetic` | PASS |
+| A real browser on a local page whose chat input is disabled | The question fails and the process goes on. Before, it crashed |
+| Boundary rules, by hand | PASS. `runner.mjs` now also imports `scripts/cloud-dev/stages.mjs`, as the plan allows |
+| A slow query on the real billing export, and a continued upload on `dev` | Not tested. Both are covered with stand-ins only |
+| `pnpm test`, `pnpm test:e2e` | Not repeated locally, because the application did not change. CI runs them on the pull request |

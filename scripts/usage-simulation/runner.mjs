@@ -2,6 +2,8 @@
  * Runs one day of the plan (Gate v4.6 #3, FR-033 to FR-035, D24): one account after another, within the limits of the
  * plan. A question is never sent twice.
  */
+import { randomUUID } from "node:crypto";
+import { SourceFailedError } from "../cloud-dev/stages.mjs";
 import { dateOfDay, tasksOfDay } from "./plan.mjs";
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
@@ -68,6 +70,24 @@ function createGuard({ plan, day, target, log, now }) {
   };
 }
 
+/**
+ * Adds one document. The ID of the request is saved before it is sent, so that a continued day repeats the same request
+ * and the application does not process the document twice. Only a rejected document is sent as a new one.
+ */
+async function addDocument(user, { name, text }, { state, save }) {
+  state.uploads ??= {};
+  state.uploads[name] ??= randomUUID();
+  save();
+  try {
+    state.sources[name] = await user.addDocument(state.id, text, state.uploads[name]);
+  } catch (error) {
+    if (error instanceof SourceFailedError) delete state.uploads[name];
+    throw error;
+  } finally {
+    save();
+  }
+}
+
 /** Creates what is missing: the notebook, its documents and its reports. */
 async function prepareNotebook(user, notebook, { log, guard, say }) {
   const state = log.notebooks[notebook.label] ?? { sources: {}, reports: 0 };
@@ -78,11 +98,10 @@ async function prepareNotebook(user, notebook, { log, guard, say }) {
     state.id = await user.createNotebook(notebook.title);
     save();
   }
-  for (const { name, text } of notebook.texts) {
-    if (state.sources[name]) continue;
+  for (const document of notebook.texts) {
+    if (state.sources[document.name]) continue;
     guard.check();
-    state.sources[name] = await user.addDocument(state.id, text);
-    save();
+    await addDocument(user, document, { state, save });
   }
   while (state.reports < notebook.reports) {
     guard.check();

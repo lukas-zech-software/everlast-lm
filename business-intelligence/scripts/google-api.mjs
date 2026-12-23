@@ -93,15 +93,27 @@ const inEnvironment = (labels) => `(
         OR EXISTS (SELECT 1 FROM UNNEST(${labels}) WHERE key = 'environment' AND value = @environment)
       )`;
 
+/** BigQuery answers after this time even if the query is not finished. Then the result is requested again. */
+const QUERY_WAIT_MS = 30_000;
+const MAX_RESULT_REQUESTS = 10;
+
 async function runBillingQuery(httpFetch, { projectId, token, location, sql, parameters }) {
-  const response = await httpFetch(`${BIGQUERY}/${encodeURIComponent(projectId)}/queries`, {
+  const url = `${BIGQUERY}/${encodeURIComponent(projectId)}/queries`;
+  const headers = { Authorization: `Bearer ${token}`, "X-Goog-User-Project": projectId };
+  const request = async (address, init) => {
+    const response = await httpFetch(address, init);
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`BigQuery Billing HTTP ${response.status}: ${text.slice(0, 240)}`);
+    }
+    return response.json();
+  };
+
+  let result = await request(url, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "X-Goog-User-Project": projectId,
-      "Content-Type": "application/json",
-    },
+    headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
+      timeoutMs: QUERY_WAIT_MS,
       query: sql,
       useLegacySql: false,
       location,
@@ -113,12 +125,16 @@ async function runBillingQuery(httpFetch, { projectId, token, location, sql, par
       })),
     }),
   });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`BigQuery Billing HTTP ${response.status}: ${text.slice(0, 240)}`);
+  const wait = new URLSearchParams({ location, timeoutMs: String(QUERY_WAIT_MS) });
+  for (let i = 0; result.jobComplete === false && i < MAX_RESULT_REQUESTS; i += 1) {
+    const job = encodeURIComponent(result.jobReference.jobId);
+    result = await request(`${url}/${job}?${wait}`, { method: "GET", headers });
   }
-  const json = await response.json();
-  return (json.rows ?? []).map((row) => row.f.map(({ v }) => v));
+  // Without this check, an unfinished query would look like an empty bill.
+  if (result.jobComplete === false) {
+    throw new Error("BigQuery Billing: the query did not finish in time.");
+  }
+  return (result.rows ?? []).map((row) => row.f.map(({ v }) => v));
 }
 
 export async function queryBilling(

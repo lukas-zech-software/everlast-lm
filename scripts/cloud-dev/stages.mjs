@@ -44,15 +44,16 @@ export async function waitReady(client, notebookId, sourceId) {
     const { sources } = await client.call("GET", `/api/notebooks/${notebookId}/sources`);
     const source = sources.find((s) => s.id === sourceId);
     if (source?.status === "Failed") {
-      throw new Error(`source failed: ${source.error?.message ?? "no message"}`);
+      throw new SourceFailedError(`source failed: ${source.error?.message ?? "no message"}`);
     }
     return source?.status === "Ready" ? source : undefined;
   });
 }
 
-export async function addTextSource(client, notebookId, text) {
+/** Repeating a request with the same `attemptId` returns the existing source instead of a second one. */
+export async function addTextSource(client, notebookId, text, attemptId = randomUUID()) {
   const { source } = await client.call("POST", `/api/notebooks/${notebookId}/sources/text`, {
-    attempt_id: randomUUID(),
+    attempt_id: attemptId,
     text,
   });
   await waitReady(client, notebookId, source.id);

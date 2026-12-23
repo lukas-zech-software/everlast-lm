@@ -37,6 +37,7 @@ const was = (count, one) => `${plural(count, one)} ${count === 1 ? "was" : "were
 const isAvailable = (...kpis) => kpis.every(({ status }) => status === "available");
 const display = (kpi) => (isAvailable(kpi) ? kpi.display : NONE);
 const share = (kpi) => (isAvailable(kpi) ? Number(kpi.value) : 0);
+const chatAttempts = ({ value }) => `chat ${value === "1" ? "attempt" : "attempts"}`;
 const attemptsOf = ({ attempts }) => attempts.answered + attempts.refused + attempts.failed;
 const paragraph = (text, className = "") =>
   `<p${className && ` class="${className}"`}>${escapeHtml(text)}</p>`;
@@ -162,7 +163,7 @@ function renderHeroes({ kpis, costs }) {
   const heroes = [
     {
       kpi: medianPerAccount,
-      name: `chat ${medianPerAccount.value === "1" ? "attempt" : "attempts"} by a typical account`,
+      name: `${chatAttempts(medianPerAccount)} by a typical account`,
       note: () => `The busiest 10% made ${display(top10AveragePerAccount)} on average`,
     },
     {
@@ -293,7 +294,7 @@ function renderUsage(data) {
   return answer(
     "How much is Chat used?",
     hasChat
-      ? `A typical account made ${plural(Number(medianPerAccount.value), "chat attempt")}, and the top 10% made ${top10AveragePerAccount.display} on average.`
+      ? `A typical account made ${medianPerAccount.display} ${chatAttempts(medianPerAccount)}, and the top 10% made ${top10AveragePerAccount.display} on average.`
       : "Nobody used Chat in this period.",
     [
       hasChat &&
@@ -462,7 +463,7 @@ function renderFeatures(data) {
     [
       calls > 0 &&
         paragraph(
-          `Documents include up to ${moneyColumn(data, [recognitionCost])[0].replace(/00$/, "")} for recognising scanned pages. This is an upper estimate.`,
+          `Documents include up to ${moneyColumn(data, [recognitionCost])[0].replace(/(\.\d\d)00$/, "$1")} for recognising scanned pages. This is an upper estimate.`,
           "muted",
         ),
     ],
