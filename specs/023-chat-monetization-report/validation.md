@@ -33,3 +33,8 @@ Each row was run before the code it covers existed. The implementation followed 
 | T026 ratings | FAIL: `ratings.mjs` not found | T030: 31 of 31 |
 | T027 page | FAIL: `render.mjs` not found | T031: 14 of 14 |
 | T028, T029 command and files | FAIL: `pricing-report.mjs` not found | T032, T033: 18 of 18 |
+| T034 complete reading | FAIL: 11 of 23 | T038: 23 of 23 |
+| T035 reports from `dev` | FAIL: 8 of 27 | T039: 27 of 27 |
+
+**Read-only check on `dev`** (2026-12-23, before the simulated week): the reader found the pilot's 21 attempts, 17 answered and 4 refused, and both
+metrics confirmed that nothing is missing. It took 17 seconds. The query for document recognition is accepted, but `dev` has no such call yet.

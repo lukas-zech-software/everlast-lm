@@ -49,6 +49,7 @@ const GROUP_NAMES = { chat: "Chat", documents: "Documents", studio: "Studio", ot
 
 const plural = (count, one, many = `${one}s`) =>
   `${formatNumber(count)} ${count === 1 ? one : many}`;
+const was = (count, one) => `${plural(count, one)} ${count === 1 ? "was" : "were"}`;
 const lastDay = ({ toExclusive }) =>
   new Date(Date.parse(toExclusive) - 86_400_000).toISOString().slice(0, 10);
 const isAvailable = (...kpis) => kpis.every(({ status }) => status === "available");
@@ -118,7 +119,7 @@ function reasonText(data, name) {
 function renderSelection({ selection }) {
   if (!selection.limited) return "";
   return paragraph(
-    `Only the listed accounts are counted. ${plural(selection.otherActiveAccounts, "other active account")} left out, ${plural(selection.inactiveListedAccounts, "listed account")} not active.`,
+    `Only the listed accounts are counted. ${was(selection.otherActiveAccounts, "other active account")} left out. ${was(selection.inactiveListedAccounts, "listed account")} not active.`,
   );
 }
 

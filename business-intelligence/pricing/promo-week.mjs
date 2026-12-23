@@ -233,14 +233,45 @@ function record() {
   return recorder;
 }
 
+const isInWeek = (time) => time >= PERIOD_START && time < PERIOD_END;
+const series = (labels, count) => ({
+  metric: { labels },
+  points: [{ value: { doubleValue: count } }],
+});
+
+/** The two metrics that the completeness check compares with the records. */
+function countMetrics({ entries, traces }) {
+  const spans = traces
+    .flatMap((trace) => trace.spans)
+    .filter(({ startTime }) => isInWeek(Date.parse(startTime)));
+  const tokens = (kind) =>
+    spans.reduce((sum, { labels }) => sum + Number(labels[`gen_ai.usage.${kind}_tokens`] || 0), 0);
+  const turns = entries.filter(
+    ({ timestamp, jsonPayload }) =>
+      jsonPayload["everlast.action"] === "chat.turn" && isInWeek(Date.parse(timestamp)),
+  );
+  return {
+    tokens: ["input", "output"].map((kind) =>
+      series({ "everlast.token.kind": kind }, tokens(kind)),
+    ),
+    actions: [series({ "everlast.action": "chat.turn" }, turns.length)],
+  };
+}
+
 /** Stands in for `fetch`. Every answer fits on one page. */
-function standIn({ entries, traces, documentTraces }) {
+function standIn(recorder) {
+  const { entries, traces, documentTraces } = recorder;
+  const metrics = countMetrics(recorder);
   return async (address) => {
     const { hostname, searchParams } = new URL(address);
     if (hostname === "logging.googleapis.com") return Response.json({ entries });
     if (hostname === "cloudtrace.googleapis.com") {
       const isDocuments = searchParams.get("filter").includes("documentai");
       return Response.json({ traces: isDocuments ? documentTraces : traces });
+    }
+    if (hostname === "monitoring.googleapis.com") {
+      const isTokens = searchParams.get("filter").includes("token.usage");
+      return Response.json({ timeSeries: isTokens ? metrics.tokens : metrics.actions });
     }
     throw new Error("The synthetic week has no answer for this request.");
   };
@@ -261,6 +292,7 @@ export function promoWeek() {
       period: PERIOD,
       now: new Date(PERIOD_END),
       fetch: standIn(record()),
+      wait: async () => {},
     },
     currency: "USD",
     prices: [

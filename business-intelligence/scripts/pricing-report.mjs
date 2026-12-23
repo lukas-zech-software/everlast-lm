@@ -11,12 +11,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { calculateKpis } from "../pricing/kpis.mjs";
-import { loadPrices, PriceError } from "../pricing/prices.mjs";
+import { loadPrices, PriceError, readPriceList } from "../pricing/prices.mjs";
 import { promoWeek } from "../pricing/promo-week.mjs";
 import { rateReport } from "../pricing/ratings.mjs";
 import { renderPricingReport } from "../pricing/render.mjs";
 import { buildReportData } from "../pricing/report-data.mjs";
 import { IncompleteDataError, readDataset } from "../pricing/telemetry.mjs";
+import { queryHosting, resolveAccessToken, resolveProjectId } from "./google-api.mjs";
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 90;
@@ -113,6 +114,38 @@ function syntheticInput() {
   return { kind: "synthetic", source, prices, currency, bill };
 }
 
+function signInWithGcloud({ projectId, env }) {
+  return { projectId: resolveProjectId(projectId, env), token: resolveAccessToken(env) };
+}
+
+/** Everything the calculation needs, from `dev`. Read-only. */
+async function devInput({ period, projectId, billingTable }, deps) {
+  const { now, env, fetch, wait, signIn } = deps;
+  const access = signIn({ projectId, env });
+  if (!access.token) {
+    throw new ReportError("You are not signed in. Run: gcloud auth application-default login");
+  }
+  const table = billingTable || env.EVERLAST_BI_BILLING_TABLE;
+  const bill =
+    table &&
+    (await queryHosting(fetch, {
+      ...access,
+      billingTable: table,
+      environment: "dev",
+      period,
+      currency: "EUR",
+    }).catch(() => {
+      throw new ReportError("The billing export cannot be read. Check --billing-table.");
+    }));
+  return {
+    kind: "simulated",
+    source: { ...access, period, now, fetch, ...(wait && { wait }) },
+    prices: deps.prices ?? (await readPriceList()),
+    currency: "EUR",
+    bill: bill || undefined,
+  };
+}
+
 async function createReportData({ kind, source, prices, currency, bill, accounts }, createdAt) {
   const priceList = loadPrices(prices);
   const dataset = await readDataset(source);
@@ -164,6 +197,11 @@ function explain(error) {
 export async function runPricingReportCli(argv, deps = {}) {
   const {
     now = new Date(),
+    env = process.env,
+    fetch = globalThis.fetch,
+    signIn = signInWithGcloud,
+    wait,
+    prices,
     log = (line) => console.log(line),
     error: logError = (line) => console.error(line),
     writeFile: write = writeFile,
@@ -186,8 +224,9 @@ export async function runPricingReportCli(argv, deps = {}) {
   }
 
   try {
-    if (!options.synthetic) throw new ReportError("Only --synthetic is available so far.");
-    const input = syntheticInput();
+    const input = options.synthetic
+      ? syntheticInput()
+      : await devInput(options, { now, env, fetch, signIn, wait, prices });
     const data = await createReportData({ ...input, accounts }, now);
     const folder = await writeReport(data, { out: options.out, kind: input.kind, write });
     log(`Pricing report created (${data.label}): ${RATING_TEXT[data.rating.overall]}`);

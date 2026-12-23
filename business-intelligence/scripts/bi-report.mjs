@@ -16,7 +16,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadPrices, PriceError, priceFor, tokenCost } from "../pricing/prices.mjs";
+import { PriceError, priceFor, readPriceList, tokenCost } from "../pricing/prices.mjs";
 import { completeUtcDays, DAY_MS } from "./daily-traffic.mjs";
 import { buildConsoleLinks, buildDemoReportData } from "./demo-fixture.mjs";
 import { queryBilling, resolveAccessToken, resolveProjectId } from "./google-api.mjs";
@@ -25,7 +25,6 @@ import { renderHtmlReport } from "./render-html.mjs";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const BI_DIR = resolve(SCRIPT_DIR, "..");
 const DEFAULT_QUERIES_PATH = join(BI_DIR, "contracts", "queries.json");
-const PRICES_PATH = join(BI_DIR, "pricing", "prices.json");
 const DEFAULT_REPORTS_ROOT = join(BI_DIR, "reports");
 
 const USAGE_TEXT = `Everlast LM Business Intelligence local report generator
@@ -567,7 +566,7 @@ export async function collectLiveReportData(options, deps = {}) {
 
   const queriesPath = deps.queriesPath ?? DEFAULT_QUERIES_PATH;
   const manifest = JSON.parse(await readFile(queriesPath, "utf8"));
-  const prices = deps.prices ?? loadPrices(JSON.parse(await readFile(PRICES_PATH, "utf8")));
+  const prices = deps.prices ?? (await readPriceList());
   const generatedAt = deps.generatedAt ?? new Date().toISOString();
   const endDate = new Date(generatedAt);
   const startDate = new Date(endDate.getTime() - options.days * DAY_MS);

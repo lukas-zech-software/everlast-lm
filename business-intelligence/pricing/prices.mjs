@@ -4,6 +4,8 @@
  * Money is calculated in whole numbers, as millionths of a millionth of a currency unit (`BigInt`): prices have at most
  * six decimal places and apply per 1,000,000 tokens, so one token always costs a whole number.
  */
+import { readFile } from "node:fs/promises";
+
 const DECIMAL = /^\d+(?:\.\d{1,6})?$/;
 const TOKEN_KINDS = { input: "input", cachedInput: "cached input", output: "output" };
 
@@ -55,6 +57,11 @@ export function loadPrices(entries) {
     seen.add(key);
   }
   return entries;
+}
+
+/** The checked-in price list. */
+export async function readPriceList() {
+  return loadPrices(JSON.parse(await readFile(new URL("prices.json", import.meta.url), "utf8")));
 }
 
 /**
