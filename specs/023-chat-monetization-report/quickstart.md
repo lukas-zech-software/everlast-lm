@@ -2,8 +2,6 @@
 
 **Spec**: [spec.md](spec.md) | **Commands**: [contracts/cli.md](contracts/cli.md) | **SRS IDs**: `FR-BI-01..03`, `Gate v4.6`
 
-The commands below do not exist yet. They are built in the implementation step.
-
 ## 1. Calculations (`Gate v4.6` #1 and #2, no cloud, no cost)
 
 ```bash
@@ -31,10 +29,11 @@ Start the local application with its fake AI models. Then run one short day of t
 
 **Needs the owner's approval of dates, accounts and budget (`D24`).**
 
-1. Enter the euro prices of the models and of document recognition in `business-intelligence/pricing/prices.json`.
-2. Each day: start the database, run `pnpm simulate:usage run --day <n> --confirm-cloud-run`, then pause the database.
-3. After the last day, wait until the bill contains it. Only hosting needs the bill. Create the report within 30 days of the first day.
-4. Create the account list, the report and the comparison.
+1. Set `startDate` in `scripts/usage-simulation/week.json`, set the sign-in data of each account in the environment and run `pnpm simulate:usage check`.
+2. Enter the euro prices of the models and of document recognition in `business-intelligence/pricing/prices.json`.
+3. Each day: start the database, run `pnpm simulate:usage run --day <n> --confirm-cloud-run`, then pause the database.
+4. After the last day, wait until the bill contains it. Only hosting needs the bill. Create the report within 30 days of the first day.
+5. Create the account list, the report and the comparison.
 
 **Expected:** At least 30 active notebooks and 200 attempts, the label "Simulated usage", and the same attempts per outcome as in the log.
 

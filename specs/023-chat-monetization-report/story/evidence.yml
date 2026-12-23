@@ -98,7 +98,7 @@ steps:
     title: Analysis
     question: Do the documents agree with each other?
     date: 2026-12-23
-    commit: null
+    commit: b5d3fab3c67d38bbf646ffa232fd6c90237f3431
     links: []
     guided_by:
       rule: The workflow compares specification, plan and tasks before any code is written.
@@ -112,3 +112,18 @@ steps:
       Without a bill, Chat's share of cost would have looked higher than it is and could have turned "Watchlist" into "Ready". The first fix stopped rating it.
       The owner's decision replaced that fix, so the rating no longer needs a bill.
     capture: { file: 08-analysis.png, state: planned }
+  - id: 9
+    title: Implementation
+    question: How do we know that the numbers are right?
+    date: 2026-12-23
+    commit: 8a3ba838b890671d09237e8cb33c6a5dc99f7d54
+    links: []
+    guided_by:
+      rule: CC-02 requires failing tests before the code they cover.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
+    agent_work: Built the report and the simulation in small steps, each with a commit of failing tests before the code. Compared the simulation's own log with the events of a local copy.
+    turning_point: >-
+      The completeness check compares the telemetry with two independent counts. A wrong metric name would have returned nothing and looked like complete
+      data. Now a missing count also stops the report.
+    capture: { file: 09-implementation.png, state: planned }

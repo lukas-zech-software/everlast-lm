@@ -41,7 +41,7 @@
 - *Event:* When the owner supplies a list of accounts, the system shall count only those accounts and shall state how many other active accounts were left out.
 - *Unwanted:* If a listed account is not active in the period, then the system shall state how many listed accounts were inactive.
 - *Unwanted:* If the period contains no attempts, then the system shall show usage and repeat-use values as "not available" and still show the number of active notebooks.
-- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
+- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric. If one of the two metrics has no data although usage was recorded, completeness is unknown and there is no report either.
 
 **User story:** As the CEO, I want to compare typical accounts and notebooks with the heaviest ones and see how many come back to Chat, so that I can set a Free limit and a Pro allowance that fit real use.
 
@@ -250,7 +250,7 @@ Scenario: Document recognition is estimated from the number of calls
 - *State:* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report shall mark all results as directional, and the overall rating shall be no better than Watchlist.
 - *Ubiquitous:* The report shall state the limits of its data: one short period, no proof of monthly behaviour or willingness to pay, and what the cost excludes.
 - *State:* While the report uses the synthetic dataset, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
-- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
+- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured for questions that the plan chose.
 - *Unwanted:* If a rated KPI is "not available", then the report shall show it as not rated, and the overall rating shall be no better than Watchlist.
 - *Unwanted:* If creating the report fails, then the system shall leave earlier reports unchanged and shall not leave a partial report behind.
 

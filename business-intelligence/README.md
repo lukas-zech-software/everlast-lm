@@ -7,6 +7,7 @@ This README is written for three readers:
 - **Managers & Stakeholders** → jump straight to [Quick Links to Live Google Cloud Dashboards](#quick-links-to-live-google-cloud-dashboards) and [KPI Sections](#the-4-kpi-sections).
 - **Data Engineers (another subsidiary / central Data Lake team)** → see [End-to-End Data Flow](#end-to-end-data-flow) and [External Data Lake Interface](#external-data-lake-interface-for-data-engineers).
 - **Developers (fast local analysis & testing)** → see [Local BI Report Script (JSON + HTML)](#local-bi-report-script-json--html).
+- **Anyone deciding on a price for Chat** → see [Pricing Report for Chat](#pricing-report-for-chat).
 
 ---
 
@@ -204,6 +205,46 @@ Open the report directly in your browser:
 ```bash
 open business-intelligence/reports/latest/report.html
 ```
+
+---
+
+## Pricing Report for Chat
+
+`pnpm bi:pricing` answers one question: is Chat ready to be priced (`FR-BI-01..03`, `D34`)? It rates six KPIs, creates one short page for a reader without a technical background, and stores every value in `data.json`. It only reads.
+
+The general report above shows how the system runs. This one joins usage events with AI calls, because only that shows what a refused or failed attempt costs.
+
+```bash
+# Synthetic week with known results: no sign-in, no network
+pnpm bi:pricing --synthetic
+```
+
+```bash
+# Seven days of simulated use on dev
+pnpm bi:pricing --from 2027-01-11 --to 2027-01-17 --accounts <file> --billing-table <id>
+```
+
+- **No real customers.** Reports from `dev` always carry the label "Simulated usage", because [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) creates that usage. The label cannot be changed.
+- **Complete or nothing.** Google deletes this telemetry after 30 days. If anything is missing, the command names it and creates no report.
+- **Hosting** needs the billing export. Without it, only the cost including hosting is "not available".
+- Each report gets its own folder in `business-intelligence/reports/pricing/`, which is ignored by Git.
+
+All options and exit codes are in the [command contract](../specs/023-chat-monetization-report/contracts/cli.md).
+
+### Price List
+
+Both reports use [`pricing/prices.json`](pricing/prices.json). A model without a price is never given the price of another one: `bi:report` shows "no price", and `bi:pricing` stops.
+
+To change a price, add an entry and keep the old one, because old usage keeps its old price:
+
+| Field | Meaning |
+| :--- | :--- |
+| `model` or `service` | Exact model ID, or `document-recognition` |
+| `currency` | `EUR` for `bi:pricing` on `dev`, `USD` for `bi:report` |
+| `input`, `cachedInput`, `output` | Price per 1,000,000 tokens as text, for example `"0.825"` |
+| `per1000Pages` | Only for document recognition |
+| `validFrom` | First UTC day of the price |
+| `source` | Where the price was read, and when |
 
 ---
 

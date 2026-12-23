@@ -51,3 +51,41 @@ metrics confirmed that nothing is missing. It took 17 seconds. The query for doc
 | 8 questions, 4 per channel. The second question is not covered by the document, and the fake model fails on the third | 4 answered, 2 refused, 2 failed | 4 answered, 2 refused, 2 failed | Asked nothing, same counts |
 
 The provoked failure exists only in a temporary copy of the test server. The simulation itself never stages failures (FR-034).
+
+## Boundary review of the final diff (T046, `CC-09`)
+
+`check:architecture` covers `apps/` and `packages/` only, so it is **UNAVAILABLE** for these paths. Reviewed by hand on 2026-12-23, from the list of all
+imports in the changed files:
+
+| Rule | Result |
+| :-- | :-- |
+| Nothing in `apps/` or `packages/` imports the report or the simulation, and they import nothing from there | PASS |
+| Only the command imports the calculation modules together. No module imports the command | PASS |
+| No import cycle | PASS |
+| Only `telemetry.mjs`, `google-api.mjs` and `scripts/usage-simulation/user.mjs` send requests, and `runSimulationCli` asks whether the API is ready | PASS |
+| The simulation reaches the application only through its public API and the website | PASS |
+
+Building added `report-data.mjs`, `user.mjs` and `queryHosting` to the design. The boundary table in the plan contains them.
+
+## Final checks (T047, T048, `Gate v4.6` #1, #2, #4, SC-009, SC-010)
+
+2026-12-23, on the code of `8a3ba838`.
+
+| Check | Result |
+| :-- | :-- |
+| `pnpm lint` | PASS |
+| `pnpm test:scripts` | PASS, 288 of 288 |
+| `pnpm test` | PASS, 1,815 passed and 4 skipped |
+| `pnpm eval:deterministic` | PASS, 108 of 108 |
+| `pnpm test:e2e` | PASS, 73 of 73 |
+| `pnpm bi:report:demo` | PASS |
+| `pnpm bi:pricing --synthetic` | "Watchlist" because of 87.0% and 75.0%. All expected results match |
+| Page without a network at 390 px and 1440 px, and as PDF | Nothing is cut off, and the label is on all pages. Checked by the agent, not yet by a reader (T049) |
+| `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` | PASS |
+| New fixed monthly cost | None: no cloud resource was added |
+
+**Flow-back (`CC-01`):** Two requirements became more exact. FR-007 also covers a metric without any data, and FR-029 says that the plan chose the questions.
+Both changes are in the spec, the requirement card and the code. `D34` needed no change. The analysis was repeated for these two only: all 35 requirements and
+10 success criteria still have tasks.
+
+**Open:** T049 (reading test), T050 (dates, accounts, budget), T051 (euro prices), then the simulated week. `Gate v4.6` #3 stays open until then.

@@ -36,6 +36,9 @@ Uses the application like a user, for one day of the plan.
 | `accounts --out <file>` | Writes the internal IDs of the simulated accounts to a local file for `--accounts` |
 | `compare --report <data.json>` | Compares attempts per outcome with the report. Attempts with an unknown result are listed separately. Exit code 1 if anything differs or is unknown |
 
+- `--plan <file>` uses another plan than `scripts/usage-simulation/week.json`, for example for a rehearsal. `--state <dir>` uses another folder for the log than `reports/usage-simulation/<local or dev>/`.
+- The date of day 1 is `startDate` in the plan. The proposed week has none, so it cannot run on `dev` until the owner sets it.
+- Exit codes are the same as for `pnpm bi:pricing`. A run that stopped at a limit returns 1.
 - Targets come from `SIMULATION_API_URL` and `SIMULATION_WEB_URL`. Only a local copy and the `dev` services are accepted. Both must be the same environment.
 - A run on `dev` needs `--confirm-cloud-run`. It starts only on the UTC date planned for that day and stops when that date ends. The command never starts the database.
 - Sign-in data comes from the environment only and is never logged.

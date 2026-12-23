@@ -163,10 +163,10 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 
 ### Before the pull request
 
-- [ ] T045 [P] Describe both reports, the price list and how to update it (`FR-BI-02`, `FR-BI-03`) in `business-intelligence/README.md`
-- [ ] T046 Review the final diff by hand against the plan's boundary table: import directions, no import from `apps/` or `packages/`, no cycle. Record `check:architecture` as UNAVAILABLE for these paths (`FR-BI-01..03`, `CC-09`) in `specs/023-chat-monetization-report/validation.md`
-- [ ] T047 Bring anything learned while building back into the spec, the requirement card and `D34`, then run `/speckit-analyze` again if a requirement changed (`FR-BI-01..03`, `CC-01`) in `specs/023-chat-monetization-report/spec.md`, `spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md` and `docs/solution-architecture.md`
-- [ ] T048 Run sections 1 and 5 of `quickstart.md`, `pnpm test:e2e`, `pnpm eval:deterministic`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` and `pnpm bi:report:demo`, and record each result, including anything UNAVAILABLE (`Gate v4.6` #1, #2, #4, SC-009, SC-010) in `specs/023-chat-monetization-report/validation.md`
+- [X] T045 [P] Describe both reports, the price list and how to update it (`FR-BI-02`, `FR-BI-03`) in `business-intelligence/README.md`
+- [X] T046 Review the final diff by hand against the plan's boundary table: import directions, no import from `apps/` or `packages/`, no cycle. Record `check:architecture` as UNAVAILABLE for these paths (`FR-BI-01..03`, `CC-09`) in `specs/023-chat-monetization-report/validation.md`
+- [X] T047 Bring anything learned while building back into the spec, the requirement card and `D34`, then run `/speckit-analyze` again if a requirement changed (`FR-BI-01..03`, `CC-01`) in `specs/023-chat-monetization-report/spec.md`, `spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md` and `docs/solution-architecture.md`
+- [X] T048 Run sections 1 and 5 of `quickstart.md`, `pnpm test:e2e`, `pnpm eval:deterministic`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` and `pnpm bi:report:demo`, and record each result, including anything UNAVAILABLE (`Gate v4.6` #1, #2, #4, SC-009, SC-010) in `specs/023-chat-monetization-report/validation.md`
 - [ ] T049 OWNER: Read the synthetic report offline, at both widths and in the print preview. Let someone without a technical background find the rating and reasons in under 3 minutes (`FR-BI-03`, SC-006, SC-007) in `specs/023-chat-monetization-report/validation.md`
 
 ### Simulated week on `dev`

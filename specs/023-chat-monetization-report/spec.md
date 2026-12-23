@@ -22,7 +22,7 @@
 - **Within-Release Prerequisites (`spec/requirements/README.md`)**: The usage and token signals of package 4.5.7 (`NFR-OBS-02`, `NFR-OBS-04`) and a passed `Gate v4.5`. Both exist. `C-01`..`C-03` are not used or changed.
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Owner-only. Only the project owner, who can already read the telemetry, creates a report. The CEO receives the finished file. No application role changes.
 - **Data Residency (`D3`)**: No new storage. Telemetry stays where `D28` places it. Reports are stored on the owner's computer.
-- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. The three open questions were answered on 2026-12-23 and are in the FR card, the brief and the dataset. `CC-06`: the constitution does not list `v4.6` in its release order yet. Planning may run ahead (Principle V). The amendment must be merged before implementation starts.
+- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. The three open questions were answered on 2026-12-23 and are in the FR card, the brief and the dataset. `CC-06`: constitution 3.1.0 lists `v4.6`, and it was merged before implementation started. Findings of the implementation are in FR-007 and FR-029.
 
 ## Clarifications
 
@@ -173,7 +173,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-004 (`FR-BI-01`)**: *(Ubiquitous)* The system MUST calculate medians, top 10% values and repeat use only from accounts or notebooks with at least one attempt. It MUST round the size of the top 10% up to a whole number of at least one.
 - **FR-005 (`FR-BI-01`)**: *(Event-driven)* When the owner supplies a list of accounts, the system MUST limit every value based on usage events or tokens to them. It MUST state how many other active accounts were left out and how many listed accounts were inactive.
 - **FR-006 (`FR-BI-01`)**: *(Unwanted)* If the period contains no attempts, then the system MUST show the medians, concentration and repeat use as "not available" and still show the number of active notebooks.
-- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
+- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric. If one of the two metrics has no data although usage was recorded, completeness is unknown and there is no report either.
 
 **Cost**
 
@@ -208,7 +208,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-026 (`FR-BI-03`)**: *(Unwanted)* If a rated KPI is "not available", then the report MUST show it as not rated, and the overall rating MUST be no better than Watchlist.
 - **FR-027 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST state its limits: one short period, no proof of monthly behaviour or willingness to pay, and what the cost excludes.
 - **FR-028 (`FR-BI-03`)**: *(State-driven)* While the report uses the synthetic dataset, it MUST show "Synthetic data" beside the overall rating and on every printed page. While it uses data from `dev`, it MUST show "Simulated usage" there instead. The data file MUST carry the same label, and the owner MUST NOT be able to remove it. The system MUST read only telemetry recorded by the `dev` services, so that the label is always true.
-- **FR-029 (`FR-BI-03`)**: *(State-driven)* While the report uses data from `dev`, it MUST state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
+- **FR-029 (`FR-BI-03`)**: *(State-driven)* While the report uses data from `dev`, it MUST state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured for questions that the plan chose.
 - **FR-030 (`FR-BI-03`, `NFR-SEC-01`)**: *(Ubiquitous)* The report and its data file MUST NOT contain prompts, answers, source text, titles, file names, names, email addresses, credentials or internal IDs. Accounts and notebooks MUST appear as neutral labels such as "Account 1".
 - **FR-031 (`FR-BI-03`)**: *(Unwanted)* If creating the report fails, then the system MUST leave earlier reports unchanged and leave no partial report behind.
 - **FR-032 (`FR-BI-01`, `FR-BI-02`, `FR-BI-03`)**: *(Ubiquitous)* Creating a report MUST NOT change application data, telemetry, quotas or cloud resources, and MUST NOT call an AI model.

@@ -106,7 +106,7 @@ All four belong to the Chat group. The other groups follow the table in the [spe
 | Entity | Content | Stored |
 | :-- | :-- | :-- |
 | Plan | Accounts by label, notebooks, documents and questions per day. No personal data | In the repository |
-| Log | One line per attempt: time, day, account label, notebook, channel, outcome (or `unknown`), duration | Locally, ignored by Git |
+| Log | One line per attempt: time, day, account label, notebook, question number, channel, outcome (or `unknown`), duration | Locally, ignored by Git |
 | Progress | Which planned notebooks and questions are done | Locally, ignored by Git |
 
 An attempt in the plan goes from `planned` to `started` to `answered`, `refused`, `failed` or `unknown`. `unknown` means that the connection broke before the result arrived. It is never asked again after `started`, because a repeated question would count twice.

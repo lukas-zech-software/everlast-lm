@@ -25,6 +25,8 @@ Sources: the code on this branch, the [pilot](story/pilot-plan.md#results), read
   1. The period starts more than 30 × 24 hours before the report is created, because logs and traces are deleted after 30 days.
   2. A read fails, or a page is missing after the retries.
   3. The recorded AI calls contain over 1% fewer tokens than the independent token metric, or fewer chat attempts than the action metric.
+- **Added while building:** The records of the period plus one hour on both sides are compared with the metrics of the period, because metrics are written up to a minute later. A metric without any data also stops the report. Without this rule, a wrong metric name would look like complete data.
+- **Verified on 2026-12-23:** Read from `dev`, the pilot's 21 attempts and their tokens match both metrics.
 - **Rationale:** Missing AI calls would make Chat look cheaper than it is, without any error. In the pilot, both sources matched exactly. The 1% allows for calls at the edges of the period.
 - **Rejected:** A warning in the report. The spec requires no report when data is incomplete.
 
