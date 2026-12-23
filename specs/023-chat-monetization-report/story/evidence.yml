@@ -116,13 +116,15 @@ steps:
     title: Implementation
     question: How do we know that the numbers are right?
     date: 2026-12-23
-    commit: 8a3ba838b890671d09237e8cb33c6a5dc99f7d54
+    commit: b7e2f82313f84a67c65e8e784ad2b87594625244
     links: []
     guided_by:
       rule: CC-02 requires failing tests before the code they cover.
       url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
-    intervention: none
-    agent_work: Built the report and the simulation in small steps, each with a commit of failing tests before the code. Compared the simulation's own log with the events of a local copy.
+    intervention: >-
+      Lukas reviewed the finished page and rejected its layout. He chose four values for the top, asked for the design of the application, and pointed out
+      that tables mixed counts, amounts and text in one column.
+    agent_work: Built the report and the simulation in small steps, each with a commit of failing tests before the code. Rebuilt the page after the review. Compared the simulation's own log with the events of a local copy.
     turning_point: >-
       The completeness check compares the telemetry with two independent counts. A wrong metric name would have returned nothing and looked like complete
       data. Now a missing count also stops the report.
