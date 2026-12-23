@@ -66,14 +66,14 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 
 ### Tests for User Story 1 (write first, see them fail — `CC-02`)
 
-- [ ] T010 [US1] Write failing tests for all 1a, 1b, 4a and 4b values of the [expected results](../../spec/requirements/v4.6/promo_week_dataset.md#expected-results), including the known wrong median of 1.5 per notebook (`FR-BI-01`, FR-001 to FR-004, SC-001) in `scripts/test/pricing-kpis.test.mjs`
-- [ ] T011 [US1] Write failing tests for the edge cases: top 10% of 1, 10 and 11 accounts gives groups of 1, 1 and 2; a tie at the edge; a notebook with only refused attempts; a notebook that was only deleted; one account with several notebooks; and 5 active notebooks without attempts give 0.0% adoption and "not available" for the rest (`FR-BI-01`, FR-004, FR-006) in `scripts/test/pricing-kpis.test.mjs`
-- [ ] T012 [US1] Write failing tests for an account list: with 20 listed and 2 other active accounts, no usage value includes the others and the count of 2 is returned; an unknown or inactive listed account is counted as inactive (`FR-BI-01`, FR-005) in `scripts/test/pricing-kpis.test.mjs`
+- [X] T010 [US1] Write failing tests for all 1a, 1b, 4a and 4b values of the [expected results](../../spec/requirements/v4.6/promo_week_dataset.md#expected-results), including the known wrong median of 1.5 per notebook (`FR-BI-01`, FR-001 to FR-004, SC-001) in `scripts/test/pricing-kpis.test.mjs`
+- [X] T011 [US1] Write failing tests for the edge cases: top 10% of 1, 10 and 11 accounts gives groups of 1, 1 and 2; a tie at the edge; a notebook with only refused attempts; a notebook that was only deleted; one account with several notebooks; and 5 active notebooks without attempts give 0.0% adoption and "not available" for the rest (`FR-BI-01`, FR-004, FR-006) in `scripts/test/pricing-kpis.test.mjs`
+- [X] T012 [US1] Write failing tests for an account list: with 20 listed and 2 other active accounts, no usage value includes the others and the count of 2 is returned; an unknown or inactive listed account is counted as inactive (`FR-BI-01`, FR-005) in `scripts/test/pricing-kpis.test.mjs`
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Implement the usage part of `calculateKpis`. Shares keep numerator and denominator, and a missing value is `{ status: "not_available", reason }` (`FR-BI-01`, FR-001 to FR-004, FR-006) in `business-intelligence/pricing/kpis.mjs` (T010, T011 green)
-- [ ] T014 [US1] Implement the account list: filter events by account and AI calls by notebook, and return the numbers of other active and inactive listed accounts (`FR-BI-01`, FR-005; R5) in `business-intelligence/pricing/kpis.mjs` (T012 green)
+- [X] T013 [US1] Implement the usage part of `calculateKpis`. Shares keep numerator and denominator, and a missing value is `{ status: "not_available", reason }` (`FR-BI-01`, FR-001 to FR-004, FR-006) in `business-intelligence/pricing/kpis.mjs` (T010, T011 green)
+- [X] T014 [US1] Implement the account list: filter events by account and AI calls by notebook, and return the numbers of other active and inactive listed accounts (`FR-BI-01`, FR-005; R5) in `business-intelligence/pricing/kpis.mjs` (T012 green)
 
 **Checkpoint**: All usage values of the promo week are correct.
 

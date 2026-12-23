@@ -25,3 +25,4 @@ Each row was run before the code it covers existed. The implementation followed 
 | Tests | First run | After the implementation |
 | :-- | :-- | :-- |
 | T005, T006 reader and promo week | FAIL: `promo-week.mjs` not found | T008, T009: 10 of 10 |
+| T010 to T012 usage values | FAIL: `kpis.mjs` not found | T013, T014: 12 of 12 |
