@@ -9,7 +9,10 @@ steps:
     date: 2026-12-23
     commit: ee405663e682635ca7871571e3eb09d12b333c27
     links: []
-    my_decision: null # Lukas to fill in
+    guided_by:
+      rule: Every piece of work starts in its own worktree, with one package per branch.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#worktree-prerequisite-mandatory-first-step
+    intervention: none
     agent_work: Copied it into the feature folder.
     turning_point: none
     capture: { file: 01-request.png, state: planned }
@@ -19,7 +22,10 @@ steps:
     date: 2026-12-23
     commit: f3df98d3732ea1e0b100100ccc7c5701edef425f
     links: []
-    my_decision: Base limits on accounts but report notebooks too, show cost with and without hosting, and keep the proposed thresholds.
+    guided_by:
+      rule: NFR-OBS-04 already defines the usage events, so each question could be checked against recorded data.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/spec/requirements/v4.5/package_4_5_7_observability_telemetry.md#nfr-obs-04--notebook-usage-metrics
+    intervention: Set limits per account but report notebooks too, and asked for the cost with hosting beside the AI cost. Reviewed the proposed thresholds and kept them.
     agent_work: Checked each question against the existing telemetry and drafted the KPIs, thresholds and open questions.
     turning_point: The CEO asks about notebooks but wants to sell seats. The existing cost estimate also uses the wrong model prices. The CEO asked for full cost as well as AI cost.
     capture: { file: 02-brief.png, state: planned }
@@ -29,7 +35,10 @@ steps:
     date: 2026-12-23
     commit: db1b2e5c490a0548b0a06fbecb50bc179ed103d6
     links: []
-    my_decision: Deliver it as its own small release, v4.6, instead of an add-on to the released v4.5. Report on real cloud data from simulated users instead of a synthetic dataset.
+    guided_by:
+      rule: D24 requires stopping before long paid cloud runs, so a small pilot with a cost limit came first.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#hobby-tier-proportionality--anti-ceremony-guardrails-d24--dev-07
+    intervention: Made it its own small release, v4.6, instead of an add-on to the released v4.5. Chose real cloud data from simulated users instead of a synthetic dataset.
     agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
     turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step. After the first version, the synthetic dataset became the calculation test only, and a pilot was added before the specification. The pilot showed that the answer model doubles in price on 1 January 2027.
     capture: { file: 03-requirements.png, state: planned }
@@ -39,7 +48,10 @@ steps:
     date: 2026-12-23
     commit: 86adce7124d62170aa16b4208bbb1d88b39ff8ec
     links: []
-    my_decision: null # Lukas to fill in after the review
+    guided_by:
+      rule: CC-01 ties every requirement to a requirement card and sends gaps back to that card.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
     agent_work: Turned the three cards into four user stories, 35 requirements and 10 success criteria. Added rules for the simulated week to the card.
     turning_point: The cards had no rules for the simulation itself, although the release gate depends on it.
     capture: { file: 04-specification.png, state: planned }
@@ -49,7 +61,10 @@ steps:
     date: 2026-12-23
     commit: f3182bdc097a39a85a9443988f54294cf6639fc7
     links: []
-    my_decision: Show cancelled attempts separately, give Chat the same share of hosting as its share of AI cost, and calculate in euros.
+    guided_by:
+      rule: The workflow settles open questions before planning.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#spec-kit-workflow
+    intervention: Answered three questions, each with the recommended option. Cancelled attempts are shown separately, Chat carries the same share of hosting as its share of AI cost, and amounts are in euros.
     agent_work: Asked three questions with options and their effect on the numbers, then updated the specification, the card, the brief and the dataset.
     turning_point: Counting cancelled attempts as unpaid would have moved that KPI from Ready to Watchlist in the test dataset.
     capture: { file: 05-clarification.png, state: planned }
@@ -57,9 +72,25 @@ steps:
     title: Technical plan
     question: How can the report be built without changing the product?
     date: 2026-12-23
-    commit: null
+    commit: ec50fcb61ba74375554f570e16206c271711b2e4
     links: []
-    my_decision: null # Lukas to fill in after the review
+    guided_by:
+      rule: CC-08 limits new services and fixed cost, so the report runs locally and the BigQuery option was rejected.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
     agent_work: Read the code and the pilot telemetry, compared options and wrote the plan, the data model and the command contracts.
     turning_point: The code showed that note actions and Studio explanations also count as chat turns, so their cost moved from Other to Chat.
     capture: { file: 06-plan.png, state: planned }
+  - id: 7
+    title: Task list
+    question: In what order is it built, and with which tests?
+    date: 2026-12-23
+    commit: null
+    links: []
+    guided_by:
+      rule: CC-02 requires failing tests before the code they cover.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
+    agent_work: Split the plan into 53 tasks with files and requirement IDs, and checked that all 35 requirements have a test and an implementation task.
+    turning_point: The rule that telemetry older than 30 days stops the report would also have blocked the synthetic report from January on. The test data now brings its own fixed date.
+    capture: { file: 07-tasks.png, state: planned }

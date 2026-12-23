@@ -50,6 +50,7 @@ Reading the code changed three assumptions.
 
 - **Decision:** One reviewed file, `business-intelligence/pricing/prices.json`. Each entry has the exact model name, currency, three prices, source and start date. Both reports use it.
 - **Euros:** The Pricing page of Cloud Billing shows list prices in the currency of the billing account ([documentation](https://docs.cloud.google.com/billing/docs/how-to/pricing-table)). It shows only today's prices. The price from 1 January 2027 is announced in dollars, so the owner enters it in euros and names the dollar price, the exchange rate and its date as the source. It is replaced by the listed euro price once that is visible.
+- **Two currencies in one file:** The existing report keeps dollars, as before. The pricing report uses euros for `dev`. Each report uses only entries in its own currency, and the pricing report stops if a model has a price only in another one.
 - **Fixes in the existing report:** It charges unknown models at the price of Gemini 2.5 Flash and charges cached tokens twice. The deployed models are not in its table, so its current AI cost is wrong. With the shared file, it charges cached tokens once and shows "no price" for an unknown model.
 - **Rejected:** Reading prices from an API at run time, because the same report could then change its values. Taking AI cost from the bill, because the bill does not know features or outcomes.
 
@@ -76,6 +77,7 @@ Reading the code changed three assumptions.
 
 - **Decision:** A generator creates the promo week as log entries and traces in the format of the Google APIs. They pass through the same reader as real data.
 - **Rationale:** The test then covers the join of events and tokens, where mistakes are most likely, and not only the arithmetic.
+- **Clock:** The generator also supplies a fixed current time, 2026-12-21. Otherwise the 30-day limit (R3) would block the synthetic report from January on.
 - **Rejected:** A prepared table of totals, because it would skip the reader.
 
 ## R11. Simulated week (`Gate v4.6` #3, FR-033 to FR-035)
