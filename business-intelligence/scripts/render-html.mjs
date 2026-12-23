@@ -2,37 +2,7 @@
  * Self-contained HTML Business Intelligence report renderer for Everlast LM.
  * Produces a single standalone HTML file with inline CSS and inline SVG charts (zero CDN dependencies).
  */
-
-function escapeHtml(value = "") {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function formatNumber(value, decimals = 0) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) {
-    return "—";
-  }
-  return num.toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
-
-function formatCurrency(value, currency = "USD") {
-  const num = Number(value);
-  if (!Number.isFinite(num)) {
-    return "—";
-  }
-  return num.toLocaleString("en-US", {
-    style: "currency",
-    currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
-  });
-}
+import { escapeHtml, formatCurrency, formatNumber } from "./html.mjs";
 
 function formatCompact(value) {
   const num = Number(value);

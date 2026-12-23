@@ -1,0 +1,19 @@
+# Validation: Chat Pricing Insights (Package 4.6.1)
+
+**Spec**: [spec.md](spec.md) | **Tasks**: [tasks.md](tasks.md) | **SRS IDs**: `FR-BI-01..03` | **Release Gate**: `Gate v4.6`
+
+Results are recorded as they were at that moment. A check that does not exist is UNAVAILABLE, not passed.
+
+## Baseline (T001, T002, `Gate v4.6` #4)
+
+2026-12-23, after merging `origin/main` (`7e76c600`) and before any code change.
+
+| Check | Result |
+| :-- | :-- |
+| Constitution on `main` lists `v4.6` (3.1.0), `Gate v4.6` is an accepted citation | PASS |
+| `pnpm lint` | PASS |
+| `pnpm test:scripts` | PASS, 106 of 106 |
+
+## Shared code moved (T003, T004)
+
+The tests in `scripts/test/bi-report.test.mjs` passed before and after the move, without a change to them.

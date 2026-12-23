@@ -27,8 +27,8 @@ description: "Task list for Package 4.6.1 — Chat Pricing Insights"
 
 **Purpose**: Make sure the build may start, from a known state.
 
-- [ ] T001 Confirm that the constitution on `main` lists `v4.6` in its release order and that `Gate v4.6` is an accepted citation, then merge `origin/main` into this branch. **Stop here if it does not** (`Gate v4.6`, `CC-06`) in `.specify/memory/constitution.md` and `scripts/check-spec-integrity.mjs`
-- [ ] T002 Run `pnpm lint` and `pnpm test:scripts` and record the results as the baseline (`Gate v4.6` #4) in `specs/023-chat-monetization-report/validation.md`
+- [X] T001 Confirm that the constitution on `main` lists `v4.6` in its release order and that `Gate v4.6` is an accepted citation, then merge `origin/main` into this branch. **Stop here if it does not** (`Gate v4.6`, `CC-06`) in `.specify/memory/constitution.md` and `scripts/check-spec-integrity.mjs`
+- [X] T002 Run `pnpm lint` and `pnpm test:scripts` and record the results as the baseline (`Gate v4.6` #4) in `specs/023-chat-monetization-report/validation.md`
 
 ---
 
@@ -40,8 +40,8 @@ description: "Task list for Package 4.6.1 — Chat Pricing Insights"
 
 The existing six tests in `scripts/test/bi-report.test.mjs` describe the behaviour. They must pass before and after each move.
 
-- [ ] T003 Move sign-in, project lookup and the billing query unchanged into `resolveAccessToken`, `resolveProjectId` and `queryBilling`, and import them (`FR-BI-02`, `CC-09`) in `business-intelligence/scripts/google-api.mjs` and `business-intelligence/scripts/bi-report.mjs`
-- [ ] T004 [P] Move `escapeHtml`, `formatNumber` and `formatCurrency` unchanged and import them (`FR-BI-03`, `CC-09`) in `business-intelligence/scripts/html.mjs` and `business-intelligence/scripts/render-html.mjs`
+- [X] T003 Move sign-in, project lookup and the billing query unchanged into `resolveAccessToken`, `resolveProjectId` and `queryBilling`, and import them (`FR-BI-02`, `CC-09`) in `business-intelligence/scripts/google-api.mjs` and `business-intelligence/scripts/bi-report.mjs`
+- [X] T004 [P] Move `escapeHtml`, `formatNumber` and `formatCurrency` unchanged and import them (`FR-BI-03`, `CC-09`) in `business-intelligence/scripts/html.mjs` and `business-intelligence/scripts/render-html.mjs`
 
 ### Part B: Tests (write first, see them fail)
 
