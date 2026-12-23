@@ -9,6 +9,7 @@ import {
   parseCliArgs,
   runBiReportCli,
 } from "../../business-intelligence/scripts/bi-report.mjs";
+import { loadPrices } from "../../business-intelligence/pricing/prices.mjs";
 import { renderHtmlReport } from "../../business-intelligence/scripts/render-html.mjs";
 
 test("parseCliArgs parses flags and validates bounds", () => {
@@ -34,20 +35,37 @@ test("parseCliArgs parses flags and validates bounds", () => {
   assert.throws(() => parseCliArgs(["--backend", "invalid"]), /telemetry_api/);
 });
 
-test("estimateTokenCostUsd prices Flash and Flash-Lite models deterministically", () => {
-  const flash = estimateTokenCostUsd("gemini-2.5-flash", {
-    inputTokens: 1_000_000,
-    outputTokens: 1_000_000,
-    cacheReadTokens: 0,
-  });
-  assert.equal(flash, 2.8);
+const PRICES = loadPrices([
+  {
+    model: "gemini-2.5-flash",
+    currency: "USD",
+    input: "0.30",
+    cachedInput: "0.03",
+    output: "2.50",
+    source: "Test",
+    validFrom: "2026-01-01",
+  },
+]);
 
-  const lite = estimateTokenCostUsd("gemini-2.5-flash-lite", {
-    inputTokens: 1_000_000,
-    outputTokens: 1_000_000,
-    cacheReadTokens: 0,
-  });
-  assert.equal(lite, 0.5);
+test("FR-BI-02: estimateTokenCostUsd charges cached tokens once and never borrows a price", () => {
+  const estimate = (model, tokens) => estimateTokenCostUsd(PRICES, "2026-12-22", model, tokens);
+  assert.equal(
+    estimate("gemini-2.5-flash", {
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      cacheReadTokens: 0,
+    }),
+    2.8,
+  );
+  assert.equal(
+    estimate("gemini-2.5-flash", {
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheReadTokens: 400_000,
+    }),
+    0.192,
+  );
+  assert.equal(estimate("gemini-2.5-flash-lite", { inputTokens: 1_000_000 }), null);
 });
 
 test("demo mode writes data.json and report.html side-by-side in the reports subfolder", async () => {
@@ -115,6 +133,14 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
                   "everlast.token.kind": "output",
                 },
                 value: [1700000000, "100000"],
+              },
+              {
+                metric: {
+                  "gen_ai.request.model": "model-without-price",
+                  "everlast.feature": "chat",
+                  "everlast.token.kind": "input",
+                },
+                value: [1700000000, "1000"],
               },
             ],
           },
@@ -191,7 +217,12 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
       backend: "telemetry_api",
       billingTable: "billing_export.gcp_billing_export_v1_test",
     },
-    { fetch: stubFetch, token: "fake-test-token", generatedAt: "2026-12-22T05:00:00.000Z" },
+    {
+      fetch: stubFetch,
+      token: "fake-test-token",
+      generatedAt: "2026-12-22T05:00:00.000Z",
+      prices: PRICES,
+    },
   );
 
   assert.deepEqual(
@@ -207,11 +238,13 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
     /FROM `everlast-test\.billing_export\.gcp_billing_export_v1_test`/,
   );
   assert.match(billingRequests[1].body.query, /SUM\(cost\)/);
-  assert.deepEqual(data.meta.warnings, []);
+  assert.equal(data.meta.warnings.length, 1);
+  assert.match(data.meta.warnings[0], /model-without-price.*no price/);
   assert.equal(data.meta.mode, "live");
   assert.equal(data.sections.cloudCosts.status, "LIVE");
   assert.equal(data.sections.cloudCosts.totalNetCostUsd, 12.5);
-  assert.equal(data.sections.aiUsage.totalTokens, 600_000);
+  assert.equal(data.sections.aiUsage.totalTokens, 601_000);
+  assert.equal(data.sections.cloudCosts.estimatedAiCostUsd, 0.4); // FR-BI-02: without the unknown model
   assert.equal(cloudRunQueries.length, 5);
   for (const query of cloudRunQueries) {
     assert.match(query, /monitored_resource="cloud_run_revision"/);
@@ -225,6 +258,7 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
   assert.match(html, /Cloud SQL/);
   assert.match(html, /everlast-dev-web/);
   assert.match(html, /Synthetic test error/);
+  assert.match(html, /model-without-price[\s\S]*?no price/);
 });
 
 test("uses the fully qualified FOCUS export and its BigQuery location", async () => {
