@@ -72,6 +72,8 @@ Checked against the code and telemetry on `main` at `2eaa6567`. The usage tracki
 
 ## Decisions by the CEO
 
+The owner also decided on the same day to deliver this as its own small release, v4.6 (package 4.6.1).
+
 Decided on 2026-12-23, before any results existed.
 
 | # | Question | Decision | What follows |
@@ -93,7 +95,7 @@ This is my proposal, to be settled in the clarify step.
 
 No real users exist, so the promo week is a **synthetic dataset** in the same format as the real usage events and token counts.
 
-- Its size, patterns and expected results are written down in the requirements step, before the calculation code.
+- Its size, patterns and expected results are written down in the [promo week dataset](../../../spec/requirements/v4.6/promo_week_dataset.md), before the calculation code.
 - It includes awkward cases: a few very heavy notebooks, notebooks that never chat, refused and failed attempts, a deleted notebook and a cancelled attempt. A model without a price is tested separately, because it must stop the report.
 - It includes a made-up hosting cost for the week, and accounts with several notebooks.
 - The report shows "Synthetic data" next to the headline numbers.

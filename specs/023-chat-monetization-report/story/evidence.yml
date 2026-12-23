@@ -16,9 +16,19 @@ steps:
     title: Business brief
     question: What would success look like, in numbers?
     date: 2026-12-23
-    commit: null
+    commit: f3df98d3732ea1e0b100100ccc7c5701edef425f
     links: []
     my_decision: Base limits on accounts but report notebooks too, show cost with and without hosting, and keep the proposed thresholds.
     agent_work: Checked each question against the existing telemetry and drafted the KPIs, thresholds and open questions.
     turning_point: The CEO asks about notebooks but wants to sell seats. The existing cost estimate also uses the wrong model prices. The CEO asked for full cost as well as AI cost.
     capture: { file: 02-brief.png, state: planned }
+  - id: 3
+    title: Requirements
+    question: What must the system do?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: Deliver it as its own small release, v4.6, instead of an add-on to the released v4.5.
+    agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
+    turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step.
+    capture: { file: 03-requirements.png, state: planned }
