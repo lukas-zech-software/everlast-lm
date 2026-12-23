@@ -6,9 +6,19 @@ steps:
     title: CEO request
     question: What does the business want?
     date: 2026-12-23
-    commit: null
+    commit: ee405663e682635ca7871571e3eb09d12b333c27
     links: []
     my_decision: null # Lukas to fill in
     agent_work: Copied it into the feature folder.
     turning_point: none
     capture: { file: 01-request.png, state: planned }
+  - id: 2
+    title: Business brief
+    question: What would success look like, in numbers?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: Base limits on accounts but report notebooks too, show cost with and without hosting, and keep the proposed thresholds.
+    agent_work: Checked each question against the existing telemetry and drafted the KPIs, thresholds and open questions.
+    turning_point: The CEO asks about notebooks but wants to sell seats. The existing cost estimate also uses the wrong model prices. The CEO asked for full cost as well as AI cost.
+    capture: { file: 02-brief.png, state: planned }
