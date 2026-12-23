@@ -20,7 +20,7 @@ export function formatNumber(value, decimals = 0) {
   });
 }
 
-export function formatCurrency(value, currency = "USD") {
+export function formatCurrency(value, currency = "USD", decimals = 2) {
   const num = Number(value);
   if (!Number.isFinite(num)) {
     return "—";
@@ -28,5 +28,7 @@ export function formatCurrency(value, currency = "USD") {
   return num.toLocaleString("en-US", {
     style: "currency",
     currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
 }

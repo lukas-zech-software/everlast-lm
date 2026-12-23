@@ -302,7 +302,10 @@ function costKpis({ usage, costs, calls, prices, currency, period }) {
   const shareOfTotal = (group) =>
     costs.total === 0n
       ? notAvailable(NO_COST)
-      : share(costs.groups[group].cost, costs.total, attemptSample);
+      : share(costs.groups[group].cost, costs.total, {
+          count: calls.length + costs.documentRecognition.calls,
+          of: "aiCalls",
+        });
 
   return {
     usableAnswerRate:

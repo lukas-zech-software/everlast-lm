@@ -30,3 +30,6 @@ Each row was run before the code it covers existed. The implementation followed 
 | T016 to T018 cost | FAIL: `prices.mjs` not found | T023: 31 of 31 with the usage tests |
 | T019 bill | FAIL: no export `queryHosting` | T024: 7 of 7 |
 | T020 existing report | FAIL: `prices.mjs` not found | T025: 6 of 6 |
+| T026 ratings | FAIL: `ratings.mjs` not found | T030: 31 of 31 |
+| T027 page | FAIL: `render.mjs` not found | T031: 14 of 14 |
+| T028, T029 command and files | FAIL: `pricing-report.mjs` not found | T032, T033: 18 of 18 |

@@ -76,7 +76,8 @@
     "telemetry:live-check": "node scripts/telemetry.mjs live-check",
     "telemetry:collector-validate": "node scripts/telemetry.mjs collector-validate",
     "bi:report": "node business-intelligence/scripts/bi-report.mjs",
-    "bi:report:demo": "node business-intelligence/scripts/bi-report.mjs --demo"
+    "bi:report:demo": "node business-intelligence/scripts/bi-report.mjs --demo",
+    "bi:pricing": "node business-intelligence/scripts/pricing-report.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
