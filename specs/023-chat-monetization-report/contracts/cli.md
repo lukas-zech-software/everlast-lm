@@ -9,12 +9,12 @@ Creates one pricing report. Read-only.
 | `--synthetic` | Use the promo week, its dates and its made-up prices. No sign-in and no network. Cannot be combined with other options, except `--out` | Off |
 | `--from <date> --to <date>` | First and last UTC day, both included. 1 to 90 days, not later than yesterday | Last 7 full days |
 | `--accounts <file>` | Local file with one internal account ID per line. At least one | All accounts |
-| `--billing-table <id>` | Billing export, as for `pnpm bi:report`. Also read from `EVERLAST_BI_BILLING_TABLE` | Hosting "not available" |
+| `--billing-table <id>` | Billing export, as for `pnpm bi:report`. Also read from `EVERLAST_BI_BILLING_TABLE` | Hosting and estimated full cost "not available" |
 | `--project <id>` | Google Cloud project | As for `pnpm bi:report` |
 | `--out <dir>` | Parent folder of the report folder | `business-intelligence/reports/pricing/` |
 
-Only `dev` can be read, because the labels are defined only for `dev` and the synthetic data. There is no option to remove or change the label.
-A period of up to 90 days is valid, but telemetry older than 30 days no longer exists. In that case the command stops and says so.
+Only `dev` can be read, because the labels are defined only for `dev` and the synthetic data. The command ignores telemetry of all other services in the project and creates no report if nothing is left. There is no option to remove or change the label.
+A period of up to 90 days is valid, but telemetry older than 30 × 24 hours no longer exists. In that case the command stops and says so.
 
 | Exit code | Meaning |
 | :-- | :-- |
@@ -34,9 +34,9 @@ Uses the application like a user, for one day of the plan.
 | `run --day <n>` | Runs day n of the plan and continues an interrupted day |
 | `check` | Signs in with each account and does nothing else |
 | `accounts --out <file>` | Writes the internal IDs of the simulated accounts to a local file for `--accounts` |
-| `compare --report <data.json>` | Compares attempts per outcome with the report. Exit code 1 if they differ |
+| `compare --report <data.json>` | Compares attempts per outcome with the report. Attempts with an unknown result are listed separately. Exit code 1 if anything differs or is unknown |
 
 - Targets come from `SIMULATION_API_URL` and `SIMULATION_WEB_URL`. Only a local copy and the `dev` services are accepted. Both must be the same environment.
-- A run on `dev` needs `--confirm-cloud-run`. The command never starts the database.
+- A run on `dev` needs `--confirm-cloud-run`. It starts only on the UTC date planned for that day and stops when that date ends. The command never starts the database.
 - Sign-in data comes from the environment only and is never logged.
 - The run stops at its limits on attempts, time and consecutive failures. The limits are part of the plan, and a run without limits is refused.

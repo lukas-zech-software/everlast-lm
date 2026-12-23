@@ -2,7 +2,7 @@
 
 **Branch**: `023-chat-monetization-report` | **Date**: 2026-12-23 | **Spec**: [spec.md](spec.md)
 **Package Source**: `spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md`
-**SRS IDs in Scope**: `FR-BI-01`, `FR-BI-02`, `FR-BI-03`; used: `NFR-OBS-02`, `NFR-OBS-04`, `NFR-SEC-01` | **Release Gate**: `Gate v4.6`
+**SRS IDs in Scope**: `FR-BI-01`, `FR-BI-02`, `FR-BI-03`; used: `NFR-OBS-02`, `NFR-OBS-04`, `NFR-OBS-05`, `NFR-SEC-01` | **Release Gate**: `Gate v4.6`
 **Input**: Feature specification from `/specs/023-chat-monetization-report/spec.md`
 
 ## Summary
@@ -46,12 +46,12 @@ Owner of every row: the project owner (single developer).
 | SRS / contract | Module path and owner | Responsibility | Public exports / ports | Allowed consumers / dependencies | Composition root | Regression evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `FR-BI-01..03` | `business-intelligence/scripts/pricing-report.mjs` | Command: options, order of steps, exit codes, writing the folder | `runPricingReportCli` | Called by `package.json` and tests. May import all modules below | This file | `scripts/test/pricing-report.test.mjs` |
-| `FR-BI-01`, `FR-BI-02` | `business-intelligence/pricing/telemetry.mjs` | Adapter: reads events and AI calls, keeps allowed fields only, checks completeness | `readDataset` with `fetch` passed in | Imports `google-api.mjs` | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`: pages, quota, missing data, dropped content |
+| `FR-BI-01`, `FR-BI-02` | `business-intelligence/pricing/telemetry.mjs` | Adapter: reads events, AI calls and document recognition calls, keeps allowed fields only, checks completeness | `readDataset` with `fetch` passed in | Imports `google-api.mjs` | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`: pages, quota, missing data, other environments, dropped content |
 | `FR-BI-01`, `FR-BI-02` | `business-intelligence/pricing/kpis.mjs` | Calculation only, no input or output | `calculateKpis` | Imports `prices.mjs` | `pricing-report.mjs` | `scripts/test/pricing-kpis.test.mjs`: all expected results |
-| `FR-BI-02` | `business-intelligence/pricing/prices.mjs`, `prices.json` | Checks the price list, finds the valid price, calculates cost | `loadPrices`, `priceFor`, `tokenCost` | Used by both reports. No imports | Both commands | `scripts/test/pricing-prices.test.mjs` |
+| `FR-BI-02` | `business-intelligence/pricing/prices.mjs`, `prices.json` | Checks the price list, finds the valid price, calculates cost | `loadPrices`, `priceFor`, `tokenCost`, `pageCost` | Used by both reports. No imports | Both commands | `scripts/test/pricing-prices.test.mjs` |
 | `FR-BI-03` | `business-intelligence/pricing/ratings.mjs` | Thresholds, minimum sample, overall rating | `rateReport` | No imports | `pricing-report.mjs` | `scripts/test/pricing-ratings.test.mjs`: every threshold and its neighbours |
 | `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/render.mjs` | Turns `data.json` into HTML | `renderPricingReport` | Imports `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-render.test.mjs`: order, labels, words, no network, no private content |
-| `Gate v4.6` #1 | `business-intelligence/pricing/promo-week.mjs` | Creates the synthetic week in the format of the Google APIs | `promoWeek` | Used by `--synthetic` and tests | `pricing-report.mjs` | `scripts/test/pricing-kpis.test.mjs` |
+| `Gate v4.6` #1 | `business-intelligence/pricing/promo-week.mjs` | Creates the synthetic week in the format of the Google APIs | `promoWeek` | Used by `--synthetic` and tests | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`, `scripts/test/pricing-kpis.test.mjs` |
 | `FR-BI-02` | `business-intelligence/scripts/google-api.mjs` | Adapter: sign-in, project and billing query, moved out of `bi-report.mjs` | `resolveAccessToken`, `resolveProjectId`, `queryBilling` | Used by both reports | Both commands | Existing `scripts/test/bi-report.test.mjs` must pass before and after the move. `scripts/test/pricing-billing.test.mjs`: exact period and hosting rules |
 | `FR-BI-03` | `business-intelligence/scripts/html.mjs` | Escaping and number formats, moved out of `render-html.mjs` | `escapeHtml`, `formatNumber`, `formatCurrency` | Used by both renderers | None | Existing `scripts/test/bi-report.test.mjs` |
 | `Gate v4.6` #3 | `scripts/usage-simulation/` (`cli.mjs`, `plan.mjs`, `runner.mjs`, `log.mjs`, `week.json`) | Simulated users: plan, allowed targets, limits, log, comparison | `runSimulationCli` | Imports `scripts/cloud-dev/{api,stages}.mjs`, Playwright and, only for the `accounts` command, `pricing/telemetry.mjs`. No application code | `cli.mjs` | `scripts/test/usage-simulation.test.mjs`: targets, limits, continuing, comparison |
@@ -106,6 +106,8 @@ package.json             # changed: bi:pricing, simulate:usage, test:scripts
 | Risk | Answer |
 | :--- | :--- |
 | Telemetry disappears after 30 days | Create the report soon after the week. The command stops if data is already gone (R3) |
+| The number of scanned pages is not recorded | Every document recognition call counts as 15 pages. This can only make Chat's share look smaller, never larger (R8) |
+| No bill for the week | Only hosting and the estimated full cost are "not available". Neither affects the rating |
 | Google's read quota slows down a busy week | Wait and retry. If the data stays incomplete, there is no report (R2, R3) |
 | Answers on `dev` are slow. In the pilot, 9 of 19 took over 10 seconds | Several accounts work at the same time, and a day can be continued |
 | Failed attempts did not occur in the pilot | Covered by synthetic data. The week reports them only if they really happen (FR-034) |

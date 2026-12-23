@@ -85,7 +85,7 @@ steps:
     title: Task list
     question: In what order is it built, and with which tests?
     date: 2026-12-23
-    commit: null
+    commit: 3911a96e808c6e67c8133becc36541dc8178c495
     links: []
     guided_by:
       rule: CC-02 requires failing tests before the code they cover.
@@ -94,3 +94,21 @@ steps:
     agent_work: Split the plan into 53 tasks with files and requirement IDs, and checked that all 35 requirements have a test and an implementation task.
     turning_point: The rule that telemetry older than 30 days stops the report would also have blocked the synthetic report from January on. The test data now brings its own fixed date.
     capture: { file: 07-tasks.png, state: planned }
+  - id: 8
+    title: Analysis
+    question: Do the documents agree with each other?
+    date: 2026-12-23
+    commit: null
+    links: []
+    guided_by:
+      rule: The workflow compares specification, plan and tasks before any code is written.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: >-
+      Settled a problem that nobody had planned for: the telemetry does not record how many pages a scanned document has. Lukas first proposed
+      calculating the cost from usage. The agent pointed out that the page count is missing and proposed recording it. Lukas rejected that and chose the
+      worst case, 15 pages per call, because the amount is negligible at the expected use. The rule is corrected once the next billing period gives better data.
+    agent_work: Compared all documents with each other and with the code, reported 17 findings and fixed them, then found and fixed two more that the fixes had caused. Applied the owner's decision to all documents afterwards.
+    turning_point: >-
+      Without a bill, Chat's share of cost would have looked higher than it is and could have turned "Watchlist" into "Ready". The first fix stopped rating it.
+      The owner's decision replaced that fix, so the rating no longer needs a bill.
+    capture: { file: 08-analysis.png, state: planned }

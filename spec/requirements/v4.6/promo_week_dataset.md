@@ -66,7 +66,7 @@ N29 to N40 have no chat attempt. Their accounts are A01 (N29), A05 (N30), A14 (N
 | :-- | :-- | :-- |
 | Cancelled attempts | 3 in N01, 2 in N02. Tokens but no `chat.turn` event | Not an attempt. Shown as separate cost and included in Chat's share of AI cost |
 | Deleted notebook | N41 (A20) has only a `notebook.deleted` event | Not active |
-| Just before the period | Answered attempt in N01 at 2026-12-13 23:59:59 UTC | Ignored, including its cost |
+| Just before the period | Answered attempt in N01 at 2026-12-13 23:59:59 UTC. Its follow-up suggestions start at 2026-12-14 00:00:05 UTC | Ignored, including the cost of its follow-ups |
 | Just after the period | Answered attempt in N03 at 2026-12-21 00:00:00 UTC | Ignored, including its cost |
 | Only refused | N26 and N28 each have one refused attempt and no answer | Count as notebooks that used Chat |
 
@@ -92,7 +92,10 @@ Prices are per 1,000,000 tokens. As in the real telemetry, input includes cached
 | Studio report | `promo-answer`: 15,000 input, 3,000 output | $0.0270 |
 | Notebook overview | `promo-lite`: 3,000 input, 200 output | $0.0008 |
 
-Two amounts come from billing and not from tokens: **document recognition $0.60** and **hosting $21.00** for the week.
+Two amounts do not come from tokens:
+
+- **Document recognition $0.60**: 4 calls × 15 pages × $0.01 per page, with a made-up price of $10.00 per 1,000 pages. The calls lie within the week and name no notebook. A fifth call at 2026-12-13 23:59:59 UTC is ignored.
+- **Hosting $21.00** for the week, from the bill.
 
 ## Expected results
 

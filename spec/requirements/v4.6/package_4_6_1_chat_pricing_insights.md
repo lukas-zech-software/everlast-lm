@@ -14,11 +14,11 @@
 
 - **Terms.** A *chat attempt* is one `chat.turn` usage event with the outcome `answered`, `refused` or `failed` (`NFR-OBS-04`). An *active* notebook has at least one usage event in the period other than `notebook.deleted`. An *active* account has at least one active notebook.
 - **Period.** A period consists of full UTC days. Its start is included and its end is excluded.
-- **Selected accounts.** A report can be limited to a list of accounts. The limit applies to every value based on usage events or tokens. Hosting and document recognition come from billing and cannot be split by account, so the report says that they cover the whole environment.
+- **Selected accounts.** A report can be limited to a list of accounts. The limit applies to every value based on usage events or tokens. Hosting comes from the bill, and document recognition calls name no notebook. Neither can be split by account, so the report says that they cover the whole environment.
 - **Read-only.** Creating a report never changes application data, telemetry, quotas or cloud resources.
 - **No content (`NFR-SEC-01`).** The report and its data file contain no prompts, answers, source text, titles, file names, names, email addresses or credentials. Accounts and notebooks appear as neutral labels such as "Account 1", never with their internal ID.
 - **No guessing.** A value that cannot be calculated is shown as "not available" with the reason. It is never shown as zero.
-- **Simulated week (Gate v4.6 #3).** The simulation uses the application only as a user can, keeps its own log of every attempt, and never writes telemetry, changes outcomes or stages failures. It runs only against a local copy or `dev`, needs an explicit confirmation for `dev`, and stops at its limits on attempts, time or consecutive failures (`D24`).
+- **Simulated week (Gate v4.6 #3).** The simulation uses the application only as a user can, keeps its own log of every attempt, and never writes telemetry, changes outcomes or stages failures. It runs only against a local copy or `dev`, needs an explicit confirmation and the planned UTC date for `dev`, and stops at its limits on attempts, time or consecutive failures, or when that date ends (`D24`).
 - **No idle cost (`D4`, `CC-08`).** The package adds no permanently running or paid resource.
 
 ---
@@ -39,9 +39,9 @@
 - *Ubiquitous:* The system shall calculate medians, top 10% values and repeat use only from accounts or notebooks with at least one attempt.
 - *Ubiquitous:* The system shall round the size of the top 10% up to a whole number of at least one.
 - *Event:* When the owner supplies a list of accounts, the system shall count only those accounts and shall state how many other active accounts were left out.
-- *Unwanted:* If a listed account has no usage event in the period, then the system shall state how many listed accounts were inactive.
+- *Unwanted:* If a listed account is not active in the period, then the system shall state how many listed accounts were inactive.
 - *Unwanted:* If the period contains no attempts, then the system shall show usage and repeat-use values as "not available" and still show the number of active notebooks.
-- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing. This includes a period that starts more than 30 days ago, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
+- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
 
 **User story:** As the CEO, I want to compare typical accounts and notebooks with the heaviest ones and see how many come back to Chat, so that I can set a Free limit and a Pro allowance that fit real use.
 
@@ -116,16 +116,17 @@ Scenario: Nobody used Chat
 
 **Requirement (EARS)**
 - *Ubiquitous:* The system shall calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens shall be charged only at the cached price, and reasoning tokens only as part of output.
-- *Ubiquitous:* Every price shall state its currency, source and the date from which it applies. All prices used in one report shall have the same currency. Reports on real telemetry use euros, like the billing export.
-- *Unwanted:* If the prices used have different currencies, then the system shall create no report and shall name the currencies.
+- *Ubiquitous:* Every price shall state its currency, source and the date from which it applies. All prices used in one report shall have the same currency: euros for real telemetry, like the billing export, and dollars for the synthetic dataset.
+- *Unwanted:* If a model in the data has a price only in another currency, then the system shall create no report and shall name the model and both currencies.
 - *Event:* When a report is requested, the system shall assign the AI cost of each attempt to that attempt's outcome. The cost of an attempt covers the question embedding, answer generation, code correction and the follow-up suggestions for its answer. It also covers notes assistant calls that publish their answer in Chat.
 - *Event:* When a report is requested, the system shall calculate the usable answer rate, the AI cost per answer (cost of all attempts divided by answered attempts) and the unpaid cost share (cost of refused and failed attempts divided by the cost of all attempts).
 - *Event:* When a report is requested, the system shall divide total AI cost into Chat, Documents, Studio and Other, and shall show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
 - *Event:* When hosting cost for the period is available, the system shall also show an estimated full cost per answer, with hosting shared according to Chat's share of AI cost.
-- *Event:* When the price list contains a later price for a model in the data, the system shall also show the AI cost per answer at that price, with the date from which it applies. This value does not affect the rating.
-- *Unwanted:* If a model in the data has no price for the period, then the system shall create no report and shall name the model. It shall never use another model's price.
+- *Event:* When the price list contains a price for a model in the data that applies only after the period, the system shall also show the AI cost per answer on the next date on which such a price applies, with that date. This value does not affect the rating.
+- *Unwanted:* If a model in the data has no price for the period or for one of its kinds of tokens, then the system shall create no report and shall name the model. It shall never use another model's price.
 - *Unwanted:* If the outcome of a token-using chat call cannot be determined, then the system shall show that cost as "not assigned" and shall never add it to answered attempts.
-- *Unwanted:* If hosting or document recognition cost is not available, then the system shall state that it is missing, show the estimated full cost as "not available" when hosting is missing, and still show the token-based values.
+- *Unwanted:* If hosting cost is not available, then the system shall state that it is missing, show the estimated full cost as "not available", and still show and rate all other values.
+- *Ubiquitous:* The system shall calculate document recognition cost as the number of calls in the period × 15 pages × the price per page, and shall label it as an upper estimate. If there is a call but no price, then the system shall create no report.
 - *Unwanted:* If there are no answered attempts, then the system shall show cost per answer as "not available".
 
 **User story:** As the CEO, I want to know what one useful answer really costs, including refused and failed attempts, and how Chat compares with the rest of the product, so that I can price Pro without losing money.
@@ -136,18 +137,18 @@ Scenario: Nobody used Chat
 
 | Group | Recorded features |
 | :- | :- |
-| Chat | `chat`, `code_execution`, `follow_ups`, and `notes_assistant` within a chat turn |
-| Documents | `ingestion`, `source_guide`, plus document recognition charges |
+| Chat | `chat`, `code_execution`, `follow_ups`, `notes_assistant` |
+| Documents | `ingestion`, `source_guide`, plus document recognition (upper estimate) |
 | Studio | `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `quiz_grading`, `learning_overview`, `slide_deck`, `infographic`, `report_suggestions` |
-| Other | `overview`, `topic_emoji`, `notes_assistant` outside a chat turn, and any feature not listed here, shown by name |
+| Other | `overview`, `topic_emoji`, and any feature not listed here, shown by name |
 
 **Inputs & limits** *(Hobby-Tier Sanity Check per `D24`/`DEV-07`: calculated locally from recorded data, `$0`, no model calls)*
 
 | Input | Format | Constraint | Default |
 | :- | :- | :- | :- |
-| Model price | Amount per 1,000,000 tokens for input, cached input and output | Greater than or equal to 0, with currency, source and start date | None: a missing price stops the report |
+| Model price | Amount per 1,000,000 tokens for input, cached input and output | Greater than or equal to 0, with currency, source and start date. A price that the model does not have is left out | None: a missing price stops the report |
 | Hosting cost | Amount for the period, before credits and discounts | Same currency as the model prices; never converted silently | Not available |
-| Document recognition cost | Amount for the period, before credits and discounts | Same currency as the model prices; never converted silently | Not available |
+| Document recognition price | Amount per 1,000 pages | Greater than or equal to 0, with currency, source and start date. Applied to 15 pages per call, the most one call can send | None: a missing price stops the report if there is a call |
 
 **Outputs & state**
 - Visible: cost per answer (AI cost, and estimate with hosting), unpaid cost share, cost of cancelled attempts, cost by group, and the prices used.
@@ -192,20 +193,27 @@ Scenario: Hosting cost is missing
   When the owner creates the report
   Then the AI cost per answer is shown
   And the estimated full cost per answer is "not available" with the reason
+
+Scenario: Document recognition is estimated from the number of calls
+  Given 4 document recognition calls and a price of $10.00 per 1,000 pages
+  And no bill is available for the period
+  When the owner creates the report
+  Then document recognition costs $0.60, marked as an upper estimate of 15 pages per call
+  And Chat's share of AI cost is still shown and rated
 ```
 
 **Edge & error cases**
 - A user leaves before the answer is finished, and the service completes it → it counts as the outcome that was recorded. The [pilot](../../../specs/023-chat-monetization-report/story/pilot-plan.md#results) showed this on `dev`.
 - Chat replies with a question of its own → the telemetry records it as answered, and the report follows it. The report's limits mention it.
-- A model has several later prices → the report shows the next one.
 - A cancelled attempt used tokens → it is not an attempt. Its cost is shown separately and belongs to the Chat group. It does not count toward the AI cost per answer or the unpaid cost share.
 - A price changes during the period → each call uses the price that applied on its day.
-- Prices and hosting use different currencies → no estimated full cost, with the reason.
+- The bill uses another currency than the prices → hosting counts as missing, with the reason.
 - An AI call fails → it records no tokens, so its cost is unknown. The report states the number of failed AI calls.
-- Follow-up suggestions have their own trace → their cost belongs to answered attempts, because the service creates them only for answers.
+- Follow-up suggestions have their own trace → their cost belongs to the latest earlier answer in the same notebook, on that answer's day. Without such an answer, it is "not assigned".
 - A notes assistant action or Studio's "Explain" publishes an answer in Chat → it is recorded as a chat turn and counts as an attempt.
 - An AI call belongs to a notebook without any usage event → its account is unknown. A report limited to listed accounts leaves it out and shows its cost separately.
-- The bill has no entry for the last day of the period → hosting and document recognition are "not available".
+- The bill has no entry for the last day of the period → hosting is "not available".
+- A document is scanned → the telemetry records the call, but not the pages. Every call counts as 15 pages, also if it failed. The owner chose this worst case on 2026-12-23, because the cost is negligible at the expected use. It is reviewed once the bill shows real amounts.
 - A later price is announced only in dollars → the owner enters it in euros. The source names the dollar price, the exchange rate and its date.
 - An attempt fails before any model call → it counts as an attempt with $0 cost.
 
@@ -236,13 +244,13 @@ Scenario: Hosting cost is missing
 
 **Requirement (EARS)**
 - *Event:* When the KPIs have been calculated, the system shall create one self-contained report that opens in a browser without a network connection, and one data file with every value in it.
-- *Ubiquitous:* The report shall start with the overall rating, the KPIs that caused it, the period, the sample size and the data label.
+- *Ubiquitous:* The report shall start with the overall rating, its reasons, the period, the sample size and the data label.
 - *Ubiquitous:* The report shall answer the CEO's questions in this order: usage, cost per answer, cost by feature, repeat use. Each answer shall start with one plain sentence, followed by its numbers and sample size.
-- *Ubiquitous:* The system shall rate the KPIs in the table below from their unrounded values. The overall rating shall be the worst single rating.
+- *Ubiquitous:* The system shall rate the KPIs in the table below from their unrounded values. The overall rating shall be the worst single rating. Its reasons are everything that would lead to this rating on its own: a KPI, a sample that is too small, or a KPI that is not rated.
 - *State:* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report shall mark all results as directional, and the overall rating shall be no better than Watchlist.
 - *Ubiquitous:* The report shall state the limits of its data: one short period, no proof of monthly behaviour or willingness to pay, and what the cost excludes.
 - *State:* While the report uses the synthetic dataset, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
-- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
+- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
 - *Unwanted:* If a rated KPI is "not available", then the report shall show it as not rated, and the overall rating shall be no better than Watchlist.
 - *Unwanted:* If creating the report fails, then the system shall leave earlier reports unchanged and shall not leave a partial report behind.
 

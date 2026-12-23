@@ -10,7 +10,7 @@ Contains every value shown in `report.html`. `schemaVersion` starts at 1 and inc
 | `period` | `from`, `toExclusive`, `days` |
 | `sample` | `activeAccounts`, `activeNotebooks`, `attempts`, `directional` |
 | `selection` | `limited`, `otherActiveAccounts`, `inactiveListedAccounts` |
-| `rating` | `overall`, `reasons[]` with the KPI names that caused it |
+| `rating` | `overall`, `reasons[]`: KPI names, `sample` if it is too small, and KPIs that are not rated |
 | `kpis` | One entry per KPI below: value or reason, sample, and rating if it is rated |
 | `costs` | `currency`, cost per group and feature, `cancelled`, `notAssigned`, `unknownAccount`, `failedCalls`, `hosting`, `documentRecognition`, `otherServices[]` |
 | `prices` | The entries used, with source and start date |
@@ -38,6 +38,8 @@ Contains every value shown in `report.html`. `schemaVersion` starts at 1 and inc
 
 ## Rules
 
+- `aiCostPerAnswerLater` also has `validFrom`, the date from which it applies.
+- `documentRecognition` is `{ calls, pagesPerCall, cost, upperEstimate: true }`.
 - "Not available" is `{ "status": "not_available", "reason": "…" }`, never `0`, `null` or a missing field.
 - Money is decimal text, so that no digits are lost.
 - Forbidden content: internal IDs, email addresses, names, titles, file names, prompts, answers, source text, trace IDs, project and billing table names.

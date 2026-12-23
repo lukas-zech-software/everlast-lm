@@ -25,15 +25,15 @@ pnpm bi:pricing --synthetic
 
 ## 3. Simulation against a local copy (`Gate v4.6` #3, no cost)
 
-Start the local application with its fake AI models. Then run one short day of the plan twice. The second run must not ask any question again, and the log must match the usage events of the local application.
+Start the local application with its fake AI models. Then run one short day of the plan twice. The second run must not ask any question again, and the log must match the `chat.turn` usage events in the output of the local application, counted per outcome.
 
 ## 4. Simulated week on `dev` (`Gate v4.6` #3)
 
 **Needs the owner's approval of dates, accounts and budget (`D24`).**
 
-1. Enter the euro prices in `business-intelligence/pricing/prices.json`.
+1. Enter the euro prices of the models and of document recognition in `business-intelligence/pricing/prices.json`.
 2. Each day: start the database, run `pnpm simulate:usage run --day <n> --confirm-cloud-run`, then pause the database.
-3. After the last day, wait until the bill contains it. Create the report within 30 days of the first day.
+3. After the last day, wait until the bill contains it. Only hosting needs the bill. Create the report within 30 days of the first day.
 4. Create the account list, the report and the comparison.
 
 **Expected:** At least 30 active notebooks and 200 attempts, the label "Simulated usage", and the same attempts per outcome as in the log.
@@ -46,6 +46,14 @@ pnpm lint
 
 ```bash
 pnpm test
+```
+
+```bash
+pnpm test:e2e
+```
+
+```bash
+pnpm eval:deterministic
 ```
 
 The existing `pnpm bi:report:demo` must still work. Its AI cost now uses the shared price list.

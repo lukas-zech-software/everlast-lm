@@ -74,6 +74,7 @@ with documents and Studio, and what happens to the cost when a known price chang
 4. **Given** a model in the data that is missing from the price list, **When** the owner creates the report, **Then** no report is created and the error message names the model (`FR-BI-02`)
 5. **Given** cancelled attempts that used tokens, **When** the owner creates the report, **Then** their cost is shown separately, and neither the AI cost per answer nor the unpaid cost share includes it (`FR-BI-02`)
 6. **Given** no hosting cost for the period, **When** the owner creates the report, **Then** the AI cost per answer is shown, and the estimated full cost per answer is "not available" with the reason (`FR-BI-02`)
+7. **Given** 4 document recognition calls, a price of $10.00 per 1,000 pages and no bill, **When** the owner creates the report, **Then** document recognition costs $0.60 and is marked as an upper estimate of 15 pages per call, and Chat's share of AI cost is still shown and rated (`FR-BI-02`, `FR-BI-03`)
 
 ---
 
@@ -82,7 +83,7 @@ with documents and Studio, and what happens to the cost when a known price chang
 **SRS IDs**: `FR-BI-03`
 **Actors**: Owner (creates the report); CEO (reads it)
 
-The CEO opens one file and sees the overall rating and its reasons first. Short answers to the five questions follow, each with its sample size. The
+The CEO opens one file and sees the overall rating and its reasons first. Short answers to the four questions about the numbers follow, each with its sample size. The rating answers the fifth. The
 report says openly what the data cannot prove.
 
 **Why this priority**: The CEO asked for a decision aid, not for a set of numbers.
@@ -108,7 +109,7 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 
 **Why this priority**: It needs the first three stories. `Gate v4.6` still requires it before the release.
 
-**Independent Test**: Run a small simulation against a local copy of the application and compare its own log with the attempts in the report.
+**Independent Test**: Run a small simulation against a local copy of the application and compare its own log with the usage events that copy recorded.
 
 **Acceptance Scenarios**:
 
@@ -124,7 +125,7 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 - **Only refused or failed attempts**: The notebook counts as having used Chat.
 - **Notebook only deleted in the period**: It is not active.
 - **One account with several notebooks**: Its attempts are added up for the account values.
-- **Listed account without any usage event**: The report states how many listed accounts were inactive.
+- **Listed account that is not active in the period**: The report states how many listed accounts were inactive.
 
 **Cost (`FR-BI-02`)**
 
@@ -132,13 +133,16 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 - **User leaves, but the service completes the answer**: It counts as the recorded outcome. The pilot showed this on `dev`.
 - **Failed AI call**: It records no tokens, so its cost is unknown. The report states the number of failed AI calls.
 - **Attempt that fails before any AI call**: It counts as an attempt with a cost of 0.
+- **Follow-up suggestions created after midnight**: They belong to the latest earlier answer in the same notebook, on that answer's day. Without such an answer, their cost is "not assigned".
 - **Notes assistant action or Studio "Explain"**: Both publish an answer in Chat and are recorded as a chat turn, so they count as attempts.
 - **AI call in a notebook without any usage event**: Its account is unknown. A report limited to listed accounts leaves it out and shows its cost separately.
-- **Bill without an entry for the last day of the period**: Hosting and document recognition are "not available".
+- **Bill without an entry for the last day of the period**: Hosting is "not available".
+- **Scanned document**: The telemetry records the document recognition call, but not its number of pages. Every call counts as 15 pages, the most one call can send, also if it failed. The call names no notebook, so the cost covers the whole environment.
+- **Model without cached input or output**: Its price entry leaves those prices out. If such tokens appear anyway, the price is missing.
 - **Later price announced only in dollars**: The owner enters it in euros. The source names the dollar price, the exchange rate and its date.
 - **Price change during the period**: Each call uses the price that applied on its day.
-- **Different currencies for prices and hosting**: No estimated full cost, with the reason.
-- **Prices in different currencies**: No report. The message names the currencies.
+- **Bill in another currency than the prices**: Hosting counts as missing (FR-018), with the reason.
+- **Model with a price only in another currency**: Its price is missing, so there is no report. The message names the model and both currencies.
 
 **Report (`FR-BI-03`, `NFR-SEC-01`)**
 
@@ -169,41 +173,41 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-004 (`FR-BI-01`)**: *(Ubiquitous)* The system MUST calculate medians, top 10% values and repeat use only from accounts or notebooks with at least one attempt. It MUST round the size of the top 10% up to a whole number of at least one.
 - **FR-005 (`FR-BI-01`)**: *(Event-driven)* When the owner supplies a list of accounts, the system MUST limit every value based on usage events or tokens to them. It MUST state how many other active accounts were left out and how many listed accounts were inactive.
 - **FR-006 (`FR-BI-01`)**: *(Unwanted)* If the period contains no attempts, then the system MUST show the medians, concentration and repeat use as "not available" and still show the number of active notebooks.
-- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data. This includes a period that starts more than 30 days ago, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
+- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data. This includes a period that starts more than 30 days (30 × 24 hours) before the report is created, a period without any usage event, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
 
 **Cost**
 
 - **FR-008 (`FR-BI-02`)**: *(Ubiquitous)* The system MUST calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens MUST be charged only at the cached price, and reasoning tokens only as part of output.
-- **FR-009 (`FR-BI-02`)**: *(Ubiquitous)* Every price MUST be 0 or higher per 1,000,000 tokens and state its currency, its source and the date from which it applies. All prices used in one report MUST have the same currency, otherwise the system MUST create no report. Reports on real telemetry use euros, like the billing export.
+- **FR-009 (`FR-BI-02`)**: *(Ubiquitous)* Every price MUST be 0 or higher, per 1,000,000 tokens or, for document recognition, per 1,000 pages. It MUST state its currency, its source and the date from which it applies. All prices used in one report MUST have the same currency: euros for real telemetry, like the billing export, and dollars for the synthetic dataset. The price list can also hold prices in other currencies, but a report MUST NOT use them.
 - **FR-010 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST assign the AI cost of each attempt to its outcome. This cost covers the question embedding, the answer, code correction and the follow-up suggestions for that answer. It also covers notes assistant calls that publish their answer in Chat.
 - **FR-011 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST calculate the usable answer rate (answered ÷ all attempts), the AI cost per answer (cost of all attempts ÷ answered attempts) and the unpaid cost share (cost of refused and failed attempts ÷ cost of all attempts).
 - **FR-012 (`FR-BI-02`)**: *(Event-driven)* When the data contains cancelled attempts, the system MUST show their cost separately and include it in the Chat group. This cost MUST NOT count toward the AI cost per answer or the unpaid cost share.
 - **FR-013 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST divide total AI cost into the four groups below. It MUST also show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
 - **FR-014 (`FR-BI-02`)**: *(Event-driven)* When hosting cost for the period is available, the system MUST show an estimated full cost per answer: (Chat's AI cost + Chat's share of hosting) ÷ answered attempts. Chat's share of hosting MUST equal its share of total AI cost. The report MUST label the value as an estimate, and it MUST NOT affect the rating.
-- **FR-015 (`FR-BI-02`)**: *(Event-driven)* When the price list contains a later price for a model in the data, the system MUST also show the AI cost per answer at that price and the date from which it applies. This value MUST NOT affect the rating.
-- **FR-016 (`FR-BI-02`)**: *(Unwanted)* If a model in the data has no price for the period, then the system MUST create no report and name the model. It MUST NOT use another model's price.
+- **FR-015 (`FR-BI-02`)**: *(Event-driven)* When the price list contains a price for a model in the data that applies only after the period, the system MUST also show the AI cost per answer on the next date on which such a price applies, together with that date. This value MUST NOT affect the rating.
+- **FR-016 (`FR-BI-02`)**: *(Unwanted)* If a model in the data has no price for the period, for one of its kinds of tokens or in the currency of the report, then the system MUST create no report and name the model. The same applies to document recognition if the data contains such a call. It MUST NOT use another model's price.
 - **FR-017 (`FR-BI-02`)**: *(Unwanted)* If the outcome of a chat call that used tokens cannot be determined, then the system MUST show its cost as "not assigned" and never add it to answered attempts.
-- **FR-018 (`FR-BI-02`)**: *(Unwanted)* If hosting or document recognition cost is missing, then the system MUST say so and still show the token-based values. Without hosting cost, the estimated full cost is "not available".
+- **FR-018 (`FR-BI-02`)**: *(Unwanted)* If hosting cost is missing, then the system MUST say so, show the estimated full cost as "not available" and still show and rate all other values.
 - **FR-019 (`FR-BI-02`)**: *(Unwanted)* If there are no answered attempts, then the system MUST show the cost per answer as "not available".
-- **FR-020 (`FR-BI-02`)**: *(Ubiquitous)* Hosting and document recognition cost MUST be entered before credits and discounts. The report MUST state that they cover the whole environment and not only the listed accounts. The system MUST NOT convert currencies.
+- **FR-020 (`FR-BI-02`)**: *(Ubiquitous)* Document recognition cost MUST be calculated as the number of calls in the period × 15 pages × the price per page, and the report MUST label it as an upper estimate. Hosting cost MUST come from the bill, before credits and discounts. The report MUST state that both cover the whole environment and not only the listed accounts. The system MUST NOT convert currencies.
 
 | Group (`FR-BI-02`) | Recorded features |
 | :--- | :--- |
-| Chat | `chat`, `code_execution`, `follow_ups`, and `notes_assistant` within a chat turn |
-| Documents | `ingestion`, `source_guide`, plus document recognition charges |
+| Chat | `chat`, `code_execution`, `follow_ups`, `notes_assistant` |
+| Documents | `ingestion`, `source_guide`, plus document recognition (upper estimate) |
 | Studio | `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `quiz_grading`, `learning_overview`, `slide_deck`, `infographic`, `report_suggestions` |
-| Other | `overview`, `topic_emoji`, `notes_assistant` outside a chat turn, and any feature not listed, shown by name |
+| Other | `overview`, `topic_emoji`, and any feature not listed, shown by name |
 
 **Report**
 
 - **FR-021 (`FR-BI-03`)**: *(Event-driven)* When the KPIs have been calculated, the system MUST create one self-contained report that opens in a browser without a network connection, and one data file with every value in it. Each run MUST have its own folder.
-- **FR-022 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST start with the overall rating, the KPIs that caused it, the period, the sample size and the data label.
+- **FR-022 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST start with the overall rating, its reasons, the period, the sample size and the data label.
 - **FR-023 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST answer the questions in this order: usage, cost per answer, cost by feature, repeat use. Each answer MUST start with one plain sentence, followed by its numbers and sample size.
-- **FR-024 (`FR-BI-03`)**: *(Ubiquitous)* The system MUST rate the six KPIs below from their unrounded values. The overall rating MUST be the worst single rating.
+- **FR-024 (`FR-BI-03`)**: *(Ubiquitous)* The system MUST rate the six KPIs below from their unrounded values. The overall rating MUST be the worst single rating. Its reasons are everything that would lead to this rating on its own: a KPI, a sample that is too small (FR-025) or a KPI that is not rated (FR-026).
 - **FR-025 (`FR-BI-03`)**: *(State-driven)* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report MUST mark all results as directional, and the overall rating MUST be no better than Watchlist.
 - **FR-026 (`FR-BI-03`)**: *(Unwanted)* If a rated KPI is "not available", then the report MUST show it as not rated, and the overall rating MUST be no better than Watchlist.
 - **FR-027 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST state its limits: one short period, no proof of monthly behaviour or willingness to pay, and what the cost excludes.
-- **FR-028 (`FR-BI-03`)**: *(State-driven)* While the report uses the synthetic dataset, it MUST show "Synthetic data" beside the overall rating and on every printed page. While it uses data from `dev`, it MUST show "Simulated usage" there instead. The data file MUST carry the same label, and the owner MUST NOT be able to remove it.
+- **FR-028 (`FR-BI-03`)**: *(State-driven)* While the report uses the synthetic dataset, it MUST show "Synthetic data" beside the overall rating and on every printed page. While it uses data from `dev`, it MUST show "Simulated usage" there instead. The data file MUST carry the same label, and the owner MUST NOT be able to remove it. The system MUST read only telemetry recorded by the `dev` services, so that the label is always true.
 - **FR-029 (`FR-BI-03`)**: *(State-driven)* While the report uses data from `dev`, it MUST state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
 - **FR-030 (`FR-BI-03`, `NFR-SEC-01`)**: *(Ubiquitous)* The report and its data file MUST NOT contain prompts, answers, source text, titles, file names, names, email addresses, credentials or internal IDs. Accounts and notebooks MUST appear as neutral labels such as "Account 1".
 - **FR-031 (`FR-BI-03`)**: *(Unwanted)* If creating the report fails, then the system MUST leave earlier reports unchanged and leave no partial report behind.
@@ -220,16 +224,17 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 
 **Simulated week**
 
-- **FR-033 (`Gate v4.6` #3)**: *(Event-driven)* When a simulation runs, it MUST keep its own log of every attempt with time, account label, notebook and outcome, independent of the telemetry.
+- **FR-033 (`Gate v4.6` #3)**: *(Event-driven)* When a simulation runs, it MUST keep its own log of every attempt with time, account label, notebook and outcome, independent of the telemetry. An attempt whose result it could not see MUST be logged as unknown.
 - **FR-034 (`Gate v4.6` #3)**: *(Ubiquitous)* A simulation MUST use the application only as a user can, through the browser or the public interface. It MUST NOT write telemetry itself, change recorded outcomes or stage failures.
-- **FR-035 (`Gate v4.6` #3, `D24`)**: *(Unwanted)* If the target is neither a local copy nor `dev`, or a run on `dev` was not explicitly confirmed, then the simulation MUST NOT start. It MUST stop when it reaches its limit on attempts, time or consecutive failures.
+- **FR-035 (`Gate v4.6` #3, `D24`)**: *(Unwanted)* If the target is neither a local copy nor `dev`, or a run on `dev` was not explicitly confirmed or does not take place on its planned UTC date, then the simulation MUST NOT start. It MUST stop when it reaches its limit on attempts, time or consecutive failures, or when the planned date ends.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Usage event** (`NFR-OBS-04`): an existing record of one user action with time, account, notebook, action and outcome. Read only.
-- **AI call** (`NFR-OBS-02`): an existing record of one model call with model, feature, notebook, token counts and success. Linked to an attempt, or through its message for follow-up suggestions. Read only.
+- **AI call** (`NFR-OBS-02`): an existing record of one model call with model, feature, notebook, token counts and success. Linked to an attempt by its trace ID. Follow-up suggestions are linked by notebook and time. Read only.
 - **Price entry** (`FR-BI-02`): model, prices for input, cached input and output, currency, source and start date. A model can have several entries with different start dates.
-- **Billing amounts** (`FR-BI-02`): hosting and document recognition cost for the period and their currency. Optional.
+- **Document recognition call** (`NFR-OBS-02`): an existing record of one call to the service that reads scanned pages. It has a time, but no page count and no notebook. Read only.
+- **Billing amount** (`FR-BI-02`): hosting cost for the period and its currency. Optional.
 - **Account list** (`FR-BI-01`): the accounts a report covers. Stays on the owner's computer.
 - **Report** (`FR-BI-03`): rating, reasons, KPI values with sample sizes, prices used, data label and limits. Contains no internal IDs.
 - **Simulation log** (`Gate v4.6` #3): the simulation's own record of its attempts. Stays on the owner's computer.
@@ -254,7 +259,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **Assumptions**:
   - The existing telemetry is sufficient. The [pilot](story/pilot-plan.md#results) linked all 21 attempts and all 15 follow-up requests without a telemetry change. Failed chat attempts and longer documents were not tested.
   - Chat sometimes replies with a question of its own. The telemetry records this as answered, and the report follows it. The pilot saw none, so the effect is unknown. The report's limits mention it.
-  - If a model has several later prices, the report shows the next one.
+  - Document recognition is so small at the expected use that the worst case is good enough. The owner decided this on 2026-12-23. The rule is reviewed once the bill shows real amounts.
   - The report is in English.
   - Raw telemetry is kept for 30 days by default, so a report must be created within that time.
 - **Separate approval**: The dates and the budget of the simulated week are not decided. Running it needs the owner's approval (`D24`).
