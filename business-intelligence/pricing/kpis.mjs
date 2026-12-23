@@ -268,7 +268,6 @@ function lowChatUse(calls, turns, activeNotebooks) {
   };
 }
 
-/** Cost per answer on the next date on which a new price applies to a model in the data (FR-015). */
 /** First day after the period on which a model in the data gets a new price, if one is known. */
 function nextPriceDate({ calls, prices, currency, period }) {
   const models = new Set(calls.map(({ model }) => model));
@@ -285,6 +284,7 @@ function pricesValidUntil(input) {
   return next ? new Date(Date.parse(next) - 86_400_000).toISOString().slice(0, 10) : null;
 }
 
+/** Cost per answer on the next date on which a new price applies to a model in the data (FR-015). */
 function laterCostPerAnswer({ calls, prices, currency, period, answers }) {
   const validFrom = nextPriceDate({ calls, prices, currency, period });
   if (!validFrom) return notAvailable("No later price is known.");

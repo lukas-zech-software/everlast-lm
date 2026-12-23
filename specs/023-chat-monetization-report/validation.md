@@ -123,3 +123,26 @@ amounts need 3 days.
 ## Reading test (T049, `FR-BI-03`, SC-006, SC-007)
 
 2026-12-23, on the page after the second review. The owner reported: **PASS**. The time needed and the reader's answers were not recorded.
+
+## Convergence (T058, T059, `CC-09`, `Gate v4.6` #4)
+
+2026-12-23. The code was compared with all 35 requirements, 10 success criteria, 17 acceptance scenarios and the plan. T050 to T053 stay open, because they
+need the owner's decisions and the simulated week. Two small gaps were found and closed. Neither changed a result:
+
+1. The boundary review (T046) was older than `page-style.mjs` and the two font packages. It was repeated on the final diff.
+2. A code comment about the later price stood above the wrong function.
+
+| Boundary rule, by hand (`check:architecture` is UNAVAILABLE for these paths) | Result |
+| :-- | :-- |
+| No file in `apps/`, `packages/` or `infra/` changed, and nothing there refers to the report or the simulation | PASS |
+| All imports match the boundary table in the plan, without a cycle. Only `render.mjs` imports `page-style.mjs`, which reads the two font packages and nothing from `apps/` | PASS |
+| Requests are sent only by the files named in the first review | PASS |
+
+| Check on the final code | Result |
+| :-- | :-- |
+| `pnpm lint`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` | PASS |
+| `pnpm test:scripts` | PASS, 296 of 296 |
+| `pnpm test` | PASS, 1,815 passed and 4 skipped. A first run failed because the address of the test database was not set |
+| `pnpm eval:deterministic` | PASS, 108 of 108, after the same correction |
+| `pnpm bi:report:demo` | PASS |
+| `pnpm test:e2e` | Not repeated locally, because the application did not change. CI runs it on the pull request |

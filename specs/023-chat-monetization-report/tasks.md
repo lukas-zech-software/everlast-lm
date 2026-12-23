@@ -238,3 +238,8 @@ Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull
 | Dependency directions on the final diff | T046, by hand. The automated check is UNAVAILABLE for these paths |
 | Authorization, scope snapshots, transactions, quotas, cancellation, publication | Not touched. No file in `apps/` or `packages/` changes |
 | Legacy exceptions | None used, none added |
+
+## Phase 8: Convergence
+
+- [X] T058 Repeat the boundary review on the final diff, because `page-style.mjs` and the two font packages were added after T046 (`FR-BI-03`), in `specs/023-chat-monetization-report/validation.md` per plan: Dependency review, `CC-09` (partial)
+- [X] T059 Give `nextPriceDate` and `laterCostPerAnswer` one correct comment each (`FR-BI-02`) in `business-intelligence/pricing/kpis.mjs` per FR-015 (partial)
