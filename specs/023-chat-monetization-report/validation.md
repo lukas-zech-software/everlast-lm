@@ -17,3 +17,11 @@ Results are recorded as they were at that moment. A check that does not exist is
 ## Shared code moved (T003, T004)
 
 The tests in `scripts/test/bi-report.test.mjs` passed before and after the move, without a change to them.
+
+## Tests before code (`CC-02`)
+
+Each row was run before the code it covers existed. The implementation followed in the next commit.
+
+| Tests | First run | After the implementation |
+| :-- | :-- | :-- |
+| T005, T006 reader and promo week | FAIL: `promo-week.mjs` not found | T008, T009: 10 of 10 |
