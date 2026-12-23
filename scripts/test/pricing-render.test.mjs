@@ -92,17 +92,80 @@ test("FR-BI-03 (FR-022): the reasons for the rating lead the list of rated KPIs,
   );
 });
 
-test("FR-BI-03 (FR-023): every table column holds one kind of value in one format", async () => {
-  const later = await promoReportData({
+const withLaterPrices = (kpi) =>
+  promoReportData({
     change: (result) => {
-      result.kpis.aiCostPerAnswerLater = {
-        ...result.kpis.aiCostPerAnswer,
-        validFrom: "2027-01-01",
-      };
+      const later = kpi ?? { ...result.kpis.aiCostPerAnswer, validFrom: "2027-01-01" };
+      result.kpis.aiCostPerAnswerLater = later;
+      result.costs.pricesValidUntil = "2026-12-31";
       return result;
     },
   });
-  for (const page of [html, renderPricingReport(later)]) {
+const costRows = (page) =>
+  tablesOf(page)
+    .find(({ headers }) => headers.includes("Per answer"))
+    .rows.map(([name]) => name);
+
+test("FR-BI-02 (FR-015): without later prices there is no empty row, only a sentence", () => {
+  assert.deepEqual(costRows(html), ["AI use", "AI use and hosting, estimated"]);
+  assert.ok(
+    allText(html).includes(
+      "The current prices have no known end date, and no new prices are known.",
+    ),
+  );
+});
+
+test("FR-BI-02 (FR-015): with later prices the page says until when the current ones are valid", async () => {
+  const page = renderPricingReport(await withLaterPrices());
+  assert.deepEqual(costRows(page), [
+    "AI use",
+    "AI use with the prices from 1 Jan 2027",
+    "AI use and hosting, estimated",
+  ]);
+  assert.ok(allText(page).includes("The current prices are valid until 31 Dec 2026."));
+
+  const reason = "Not every price from 2027-01-01 is known.";
+  const incomplete = renderPricingReport(
+    await withLaterPrices({ status: "not_available", reason }),
+  );
+  assert.equal(costRows(incomplete).length, 2);
+  assert.ok(
+    allText(incomplete).includes(
+      "The current prices are valid until 31 Dec 2026. Not every price after that is known.",
+    ),
+  );
+});
+
+test("FR-BI-03 (FR-023): costs are sorted, highest first", () => {
+  const tables = tablesOf(html);
+  const groups = tables.find(({ headers }) => headers[0] === "Group").rows;
+  assert.deepEqual(
+    groups.map(([name]) => name),
+    ["Chat", "Studio", "Documents", "Other"],
+  );
+  const features = tables.find(({ headers }) => headers[0] === "Feature").rows;
+  const amounts = features.map((row) => Number(row.at(-1).slice(1)));
+  assert.deepEqual(
+    amounts,
+    amounts.toSorted((a, b) => b - a),
+  );
+});
+
+test("FR-BI-03 (FR-023): a single value column has no visible header, but keeps its sample size", () => {
+  const single = [...html.matchAll(/<table class="([^"]*)">[\s\S]*?<\/table>/g)].filter(
+    ([table]) => (table.match(/<th scope="col"/g) ?? []).length === 2,
+  );
+  assert.equal(single.length, 4);
+  for (const [, className] of single) assert.match(className, /\bsingle\b/);
+  assert.match(html, /\.single thead \{[^}]*clip-path/);
+  assertOrder(allText(html), [
+    "Active notebooks that used Chat of 40 active notebooks 70.0%",
+    "Chat notebooks used on two or more days of 28 chat notebooks 53.6%",
+  ]);
+});
+
+test("FR-BI-03 (FR-023): every table column holds one kind of value in one format", async () => {
+  for (const page of [html, renderPricingReport(await withLaterPrices())]) {
     const tables = tablesOf(page);
     assert.ok(tables.length >= 8, `${tables.length} tables`);
     for (const { headers, rows } of tables) {
@@ -180,7 +243,7 @@ test("FR-BI-03: the limits are stated", () => {
     /excludes/,
     /question of its own/, // Chat's counter-questions count as answers
     /upper estimate.*15 pages/,
-    /hosting.*estimate.*whole environment/i,
+    /hosting.*estimate.*whole environment.*ended at least 3 days ago/i,
   ]) {
     assert.match(limits, expected);
   }

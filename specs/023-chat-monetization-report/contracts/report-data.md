@@ -12,7 +12,7 @@ Contains every value shown in `report.html`. `schemaVersion` starts at 1 and inc
 | `selection` | `limited`, `otherActiveAccounts`, `inactiveListedAccounts` |
 | `rating` | `overall`, `reasons[]`: KPI names, `sample` if it is too small, and KPIs that are not rated |
 | `kpis` | One entry per KPI below: value or reason, sample, and rating if it is rated |
-| `costs` | `currency`, cost per group and feature, `cancelled`, `notAssigned`, `unknownAccount`, `failedCalls`, `hosting`, `documentRecognition`, `otherServices[]` |
+| `costs` | `currency`, cost per group and feature, `cancelled`, `notAssigned`, `unknownAccount`, `failedCalls`, `pricesValidUntil`, `hosting`, `documentRecognition`, `otherServices[]` |
 | `prices` | The entries used, with source and start date |
 | `accounts`, `notebooks` | Neutral label, attempts by outcome and days with an attempt |
 | `limits` | The stated limits of the data |
@@ -38,6 +38,7 @@ Contains every value shown in `report.html`. `schemaVersion` starts at 1 and inc
 
 ## Rules
 
+- `costs.pricesValidUntil` is the last day on which all current model prices apply, or `null` if no later price is known.
 - `aiCostPerAnswerLater` also has `validFrom`, the date from which it applies.
 - `documentRecognition` is `{ calls, pagesPerCall, cost, upperEstimate: true }`.
 - "Not available" is `{ "status": "not_available", "reason": "…" }`, never `0`, `null` or a missing field.

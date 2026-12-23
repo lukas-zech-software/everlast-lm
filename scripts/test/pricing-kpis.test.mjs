@@ -220,6 +220,7 @@ test("FR-BI-02 / SC-001: cost values of the promo week match the expected result
   );
   assertValues(kpis, { lowChatNotebooks: "17" }, 0);
   assert.equal(kpis.aiCostPerAnswerLater.status, "not_available");
+  assert.equal(costs.pricesValidUntil, null);
   assert.equal(costs.cancelled, euros(25_000));
   assert.equal(costs.notAssigned, 0n);
   assert.equal(costs.total, euros(7_320_600));
@@ -441,7 +442,8 @@ test("FR-BI-02: the next later price date is used and shown, also for a model ou
     { ...MODEL_B, validFrom: "2027-01-01", input: "4" },
     { ...MODEL_B, validFrom: "2026-12-22", currency: "USD" },
   ];
-  const { kpis } = cost(records, { prices });
+  const { kpis, costs } = cost(records, { prices });
+  assert.equal(costs.pricesValidUntil, "2026-12-31");
   assert.equal(rounded(kpis.aiCostPerAnswer, 6), "0.000300");
   assert.equal(kpis.aiCostPerAnswerLater.validFrom, "2027-01-01");
   assert.equal(rounded(kpis.aiCostPerAnswerLater, 6), "0.000900"); // 100 x 5 + 100 x 4
