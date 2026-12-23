@@ -142,7 +142,10 @@ export const STYLE = `
   th:first-child { padding-left: 0; }
   thead th { height: auto; color: var(--muted); font-size: 0.8125rem; font-weight: 500; line-height: 1.3; vertical-align: bottom; }
   tbody th { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+  tbody th small { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
   tbody tr:last-child > * { border-bottom: 0; }
+  .single thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .single tbody tr:first-child > * { border-top: 1px solid var(--border); }
   .number { text-align: right; font-variant-numeric: tabular-nums; }
   td.number { font-weight: 600; }
   .target { font-weight: 400; color: var(--muted); }
@@ -183,7 +186,7 @@ export const STYLE = `
   }
   /* Narrow screens: one block per row. Every number carries its column name. */
   @media screen and (max-width: 48rem) {
-    thead { display: none; }
+    thead, colgroup { display: none; }
     tbody tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
     tbody tr:last-child { border-bottom: 0; }
     th, td { height: auto; padding: 0; border: 0; }
@@ -192,6 +195,7 @@ export const STYLE = `
     td[data-name]::before { content: attr(data-name); color: var(--muted); font-weight: 400; text-align: left; }
     td.chart { display: block; margin: 0.6rem 0 0.35rem; }
     .single tbody th { grid-column: 1; }
+    .single tbody tr:first-child > * { border-top: 0; }
     .single td.number { grid-column: 2; grid-row: 1; }
     .single td.number::before { content: none; }
     .single td.chart { margin-bottom: 0; }

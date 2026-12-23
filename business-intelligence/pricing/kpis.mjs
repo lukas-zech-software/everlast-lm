@@ -269,13 +269,24 @@ function lowChatUse(calls, turns, activeNotebooks) {
 }
 
 /** Cost per answer on the next date on which a new price applies to a model in the data (FR-015). */
-function laterCostPerAnswer({ calls, prices, currency, period, answers }) {
+/** First day after the period on which a model in the data gets a new price, if one is known. */
+function nextPriceDate({ calls, prices, currency, period }) {
   const models = new Set(calls.map(({ model }) => model));
-  const [validFrom] = prices
+  return prices
     .filter((price) => models.has(price.model) && price.currency === currency)
     .map((price) => price.validFrom)
     .filter((date) => date >= period.toExclusive)
-    .toSorted();
+    .toSorted()[0];
+}
+
+/** Last day on which all current model prices apply, or `null` if no later price is known (FR-015). */
+function pricesValidUntil(input) {
+  const next = nextPriceDate(input);
+  return next ? new Date(Date.parse(next) - 86_400_000).toISOString().slice(0, 10) : null;
+}
+
+function laterCostPerAnswer({ calls, prices, currency, period, answers }) {
+  const validFrom = nextPriceDate({ calls, prices, currency, period });
   if (!validFrom) return notAvailable("No later price is known.");
   try {
     const cost = calls
@@ -419,10 +430,12 @@ export function calculateKpis({ dataset, prices, currency, bill = NO_BILL, accou
 
   const pricing = createPricing(prices, currency);
   const priced = priceCalls({ dataset, accounts, isSelected, pricing });
-  const costs = calculateCosts({ dataset, currency, bill, pricing, priced });
-  const usedPrices = pricing.finish();
-
   const { calls } = priced;
+  const costs = {
+    ...calculateCosts({ dataset, currency, bill, pricing, priced }),
+    pricesValidUntil: pricesValidUntil({ calls, prices, currency, period: dataset.period }),
+  };
+  const usedPrices = pricing.finish();
   const turns = selectedActivity.filter(({ action }) => action === "chat.turn");
   return {
     ...usage,

@@ -107,3 +107,15 @@ tables with comparable columns. The requirements were changed first, then the te
 
 Two existing tests changed: one follows a new class name, and the search for internal IDs skips the built-in fonts, because their encoded bytes can look
 like an ID. The browser tests of the application were not repeated, because the application did not change.
+
+## Second review by the owner (T056, T057, FR-015, FR-023, FR-027)
+
+2026-12-23. The owner asked for four changes: no empty row for unknown prices, costs sorted, no headers that add nothing, and a note that final hosting
+amounts need 3 days.
+
+| Check | Result |
+| :-- | :-- |
+| New and changed tests before the code | FAIL: 7 of 53 in `pricing-kpis.test.mjs` and `pricing-render.test.mjs` |
+| After the change | PASS: all of them, and `pnpm test:scripts` 296 of 296 |
+| `pnpm lint` | PASS |
+| Same widths, themes and print as before | PASS. All bars start at the same position |

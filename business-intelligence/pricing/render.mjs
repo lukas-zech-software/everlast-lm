@@ -41,12 +41,14 @@ const attemptsOf = ({ attempts }) => attempts.answered + attempts.refused + atte
 const paragraph = (text, className = "") =>
   `<p${className && ` class="${className}"`}>${escapeHtml(text)}</p>`;
 
+const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+/** For example "31 Dec 2026". */
+const dateText = (date) => DATE_FORMAT.format(new Date(date));
+
 /** For example "14–20 Dec 2026". */
 function periodText({ from, toExclusive }) {
   const lastDay = new Date(Date.parse(toExclusive) - 86_400_000);
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
-    .formatRange(new Date(from), lastDay)
-    .replaceAll(/\s*–\s*/g, "–");
+  return DATE_FORMAT.formatRange(new Date(from), lastDay).replaceAll(/\s*–\s*/g, "–");
 }
 
 /** Amounts of one column get the same number of decimals: two, or four where two would hide small amounts. */
@@ -93,10 +95,10 @@ function bar({ part, whole = false, context = false, mark }) {
 
 /**
  * Every table of the page. Each column holds one kind of value in one format, and a chart is one of the columns, so
- * that names, bars and numbers line up.
+ * that names, bars and numbers line up. The headers of a single value column are hidden, but screen readers read them.
  *
  * @param {{ name: string, kind?: "number" | "target" | "rating" | "date" | "text" }[]} columns
- * @param {{ name: string, bar?: object, cells: string[] }[]} rows Cells of the kind "rating" are markup
+ * @param {{ name: string, hint?: string, bar?: object, cells: string[] }[]} rows Cells of the kind "rating" are markup
  */
 function table({ caption, hint = "", first, columns, rows }) {
   const hasBars = rows.some((row) => row.bar);
@@ -112,16 +114,18 @@ function table({ caption, hint = "", first, columns, rows }) {
         `<th scope="col" class="${className(kind)} ${hasFixedWidths ? "column" : ""}">${escapeHtml(name)}</th>`,
     ),
   ];
-  const body = rows.map(({ name, bar: chart, cells }) => {
+  const body = rows.map(({ name, hint: detail, bar: chart, cells }) => {
     const values = cells.map((cell, index) => {
       const { name: column, kind } = columns[index];
       return `<td class="${className(kind)}" data-name="${escapeHtml(column)}">${kind === "rating" ? cell : escapeHtml(cell)}</td>`;
     });
     const chartCell = hasBars ? `<td class="chart" aria-hidden="true">${bar(chart)}</td>` : "";
-    return `<tr><th scope="row">${escapeHtml(name)}</th>${chartCell}${values.join("")}</tr>`;
+    const small = detail ? ` <small>${escapeHtml(detail)}</small>` : "";
+    return `<tr><th scope="row">${escapeHtml(name)}${small}</th>${chartCell}${values.join("")}</tr>`;
   });
   return `<table class="${classes.join(" ")}">
     <caption>${escapeHtml(caption)}${hint && `<small>${hint}</small>`}</caption>
+    ${columns.length === 1 ? '<colgroup><col class="name"><col><col class="number column"></colgroup>' : ""}
     <thead><tr>${headers.join("")}</tr></thead>
     <tbody>${body.join("\n")}</tbody></table>`;
 }
@@ -352,14 +356,27 @@ function costNotes(data) {
     .join("");
 }
 
+/** Until when the current prices are valid, as far as the price list says. */
+function priceValidity({ costs: { pricesValidUntil }, kpis }) {
+  if (!pricesValidUntil) {
+    return "The current prices have no known end date, and no new prices are known.";
+  }
+  const until = `The current prices are valid until ${dateText(pricesValidUntil)}.`;
+  const isIncomplete = isAvailable(kpis.aiCostPerAnswer) && !isAvailable(kpis.aiCostPerAnswerLater);
+  return isIncomplete ? `${until} Not every price after that is known.` : until;
+}
+
+const byCost = (a, b) => Number(b.cost) - Number(a.cost);
+
 function renderCost(data) {
   const { aiCostPerAnswer, aiCostPerAnswerLater, fullCostPerAnswer, unpaidCostShare } = data.kpis;
   const { attempts } = data.sample;
   const perAnswer = {
     "AI use": aiCostPerAnswer,
-    [aiCostPerAnswerLater.validFrom
-      ? `AI use with the prices from ${aiCostPerAnswerLater.validFrom}`
-      : "AI use with the next known prices"]: aiCostPerAnswerLater,
+    ...(isAvailable(aiCostPerAnswerLater) && {
+      [`AI use with the prices from ${dateText(aiCostPerAnswerLater.validFrom)}`]:
+        aiCostPerAnswerLater,
+    }),
     "AI use and hosting, estimated": fullCostPerAnswer,
   };
   const highest = Math.max(...Object.values(perAnswer).map(share)) || 1;
@@ -393,6 +410,7 @@ function renderCost(data) {
         })),
       }),
       missingNotes(perAnswer),
+      paragraph(priceValidity(data), "note"),
       table({
         caption: `How ${plural(attempts.total, "attempt")} ended`,
         first: "Outcome",
@@ -411,18 +429,26 @@ function renderCost(data) {
 function renderFeatures(data) {
   const { kpis, costs } = data;
   const { chatShareOfAiCost, lowChatNotebooks, lowChatCostShare } = kpis;
-  const groups = Object.entries(GROUPS);
+  const groups = Object.entries(GROUPS)
+    .map(([group, { name, share: key }]) => ({
+      name,
+      kpi: kpis[key],
+      ...costs.groups[group],
+    }))
+    .toSorted(byCost);
   const groupCosts = moneyColumn(
     data,
-    groups.map(([group]) => costs.groups[group].cost),
+    groups.map(({ cost }) => cost),
   );
-  const features = groups.flatMap(([group, { name }]) =>
-    Object.entries(costs.groups[group].features).map(([feature, cost]) => ({
-      name: `${feature[0].toUpperCase()}${feature.slice(1).replaceAll("_", " ")}`,
-      group: name,
-      cost,
-    })),
-  );
+  const features = groups
+    .flatMap(({ name: group, features: ofGroup }) =>
+      Object.entries(ofGroup).map(([feature, cost]) => ({
+        name: `${feature[0].toUpperCase()}${feature.slice(1).replaceAll("_", " ")}`,
+        group,
+        cost,
+      })),
+    )
+    .toSorted(byCost);
   const featureCosts = moneyColumn(
     data,
     features.map(({ cost }) => cost),
@@ -448,10 +474,10 @@ function renderFeatures(data) {
           : "",
         first: "Group",
         columns: [{ name: "AI cost" }, { name: "Share" }],
-        rows: groups.map(([, { name, share: key }], index) => ({
+        rows: groups.map(({ name, kpi }, index) => ({
           name,
-          bar: { part: share(kpis[key]), whole: true },
-          cells: [groupCosts[index], display(kpis[key])],
+          bar: { part: share(kpi), whole: true },
+          cells: [groupCosts[index], display(kpi)],
         })),
       }),
       missingNotes({ "Shares of AI cost": chatShareOfAiCost }),
@@ -483,12 +509,16 @@ function renderFeatures(data) {
 function renderRepeatUse(data) {
   const { chatAdoption, twoOrMoreAttempts, twoOrMoreDays } = data.kpis;
   const { oneAttempt, twoToFourAttempts, fiveOrMoreAttempts } = data.kpis;
-  const shareRows = (entries, cells) =>
+  const shareRows = (entries, hint) =>
     Object.entries(entries).map(([name, kpi]) => ({
       name,
+      hint: hint?.(kpi),
       bar: { part: share(kpi), whole: true },
-      cells: cells(kpi),
+      cells: [display(kpi)],
     }));
+  const base = ({ sample }) =>
+    sample &&
+    `of ${plural(sample.count, sample.of === "chatNotebooks" ? "chat notebook" : "active notebook")}`;
   const comeBack = {
     "Active notebooks that used Chat": chatAdoption,
     "Chat notebooks with two or more attempts": twoOrMoreAttempts,
@@ -504,11 +534,8 @@ function renderRepeatUse(data) {
       table({
         caption: "From the first attempt to regular use",
         first: "Notebooks",
-        columns: [{ name: "Notebooks counted" }, { name: "Share" }],
-        rows: shareRows(comeBack, (kpi) => [
-          kpi.sample ? formatNumber(kpi.sample.count) : NONE,
-          display(kpi),
-        ]),
+        columns: [{ name: "Share" }],
+        rows: shareRows(comeBack, base),
       }),
       missingNotes(comeBack),
       isAvailable(oneAttempt) &&
@@ -517,14 +544,11 @@ function renderRepeatUse(data) {
           hint: `Based on ${plural(oneAttempt.sample.count, "notebook")} that used Chat`,
           first: "Attempts",
           columns: [{ name: "Share" }],
-          rows: shareRows(
-            {
-              One: oneAttempt,
-              "Two to four": twoToFourAttempts,
-              "Five or more": fiveOrMoreAttempts,
-            },
-            (kpi) => [kpi.display],
-          ),
+          rows: shareRows({
+            One: oneAttempt,
+            "Two to four": twoToFourAttempts,
+            "Five or more": fiveOrMoreAttempts,
+          }),
         }),
     ],
   );

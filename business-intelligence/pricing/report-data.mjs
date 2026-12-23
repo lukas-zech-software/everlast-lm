@@ -76,6 +76,7 @@ function toCosts(costs) {
     notAssigned: moneyText(costs.notAssigned),
     unknownAccount: moneyText(costs.unknownAccount),
     failedCalls: costs.failedCalls,
+    pricesValidUntil: costs.pricesValidUntil,
     hosting:
       costs.hosting.status === "available"
         ? { status: "available", cost: moneyText(costs.hosting.cost) }
@@ -106,7 +107,7 @@ function limitsOf({ kind, period, costs }) {
     `The period covers ${period.days} ${period.days === 1 ? "day" : "days"}. It proves nothing about monthly behaviour or whether anyone is willing to pay.`,
     "AI cost uses list prices. It excludes taxes, discounts, staff, support and speech services.",
     "Chat sometimes replies with a question of its own. Such a reply counts as an answer.",
-    "Hosting is an estimate for the whole environment. Chat carries the same share of it as of AI cost.",
+    "Hosting is an estimate for the whole environment. Chat carries the same share of it as of AI cost. Final amounts are only available for periods that ended at least 3 days ago.",
     `Document recognition is an upper estimate for the whole environment: ${calls} ${calls === 1 ? "call" : "calls"} with ${pagesPerCall} pages each, the most one call can send.`,
   ];
 }
