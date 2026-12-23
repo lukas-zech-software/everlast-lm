@@ -1,4 +1,4 @@
-> [!ATTENTION]
+> [!IMPORTANT]
 > I’m rebuilding the documentation and will publish a new project presentation in the next few days.
 
 <img src="docs/assets/readme-header.png" width="100%" alt="everlast-lm — Agentic Software Engineering Showcase. Lukas Zech, AI Product Engineer.">
