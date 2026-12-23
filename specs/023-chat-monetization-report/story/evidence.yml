@@ -129,3 +129,16 @@ steps:
       The completeness check compares the telemetry with two independent counts. A wrong metric name would have returned nothing and looked like complete
       data. Now a missing count also stops the report.
     capture: { file: 09-implementation.png, state: planned }
+  - id: 10
+    title: Convergence
+    question: Is anything specified but missing?
+    date: 2026-12-23
+    commit: c45f7e04b094b0507c35ce36c8a1131f0d5d9600
+    links: []
+    guided_by:
+      rule: CC-09 asks for a boundary review of the actual final diff, not of an earlier state.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#architectural-guardrails-all-agents
+    intervention: Reviewed the page a second time and asked for four small changes. Reported afterwards that the reading test passed.
+    agent_work: Compared the code with every requirement, repeated the boundary review and all local checks except the browser tests, and closed two small gaps.
+    turning_point: The boundary review had been ticked off before the page was rebuilt, so it no longer covered the final code.
+    capture: { file: 10-convergence.png, state: planned }
