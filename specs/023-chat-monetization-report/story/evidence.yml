@@ -142,3 +142,18 @@ steps:
     agent_work: Compared the code with every requirement, repeated the boundary review and all local checks except the browser tests, and closed two small gaps.
     turning_point: The boundary review had been ticked off before the page was rebuilt, so it no longer covered the final code.
     capture: { file: 10-convergence.png, state: planned }
+  - id: 11
+    title: Pull request
+    question: Does it hold up outside the author's computer?
+    date: 2026-12-23
+    commit: 9ab4b93c7de1d31a2a485c3d77898f65ab65fca5
+    links:
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+    guided_by:
+      rule: D31 lets no change into main before all test jobs pass, without a bypass.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/docs/solution-architecture.md#d31--sql-ownership-domain-named-contracts-and-merge-gates-2026-12-22
+    intervention: Approved pushing the branch and opening the pull request.
+    agent_work: Wrote the summary, opened the pull request and fixed the one comment of the automatic code scan.
+    turning_point: none
+    capture: { file: 11-pull-request.png, state: planned }
