@@ -22,7 +22,7 @@
 - **Within-Release Prerequisites (`spec/requirements/README.md`)**: The usage and token signals of package 4.5.7 (`NFR-OBS-02`, `NFR-OBS-04`) and a passed `Gate v4.5`. Both exist. `C-01`..`C-03` are not used or changed.
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Owner-only. Only the project owner, who can already read the telemetry, creates a report. The CEO receives the finished file. No application role changes.
 - **Data Residency (`D3`)**: No new storage. Telemetry stays where `D28` places it. Reports are stored on the owner's computer.
-- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. The three open questions were answered on 2026-12-23 and are in the FR card, the brief and the dataset. `CC-06`: constitution 3.1.0 lists `v4.6`, and it was merged before implementation started. Findings of the implementation are in FR-007 and FR-029.
+- **Upstream Flow-Back Status (`CC-01`)**: Pilot findings of 2026-12-23 are already in the FR card. The three open questions were answered on 2026-12-23 and are in the FR card, the brief and the dataset. `CC-06`: constitution 3.1.0 lists `v4.6`, and it was merged before implementation started. Findings of the implementation are in FR-007 and FR-029. The owner reviewed the page on 2026-12-23 and changed its layout: FR-022 and FR-023.
 
 ## Clarifications
 
@@ -83,7 +83,7 @@ with documents and Studio, and what happens to the cost when a known price chang
 **SRS IDs**: `FR-BI-03`
 **Actors**: Owner (creates the report); CEO (reads it)
 
-The CEO opens one file and sees the overall rating and its reasons first. Short answers to the four questions about the numbers follow, each with its sample size. The rating answers the fifth. The
+The CEO opens one file and sees the overall rating and four key values first, then the six rated values with their targets. Short answers to the four questions about the numbers follow, each with its sample size. The rating answers the fifth. The
 report says openly what the data cannot prove.
 
 **Why this priority**: The CEO asked for a decision aid, not for a set of numbers.
@@ -201,8 +201,8 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 **Report**
 
 - **FR-021 (`FR-BI-03`)**: *(Event-driven)* When the KPIs have been calculated, the system MUST create one self-contained report that opens in a browser without a network connection, and one data file with every value in it. Each run MUST have its own folder.
-- **FR-022 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST start with the overall rating, its reasons, the period, the sample size and the data label.
-- **FR-023 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST answer the questions in this order: usage, cost per answer, cost by feature, repeat use. Each answer MUST start with one plain sentence, followed by its numbers and sample size.
+- **FR-022 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST start with its question, the overall rating and the data label. Four key values MUST follow in boxes of equal size, in this order: chat attempts of a typical account, usable answer rate, Chat's share of AI cost, and chat notebooks used on two or more days. Below them MUST come the six rated KPIs with their targets, those that are reasons for the rating first, and then the period and the sample size.
+- **FR-023 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST answer the questions in this order: usage, cost per answer, cost by feature, repeat use. Each answer MUST start with one plain sentence, followed by its numbers and sample size. Every table column MUST hold one kind of value in one number format. A value that is not available MUST appear as a dash, with its reason below the table. The page MUST use the colours and fonts of the application, in its light and dark theme.
 - **FR-024 (`FR-BI-03`)**: *(Ubiquitous)* The system MUST rate the six KPIs below from their unrounded values. The overall rating MUST be the worst single rating. Its reasons are everything that would lead to this rating on its own: a KPI, a sample that is too small (FR-025) or a KPI that is not rated (FR-026).
 - **FR-025 (`FR-BI-03`)**: *(State-driven)* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report MUST mark all results as directional, and the overall rating MUST be no better than Watchlist.
 - **FR-026 (`FR-BI-03`)**: *(Unwanted)* If a rated KPI is "not available", then the report MUST show it as not rated, and the overall rating MUST be no better than Watchlist.

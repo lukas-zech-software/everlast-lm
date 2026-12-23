@@ -16,7 +16,7 @@ The application, its database and the cloud infrastructure do not change. The de
 ## Technical Context
 
 **Language/Version**: JavaScript modules (`.mjs`) with JSDoc on Node.js 24 or later, like all root scripts and the existing BI report
-**Primary Dependencies**: None new. Node's built-in `fetch` and test runner, the installed Playwright, and `gcloud` for sign-in
+**Primary Dependencies**: None new in the repository. The two font packages of the application are also listed in the root. Node's built-in `fetch` and test runner, the installed Playwright, and `gcloud` for sign-in
 **Storage**: Local files only. Reports and simulation logs are ignored by Git
 **Authentication & Residency**: The owner's own Google sign-in, read-only. Telemetry stays where `D28` places it (`D3`). Region exceptions: none
 **Testing**: `node --test` through `pnpm test:scripts`, which CI already runs. Google APIs are replaced by stubs
@@ -51,7 +51,8 @@ Owner of every row: the project owner (single developer).
 | `FR-BI-02` | `business-intelligence/pricing/prices.mjs`, `prices.json` | Checks the price list, finds the valid price, calculates cost | `readPriceList`, `loadPrices`, `priceFor`, `tokenCost`, `pageCost`, `PriceError` | Used by both reports. No imports | Both commands | `scripts/test/pricing-prices.test.mjs` |
 | `FR-BI-03` | `business-intelligence/pricing/ratings.mjs` | Thresholds, minimum sample, overall rating | `rateReport`, `roundedPercent` | No imports | `pricing-report.mjs` | `scripts/test/pricing-ratings.test.mjs`: every threshold and its neighbours |
 | `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/report-data.mjs` | Builds the content of `data.json`: exact values as text, neutral labels, stated limits | `buildReportData` | Imports `ratings.mjs`, `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-report.test.mjs`, `scripts/test/pricing-render.test.mjs` |
-| `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/render.mjs` | Turns `data.json` into HTML | `renderPricingReport` | Imports `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-render.test.mjs`: order, labels, words, no network, no private content |
+| `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/render.mjs` | Turns `data.json` into HTML | `renderPricingReport` | Imports `page-style.mjs` and `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-render.test.mjs`: order, labels, words, comparable columns, no network, no private content |
+| `FR-BI-03` | `business-intelligence/pricing/page-style.mjs` | Styles and fonts of the page. Colours are a copy of the application's | `STYLE`, `TOKENS` | Reads the two font packages. No import from `apps/` | `render.mjs` | `scripts/test/pricing-render.test.mjs`: every colour equals the one in `apps/web/src/app/globals.css` |
 | `Gate v4.6` #1 | `business-intelligence/pricing/promo-week.mjs` | Creates the synthetic week in the format of the Google APIs | `promoWeek` | Used by `--synthetic` and tests | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`, `scripts/test/pricing-kpis.test.mjs` |
 | `FR-BI-02` | `business-intelligence/scripts/google-api.mjs` | Adapter: sign-in, project and billing query, moved out of `bi-report.mjs` | `resolveAccessToken`, `resolveProjectId`, `queryBilling`, `queryHosting` | Used by both reports | Both commands | Existing `scripts/test/bi-report.test.mjs` must pass before and after the move. `scripts/test/pricing-billing.test.mjs`: exact period and hosting rules |
 | `FR-BI-03` | `business-intelligence/scripts/html.mjs` | Escaping and number formats, moved out of `render-html.mjs` | `escapeHtml`, `formatNumber`, `formatCurrency` | Used by both renderers | None | Existing `scripts/test/bi-report.test.mjs` |
@@ -84,7 +85,7 @@ specs/023-chat-monetization-report/
 
 ```text
 business-intelligence/
-├── pricing/             # new: telemetry, kpis, prices, ratings, report-data, render, promo-week, prices.json
+├── pricing/             # new: telemetry, kpis, prices, ratings, report-data, render, page-style, promo-week, prices.json
 ├── scripts/
 │   ├── pricing-report.mjs   # new command
 │   ├── google-api.mjs       # moved out of bi-report.mjs

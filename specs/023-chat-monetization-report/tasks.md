@@ -167,6 +167,8 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 - [X] T046 Review the final diff by hand against the plan's boundary table: import directions, no import from `apps/` or `packages/`, no cycle. Record `check:architecture` as UNAVAILABLE for these paths (`FR-BI-01..03`, `CC-09`) in `specs/023-chat-monetization-report/validation.md`
 - [X] T047 Bring anything learned while building back into the spec, the requirement card and `D34`, then run `/speckit-analyze` again if a requirement changed (`FR-BI-01..03`, `CC-01`) in `specs/023-chat-monetization-report/spec.md`, `spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md` and `docs/solution-architecture.md`
 - [X] T048 Run sections 1 and 5 of `quickstart.md`, `pnpm test:e2e`, `pnpm eval:deterministic`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` and `pnpm bi:report:demo`, and record each result, including anything UNAVAILABLE (`Gate v4.6` #1, #2, #4, SC-009, SC-010) in `specs/023-chat-monetization-report/validation.md`
+- [ ] T054 Write failing tests for the page after the owner's review: four key values in boxes on top, rated KPIs with targets below, one kind of value per table column, reasons for missing values below the table, colours equal to the application's (`FR-BI-03`, FR-022, FR-023, SC-007) in `scripts/test/pricing-render.test.mjs`
+- [ ] T055 Rebuild the page in the application's design (`FR-BI-03`, FR-021 to FR-023, FR-028; R9) in `business-intelligence/pricing/render.mjs` and `business-intelligence/pricing/page-style.mjs`, with the two fonts in `package.json` (T054 green)
 - [ ] T049 OWNER: Read the synthetic report offline, at both widths and in the print preview. Let someone without a technical background find the rating and reasons in under 3 minutes (`FR-BI-03`, SC-006, SC-007) in `specs/023-chat-monetization-report/validation.md`
 
 ### Simulated week on `dev`
@@ -218,7 +220,7 @@ Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull
 | FR-008, FR-009, FR-016 (`FR-BI-02`) | T015, T018, T020, T035 | T021, T022, T025, T039, T051 |
 | FR-010 to FR-013, FR-015, FR-017, FR-019 (`FR-BI-02`) | T016, T017, T018 | T023 |
 | FR-014, FR-018, FR-020 (`FR-BI-02`) | T005, T015, T016, T018, T019, T027 | T008, T021, T023, T024, T031 |
-| FR-021 to FR-023, FR-027 (`FR-BI-03`) | T027, T028, T029 | T031, T032, T033 |
+| FR-021 to FR-023, FR-027 (`FR-BI-03`) | T027, T028, T029, T054 | T031, T032, T033, T055 |
 | FR-024 to FR-026 (`FR-BI-03`) | T026 | T030 |
 | FR-028, FR-029 (`FR-BI-03`) | T027, T035 | T031, T032, T039 |
 | FR-030 to FR-032 (`FR-BI-03`, `NFR-SEC-01`) | T005, T028, T029, T035 | T008, T032, T039 |

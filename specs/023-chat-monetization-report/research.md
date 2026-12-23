@@ -79,7 +79,9 @@ Reading the code changed three assumptions.
 
 ## R9. The report file (`FR-BI-03`, FR-021 to FR-031)
 
-- **Decision:** One HTML file with built-in styles and SVG charts, plus `data.json`. A content security policy blocks every network request. No JavaScript.
+- **Decision:** One HTML file with built-in styles, fonts and charts, plus `data.json`. A content security policy blocks every network request. No JavaScript.
+- **Design (owner's review, 2026-12-23):** The page uses the colours, fonts and shapes of the application, in light and dark. It copies the colour values, because the report must not import from `apps/`. A test compares the copy with the application's stylesheet. The two fonts are the same packages the application uses, added to the root as development dependencies and built into the file.
+- **Charts are part of the tables:** Each row has its name, a bar and its numbers, so that no value appears twice and all values line up. Every column holds one kind of value.
 - **Writing:** Both files are written into a temporary folder, which is renamed when complete. A failed run leaves nothing behind. There is no `latest` folder, because it would overwrite an earlier report.
 - **Privacy:** The reader keeps only a fixed list of telemetry fields. This matters on `dev`, where traces contain complete questions and answers (`DEV-10`). Raw telemetry is never written to disk. Internal IDs become "Account 1" and "Notebook 1" before rendering.
 - **Rejected:** PDF, because it is hard to read on a phone. The browser can still print the report.

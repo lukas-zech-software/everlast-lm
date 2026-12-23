@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { TOKENS } from "../../business-intelligence/pricing/page-style.mjs";
 import { renderPricingReport } from "../../business-intelligence/pricing/render.mjs";
 import { promoReportData } from "./helpers/pricing-report.mjs";
 
@@ -18,6 +20,26 @@ const allText = (page) =>
     .replaceAll(/<(style|title)\b[\s\S]*?<\/\1>/g, " ")
     .replaceAll(/<[^>]+>/g, " ")
     .replaceAll(/\s+/g, " ");
+const decode = (text) =>
+  text.replaceAll("&#39;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+/** Headers and cell texts of all tables. */
+const tablesOf = (page) =>
+  [...page.matchAll(/<table[\s\S]*?<\/table>/g)].map(([table]) => {
+    const [headers, ...rows] = [...table.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(([row]) =>
+      [...row.matchAll(/<(t[hd])\b[\s\S]*?<\/\1>/g)].map(([cell]) => decode(allText(cell)).trim()),
+    );
+    return { headers, rows };
+  });
+/** "$0.0129" and "$0.0503" are the same kind, "$0.01" and "$0.0503" are not. */
+const kindOf = (text) => {
+  if (text === "" || text === "–") return "none";
+  if (/^[\d,]+$/.test(text)) return "whole number";
+  if (/^[\d,]*\.\d+$/.test(text)) return "decimal number";
+  if (/^\d+\.\d+%$/.test(text)) return "percentage";
+  const money = /^\D[\d,]+\.(\d+)$/.exec(text);
+  if (money) return `money with ${money[1].length} decimals`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? "date" : "text";
+};
 const assertOrder = (text, parts) => {
   let position = -1;
   for (const part of parts) {
@@ -33,16 +55,80 @@ test("FR-BI-03 / SC-001: the promo week is Watchlist because of 87.0% and 75.0%"
   assert.equal(data.sample.directional, false);
 });
 
-test("FR-BI-03: the rating, label, reasons, period and sample come first", () => {
+test("FR-BI-03: rating and label, key values, rated KPIs, period and sample come first", () => {
   assertOrder(allText(html), [
+    "Is Chat ready to be priced?",
     "Watchlist",
     "Synthetic data",
-    "87.0%",
-    "75.0%",
-    "2026-12-14 to 2026-12-20",
-    "40 active notebooks",
+    "chat attempts by a typical account",
+    "Why it is on the watchlist",
+    "14–20 Dec 2026",
     "How much is Chat used?",
   ]);
+});
+
+test("FR-BI-03 (FR-022): four key values stand in boxes above all other numbers, in the owner's order", () => {
+  const boxes = [...html.matchAll(/<li class="hero"[\s\S]*?<\/li>/g)].map(([box]) =>
+    allText(box).trim(),
+  );
+  assert.equal(boxes.length, 4);
+  for (const [index, start] of ["6 ", "87.0% ", "61.9% ", "53.6% "].entries()) {
+    assert.ok(boxes[index].startsWith(start), boxes[index]);
+  }
+  const body = html.slice(html.indexOf("<main"));
+  assert.doesNotMatch(allText(body.slice(0, body.indexOf('<li class="hero"'))), /\d/);
+});
+
+test("FR-BI-03 (FR-022): the reasons for the rating lead the list of rated KPIs, each with its target", () => {
+  const [checks] = tablesOf(html);
+  assert.equal(checks.rows.length, 6);
+  assert.deepEqual(
+    checks.rows.slice(0, 3).map((row) => row.slice(-3)),
+    [
+      ["87.0%", "at least 90%", "! Watchlist"],
+      ["75.0%", "at most 50%", "! Watchlist"],
+      ["9.6%", "at most 10%", "✓ Ready to price"],
+    ],
+  );
+});
+
+test("FR-BI-03 (FR-023): every table column holds one kind of value in one format", async () => {
+  const later = await promoReportData({
+    change: (result) => {
+      result.kpis.aiCostPerAnswerLater = {
+        ...result.kpis.aiCostPerAnswer,
+        validFrom: "2027-01-01",
+      };
+      return result;
+    },
+  });
+  for (const page of [html, renderPricingReport(later)]) {
+    const tables = tablesOf(page);
+    assert.ok(tables.length >= 8, `${tables.length} tables`);
+    for (const { headers, rows } of tables) {
+      for (const [column, header] of headers.entries()) {
+        const kinds = new Set(
+          rows.map((row) => kindOf(row[column])).filter((kind) => kind !== "none"),
+        );
+        assert.ok(kinds.size <= 1, `${header}: ${[...kinds].join(" and ")}`);
+      }
+      for (const row of rows) assert.equal(row.length, headers.length);
+    }
+  }
+});
+
+test("FR-BI-03 (FR-023): the page uses the application's colours in both themes", () => {
+  const css = readFileSync(new URL("../../apps/web/src/app/globals.css", import.meta.url), "utf8");
+  const [light, dark] = [/:root \{([^}]*)\}/, /:root\[data-theme="dark"\] \{([^}]*)\}/].map(
+    (block) => block.exec(css)[1],
+  );
+  for (const [theme, source] of Object.entries({ light, dark })) {
+    assert.ok(Object.keys(TOKENS[theme]).length >= 10);
+    for (const [name, value] of Object.entries(TOKENS[theme])) {
+      assert.ok(source.includes(`--${name}: ${value};`), `${theme} --${name}`);
+    }
+  }
+  assert.match(html, /@media screen and \(prefers-color-scheme: dark\)/);
 });
 
 test("FR-BI-03: the four answers follow in order, and each starts with a sentence", () => {
@@ -141,7 +227,10 @@ test("FR-BI-03 / SC-006: the running text has at most 600 words", async () => {
 
 test("FR-BI-03: the page needs no network and runs no script", () => {
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none'/);
-  assert.doesNotMatch(html, /<script|<link|<iframe|<img|\bsrc=|\bhref=|url\(|@import/i);
+  assert.doesNotMatch(
+    html,
+    /<script|<link|<iframe|<img|\bsrc=|\bhref=|url\((?!data:font\/woff2;base64,)|@import/i,
+  );
   assert.doesNotMatch(html, /https?:/);
 });
 
