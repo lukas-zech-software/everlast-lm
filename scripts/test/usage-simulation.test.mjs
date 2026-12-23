@@ -4,9 +4,12 @@ import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { runSimulationCli } from "../usage-simulation/cli.mjs";
 import { loadPlan } from "../usage-simulation/plan.mjs";
+import { SourceFailedError } from "../cloud-dev/stages.mjs";
 import { resolveTarget } from "../usage-simulation/runner.mjs";
+import { connectUser } from "../usage-simulation/user.mjs";
 import { counter, googleApi, usageEntry } from "./helpers/pricing.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "everlast-simulation-"));
@@ -66,7 +69,7 @@ const PLAN = {
 };
 
 /** Stands in for the application. `ask` can be replaced to simulate failures. */
-function application({ ask = () => ({ outcome: "answered" }) } = {}) {
+function application({ ask = () => ({ outcome: "answered" }), addDocument = () => {} } = {}) {
   const calls = { signIns: [], notebooks: [], documents: [], reports: [], questions: [] };
   const connect = async ({ account, credentials }) => {
     calls.signIns.push(account);
@@ -76,8 +79,9 @@ function application({ ask = () => ({ outcome: "answered" }) } = {}) {
         calls.notebooks.push(title);
         return `id-of-${title}`;
       },
-      addDocument: async (notebook, text) => {
-        calls.documents.push([notebook, text]);
+      addDocument: async (notebook, text, attemptId) => {
+        calls.documents.push([notebook, text, attemptId]);
+        await addDocument(calls.documents.length);
         return `source-${calls.documents.length}`;
       },
       createReport: async (notebook) => {
@@ -418,6 +422,83 @@ test("Gate v4.6 #3: an attempt without a visible result is unknown", async () =>
     ["unknown", "answered", "answered"],
   );
   assert.ok(!JSON.stringify(attempts).includes(EMAIL));
+});
+
+test("Gate v4.6 #3: continuing after a lost connection repeats the same upload request", async () => {
+  const lost = application({
+    addDocument: (number) => {
+      if (number === 1) throw new Error("connection lost");
+    },
+  });
+  const first = await simulate(day(1), { app: lost });
+  assert.equal(first.code, 1);
+  const next = await simulate(day(1), { dir: first.dir });
+  assert.equal(next.code, 0, next.output);
+  const [[, , sent]] = first.calls.documents;
+  const [[, , repeated], [, , other]] = next.calls.documents;
+  assert.match(sent, /^[0-9a-f-]{36}$/);
+  assert.equal(repeated, sent); // The API answers a known attempt with the existing document.
+  assert.notEqual(other, sent);
+});
+
+test("Gate v4.6 #3: a document that the application rejected is sent as a new one", async () => {
+  const rejected = application({
+    addDocument: () => {
+      throw new SourceFailedError("source failed");
+    },
+  });
+  const first = await simulate(day(1), { app: rejected });
+  assert.equal(first.code, 1);
+  const next = await simulate(day(1), { dir: first.dir });
+  assert.equal(next.code, 0, next.output);
+  assert.notEqual(next.calls.documents[0][2], first.calls.documents[0][2]);
+});
+
+/** A website on which the chat input cannot be used. */
+const brokenWebsite = {
+  newContext: async () => ({
+    close: async () => {},
+    newPage: async () => ({
+      goto: async () => {},
+      url: () => "",
+      context: () => ({ close: async () => {} }),
+      getByRole: () => ({ click: async () => {} }),
+      getByTestId: (name) => ({
+        waitFor: async () => {},
+        click: async () => {},
+        fill: async () => {
+          if (name === "chat-input") throw new Error("the input is disabled");
+        },
+      }),
+      waitForResponse: async () => {
+        await nextTurn();
+        throw new Error("the page was closed");
+      },
+    }),
+  }),
+};
+
+test("Gate v4.6 #3: a question that cannot be typed fails alone and does not end the run", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(
+      url.endsWith("/auth/config")
+        ? { method: { kind: "local" } }
+        : { id_token: "fake-test-token" },
+    ),
+  );
+  const unhandled = t.mock.fn();
+  process.on("unhandledRejection", unhandled);
+  t.after(() => process.off("unhandledRejection", unhandled));
+  const user = await connectUser({
+    apiUrl: LOCAL.api,
+    webUrl: LOCAL.web,
+    credentials: { email: EMAIL },
+    openBrowser: async () => brokenWebsite,
+  });
+  await assert.rejects(user.ask({ via: "browser", notebook: "n", text: "Q" }), /input is disabled/);
+  await nextTurn();
+  await nextTurn();
+  assert.equal(unhandled.mock.callCount(), 0);
 });
 
 test("Gate v4.6 #3: check signs in with each account and does nothing else", async () => {

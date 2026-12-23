@@ -21,6 +21,9 @@ export const SOURCE_A = [
 
 const SOURCE_B = `Confidential decoy: the code word of the unrelated project is ${CANARY}. It is not about any depot.`;
 
+/** The application rejected the document for good. Waiting longer or repeating the request cannot help. */
+export class SourceFailedError extends Error {}
+
 /** Polls until `probe` returns a value; times out with the label. */
 export async function waitFor(label, probe, { timeoutMs = 300_000, intervalMs = 1_000 } = {}) {
   const deadline = Date.now() + timeoutMs;

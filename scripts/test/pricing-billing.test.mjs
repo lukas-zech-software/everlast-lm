@@ -87,3 +87,42 @@ for (const [name, rows, currency, reason] of [
     assert.match(bill.hosting.reason, reason);
   });
 }
+
+/** Answers like BigQuery when the query is not finished during the first `unfinished` requests. */
+async function slowHosting(unfinished) {
+  const requests = [];
+  const fetch = async (url, { method }) => {
+    if (url.includes("/tables/")) {
+      return Response.json({ location: "EU", schema: { fields: [{ name: "cost" }] } });
+    }
+    requests.push({ url: new URL(url), method });
+    return requests.length > unfinished
+      ? Response.json({ jobComplete: true, rows: HOSTING })
+      : Response.json({ jobComplete: false, jobReference: { jobId: "job-1" } });
+  };
+  const bill = await queryHosting(fetch, {
+    projectId: "everlast-test",
+    token: "fake-test-token",
+    billingTable: "billing.export",
+    environment: "dev",
+    period: { from: "2026-12-14", toExclusive: "2026-12-21", days: 7 },
+    currency: "EUR",
+  });
+  return { bill, requests };
+}
+
+test("FR-BI-02 (FR-018): a slow billing query is read when it is finished", async () => {
+  const { bill, requests } = await slowHosting(2);
+  assert.deepEqual(bill.hosting, { status: "available", amount: "21" });
+  assert.deepEqual(
+    requests.map(({ method }) => method),
+    ["POST", "GET", "GET"],
+  );
+  const { pathname, searchParams } = requests[1].url;
+  assert.equal(pathname, "/bigquery/v2/projects/everlast-test/queries/job-1");
+  assert.equal(searchParams.get("location"), "EU");
+});
+
+test("FR-BI-02 (FR-018): a billing query that never finishes is an error, not an empty bill", async () => {
+  await assert.rejects(slowHosting(Infinity), /not finish/);
+});

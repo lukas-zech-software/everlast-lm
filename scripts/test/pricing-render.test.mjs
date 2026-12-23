@@ -257,6 +257,38 @@ test("FR-BI-03 / SC-007: ratings are readable without colour", () => {
   assert.ok(text.includes("Watchlist"));
 });
 
+test("FR-BI-01 / FR-BI-03: the sentence about typical use shows the same number as the box", async () => {
+  for (const [numerator, expected] of [
+    [13n, "A typical account made 6.5 chat attempts"],
+    [2n, "A typical account made 1 chat attempt,"],
+  ]) {
+    const changed = await promoReportData({
+      change: (result) => {
+        const median = { ...result.kpis.medianPerAccount, numerator, denominator: 2n };
+        result.kpis.medianPerAccount = median;
+        return result;
+      },
+    });
+    assert.ok(allText(renderPricingReport(changed)).includes(expected), expected);
+  }
+});
+
+test("FR-BI-02 / FR-BI-03: amounts for scanned pages always have two or more decimals", async () => {
+  for (const [cents, expected] of [
+    [60n, "up to $0.60 for"],
+    [300n, "up to $3.00 for"],
+    [10_000n, "up to $100.00 for"],
+  ]) {
+    const changed = await promoReportData({
+      change: (result) => {
+        result.costs.documentRecognition.cost = cents * 10_000_000_000n;
+        return result;
+      },
+    });
+    assert.ok(allText(renderPricingReport(changed)).includes(expected), expected);
+  }
+});
+
 test("FR-BI-03: 1b says that it rests on two accounts", () => {
   assert.match(allText(html), /rests on only 2 accounts/);
 });
