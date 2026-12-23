@@ -1,0 +1,14 @@
+feature: chat-monetization-report
+fictional: [ceo, company, users, promo_usage]
+real: [code, tests, reviews, pull_requests, deployment, dev_check]
+steps:
+  - id: 1
+    title: CEO request
+    question: What does the business want?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: null # Lukas to fill in
+    agent_work: Copied it into the feature folder.
+    turning_point: none
+    capture: { file: 01-request.png, state: planned }
