@@ -1,4 +1,5 @@
-// CC-01 citation check in scripts/check-spec-integrity.mjs; release v4.5 (D26) adds `Gate v4.5` and FR-PL IDs.
+// CC-01 citation check in scripts/check-spec-integrity.mjs; release v4.5 (D26) adds `Gate v4.5` and FR-PL IDs,
+// release v4.6 (D33) adds `Gate v4.6`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -30,6 +31,11 @@ function fixture(t, specBody) {
 
 test("accepts a spec citing only Gate v4.5", (t) => {
   const { status, stderr } = fixture(t, "Covers Gate v4.5 acceptance.");
+  assert.equal(status, 0, stderr);
+});
+
+test("accepts a spec citing only Gate v4.6", (t) => {
+  const { status, stderr } = fixture(t, "Covers Gate v4.6 acceptance.");
   assert.equal(status, 0, stderr);
 });
 
