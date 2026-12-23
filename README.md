@@ -154,17 +154,42 @@ The previous reply stays visible, but the next turn leaves that source out of bo
 
 ### Project structure
 
-| Path | Contents |
+#### Applications (`apps/`)
+
+| Path | Description |
 | :-- | :-- |
-| [`apps/`](apps/) | Deployable services: `web` (Next.js SPA), `api` (NestJS), `worker` (durable jobs), `render` (Office conversion and export) |
+| [`apps/web/`](apps/web/README.md) | Next.js (App Router) single-page application deployed as its own Cloud Run service; looks up the API URL at runtime and enforces per-request CSP nonces |
+| [`apps/api/`](apps/api/README.md) | NestJS HTTP/SSE backend service owning auth, notebook authorization, grounded chat verification, quotas, Studio orchestration, and guest lifecycle endpoints |
+| [`apps/worker/`](apps/worker/README.md) | Internal Node.js background service draining durable PostgreSQL outbox jobs for ingestion, re-sync, cleanup, and Studio generation |
+| [`apps/render/`](apps/render/README.md) | Isolated Cloud Run Job performing hardened OOXML-to-PDF conversion (LibreOffice) and audio-to-FLAC preprocessing (`ffmpeg`) |
 | [`apps/guest-admin/`](apps/guest-admin/README.md) | Local owner CLI that creates, lists and revokes time-limited guest invitations. It is not deployed. |
-| [`packages/`](packages/) | Shared libraries: `contracts`, `db`, `studio`, `notes`, `evals`, `telemetry`, `cloud`, `testkit` |
-| [`spec/`](spec/) | System requirements specification and FR cards per release |
+
+#### Shared packages (`packages/`)
+
+| Path | Description |
+| :-- | :-- |
+| [`packages/contracts/`](packages/contracts/README.md) | Browser-safe Zod schemas and types for API envelopes and canonical contracts `C-01`..`C-03` (depends on `zod` only) |
+| [`packages/db/`](packages/db/README.md) | PostgreSQL + `pgvector` persistence layer: SQL migrations, Kysely types, scoped `C-02` retrieval, atomic quotas, outbox jobs, and repositories (`./testing` for isolated test DBs) |
+| [`packages/cloud/`](packages/cloud/README.md) | Google Cloud and enterprise Gemini adapters: GCS/local storage, embeddings, OCR, structured generation, Cloud SQL lifecycle, guest-gate metadata, and redacted failure logging |
+| [`packages/studio/`](packages/studio/README.md) | Shared deterministic `C-03` Studio engine: plugin registry, lifecycle runner, bounded batching, and plugins for reports, mind maps, tables, flashcards, quizzes, learning overviews, slides, and infographics |
+| [`packages/notes/`](packages/notes/README.md) | Domain library for note Markdown normalization, chunking, provenance reuse, and atomic note-to-source ingestion |
+| [`packages/telemetry/`](packages/telemetry/README.md) | Vendor-neutral OpenTelemetry API, SDK bootstrap, `--import` preload hook, content-free export filter, structured logger, and Weaver-generated signal names |
+| [`packages/evals/`](packages/evals/README.md) | Harness-only evaluation suite and CLI for deterministic PR gates (`NFR-EVAL-02`/`04`) and judged release runs (`NFR-EVAL-01`/`03`); includes the [Package 3.4 synthetic fixture ledger](packages/evals/fixtures/v3/README.md) |
+| [`packages/testkit/`](packages/testkit/README.md) | Test-only synthetic PDF/OOXML/multimodal fixture builders, Google HTTP double, dev-environment guards, and OpenTelemetry capture harness |
+
+#### Site, media, infrastructure and documentation
+
+| Path | Description |
+| :-- | :-- |
+| [`site/`](site/README.md) | Isolated Astro static site for the GitHub Pages portfolio (`Product`, `Engineering`, `Journal`) |
+| [`media/`](media/README.md) | Portfolio media production workspace: demo PDF generator, Playwright capture session, and export verification |
+| [`media/hyperframes/`](media/hyperframes/README.md) | Standalone HyperFrames HTML-to-video project assembling the 105 s walkthrough and 18 s teaser |
+| [`spec/`](spec/) | System requirements specification and [FR cards per release](spec/requirements/README.md) |
 | [`specs/`](specs/) | Spec Kit feature packages with spec, plan and tasks |
-| [`docs/`](docs/) | Architecture decisions, gate evaluations, design notes and runbooks |
+| [`docs/`](docs/) | Design notes, gate evaluations, runbooks, [Architecture Decision Records](docs/adr/README.md), and the [CC-09 architecture guardrail rules catalog](docs/architecture-rules/README.md) |
 | [`infra/`](infra/README.md) · [`telemetry/`](telemetry/) | OpenTofu infrastructure and the Weaver signal registry |
 | [`business-intelligence/`](business-intelligence/README.md) | Reporting on cost, AI usage, service health and errors: data contract, BigQuery views and a local HTML report with an offline demo (`pnpm bi:report:demo`) |
-| [`site/`](site/) | Astro source of the GitHub Pages portfolio |
+| `.specify/extensions/` | Managed Spec Kit extensions for [Git branching workflows](.specify/extensions/git/README.md) and [GitHub issue conversion](.specify/extensions/github/README.md) |
 
 ### Run locally
 
