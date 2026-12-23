@@ -1,6 +1,7 @@
 # Business brief: is Chat ready to price?
 
-> **Fictional scenario.** The CEO, the company, the users and the promo usage are invented. The engineering work is real.
+> **Fictional scenario.** The CEO, the company and the users are invented. The engineering work is real, and so is the telemetry: simulated
+> users create it by using the deployed application.
 
 **Status:** confirmed by the CEO · **Date:** 2026-12-23 · **Request:** [01-request.md](01-request.md)
 
@@ -17,7 +18,8 @@ each number can be trusted.
 ## What we measure
 
 A **chat attempt** is one `chat.turn` event with the outcome answered, refused or failed. An **active notebook** has at least one
-recorded action in the period other than being deleted. The period is the promo week, 14 to 20 December 2026, in full UTC days.
+recorded action in the period other than being deleted. The period is one week of seven full UTC days. See
+[where the data comes from](#where-the-data-comes-from).
 
 | # | CEO question | KPI | Calculation |
 | :-- | :-- | :-- | :-- |
@@ -62,13 +64,14 @@ Checked against the code and telemetry on `main` at `2eaa6567`. The usage tracki
 | 4. Adoption and repeat use | Every action, with its time | The calculation |
 | 5. Executive report | Technical BI report | A report for the CEO |
 
-**Three findings affect the cost figures:**
+**Four findings affect the cost figures:**
 
 1. **The prices are wrong for our models.** The price table has no entry for the Gemini 3.x models in the
    [last live snapshot](../../../business-intelligence/examples/2026-12-22-dev/data.json). They silently fall back to Gemini 2.5 Flash prices. The report
    needs dated prices for the models in use and must stop on an unknown model instead of guessing.
 2. **Cached tokens can be counted twice.** They are part of the input count and are then charged again at the cache price.
-3. **AI cost is not the full cost.** Hosting and database are extra, so the report also shows an estimate that includes them. Without a price, neither figure is a gross margin.
+3. **The price of the answer model doubles on 1 January 2027.** Found in the [pilot](pilot-plan.md#results) on 2026-12-23. The report shows the cost per answer at both prices.
+4. **AI cost is not the full cost.** Hosting and database are extra, so the report also shows an estimate that includes them. Without a price, neither figure is a gross margin.
 
 ## Decisions by the CEO
 
@@ -81,27 +84,44 @@ Decided on 2026-12-23, before any results existed.
 | 1 | Should limits apply per account or per notebook? | **Per account. Report both.** | Seats are sold per account, and one account can have up to 100 notebooks. The report shows both views, and limits are based on accounts |
 | 2 | Is AI cost enough, or is full cost needed? | **Show both.** This changes my proposal of AI cost only | AI cost per answer stays the headline. An estimate including hosting appears beside it and needs a rule for sharing hosting costs |
 | 3 | Are the readiness rules and minimum sample acceptable? | **Yes, unchanged.** | They apply to this first report and are reviewed afterwards |
+| 4 | Where does the usage data come from? | **Real cloud data from simulated users.** This changes my proposal of a synthetic dataset | The dataset stays as the test of the calculations. A [pilot](pilot-plan.md) comes before the specification |
 
 ### How hosting cost is shared
 
 This is my proposal, to be settled in the clarify step.
 
-- Hosting cost is what the database, servers and storage cost during the promo week.
+- Hosting cost is what the database, servers and storage cost during the reporting week, before credits and discounts.
 - Chat carries the same share of hosting as its share of total AI cost (KPI 3a).
 - Estimated full cost per answer = (AI cost of Chat + Chat's share of hosting) ÷ answered attempts.
 - It is labelled as an estimate and does not affect the readiness rating. Hosting is mostly fixed, so this cost per answer falls as usage grows.
 
 ## Where the data comes from
 
-No real users exist, so the promo week is a **synthetic dataset** in the same format as the real usage events and token counts.
+*Changed on 2026-12-23, after the first version of this brief and before any results.*
 
-- Its size, patterns and expected results are written down in the [promo week dataset](../../../spec/requirements/v4.6/promo_week_dataset.md), before the calculation code.
-- It includes awkward cases: a few very heavy notebooks, notebooks that never chat, refused and failed attempts, a deleted notebook and a cancelled attempt. A model without a price is tested separately, because it must stop the report.
-- It includes a made-up hosting cost for the week, and accounts with several notebooks.
-- The report shows "Synthetic data" next to the headline numbers.
-- A separate small run on `dev` shows that the report also works with real telemetry. Its numbers are not mixed in.
+No real users exist. **The report uses a simulated week:** about 20 test accounts use the deployed application on `dev`, mostly through
+automated tests. The cloud records their usage, tokens and cost exactly as it would for real people.
 
-The dataset can prove that the report calculates correctly. It cannot prove that customers would pay.
+- The accounts follow four personas: heavy, typical, one-time and documents-only. The plan for them is committed before the week starts.
+- A share of the questions goes through the browser. The rest go through the same public API.
+- Refused and cancelled attempts arise naturally. Failures are reported as they happen and never staged.
+- The test runner keeps its own count of attempts, to compare with the telemetry.
+- The report covers only these accounts and shows "Simulated usage" next to the headline numbers.
+
+**Dates.** Cloud events carry the time at which they happen, so 14 to 20 December cannot be filled afterwards. The report covers the seven days
+of the simulation instead. The dates are not decided yet.
+
+**What this can show, and what it cannot**
+
+| Measured by the system | Decided by our simulation plan |
+| :-- | :-- |
+| Answer rate, cost per answer, unpaid cost and cost by feature, for the questions and documents we chose | Adoption, typical and heavy use, concentration, repeat use |
+
+The right-hand values show that the report works. They say nothing about customers, and nobody has shown that they would pay.
+
+**The calculations are tested separately** with the fixed [promo week dataset](../../../spec/requirements/v4.6/promo_week_dataset.md). Its expected results were
+written before the calculation code. It also covers cases that a real run may not produce, such as failed attempts and a model without a price.
+Its numbers are never mixed into the report.
 
 ## How we know the feature works
 
@@ -109,6 +129,7 @@ The dataset can prove that the report calculates correctly. It cannot prove that
 | :-- | :-- |
 | CEO questions answered, each with a number or a stated reason why not | 5 of 5 |
 | KPI values that match the expected results of the synthetic dataset | 100% |
+| Chat attempts in the report that match the test runner's own count | 100%, or every difference explained |
 | Time for a non-technical reader to find the overall rating and the reason for it | Under 3 minutes |
 | Prompts, source text, names or email addresses in the report | None |
 | New fixed monthly cost | $0 |

@@ -6,7 +6,7 @@
 - **Gate criteria (SRS §5.4):** Gate v4.6 #1 to #4
 - **Out of scope:** Prices, tiers, quotas, a paywall or billing; a dashboard inside the application; automatic or scheduled reports; forecasts of revenue, conversion or churn; analytics for shared notebooks (`FR-WM-06`, v6.0).
 
-**Scenario.** The business request is fictional: no CEO, customers or promo exist. The [business brief](../../../specs/023-chat-monetization-report/story/02-brief.md) records the request, the decisions and the thresholds. The [synthetic promo week](promo_week_dataset.md) supplies the data and the expected results.
+**Scenario.** The business request is fictional: no CEO, customers or promo exist. The [business brief](../../../specs/023-chat-monetization-report/story/02-brief.md) records the request, the decisions and the thresholds. The CEO's report uses a **simulated week**: test accounts that use the deployed application on `dev`, so its telemetry and cost are recorded by the real system. The [synthetic promo week](promo_week_dataset.md) is only the fixed test of the calculations. The two are never mixed in one report.
 
 **Cross-package rules:** [Binding scope, roles, lifecycle, quotas and validation](../README.md#binding-cross-package-rules).
 
@@ -14,6 +14,7 @@
 
 - **Terms.** A *chat attempt* is one `chat.turn` usage event with the outcome `answered`, `refused` or `failed` (`NFR-OBS-04`). An *active* notebook has at least one usage event in the period other than `notebook.deleted`. An *active* account has at least one active notebook.
 - **Period.** A period consists of full UTC days. Its start is included and its end is excluded.
+- **Selected accounts.** A report can be limited to a list of accounts. The limit applies to every value based on usage events or tokens. Hosting and document recognition come from billing and cannot be split by account, so the report says that they cover the whole environment.
 - **Read-only.** Creating a report never changes application data, telemetry, quotas or cloud resources.
 - **No content (`NFR-SEC-01`).** The report and its data file contain no prompts, answers, source text, titles, file names, names, email addresses or credentials. Accounts and notebooks appear as neutral labels such as "Account 1", never with their internal ID.
 - **No guessing.** A value that cannot be calculated is shown as "not available" with the reason. It is never shown as zero.
@@ -36,6 +37,8 @@
 - *Event:* When the owner requests a report for a period, the system shall calculate Chat adoption, the share of Chat notebooks with one, two to four, and five or more attempts, the share with two or more attempts, and the share with attempts on two or more UTC days.
 - *Ubiquitous:* The system shall calculate medians, top 10% values and repeat use only from accounts or notebooks with at least one attempt.
 - *Ubiquitous:* The system shall round the size of the top 10% up to a whole number of at least one.
+- *Event:* When the owner supplies a list of accounts, the system shall count only those accounts and shall state how many other active accounts were left out.
+- *Unwanted:* If a listed account has no usage event in the period, then the system shall state how many listed accounts were inactive.
 - *Unwanted:* If the period contains no attempts, then the system shall show usage and repeat-use values as "not available" and still show the number of active notebooks.
 - *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing.
 
@@ -48,6 +51,7 @@
 | Input | Format | Constraint | Default |
 | :- | :- | :- | :- |
 | Period | Start and end date (UTC) | 1 to 90 full days, ending no later than the start of the current day | Last 7 full days |
+| Accounts | List of internal account IDs, read from a local file | At least 1; an unknown ID is counted as inactive | All accounts |
 | Top group | Share of accounts or notebooks | 10%, rounded up, at least 1 | 10% |
 
 **Outputs & state**
@@ -69,6 +73,12 @@ Scenario: Events outside the period are ignored
   When the owner creates the report for 2026-12-14 to 2026-12-20
   Then neither attempt changes any value
 
+Scenario: Other accounts are left out
+  Given 20 listed accounts and 2 other accounts were active in the period
+  When the owner creates the report for the listed accounts
+  Then no usage or token value includes the 2 other accounts
+  And the report states that 2 active accounts were left out
+
 Scenario: Nobody used Chat
   Given a period with 5 active notebooks and no attempts
   When the owner creates the report
@@ -87,7 +97,7 @@ Scenario: Nobody used Chat
 
 **Deviations from reference:** None.
 
-**Out of scope:** Comparing two periods; user segments; separating guest or test accounts.
+**Out of scope:** Comparing two periods; user segments; recognising test accounts automatically.
 
 **Open questions:** None.
 
@@ -110,6 +120,7 @@ Scenario: Nobody used Chat
 - *Event:* When a report is requested, the system shall calculate the usable answer rate, the AI cost per answer (cost of all attempts divided by answered attempts) and the unpaid cost share (cost of refused and failed attempts divided by the cost of all attempts).
 - *Event:* When a report is requested, the system shall divide total AI cost into Chat, Documents, Studio and Other, and shall show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
 - *Event:* When hosting cost for the period is available, the system shall also show an estimated full cost per answer, with hosting shared according to Chat's share of AI cost.
+- *Event:* When the price list contains a later price for a model in the data, the system shall also show the AI cost per answer at that price, with the date from which it applies. This value does not affect the rating.
 - *Unwanted:* If a model in the data has no price for the period, then the system shall create no report and shall name the model. It shall never use another model's price.
 - *Unwanted:* If the outcome of a token-using chat call cannot be determined, then the system shall show that cost as "not assigned" and shall never add it to answered attempts.
 - *Unwanted:* If hosting or document recognition cost is not available, then the system shall state that it is missing, show the estimated full cost as "not available" when hosting is missing, and still show the token-based values.
@@ -133,8 +144,8 @@ Scenario: Nobody used Chat
 | Input | Format | Constraint | Default |
 | :- | :- | :- | :- |
 | Model price | Amount per 1,000,000 tokens for input, cached input and output | Greater than or equal to 0, with currency, source and start date | None: a missing price stops the report |
-| Hosting cost | Amount for the period | Same currency as the model prices; never converted silently | Not available |
-| Document recognition cost | Amount for the period | Same currency as the model prices; never converted silently | Not available |
+| Hosting cost | Amount for the period, before credits and discounts | Same currency as the model prices; never converted silently | Not available |
+| Document recognition cost | Amount for the period, before credits and discounts | Same currency as the model prices; never converted silently | Not available |
 
 **Outputs & state**
 - Visible: cost per answer (AI cost, and estimate with hosting), unpaid cost share, cost of cancelled attempts, cost by group, and the prices used.
@@ -156,6 +167,12 @@ Scenario: Cached tokens are charged once
   When its cost is calculated
   Then the cost is $0.0112
 
+Scenario: A known price increase is shown
+  Given the price list contains a higher price for the answer model from 2027-01-01
+  When the owner creates a report for a week in December 2026
+  Then the AI cost per answer uses the December price
+  And the cost per answer from 2027-01-01 is shown beside it
+
 Scenario: A model has no price
   Given the data contains a model that is missing from the price list
   When the owner creates the report
@@ -170,9 +187,12 @@ Scenario: Hosting cost is missing
 ```
 
 **Edge & error cases**
+- A user leaves before the answer is finished, and the service completes it → it counts as the outcome that was recorded. The [pilot](../../../specs/023-chat-monetization-report/story/pilot-plan.md#results) showed this on `dev`.
 - A cancelled attempt used tokens → it is not an attempt. Its cost is shown separately and belongs to the Chat group.
 - A price changes during the period → each call uses the price that applied on its day.
 - Prices and hosting use different currencies → no estimated full cost, with the reason.
+- An AI call fails → it records no tokens, so its cost is unknown. The report states the number of failed AI calls.
+- Follow-up suggestions have their own trace → they are assigned through the message they belong to.
 - An attempt fails before any model call → it counts as an attempt with $0 cost.
 
 **Measurable criteria**
@@ -186,6 +206,7 @@ Scenario: Hosting cost is missing
 **Open questions:**
 1. Should the cost of cancelled attempts count as unpaid Chat cost? *Proposed:* no, show it separately. In the promo week, counting it moves the unpaid cost share from Ready to Watchlist.
 2. Is sharing hosting by Chat's share of AI cost acceptable? *Proposed:* yes, as a labelled estimate that does not affect the rating.
+3. The billing export is in euros. Should model prices be entered in euros too? *Proposed:* yes. With prices in dollars, the rule against silent conversion would leave the estimated full cost "not available".
 
 ---
 
@@ -206,7 +227,8 @@ Scenario: Hosting cost is missing
 - *Ubiquitous:* The system shall rate the KPIs in the table below from their unrounded values. The overall rating shall be the worst single rating.
 - *State:* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report shall mark all results as directional, and the overall rating shall be no better than Watchlist.
 - *Ubiquitous:* The report shall state the limits of its data: one short period, no proof of monthly behaviour or willingness to pay, and what the cost excludes.
-- *State:* While the report uses synthetic data, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
+- *State:* While the report uses the synthetic dataset, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
+- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured.
 - *Unwanted:* If a rated KPI is "not available", then the report shall show it as not rated, and the overall rating shall be no better than Watchlist.
 - *Unwanted:* If creating the report fails, then the system shall leave earlier reports unchanged and shall not leave a partial report behind.
 
@@ -231,7 +253,7 @@ Scenario: Hosting cost is missing
 | :- | :- | :- | :- |
 | Length of the report's running text | Words | ≤ 600, not counting tables and chart labels | — |
 | Minimum sample | Active notebooks and attempts | 30 and 200, both inclusive | — |
-| Data label | Synthetic or live | Set by the data source; the owner cannot remove it | — |
+| Data label | "Synthetic data" for the dataset, "Simulated usage" for `dev` | Set by the data source; the owner cannot remove it | — |
 
 **Outputs & state**
 - Visible: the report file.
@@ -246,6 +268,12 @@ Scenario: The promo week is on the watchlist
   Then the overall rating is "Watchlist"
   And the report names the usable answer rate of 87.0% and the 75.0% share of the top 10% of accounts as the reasons
   And "Synthetic data" is visible beside the rating
+
+Scenario: Usage on dev is labelled as simulated
+  Given usage recorded on dev by simulated accounts
+  When the owner creates the report
+  Then "Simulated usage" is visible beside the rating
+  And the report says which values follow the simulation plan and which were measured
 
 Scenario: The sample is too small
   Given a period with 29 active notebooks and 400 attempts in which every KPI is in the Ready range

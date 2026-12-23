@@ -1,6 +1,7 @@
 feature: chat-monetization-report
-fictional: [ceo, company, users, promo_usage]
-real: [code, tests, reviews, pull_requests, deployment, dev_check]
+fictional: [ceo, company, users]
+simulated: [usage_on_dev]
+real: [code, tests, reviews, pull_requests, deployment, recorded_telemetry_and_cost]
 steps:
   - id: 1
     title: CEO request
@@ -26,9 +27,9 @@ steps:
     title: Requirements
     question: What must the system do?
     date: 2026-12-23
-    commit: null
+    commit: db1b2e5c490a0548b0a06fbecb50bc179ed103d6
     links: []
-    my_decision: Deliver it as its own small release, v4.6, instead of an add-on to the released v4.5.
+    my_decision: Deliver it as its own small release, v4.6, instead of an add-on to the released v4.5. Report on real cloud data from simulated users instead of a synthetic dataset.
     agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
-    turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step.
+    turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step. After the first version, the synthetic dataset became the calculation test only, and a pilot was added before the specification. The pilot showed that the answer model doubles in price on 1 January 2027.
     capture: { file: 03-requirements.png, state: planned }
