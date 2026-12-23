@@ -41,7 +41,7 @@
     "test:unit": "vitest run --project unit",
     "test:unit-full": "vitest run --project unit-full",
     "test:web": "vitest run --project web",
-    "test:scripts": "node --test scripts/test/db-types.test.mjs scripts/test/web-lint.test.mjs scripts/test/type-proofs.test.mjs scripts/test/platform-cleanup.test.mjs scripts/test/web-standalone.test.mjs scripts/test/frontend-env.test.mjs scripts/test/cloud-dev.test.mjs scripts/test/telemetry-tooling.test.mjs scripts/test/telemetry-literals.test.mjs scripts/test/bi-report.test.mjs scripts/test/pricing-*.test.mjs scripts/test/release-orchestrator*.test.mjs",
+    "test:scripts": "node --test scripts/test/db-types.test.mjs scripts/test/web-lint.test.mjs scripts/test/type-proofs.test.mjs scripts/test/platform-cleanup.test.mjs scripts/test/web-standalone.test.mjs scripts/test/frontend-env.test.mjs scripts/test/cloud-dev.test.mjs scripts/test/telemetry-tooling.test.mjs scripts/test/telemetry-literals.test.mjs scripts/test/bi-report.test.mjs scripts/test/pricing-*.test.mjs scripts/test/usage-simulation.test.mjs scripts/test/release-orchestrator*.test.mjs",
     "test:contract": "vitest run packages/contracts",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test --project=chromium",
@@ -77,7 +77,8 @@
     "telemetry:collector-validate": "node scripts/telemetry.mjs collector-validate",
     "bi:report": "node business-intelligence/scripts/bi-report.mjs",
     "bi:report:demo": "node business-intelligence/scripts/bi-report.mjs --demo",
-    "bi:pricing": "node business-intelligence/scripts/pricing-report.mjs"
+    "bi:pricing": "node business-intelligence/scripts/pricing-report.mjs",
+    "simulate:usage": "node scripts/usage-simulation/cli.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

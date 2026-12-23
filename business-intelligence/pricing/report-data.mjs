@@ -101,7 +101,7 @@ function limitsOf({ kind, period, costs }) {
     ...(kind === "synthetic"
       ? ["All data is synthetic. It tests the calculations and says nothing about customers."]
       : [
-          "No customers are behind this data. Test accounts followed a plan, so adoption, concentration and repeat use were planned. Answer rate and cost were measured.",
+          "No customers are behind this data. Test accounts followed a plan, so adoption, concentration and repeat use were planned. Answer rate and cost were measured, but for questions that the plan chose.",
         ]),
     `The period covers ${period.days} ${period.days === 1 ? "day" : "days"}. It proves nothing about monthly behaviour or whether anyone is willing to pay.`,
     "AI cost uses list prices. It excludes taxes, discounts, staff, support and speech services.",
