@@ -269,7 +269,7 @@ function renderAiSection(ai) {
     formatNumber(row.inputTokens),
     formatNumber(row.outputTokens),
     formatNumber(row.cacheReadTokens ?? 0),
-    formatCurrency(row.estimatedCostUsd),
+    row.estimatedCostUsd === null ? "no price" : formatCurrency(row.estimatedCostUsd),
   ]);
 
   const actionRows = (ai.notebookActions ?? []).map((row) => [

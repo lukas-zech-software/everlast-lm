@@ -26,3 +26,7 @@ Each row was run before the code it covers existed. The implementation followed 
 | :-- | :-- | :-- |
 | T005, T006 reader and promo week | FAIL: `promo-week.mjs` not found | T008, T009: 10 of 10 |
 | T010 to T012 usage values | FAIL: `kpis.mjs` not found | T013, T014: 12 of 12 |
+| T015 prices | FAIL: `prices.mjs` not found | T021, T022: 18 of 18 |
+| T016 to T018 cost | FAIL: `prices.mjs` not found | T023: 31 of 31 with the usage tests |
+| T019 bill | FAIL: no export `queryHosting` | T024: 7 of 7 |
+| T020 existing report | FAIL: `prices.mjs` not found | T025: 6 of 6 |
