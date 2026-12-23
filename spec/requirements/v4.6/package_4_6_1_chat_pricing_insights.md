@@ -41,7 +41,7 @@
 - *Event:* When the owner supplies a list of accounts, the system shall count only those accounts and shall state how many other active accounts were left out.
 - *Unwanted:* If a listed account has no usage event in the period, then the system shall state how many listed accounts were inactive.
 - *Unwanted:* If the period contains no attempts, then the system shall show usage and repeat-use values as "not available" and still show the number of active notebooks.
-- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing.
+- *Unwanted:* If the usage data cannot be read completely, then the system shall create no report and shall name the data that is missing. This includes a period that starts more than 30 days ago, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
 
 **User story:** As the CEO, I want to compare typical accounts and notebooks with the heaviest ones and see how many come back to Chat, so that I can set a Free limit and a Pro allowance that fit real use.
 
@@ -118,7 +118,7 @@ Scenario: Nobody used Chat
 - *Ubiquitous:* The system shall calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens shall be charged only at the cached price, and reasoning tokens only as part of output.
 - *Ubiquitous:* Every price shall state its currency, source and the date from which it applies. All prices used in one report shall have the same currency. Reports on real telemetry use euros, like the billing export.
 - *Unwanted:* If the prices used have different currencies, then the system shall create no report and shall name the currencies.
-- *Event:* When a report is requested, the system shall assign the AI cost of each attempt to that attempt's outcome. The cost of an attempt covers the question embedding, answer generation, code correction and the follow-up suggestions for its answer.
+- *Event:* When a report is requested, the system shall assign the AI cost of each attempt to that attempt's outcome. The cost of an attempt covers the question embedding, answer generation, code correction and the follow-up suggestions for its answer. It also covers notes assistant calls that publish their answer in Chat.
 - *Event:* When a report is requested, the system shall calculate the usable answer rate, the AI cost per answer (cost of all attempts divided by answered attempts) and the unpaid cost share (cost of refused and failed attempts divided by the cost of all attempts).
 - *Event:* When a report is requested, the system shall divide total AI cost into Chat, Documents, Studio and Other, and shall show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
 - *Event:* When hosting cost for the period is available, the system shall also show an estimated full cost per answer, with hosting shared according to Chat's share of AI cost.
@@ -136,10 +136,10 @@ Scenario: Nobody used Chat
 
 | Group | Recorded features |
 | :- | :- |
-| Chat | `chat`, `code_execution`, `follow_ups` |
+| Chat | `chat`, `code_execution`, `follow_ups`, and `notes_assistant` within a chat turn |
 | Documents | `ingestion`, `source_guide`, plus document recognition charges |
 | Studio | `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `quiz_grading`, `learning_overview`, `slide_deck`, `infographic`, `report_suggestions` |
-| Other | `overview`, `topic_emoji`, `notes_assistant`, and any feature not listed here, shown by name |
+| Other | `overview`, `topic_emoji`, `notes_assistant` outside a chat turn, and any feature not listed here, shown by name |
 
 **Inputs & limits** *(Hobby-Tier Sanity Check per `D24`/`DEV-07`: calculated locally from recorded data, `$0`, no model calls)*
 
@@ -202,7 +202,11 @@ Scenario: Hosting cost is missing
 - A price changes during the period → each call uses the price that applied on its day.
 - Prices and hosting use different currencies → no estimated full cost, with the reason.
 - An AI call fails → it records no tokens, so its cost is unknown. The report states the number of failed AI calls.
-- Follow-up suggestions have their own trace → they are assigned through the message they belong to.
+- Follow-up suggestions have their own trace → their cost belongs to answered attempts, because the service creates them only for answers.
+- A notes assistant action or Studio's "Explain" publishes an answer in Chat → it is recorded as a chat turn and counts as an attempt.
+- An AI call belongs to a notebook without any usage event → its account is unknown. A report limited to listed accounts leaves it out and shows its cost separately.
+- The bill has no entry for the last day of the period → hosting and document recognition are "not available".
+- A later price is announced only in dollars → the owner enters it in euros. The source names the dollar price, the exchange rate and its date.
 - An attempt fails before any model call → it counts as an attempt with $0 cost.
 
 **Measurable criteria**

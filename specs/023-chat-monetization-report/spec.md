@@ -132,6 +132,10 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 - **User leaves, but the service completes the answer**: It counts as the recorded outcome. The pilot showed this on `dev`.
 - **Failed AI call**: It records no tokens, so its cost is unknown. The report states the number of failed AI calls.
 - **Attempt that fails before any AI call**: It counts as an attempt with a cost of 0.
+- **Notes assistant action or Studio "Explain"**: Both publish an answer in Chat and are recorded as a chat turn, so they count as attempts.
+- **AI call in a notebook without any usage event**: Its account is unknown. A report limited to listed accounts leaves it out and shows its cost separately.
+- **Bill without an entry for the last day of the period**: Hosting and document recognition are "not available".
+- **Later price announced only in dollars**: The owner enters it in euros. The source names the dollar price, the exchange rate and its date.
 - **Price change during the period**: Each call uses the price that applied on its day.
 - **Different currencies for prices and hosting**: No estimated full cost, with the reason.
 - **Prices in different currencies**: No report. The message names the currencies.
@@ -165,13 +169,13 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-004 (`FR-BI-01`)**: *(Ubiquitous)* The system MUST calculate medians, top 10% values and repeat use only from accounts or notebooks with at least one attempt. It MUST round the size of the top 10% up to a whole number of at least one.
 - **FR-005 (`FR-BI-01`)**: *(Event-driven)* When the owner supplies a list of accounts, the system MUST limit every value based on usage events or tokens to them. It MUST state how many other active accounts were left out and how many listed accounts were inactive.
 - **FR-006 (`FR-BI-01`)**: *(Unwanted)* If the period contains no attempts, then the system MUST show the medians, concentration and repeat use as "not available" and still show the number of active notebooks.
-- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data.
+- **FR-007 (`FR-BI-01`)**: *(Unwanted)* If the usage data cannot be read completely, then the system MUST create no report and name the missing data. This includes a period that starts more than 30 days ago, recorded AI calls with over 1% fewer tokens than the token metric, and fewer attempts than the action metric.
 
 **Cost**
 
 - **FR-008 (`FR-BI-02`)**: *(Ubiquitous)* The system MUST calculate AI cost from recorded tokens with the price of the model used, separately for uncached input, cached input and output. Cached tokens MUST be charged only at the cached price, and reasoning tokens only as part of output.
 - **FR-009 (`FR-BI-02`)**: *(Ubiquitous)* Every price MUST be 0 or higher per 1,000,000 tokens and state its currency, its source and the date from which it applies. All prices used in one report MUST have the same currency, otherwise the system MUST create no report. Reports on real telemetry use euros, like the billing export.
-- **FR-010 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST assign the AI cost of each attempt to its outcome. This cost covers the question embedding, the answer, code correction and the follow-up suggestions for that answer.
+- **FR-010 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST assign the AI cost of each attempt to its outcome. This cost covers the question embedding, the answer, code correction and the follow-up suggestions for that answer. It also covers notes assistant calls that publish their answer in Chat.
 - **FR-011 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST calculate the usable answer rate (answered ÷ all attempts), the AI cost per answer (cost of all attempts ÷ answered attempts) and the unpaid cost share (cost of refused and failed attempts ÷ cost of all attempts).
 - **FR-012 (`FR-BI-02`)**: *(Event-driven)* When the data contains cancelled attempts, the system MUST show their cost separately and include it in the Chat group. This cost MUST NOT count toward the AI cost per answer or the unpaid cost share.
 - **FR-013 (`FR-BI-02`)**: *(Event-driven)* When a report is requested, the system MUST divide total AI cost into the four groups below. It MUST also show the number of notebooks with document or Studio cost and at most one attempt, with that cost as a share of all token-based cost.
@@ -185,10 +189,10 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 
 | Group (`FR-BI-02`) | Recorded features |
 | :--- | :--- |
-| Chat | `chat`, `code_execution`, `follow_ups` |
+| Chat | `chat`, `code_execution`, `follow_ups`, and `notes_assistant` within a chat turn |
 | Documents | `ingestion`, `source_guide`, plus document recognition charges |
 | Studio | `report`, `mindmap`, `data_table`, `flashcards`, `quiz`, `quiz_grading`, `learning_overview`, `slide_deck`, `infographic`, `report_suggestions` |
-| Other | `overview`, `topic_emoji`, `notes_assistant`, and any feature not listed, shown by name |
+| Other | `overview`, `topic_emoji`, `notes_assistant` outside a chat turn, and any feature not listed, shown by name |
 
 **Report**
 
@@ -260,4 +264,4 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 
 - **Affected invariants / SRS IDs**: None of `C-01`..`C-03`. The feature reads existing telemetry and does not touch authorization, publication, cancellation or application data. `NFR-SEC-01` applies to its output.
 - **Review relevance**: R1 to R3 do not apply to application code, because no route, service or shared workflow changes. The plan must confirm this for the final diff.
-- **Unresolved ownership questions**: None. The plan decides how the existing technical report and this report share code for reading telemetry and prices.
+- **Unresolved ownership questions**: None. The [plan](plan.md) assigns every module (`D34`).

@@ -47,9 +47,19 @@ steps:
     title: Clarification
     question: Which decisions would change the result?
     date: 2026-12-23
-    commit: null
+    commit: f3182bdc097a39a85a9443988f54294cf6639fc7
     links: []
     my_decision: Show cancelled attempts separately, give Chat the same share of hosting as its share of AI cost, and calculate in euros.
     agent_work: Asked three questions with options and their effect on the numbers, then updated the specification, the card, the brief and the dataset.
     turning_point: Counting cancelled attempts as unpaid would have moved that KPI from Ready to Watchlist in the test dataset.
     capture: { file: 05-clarification.png, state: planned }
+  - id: 6
+    title: Technical plan
+    question: How can the report be built without changing the product?
+    date: 2026-12-23
+    commit: null
+    links: []
+    my_decision: null # Lukas to fill in after the review
+    agent_work: Read the code and the pilot telemetry, compared options and wrote the plan, the data model and the command contracts.
+    turning_point: The code showed that note actions and Studio explanations also count as chat turns, so their cost moved from Other to Chat.
+    capture: { file: 06-plan.png, state: planned }
