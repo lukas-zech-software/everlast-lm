@@ -125,3 +125,67 @@ export function googleApi({ entries = [], traces = [], documents = [], tokens, t
   };
   return { fetch, requests };
 }
+
+// Records as `readDataset` returns them -------------------------------------------------------------------------
+
+const isInWeek = (time) => time >= Date.parse(WEEK.from) && time < Date.parse(WEEK.toExclusive);
+
+export function event({
+  at = "2026-12-15T10:00:00Z",
+  action = "chat.turn",
+  outcome = "answered",
+  notebook = "n1",
+  account = "a1",
+  trace: traceId = "",
+}) {
+  const time = Date.parse(at);
+  return { time, inPeriod: isInWeek(time), action, outcome, notebook, account, trace: traceId };
+}
+
+export function call({
+  at = "2026-12-15T10:00:00Z",
+  model = "model-a",
+  feature = "chat",
+  notebook = "n1",
+  input = 0,
+  cached = 0,
+  output = 0,
+  failed = false,
+  finished = true,
+  trace: traceId = "",
+}) {
+  const start = Date.parse(at);
+  return {
+    start,
+    inPeriod: isInWeek(start),
+    model,
+    feature,
+    notebook,
+    input,
+    cached,
+    output,
+    failed,
+    finished,
+    trace: traceId,
+  };
+}
+
+export const documentCall = (at = "2026-12-15T10:00:00Z") => ({ start: Date.parse(at) });
+
+export const dataset = ({ events = [], aiCalls = [], documentCalls = [] }) => ({
+  period: WEEK,
+  events,
+  aiCalls,
+  documentCalls,
+});
+
+/** `count` attempts of one notebook on one day. */
+export const attempts = (count, fields) => Array.from({ length: count }, () => event(fields));
+
+/** The exact value of a KPI, rounded the way the expected results are: shares in percent. */
+export function rounded(kpi, decimals) {
+  if (kpi.status !== "available") return kpi.status;
+  const scale = { share: 100, number: 1, money: 1e-12 }[kpi.kind];
+  const value = (Number(kpi.numerator) / Number(kpi.denominator)) * scale;
+  return value.toFixed(decimals);
+}
