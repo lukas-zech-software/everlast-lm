@@ -107,19 +107,70 @@ export const counter = (labels, count) => ({
 
 export const isDocumentQuery = (url) => url.searchParams.get("filter")?.includes("documentai");
 
-/** Answers the read requests with one page each and records them. */
-export function googleApi({ entries = [], traces = [], documents = [], tokens, turns } = {}) {
+const isCounted = (service = "", time) =>
+  service.startsWith("everlast-dev-") && isInWeek(Date.parse(time));
+
+/** The token metric that belongs to complete traces. */
+function tokensOf(traces) {
+  const counted = traces
+    .flatMap(({ spans }) => spans)
+    .filter(({ labels }) => /^(generate|embed)_content$/.test(labels["gen_ai.operation.name"]))
+    .filter(({ labels, startTime }) => isCounted(labels["faas.name"], startTime));
+  return ["input", "output"].map((kind) => {
+    const counts = counted.map(({ labels }) => Number(labels[`gen_ai.usage.${kind}_tokens`] || 0));
+    return counter(
+      { "everlast.token.kind": kind },
+      counts.reduce((sum, count) => sum + count, 0),
+    );
+  });
+}
+
+/** The action metric that belongs to complete usage events. */
+function turnsOf(entries) {
+  const counted = entries.filter(
+    ({ jsonPayload, resource, timestamp }) =>
+      jsonPayload["everlast.action"] === "chat.turn" &&
+      isCounted(resource.labels.service_name, timestamp),
+  );
+  return [counter({ "everlast.action": "chat.turn" }, counted.length)];
+}
+
+/**
+ * Answers the read requests and records them. `pageSize` splits events and traces into pages. `fail(url, attempt)`
+ * can return an error response instead. The metrics match the records unless they are given.
+ */
+export function googleApi({
+  entries = [],
+  traces = [],
+  documents = [],
+  tokens = tokensOf(traces),
+  turns = turnsOf(entries),
+  pageSize = Infinity,
+  fail = () => {},
+} = {}) {
   const requests = [];
+  const page = (name, items, pageToken) => {
+    const start = pageToken ? Number(pageToken) : 0;
+    const isLast = start + pageSize >= items.length;
+    return Response.json({
+      [name]: items.slice(start, start + pageSize),
+      ...(!isLast && { nextPageToken: String(start + pageSize) }),
+    });
+  };
   const fetch = async (address, init = {}) => {
     const url = new URL(address);
-    requests.push({ url, method: init.method ?? "GET", body: init.body && JSON.parse(init.body) });
-    if (url.hostname === "logging.googleapis.com") return Response.json({ entries });
+    const body = init.body && JSON.parse(init.body);
+    requests.push({ url, method: init.method ?? "GET", body });
+    const failure = fail(url, requests.filter((request) => request.url.href === url.href).length);
+    if (failure) return failure;
+    if (url.hostname === "logging.googleapis.com") return page("entries", entries, body.pageToken);
     if (url.hostname === "cloudtrace.googleapis.com") {
-      return Response.json({ traces: isDocumentQuery(url) ? documents : traces });
+      const found = isDocumentQuery(url) ? documents : traces;
+      return page("traces", found, url.searchParams.get("pageToken"));
     }
     if (url.hostname === "monitoring.googleapis.com") {
       const isTokens = url.searchParams.get("filter").includes("token.usage");
-      return Response.json({ timeSeries: (isTokens ? tokens : turns) ?? [] });
+      return Response.json({ timeSeries: isTokens ? tokens : turns });
     }
     throw new Error(`Unexpected request to ${url.hostname}`);
   };

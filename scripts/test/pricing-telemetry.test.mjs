@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { promoWeek } from "../../business-intelligence/pricing/promo-week.mjs";
-import { readDataset } from "../../business-intelligence/pricing/telemetry.mjs";
+import {
+  IncompleteDataError,
+  readDataset,
+} from "../../business-intelligence/pricing/telemetry.mjs";
 import {
   aiSpan,
+  counter,
   documentSpan,
   googleApi,
   isDocumentQuery,
@@ -23,6 +27,7 @@ const read = (api, extra = {}) =>
     period: WEEK,
     now: NOW,
     fetch: api.fetch,
+    wait: async () => {},
     ...extra,
   });
 
@@ -200,6 +205,159 @@ test("NFR-SEC-01: only the listed fields survive reading", async () => {
   ]);
   const text = JSON.stringify(dataset);
   for (const planted of Object.values(PLANTED)) assert.ok(!text.includes(planted));
+});
+
+// Complete data (FR-007) ----------------------------------------------------------------------------------------
+
+const incomplete = (message) => (error) => {
+  assert.ok(error instanceof IncompleteDataError, error.stack);
+  assert.match(error.message, message);
+  for (const planted of Object.values(PLANTED)) assert.ok(!error.message.includes(planted));
+  return true;
+};
+const isTraceRequest = (url) => url.hostname === "cloudtrace.googleapis.com";
+
+test("FR-BI-01: every page of events, AI calls and document calls is read", async () => {
+  const five = Array.from({ length: 5 }, (_, index) => index);
+  const api = googleApi({
+    pageSize: 2,
+    entries: five.map(() => usageEntry({ time: T })),
+    traces: five.map((index) => trace(`t${index}`, aiSpan({ start: T, input: 1 }))),
+    documents: five.map((index) => trace(`d${index}`, documentSpan({ start: T }))),
+  });
+  const { events, aiCalls, documentCalls } = await read(api);
+  assert.deepEqual([events.length, aiCalls.length, documentCalls.length], [5, 5, 5]);
+});
+
+test("FR-BI-01: the reader stays below 12 trace requests per minute", async () => {
+  const waits = [];
+  const api = googleApi({
+    pageSize: 1,
+    entries: [usageEntry({ time: T })],
+    traces: [1, 2, 3].map((index) => trace(`t${index}`, aiSpan({ start: T, input: 1 }))),
+  });
+  await read(api, { wait: async (ms) => waits.push(ms) });
+  const traceRequests = api.requests.filter(({ url }) => isTraceRequest(url)).length;
+  assert.equal(traceRequests, 4);
+  assert.equal(waits.length, traceRequests - 1);
+  assert.ok(waits.every((ms) => ms >= 5_000));
+});
+
+for (const status of [429, 503]) {
+  test(`FR-BI-01: after HTTP ${status}, the reader waits and asks again`, async () => {
+    const waits = [];
+    const api = googleApi({
+      entries: [usageEntry({ time: T })],
+      traces: [trace("t1", aiSpan({ start: T, input: 1 }))],
+      fail: (url, attempt) =>
+        isTraceRequest(url) && attempt <= 2 ? new Response(PLANTED.answer, { status }) : undefined,
+    });
+    const { aiCalls } = await read(api, { wait: async (ms) => waits.push(ms) });
+    assert.equal(aiCalls.length, 1);
+    assert.ok(waits.some((ms) => ms >= 15_000));
+  });
+}
+
+test("FR-BI-01: a page that stays missing stops the report", async () => {
+  const records = {
+    pageSize: 1,
+    entries: [usageEntry({ time: T })],
+    traces: [1, 2].map((index) => trace(`t${index}`, aiSpan({ start: T, input: 1 }))),
+  };
+  const isSecondPage = (url) => isTraceRequest(url) && url.searchParams.has("pageToken");
+  const refused = googleApi({
+    ...records,
+    fail: (url) => (isSecondPage(url) ? new Response(PLANTED.answer, { status: 429 }) : undefined),
+  });
+  await assert.rejects(read(refused), incomplete(/AI calls.*429/));
+  const broken = googleApi({
+    ...records,
+    fail: (url) => {
+      if (isSecondPage(url)) throw new TypeError(PLANTED.question);
+    },
+  });
+  await assert.rejects(read(broken), incomplete(/AI calls/));
+});
+
+test("FR-BI-01: an error that waiting cannot solve is not repeated", async () => {
+  const api = googleApi({ fail: () => new Response(PLANTED.answer, { status: 403 }) });
+  await assert.rejects(read(api), incomplete(/usage events.*403/));
+  assert.equal(api.requests.length, 1);
+});
+
+test("FR-BI-01: a period may start exactly 30 x 24 hours ago, but not a second earlier", async () => {
+  const limit = Date.parse(WEEK.from) + 30 * 24 * 3_600_000;
+  const records = { entries: [usageEntry({ time: T })] };
+  await read(googleApi(records), { now: new Date(limit) });
+  const late = googleApi(records);
+  await assert.rejects(
+    read(late, { now: new Date(limit + 1_000) }),
+    incomplete(/2026-12-14.*30 days/),
+  );
+  assert.equal(late.requests.length, 0);
+});
+
+test("FR-BI-01: a period without any event on dev stops the report", async () => {
+  const outside = [
+    usageEntry({ time: T, service: "everlast-prod-api" }),
+    usageEntry({ time: "2026-12-13T23:59:59Z" }),
+  ];
+  await assert.rejects(read(googleApi({ entries: outside })), incomplete(/no usage.*dev/i));
+});
+
+const withMetrics = ({ input = 990, tokens = [], turns = 1 }) =>
+  googleApi({
+    entries: [usageEntry({ time: T })],
+    traces: [trace("t1", aiSpan({ start: T, input }))],
+    tokens,
+    turns: [counter({ "everlast.action": "chat.turn" }, turns)],
+  });
+const tokenCounter = (kind, count, key = "everlast.token.kind") => counter({ [key]: kind }, count);
+
+test("FR-BI-01: exactly 1% fewer tokens than the metric are accepted, slightly more are not", async () => {
+  await read(withMetrics({ tokens: [tokenCounter("input", 900), tokenCounter("output", 100)] }));
+  await assert.rejects(
+    read(withMetrics({ tokens: [tokenCounter("input", 900), tokenCounter("output", 100.2)] })),
+    incomplete(/tokens/),
+  );
+});
+
+test("FR-BI-01: cached and reasoning tokens are part of the others and are not added", async () => {
+  const tokens = [
+    tokenCounter("input", 900, "everlast_token_kind"),
+    tokenCounter("output", 90, "everlast_token_kind"),
+    tokenCounter("cache_read_input", 500, "everlast_token_kind"),
+    tokenCounter("reasoning_output", 50, "everlast_token_kind"),
+  ];
+  await read(withMetrics({ tokens }));
+});
+
+test("FR-BI-01: one attempt fewer than the action metric stops the report", async () => {
+  const tokens = [tokenCounter("input", 990)];
+  await read(withMetrics({ tokens, turns: 1.4 })); // Google estimates values between two points
+  await assert.rejects(
+    read(withMetrics({ tokens, turns: 2 })),
+    incomplete(/chat attempts.*1 of 2/),
+  );
+});
+
+test("FR-BI-01: without the independent counts, completeness is unknown and the report stops", async () => {
+  await assert.rejects(read(withMetrics({ tokens: [] })), incomplete(/token metric/));
+  const tokens = [tokenCounter("input", 990)];
+  await assert.rejects(read(withMetrics({ tokens, turns: 0 })), incomplete(/action metric/));
+});
+
+test("FR-BI-01: the metrics are read for exactly the period", async () => {
+  const api = withMetrics({ tokens: [tokenCounter("input", 990)] });
+  await read(api);
+  const requests = api.requests.filter(({ url }) => url.hostname === "monitoring.googleapis.com");
+  assert.equal(requests.length, 2);
+  for (const { url } of requests) {
+    assert.equal(url.searchParams.get("interval.startTime"), "2026-12-14T00:00:00.000Z");
+    assert.equal(url.searchParams.get("interval.endTime"), "2026-12-21T00:00:00.000Z");
+    assert.equal(url.searchParams.get("aggregation.perSeriesAligner"), "ALIGN_DELTA");
+    assert.equal(url.searchParams.get("aggregation.alignmentPeriod"), "604800s");
+  }
 });
 
 // Gate v4.6 #1 -------------------------------------------------------------------------------------------------
