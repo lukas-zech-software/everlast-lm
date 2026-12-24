@@ -6,7 +6,7 @@
 - **Gate criteria (SRS §5.4):** Gate v4.6 #1 to #4
 - **Out of scope:** Prices, tiers, quotas, a paywall or billing; a dashboard inside the application; automatic or scheduled reports; forecasts of revenue, conversion or churn; analytics for shared notebooks (`FR-WM-06`, v6.0).
 
-**Scenario.** The business request is fictional: no CEO, customers or promo exist. The [business brief](../../../specs/023-chat-monetization-report/story/02-brief.md) records the request, the decisions and the thresholds. The CEO's report uses a **simulated week**: test accounts that use the deployed application on `dev`, so its telemetry and cost are recorded by the real system. The [synthetic promo week](promo_week_dataset.md) is only the fixed test of the calculations. The two are never mixed in one report.
+**Scenario.** The business request is fictional: no CEO, customers or promo exist. The [business brief](../../../specs/023-chat-monetization-report/story/02-brief.md) records the request, the decisions and the thresholds. The CEO's report uses the **usage recorded on `dev`** from 18 to 23 December 2026: the owner's own tests of the application and the pilot. Its telemetry and cost come from the real system. The owner chose this on 2026-12-24 instead of a simulated week. The [synthetic promo week](promo_week_dataset.md) is only the fixed test of the calculations. The two are never mixed in one report.
 
 **Cross-package rules:** [Binding scope, roles, lifecycle, quotas and validation](../README.md#binding-cross-package-rules).
 
@@ -18,7 +18,7 @@
 - **Read-only.** Creating a report never changes application data, telemetry, quotas or cloud resources.
 - **No content (`NFR-SEC-01`).** The report and its data file contain no prompts, answers, source text, titles, file names, names, email addresses or credentials. Accounts and notebooks appear as neutral labels such as "Account 1", never with their internal ID.
 - **No guessing.** A value that cannot be calculated is shown as "not available" with the reason. It is never shown as zero.
-- **Simulated week (Gate v4.6 #3).** The simulation uses the application only as a user can, keeps its own log of every attempt, and never writes telemetry, changes outcomes or stages failures. It runs only against a local copy or `dev`, needs an explicit confirmation and the planned UTC date for `dev`, and stops at its limits on attempts, time or consecutive failures, or when that date ends (`D24`).
+- **Simulation.** It is available, but the CEO's report does not need it. The simulation uses the application only as a user can, keeps its own log of every attempt, and never writes telemetry, changes outcomes or stages failures. It runs only against a local copy or `dev`, needs an explicit confirmation and the planned UTC date for `dev`, and stops at its limits on attempts, time or consecutive failures, or when that date ends (`D24`).
 - **No idle cost (`D4`, `CC-08`).** The package adds no permanently running or paid resource.
 
 ---
@@ -250,7 +250,7 @@ Scenario: Document recognition is estimated from the number of calls
 - *State:* While the sample has fewer than 30 active notebooks or fewer than 200 attempts, the report shall mark all results as directional, and the overall rating shall be no better than Watchlist.
 - *Ubiquitous:* The report shall state the limits of its data: one short period, no proof of monthly behaviour or willingness to pay, what the cost excludes, and that final hosting amounts are only available for periods that ended at least 3 days ago.
 - *State:* While the report uses the synthetic dataset, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
-- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured for questions that the plan chose.
+- *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that the usage came from tests of the application, that adoption, concentration and repeat use therefore say nothing about demand, and that answer rate and cost were measured only for the questions asked.
 - *Unwanted:* If a rated KPI is "not available", then the report shall show it as not rated, and the overall rating shall be no better than Watchlist.
 - *Unwanted:* If creating the report fails, then the system shall leave earlier reports unchanged and shall not leave a partial report behind.
 
@@ -292,10 +292,10 @@ Scenario: The promo week is on the watchlist
   And "Synthetic data" is visible beside the rating
 
 Scenario: Usage on dev is labelled as simulated
-  Given usage recorded on dev by simulated accounts
+  Given usage recorded on dev
   When the owner creates the report
   Then "Simulated usage" is visible beside the rating
-  And the report says which values follow the simulation plan and which were measured
+  And the report says that the usage came from tests and which values were measured
 
 Scenario: The sample is too small
   Given a period with 29 active notebooks and 400 attempts in which every KPI is in the Ready range

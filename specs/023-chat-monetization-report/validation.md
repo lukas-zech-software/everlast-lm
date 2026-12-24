@@ -88,7 +88,7 @@ Building added `report-data.mjs`, `user.mjs` and `queryHosting` to the design. T
 Both changes are in the spec, the requirement card and the code. `D34` needed no change. The analysis was repeated for these two only: all 35 requirements and
 10 success criteria still have tasks.
 
-**Open:** T050 (dates, accounts, budget), T051 (euro prices), then the simulated week. T049 (reading test) was done later, see below. `Gate v4.6` #3 stays open until then.
+**Open at that time:** T049 to T053. All were closed later, see below.
 
 ## Page rebuilt after the owner's review (T054, T055, `FR-BI-03`, FR-022, FR-023, SC-007)
 
@@ -176,3 +176,25 @@ need the owner's decisions and the simulated week. Two small gaps were found and
 | Boundary rules, by hand | PASS. Only `google-api.mjs` imports the client libraries. Nothing in `apps/` or `packages/` changed |
 | `pnpm lint`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity`, `pnpm bi:report:demo`, `pnpm bi:pricing --synthetic` | PASS |
 | `pnpm test`, in two halves beside the other checks | FAIL at first: three files hit time limits under this load. PASS for these files on their own, 29 of 29. CI repeats all tests |
+
+## Report for the CEO on existing usage (T050, T053, T068, T069, `Gate v4.6` #3, SC-003, SC-008)
+
+2026-12-24. The owner decided not to run the simulated week and to report on everything `dev` has recorded. The owner confirmed that nobody else used `dev`, so all six
+accounts belong to one person.
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the code | FAIL: 2 of 47, the wording and the prices from 18 December |
+| After the change | PASS: `pnpm test:scripts` 319 of 319. `pnpm lint`, spec integrity, KPI sanity check and both demo reports also pass |
+| Report for 18 to 23 December | PASS: Watchlist, "Simulated usage". 58 attempts (51 answered, 7 refused, 0 failed), 16 active notebooks |
+| Minimum sample of 30 notebooks and 200 attempts | Not reached. The report marks all results as directional, as FR-025 requires |
+| Completeness | PASS. The command compares traces and usage events with two independent metrics and would have stopped |
+| Pilot's own log (23 December) | PASS, difference explained: the log has 15 answered and 4 refused, the report 17 and 4. The two extra answers are the questions that the pilot cancelled and the server finished |
+| Other 37 attempts (18 and 19 December) | No separate log exists |
+| Prices before 23 December | PASS. The bill shows the same prices per token on 18, 19 and 23 December |
+| Billed tokens of the region `dev` uses | About 3 to 4% above the recorded input tokens on 18 December. The bill also contains other AI calls in another region, which are not from `dev` |
+| 390 px and 1440 px width | PASS. Nothing is cut off, 388 words |
+| Internal IDs, email addresses, billing account | PASS. None in the report or its data file |
+
+**Limits:** Six accounts of one person, usage on only three of the six days, and no notebook used for Chat on two days. The hosting amount was read less than
+3 days after the period, so it can still change. It does not affect the rating.

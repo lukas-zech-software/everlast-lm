@@ -4,7 +4,7 @@
 as customer evidence.
 
 **Role.** This dataset only tests the calculations. The CEO's report uses simulated usage recorded on `dev`, which has no fixed expected
-values. The dates and the filled patterns below belong to the test and do not describe that simulated week.
+values. The dates and the filled patterns below belong to the test and do not describe the usage on `dev`.
 
 This is the acceptance fixture for [package 4.6.1](package_4_6_1_chat_pricing_insights.md) (`FR-BI-01`, `FR-BI-02`, `FR-BI-03`). It was
 written on 2026-12-23, before any calculation code. Change an expected value only together with the rule that causes it, and record why.

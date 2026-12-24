@@ -157,3 +157,22 @@ steps:
     agent_work: Wrote the summary, opened the pull request and fixed the one comment of the automatic code scan.
     turning_point: none
     capture: { file: 11-pull-request.png, state: planned }
+  - id: 15
+    title: Measure the result
+    question: Is Chat ready to be priced?
+    date: 2026-12-24
+    commit: 39738ceb5f3b9a36454824f9226789732ed88319
+    links: []
+    guided_by:
+      rule: D24 asks to change an unrealistic target instead of building effort around it.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#hobby-tier-proportionality--anti-ceremony-guardrails-d24--dev-07
+    intervention: >-
+      Lukas dropped the simulated week and chose the usage that dev had already recorded from 18 to 23 December. He also asked for Google's official
+      libraries and price list instead of own requests and prices entered by hand.
+    agent_work: >-
+      Checked which data existed, tried the report on it, compared the prices and tokens with the bill, corrected the wording and the requirements, and
+      created the report.
+    turning_point: >-
+      The sample is too small, with 58 of 200 attempts and 16 of 30 notebooks. The thresholds stayed as they were, so the report itself calls its results
+      directional and rates Chat as Watchlist.
+    capture: { file: 15-measure.png, state: planned }

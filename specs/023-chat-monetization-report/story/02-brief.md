@@ -99,6 +99,10 @@ The CEO accepted this rule on 2026-12-23, in the clarify step.
 
 ## Where the data comes from
 
+*Changed again on 2026-12-24, after the pilot and a trial report on the same data.* **The CEO's report uses what `dev` has already recorded:** the owner's own tests and the pilot,
+18 to 23 December, 58 chat attempts in 16 notebooks. The simulated week below was not run. More generated traffic would have cost effort and money and still said nothing about
+customers. The thresholds stay as they were, so the report itself says that the sample is too small. The rest of this section is the earlier plan.
+
 *Changed on 2026-12-23, after the first version of this brief and before any results.*
 
 No real users exist. **The report uses a simulated week:** about 20 test accounts use the deployed application on `dev`, mostly through

@@ -130,7 +130,7 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 
 ---
 
-## Phase 6: User Story 4 - Report on a simulated week in the cloud (Priority: P2)
+## Phase 6: User Story 4 - Report on real telemetry from the cloud (Priority: P2)
 
 **Goal**: The same report from telemetry recorded on `dev`, checked against the simulation's own count (`FR-BI-01`, `FR-BI-03`, `Gate v4.6` #3).
 
@@ -153,7 +153,7 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 - [X] T043 [US4] Implement `runSimulationCli` with `run`, `check`, `accounts` and `compare`, and add the `simulate:usage` command (`Gate v4.6` #3, FR-033 to FR-035) in `scripts/usage-simulation/cli.mjs` and `package.json` (T036, T037 green)
 - [X] T044 [US4] Rehearse one short day twice against a local copy with fake AI models. Count the `chat.turn` events in the output of the local API per outcome, compare them with the log and record the result (`Gate v4.6` #3) in `specs/023-chat-monetization-report/validation.md`
 
-**Checkpoint**: Everything is ready for the simulated week. Nothing has run on `dev` yet.
+**Checkpoint**: The report can read `dev`, and the simulation is ready. It has not run on `dev`.
 
 ---
 
@@ -173,26 +173,28 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 - [X] T057 Implement these changes (`FR-BI-02`, `FR-BI-03`, FR-015, FR-023, FR-027) in `business-intelligence/pricing/{kpis,report-data,render,page-style}.mjs` (T056 green)
 - [X] T049 OWNER: Read the synthetic report offline, at both widths and in the print preview. Let someone without a technical background find the rating and reasons in under 3 minutes (`FR-BI-03`, SC-006, SC-007) in `specs/023-chat-monetization-report/validation.md`
 
-### Simulated week on `dev`
+### Report on `dev`
 
-- [ ] T050 OWNER: Approve dates, number of accounts (at least 10 recommended) and budget; create the accounts (`Gate v4.6` #3, `D24`) in `specs/023-chat-monetization-report/validation.md`
+The owner decided on 2026-12-24 to use the existing usage on `dev` instead of a simulated week. T050 and T052 are therefore closed without being run.
+
+- [X] T050 OWNER: Decide on the data for the CEO's report: the usage recorded on `dev` from 18 to 23 December 2026, no new accounts and no budget (`Gate v4.6` #3, `D24`) in `specs/023-chat-monetization-report/validation.md`
 - [X] T051 Euro prices for the deployed models and for document recognition with their source, read from Google's price list instead of entered by the owner (T067). The price is per 1,000 pages (`FR-BI-02`, FR-009, FR-015) in `business-intelligence/pricing/prices.json`
-- [ ] T052 Commit the final plan before the first day. Run one day at a time after the owner's approval, and have the database paused in between (`Gate v4.6` #3, FR-033 to FR-035) in `scripts/usage-simulation/week.json`
-- [ ] T053 Once the bill covers the last day (needed for hosting only), and within 30 days of the first, create the report for the listed accounts and compare it with the log. Record totals and explained differences only, never raw telemetry (`Gate v4.6` #3, `FR-BI-01..03`, SC-003, SC-008) in `specs/023-chat-monetization-report/validation.md`
+- [X] T052 Not run: the simulated week. The plan stays in the repository without a start date, so it cannot run on `dev` (`Gate v4.6` #3, FR-035) in `scripts/usage-simulation/week.json`
+- [X] T053 Create the report from the usage on `dev` and compare the pilot's part with its log. Record totals and explained differences only, never raw telemetry (`Gate v4.6` #3, `FR-BI-01..03`, SC-003, SC-008) in `specs/023-chat-monetization-report/validation.md`
 
 ---
 
 ## Dependencies & Execution Order
 
 ```text
-Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull request → Simulated week
+Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull request → Report on dev
 ```
 
 - **T001 blocks everything.** The constitution change is a separate pull request.
 - **US1 → US2**: Cost per attempt needs the attempts, and both change `kpis.mjs`.
 - **US3** needs the values of US1 and US2. Ratings (T026, T030) can start earlier.
 - **US4**: The simulation (T036, T037, T040 to T043) needs only Phase 2, because `accounts` uses the reader. It can run beside US2 and US3. The report on `dev` (T035, T039) needs US3.
-- **Simulated week**: It changes no product code, so it can run before or after the merge. `Gate v4.6` stays open until T053 is done.
+- **Report on `dev`**: It needs US4 and the corrected wording (T068, T069). `Gate v4.6` #3 is met with T053.
 - **Flow-back**: If building shows that a rule is wrong, change the spec and the card first (T047), then the code.
 
 ### Parallel opportunities
@@ -209,7 +211,7 @@ Setup → Foundational → US1 → US2 → US3 (MVP) → US4 → Before the pull
 
 1. **MVP first**: Phases 1 to 5 give a complete report with synthetic data and close `Gate v4.6` #1 and #2.
 2. **Then real telemetry and simulation** (Phase 6), rehearsed locally at no cost.
-3. **Then the week on `dev`**, with the owner's approval.
+3. **Then the CEO's report** from the usage recorded on `dev`.
 4. **Commits**: For each story, commit the failing tests first and save their output in `validation.md`. Commit the implementation afterwards.
 
 ## Requirement Coverage
@@ -256,3 +258,8 @@ Findings of the code review of pull request 283. The tests came first.
 - [X] T065 Write failing tests that use Google's client library against a local stand-in, and tests for prices from Google's price list (`FR-BI-02`, FR-009, FR-015, FR-016, FR-018) in `scripts/test/{pricing-billing,pricing-catalog,pricing-report,pricing-prices,bi-report}.test.mjs`
 - [X] T066 Read the bill with `@google-cloud/bigquery` instead of own requests, as the owner asked in the review (`FR-BI-02`, FR-014, FR-018) in `business-intelligence/scripts/google-api.mjs`
 - [X] T067 Add `pnpm bi:prices`, which reads the euro prices from Google's price list (`FR-BI-02`, FR-009, FR-015) in `business-intelligence/pricing/catalog.mjs` and `business-intelligence/scripts/update-prices.mjs`
+
+## Phase 10: Existing usage instead of a simulated week
+
+- [X] T068 Write failing tests: the report from `dev` says that the usage came from tests, and the price list starts on 2026-12-18 (`FR-BI-02`, `FR-BI-03`, FR-009, FR-029) in `scripts/test/pricing-report.test.mjs` and `scripts/test/pricing-prices.test.mjs`
+- [X] T069 Change the wording and the start date of the euro prices, which the bill confirms (`FR-BI-02`, `FR-BI-03`, FR-009, FR-029) in `business-intelligence/pricing/report-data.mjs` and `business-intelligence/pricing/prices.json` (T068 green)

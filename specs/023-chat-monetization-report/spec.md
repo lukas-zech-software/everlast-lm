@@ -8,8 +8,8 @@
 **Release & Gate**: `v4.6` (`Gate v4.6`)
 **Input**: User description: "Package 4.6.1 Chat Pricing Insights: give the CEO a short report on Chat usage, cost and repeat use, to decide whether Chat is ready to be priced and where limits belong."
 
-> **Fictional scenario.** The CEO, the company and the users are invented. The engineering work is real, and so is the telemetry that simulated users
-> produce on `dev`. See the [request](story/01-request.md), the [brief](story/02-brief.md) and the [pilot](story/pilot-plan.md).
+> **Fictional scenario.** The CEO, the company and the users are invented. The engineering work is real, and so is the telemetry on `dev`, which the owner
+> produced by testing the application. See the [request](story/01-request.md), the [brief](story/02-brief.md) and the [pilot](story/pilot-plan.md).
 
 ## Source Traceability & Package Scope *(mandatory)*
 
@@ -99,13 +99,14 @@ report says openly what the data cannot prove.
 
 ---
 
-### User Story 4 - Report on a simulated week in the cloud (Priority: P2)
+### User Story 4 - Report on real telemetry from the cloud (Priority: P2)
 
 **SRS IDs**: `FR-BI-01`, `FR-BI-03`, `Gate v4.6` #3
-**Actors**: Owner (runs the simulation, creates the report); CEO (reads it)
+**Actors**: Owner (creates the report); CEO (reads it)
 
-No real users exist. Test accounts therefore use the deployed application on `dev` for a week, and the report is created from what the cloud recorded. A
-separate count kept by the simulation shows whether the telemetry can be trusted.
+No real users exist. The report therefore uses everything that the cloud has recorded on `dev`: the owner's tests of the application and the pilot, 18 to 23
+December 2026. The owner decided this on 2026-12-24 instead of running a simulated week. The pilot kept its own count of attempts, which shows whether the
+telemetry can be trusted.
 
 **Why this priority**: It needs the first three stories. `Gate v4.6` still requires it before the release.
 
@@ -113,7 +114,7 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 
 **Acceptance Scenarios**:
 
-1. **Given** usage recorded on `dev` by simulated accounts, **When** the owner creates the report, **Then** "Simulated usage" is visible beside the rating, and the report says which values follow the simulation plan and which were measured (`FR-BI-03`)
+1. **Given** usage recorded on `dev`, **When** the owner creates the report, **Then** "Simulated usage" is visible beside the rating, and the report says that the usage came from tests and which values were measured (`FR-BI-03`)
 2. **Given** 20 listed accounts and 2 other active accounts, **When** the owner creates the report for the listed accounts, **Then** no usage or token value includes the 2 other accounts, and the report states that 2 active accounts were left out (`FR-BI-01`)
 3. **Given** a finished simulation with its own log, **When** the owner compares it with the report, **Then** the attempts match for each outcome, or every difference is explained (`Gate v4.6` #3)
 
@@ -208,7 +209,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-026 (`FR-BI-03`)**: *(Unwanted)* If a rated KPI is "not available", then the report MUST show it as not rated, and the overall rating MUST be no better than Watchlist.
 - **FR-027 (`FR-BI-03`)**: *(Ubiquitous)* The report MUST state its limits: one short period, no proof of monthly behaviour or willingness to pay, what the cost excludes, and that final hosting amounts are only available for periods that ended at least 3 days ago.
 - **FR-028 (`FR-BI-03`)**: *(State-driven)* While the report uses the synthetic dataset, it MUST show "Synthetic data" beside the overall rating and on every printed page. While it uses data from `dev`, it MUST show "Simulated usage" there instead. The data file MUST carry the same label, and the owner MUST NOT be able to remove it. The system MUST read only telemetry recorded by the `dev` services, so that the label is always true.
-- **FR-029 (`FR-BI-03`)**: *(State-driven)* While the report uses data from `dev`, it MUST state that adoption, concentration and repeat use follow the simulation plan, while answer rate and cost were measured for questions that the plan chose.
+- **FR-029 (`FR-BI-03`)**: *(State-driven)* While the report uses data from `dev`, it MUST state that the usage came from tests of the application, that adoption, concentration and repeat use therefore say nothing about demand, and that answer rate and cost were measured only for the questions asked.
 - **FR-030 (`FR-BI-03`, `NFR-SEC-01`)**: *(Ubiquitous)* The report and its data file MUST NOT contain prompts, answers, source text, titles, file names, names, email addresses, credentials or internal IDs. Accounts and notebooks MUST appear as neutral labels such as "Account 1".
 - **FR-031 (`FR-BI-03`)**: *(Unwanted)* If creating the report fails, then the system MUST leave earlier reports unchanged and leave no partial report behind.
 - **FR-032 (`FR-BI-01`, `FR-BI-02`, `FR-BI-03`)**: *(Ubiquitous)* Creating a report MUST NOT change application data, telemetry, quotas or cloud resources, and MUST NOT call an AI model.
@@ -222,7 +223,9 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 | Chat adoption | ≥ 50% | ≥ 30% and < 50% | < 30% |
 | Chat notebooks with two or more attempts | ≥ 60% | ≥ 40% and < 60% | < 40% |
 
-**Simulated week**
+**Simulation**
+
+The simulation is built and tested. The report for the CEO does not need it (decided on 2026-12-24).
 
 - **FR-033 (`Gate v4.6` #3)**: *(Event-driven)* When a simulation runs, it MUST keep its own log of every attempt with time, account label, notebook and outcome, independent of the telemetry. An attempt whose result it could not see MUST be logged as unknown.
 - **FR-034 (`Gate v4.6` #3)**: *(Ubiquitous)* A simulation MUST use the application only as a user can, through the browser or the public interface. It MUST NOT write telemetry itself, change recorded outcomes or stage failures.
@@ -245,7 +248,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 
 - **SC-001 (`FR-BI-01`, `FR-BI-02`, `FR-BI-03`, `Gate v4.6` #1)**: All values and ratings for the synthetic promo week match the [expected results](../../spec/requirements/v4.6/promo_week_dataset.md#expected-results) (100%).
 - **SC-002 (`FR-BI-02`, `Gate v4.6` #2)**: A missing model price prevents the report in 100% of cases. Missing hosting cost and a sample that is too small are shown as specified.
-- **SC-003 (`FR-BI-01`, `Gate v4.6` #3)**: The report on the simulated week reaches at least 30 active notebooks and 200 attempts. Its attempts match the simulation log for each outcome, or every difference is explained.
+- **SC-003 (`FR-BI-01`, `Gate v4.6` #3)**: The report on the usage recorded on `dev` is created from complete telemetry. A sample below 30 active notebooks or 200 attempts is marked as directional. Where a separate log exists, the attempts match it for each outcome, or every difference is explained.
 - **SC-004 (`FR-BI-02`)**: The costs of Chat, Documents, Studio and Other add up to total AI cost.
 - **SC-005 (`FR-BI-03`)**: All five CEO questions have an answer or a stated reason why there is none.
 - **SC-006 (`FR-BI-03`)**: A reader without a technical background finds the overall rating and its reasons in under 3 minutes. The running text has at most 600 words, not counting tables and chart labels. Checked once by hand before release.
@@ -262,7 +265,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
   - Document recognition is so small at the expected use that the worst case is good enough. The owner decided this on 2026-12-23. The rule is reviewed once the bill shows real amounts.
   - The report is in English.
   - Raw telemetry is kept for 30 days by default, so a report must be created within that time.
-- **Separate approval**: The dates and the budget of the simulated week are not decided. Running it needs the owner's approval (`D24`).
+- **Separate approval**: Running the simulation on `dev` would cost money and needs the owner's approval (`D24`). No run is planned.
 - **Out of Scope / Deferred**: Prices, tiers, quotas, a paywall or billing; a dashboard in the application; scheduled reports; sending the report; forecasts of revenue, conversion or churn; gross margin; comparison of two periods; user segments; automatic price updates; currency conversion; shared notebooks (`FR-WM-06`, `v6.0`).
 
 ## Architecture Impact (mandatory; CC-09)

@@ -101,7 +101,7 @@ Reading the code changed three assumptions.
 - **Reused:** The existing API test client in `scripts/cloud-dev/`, Playwright, and what the pilot script taught us. Most questions go through the API and some through the browser.
 - **Account list:** The application does not show internal account IDs. A second command finds them through the notebooks in the simulation log.
 - **Rejected:** One long run with a changed clock, because Google records real time. A scheduled cloud job, because it would add infrastructure and run without the owner.
-- **Still open:** Dates, number of accounts and budget need the owner's approval. *Recommendation:* at least 10 accounts. With the pilot's three, the top 10% would be a single account.
+- **Not run (2026-12-24):** The owner decided to report on the usage already recorded on `dev`. The top 10% is therefore a single account, and the report says so.
 
 ## R12. Tests (`CC-02`)
 

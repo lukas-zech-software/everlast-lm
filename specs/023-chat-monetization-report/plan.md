@@ -9,7 +9,7 @@
 
 The owner runs one local command and gets a short report for the CEO: how much Chat is used, what a useful answer costs, and whether Chat is ready to be
 priced (`FR-BI-01..03`). It reads the telemetry the application already records and joins usage events with AI calls by trace ID. A second command
-simulates a week of use on `dev`, because no real users exist (`Gate v4.6` #3). A synthetic week with known results tests the calculations (`Gate v4.6` #1).
+can simulate use on `dev`. The CEO's report does not need it: it uses what `dev` recorded from 18 to 23 December 2026 (`Gate v4.6` #3, decided on 2026-12-24). A synthetic week with known results tests the calculations (`Gate v4.6` #1).
 
 The application, its database and the cloud infrastructure do not change. The decisions are in [research.md](research.md) and `D34`.
 
@@ -36,7 +36,7 @@ The application, its database and the cloud infrastructure do not change. The de
 | `CC-05` | **IV. Contracts & Pipelines** | PASS | PASS | `C-01..C-03` unchanged. Deterministic pipeline, no agent |
 | `CC-06` | **V. Release & Package Order** | PASS, with a condition | PASS | Constitution 3.1.0 lists `v4.6` after `v4.5`, and `Gate v4.5` is recorded as passed. Both were merged into this branch before implementation started |
 | `CC-07` | **VI. Security, RBAC & Residency** | PASS | PASS | Read-only access with the owner's sign-in. No new role, secret or storage. Output has neutral labels only |
-| `CC-08` | **Platform & Cost** | PASS | PASS | Three development dependencies of the root, chosen by the owner in the review. No new service or fixed cost, and nothing is added to the application. The simulated week needs its own budget approval (`D24`). KPI sanity check: 0 failures |
+| `CC-08` | **Platform & Cost** | PASS | PASS | Three development dependencies of the root, chosen by the owner in the review. No new service or fixed cost, and nothing is added to the application. Running the simulation on `dev` would need its own budget approval (`D24`). KPI sanity check: 0 failures |
 | `CC-09` | **IV. Architectural Boundaries & Evidence** | PASS (manual) | PASS (manual) | Boundary inventory below. The automated checker covers `apps/` and `packages/` only, so it is UNAVAILABLE for these scripts |
 
 ## Architecture Boundary Evidence (mandatory; CC-09)
@@ -109,9 +109,9 @@ package.json             # changed: bi:pricing, simulate:usage, test:scripts
 
 | Risk | Answer |
 | :--- | :--- |
-| Telemetry disappears after 30 days | Create the report soon after the week. The command stops if data is already gone (R3) |
+| Telemetry disappears after 30 days | Create the report within 30 days of the first day. The command stops if data is already gone (R3) |
 | The number of scanned pages is not recorded | Every document recognition call counts as 15 pages. This can only make Chat's share look smaller, never larger (R8) |
-| No bill for the week | Only hosting and the estimated full cost are "not available". Neither affects the rating |
+| No bill for the period | Only hosting and the estimated full cost are "not available". Neither affects the rating |
 | Google's read quota slows down a busy week | Wait and retry. If the data stays incomplete, there is no report (R2, R3) |
 | Answers on `dev` are slow. In the pilot, 9 of 19 took over 10 seconds | The accounts work one after another. The busiest planned day has 47 questions, so it should take well under the limit of 90 minutes. A day can be continued |
 | Failed attempts did not occur in the pilot | Covered by synthetic data. The week reports them only if they really happen (FR-034) |

@@ -3,7 +3,7 @@
 **Status:** run on `dev` on 2026-12-23, 03:56 to 04:00 UTC. [Results](#results) · **Date:** 2026-12-23 · **Brief:** [02-brief.md](02-brief.md)
 
 A small run on `dev` before the specification (step 4). It tells us whether the telemetry can support `FR-BI-01` and `FR-BI-02`, and what the
-full simulated week would cost. Its numbers never appear in the CEO's report.
+full simulated week would cost. Its numbers were not meant for the CEO's report. The owner changed that on 2026-12-24, see the [brief](02-brief.md#where-the-data-comes-from).
 
 ## Results
 

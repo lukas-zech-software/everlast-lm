@@ -25,17 +25,15 @@ pnpm bi:pricing --synthetic
 
 Start the local application with its fake AI models. Then run one short day of the plan twice. The second run must not ask any question again, and the log must match the `chat.turn` usage events in the output of the local application, counted per outcome.
 
-## 4. Simulated week on `dev` (`Gate v4.6` #3)
+## 4. Report on `dev` (`Gate v4.6` #3)
 
-**Needs the owner's approval of dates, accounts and budget (`D24`).**
+Create it within 30 days of the first day. It only reads, so the database can stay paused.
 
-1. Set `startDate` in `scripts/usage-simulation/week.json`, set the sign-in data of each account in the environment and run `pnpm simulate:usage check`.
-2. Run `pnpm bi:prices`, check the change to `business-intelligence/pricing/prices.json` and commit it.
-3. Each day: start the database, run `pnpm simulate:usage run --day <n> --confirm-cloud-run`, then pause the database.
-4. After the last day, wait until the bill contains it. Only hosting needs the bill. Create the report within 30 days of the first day.
-5. Create the account list, the report and the comparison.
+```bash
+pnpm bi:pricing --from 2026-12-18 --to 2026-12-23 --billing-table <id>
+```
 
-**Expected:** At least 30 active notebooks and 200 attempts, the label "Simulated usage", and the same attempts per outcome as in the log.
+**Expected:** 58 attempts in 16 active notebooks, the label "Simulated usage", and the note that the sample is too small. Hosting is final 3 days after the last day.
 
 ## 5. Existing features (`Gate v4.6` #4)
 
