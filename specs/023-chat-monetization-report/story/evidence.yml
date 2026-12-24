@@ -176,3 +176,18 @@ steps:
       The sample is too small, with 58 of 200 attempts and 16 of 30 notebooks. The thresholds stayed as they were, so the report itself calls its results
       directional and rates Chat as Watchlist.
     capture: { file: 15-measure.png, state: planned }
+  - id: 16
+    title: Answer to the CEO
+    question: What should the CEO decide now?
+    date: 2026-12-24
+    commit: c6e3283e7d4c17875ee81bd3a5533b6c92682c0e
+    links: []
+    guided_by:
+      rule: The brief fixed the targets before any results existed, so the answer has to show the missed ones too.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/f3df98d3732ea1e0b100100ccc7c5701edef425f/specs/023-chat-monetization-report/story/02-brief.md#readiness-rules
+    intervention: Asked for the hosting cost to be corrected first, then approved the text without changes.
+    agent_work: Wrote the one-page answer from the report, checked its figures, and corrected the hosting cost.
+    turning_point: >-
+      While writing the answer, the agent noticed that the report left out the cost of the servers, because the bill shows them without a label. The cost per
+      answer with hosting rose from €0.050 to €0.065. The rating did not change.
+    capture: { file: 16-answer.png, state: planned }
