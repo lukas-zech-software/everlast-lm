@@ -216,11 +216,11 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
     "/bigquery/v2/projects/everlast-test/datasets/billing_export/tables/gcp_billing_export_v1_test",
   );
   assert.equal(billing.requests[1].path, "/bigquery/v2/projects/everlast-test/jobs");
-  const { query, parameters, location } = billing.query();
+  const { query: billingQuery, parameters, location } = billing.query();
   assert.equal(location, "EU");
-  assert.match(query, /FROM `everlast-test\.billing_export\.gcp_billing_export_v1_test`/);
-  assert.match(query, /SUM\(cost\)/);
-  assert.deepEqual(parameters, { days: "7", projectId: "everlast-test", environment: "dev" });
+  assert.match(billingQuery, /FROM `everlast-test\.billing_export\.gcp_billing_export_v1_test`/);
+  assert.match(billingQuery, /SUM\(cost\)/);
+  assert.deepEqual(parameters, { days: 7, projectId: "everlast-test", environment: "dev" });
   assert.equal(data.meta.warnings.length, 1);
   assert.match(data.meta.warnings[0], /model-without-price.*no price/);
   assert.equal(data.meta.mode, "live");
@@ -249,7 +249,8 @@ test("uses the fully qualified FOCUS export and its BigQuery location", async ()
   const billing = await bigQueryStub({
     location: "europe-west4",
     field: "BilledCost",
-    columns: BILLING_COLUMNS,
+    // The library returns NUMERIC amounts of this export as objects, not as numbers.
+    columns: { ...BILLING_COLUMNS, gross_cost: "NUMERIC", net_cost: "NUMERIC" },
     rows: [["Vertex AI", "project-level", "EUR", "25", "20"]],
   });
   const stubFetch = async (url) => {

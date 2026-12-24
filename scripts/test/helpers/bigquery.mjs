@@ -3,15 +3,13 @@ import { createServer } from "node:http";
 import { after } from "node:test";
 import { createBigQuery } from "../../../business-intelligence/scripts/google-api.mjs";
 
-const JOB = "job-1";
-
 async function readBody(request) {
   const chunks = await Array.fromAsync(request);
   return chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
 }
 
 /**
- * @param {{ location?: string, field?: string, columns: Record<string, "STRING" | "FLOAT">, rows: unknown[][],
+ * @param {{ location?: string, field?: string, columns: Record<string, "STRING" | "FLOAT" | "NUMERIC">, rows: unknown[][],
  *   unfinished?: number, failure?: string }} options `unfinished` is the number of answers without a result
  */
 export async function bigQueryStub({
@@ -25,7 +23,7 @@ export async function bigQueryStub({
   const requests = [];
   let waiting = unfinished;
   const answer = (method, path) => {
-    const jobReference = { projectId: "everlast-test", jobId: JOB, location };
+    const jobReference = { projectId: "everlast-test", jobId: "job-1", location };
     if (path.includes("/tables/")) {
       return { location, schema: { fields: [{ name: field, type: "FLOAT" }] } };
     }
@@ -47,7 +45,7 @@ export async function bigQueryStub({
     const url = new URL(request.url, "http://127.0.0.1");
     const { method, headers } = request;
     requests.push({ method, path: url.pathname, url, headers, body: await readBody(request) });
-    const hasFailed = failure && url.pathname.includes(`/queries/${JOB}`);
+    const hasFailed = failure && url.pathname.includes("/queries/");
     response.writeHead(hasFailed ? 400 : 200, { "Content-Type": "application/json" });
     response.end(
       JSON.stringify(
