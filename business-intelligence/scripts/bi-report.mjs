@@ -19,7 +19,12 @@ import { fileURLToPath } from "node:url";
 import { PriceError, priceFor, readPriceList, tokenCost } from "../pricing/prices.mjs";
 import { completeUtcDays, DAY_MS } from "./daily-traffic.mjs";
 import { buildConsoleLinks, buildDemoReportData } from "./demo-fixture.mjs";
-import { queryBilling, resolveAccessToken, resolveProjectId } from "./google-api.mjs";
+import {
+  createBigQuery,
+  queryBilling,
+  resolveAccessToken,
+  resolveProjectId,
+} from "./google-api.mjs";
 import { renderHtmlReport } from "./render-html.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -557,6 +562,7 @@ async function safeQuery(label, fn, warnings, fallback = []) {
 
 export async function collectLiveReportData(options, deps = {}) {
   const httpFetch = deps.fetch ?? globalThis.fetch;
+  const connect = deps.createBigQuery ?? createBigQuery;
   const token = deps.token ?? resolveAccessToken(deps.env ?? process.env);
   if (!token) {
     throw new Error(
@@ -637,9 +643,8 @@ export async function collectLiveReportData(options, deps = {}) {
       ? safeQuery(
           "bigquery.billing",
           () =>
-            queryBilling(httpFetch, {
+            queryBilling(connect({ projectId: options.projectId, token }), {
               projectId: options.projectId,
-              token,
               billingTable: options.billingTable,
               environment: options.environment,
               days: options.days,

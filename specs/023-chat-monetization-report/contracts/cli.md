@@ -25,6 +25,14 @@ A period of up to 90 days is valid, but telemetry older than 30 × 24 hours no l
 The output folder is `<from>_<to>-<synthetic or simulated>-<creation time>/` with `report.html` and `data.json`. An existing folder is never changed.
 Messages contain no token, internal ID or telemetry content.
 
+## `pnpm bi:prices`
+
+Reads the euro prices of the models on `dev` and of document recognition from Google's price list and saves changed prices in `business-intelligence/pricing/prices.json`. It has no options.
+
+- Older prices stay, because older usage keeps its price. If nothing has changed, the file stays the same.
+- It uses the same sign-in as the reports. The Cloud Billing API need not be enabled in the project.
+- Exit code 1 if a price is missing or unexpected, for example with another unit. The file is then not changed.
+
 ## `pnpm simulate:usage`
 
 Uses the application like a user, for one day of the plan.

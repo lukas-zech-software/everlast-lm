@@ -214,7 +214,7 @@ Scenario: Document recognition is estimated from the number of calls
 - An AI call belongs to a notebook without any usage event → its account is unknown. A report limited to listed accounts leaves it out and shows its cost separately.
 - The bill has no entry for the last day of the period → hosting is "not available".
 - A document is scanned → the telemetry records the call, but not the pages. Every call counts as 15 pages, also if it failed. The owner chose this worst case on 2026-12-23, because the cost is negligible at the expected use. It is reviewed once the bill shows real amounts.
-- A later price is announced only in dollars → the owner enters it in euros. The source names the dollar price, the exchange rate and its date.
+- Google's price list leaves out a promotion → the price until its last day is reduced, and the full price applies from the next day. The source names the promotion.
 - An attempt fails before any model call → it counts as an attempt with $0 cost.
 
 **Measurable criteria**
@@ -228,7 +228,7 @@ Scenario: Document recognition is estimated from the number of calls
 **Open questions:** None. Decided by the owner on 2026-12-23 in `/speckit-clarify`:
 1. The cost of cancelled attempts is shown separately and does not count as unpaid Chat cost.
 2. Chat carries the same share of hosting as its share of AI cost. The result is a labelled estimate and does not affect the rating.
-3. Model prices are entered in euros, like the billing export. The synthetic dataset keeps its made-up dollar prices.
+3. Model prices are in euros, like the billing export. The owner updates them from Google's price list with `pnpm bi:prices` (added on 2026-12-24). The synthetic dataset keeps its made-up dollar prices.
 
 ---
 

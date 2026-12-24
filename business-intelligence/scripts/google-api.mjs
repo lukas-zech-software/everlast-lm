@@ -1,8 +1,11 @@
 /**
- * Google Cloud access shared by both local reports (FR-BI-02, D34): the owner's sign-in, the project and the
- * billing export. Read-only.
+ * Google Cloud access shared by the local reports (FR-BI-02, D34): the owner's sign-in, the project, the billing export
+ * and Google's price list. Read-only, through Google's own client libraries.
  */
 import { execFileSync } from "node:child_process";
+import { CloudCatalogClient } from "@google-cloud/billing";
+import { BigQuery } from "@google-cloud/bigquery";
+import { OAuth2Client } from "google-auth-library";
 
 function tryGcloud(args) {
   try {
@@ -39,10 +42,23 @@ export function resolveProjectId(cliProjectId, env = process.env) {
   return tryGcloud(["config", "get-value", "project"]) || "lukas-gcloud-playground";
 }
 
-const BIGQUERY = "https://bigquery.googleapis.com/bigquery/v2/projects";
+function authorize(token, quotaProjectId) {
+  const client = new OAuth2Client();
+  client.setCredentials({ access_token: token });
+  client.quotaProjectId = quotaProjectId;
+  return client;
+}
+
+/** @param {{ apiEndpoint?: string }} [options] another address, for tests */
+export const createBigQuery = ({ projectId, token }, options = {}) =>
+  new BigQuery({ projectId, authClient: authorize(token, projectId), ...options });
+
+/** Google's public price list. Without a project, so that the Cloud Billing API need not be enabled in it. */
+export const createCatalog = ({ token }) =>
+  new CloudCatalogClient({ fallback: true, authClient: authorize(token) });
 
 /** Finds the billing export and its column names. Standard, detailed and FOCUS exports differ. */
-async function describeBillingTable(httpFetch, { projectId, token, billingTable }) {
+async function describeBillingTable(bigquery, { projectId, billingTable }) {
   const reference = billingTable.split(".");
   if (reference.length === 2) {
     reference.unshift(projectId);
@@ -51,20 +67,11 @@ async function describeBillingTable(httpFetch, { projectId, token, billingTable 
     throw new Error("--billing-table must be dataset.table or project.dataset.table.");
   }
 
-  const [tableProject, dataset, table] = reference.map(encodeURIComponent);
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    "X-Goog-User-Project": projectId,
-  };
-  const metadataUrl = `${BIGQUERY}/${tableProject}/datasets/${dataset}/tables/${table}?fields=location,schema(fields(name))`;
-  const metadataResponse = await httpFetch(metadataUrl, { method: "GET", headers });
-  if (!metadataResponse.ok) {
-    const text = await metadataResponse.text();
-    throw new Error(
-      `BigQuery Billing table metadata HTTP ${metadataResponse.status}: ${text.slice(0, 240)}`,
-    );
-  }
-  const { location, schema } = await metadataResponse.json();
+  const [tableProject, dataset, table] = reference;
+  const [{ location, schema }] = await bigquery
+    .dataset(dataset, { projectId: tableProject })
+    .table(table)
+    .getMetadata();
   if (!location) {
     throw new Error(`BigQuery did not report a location for billing table ${reference.join(".")}.`);
   }
@@ -93,60 +100,26 @@ const inEnvironment = (labels) => `(
         OR EXISTS (SELECT 1 FROM UNNEST(${labels}) WHERE key = 'environment' AND value = @environment)
       )`;
 
-/** BigQuery answers after this time even if the query is not finished. Then the result is requested again. */
-const QUERY_WAIT_MS = 30_000;
-const MAX_RESULT_REQUESTS = 10;
+/** BigQuery stops a query after this time. The library waits until then, and a stopped query is an error. */
+const QUERY_LIMIT_MS = 300_000;
 
-async function runBillingQuery(httpFetch, { projectId, token, location, sql, parameters }) {
-  const url = `${BIGQUERY}/${encodeURIComponent(projectId)}/queries`;
-  const headers = { Authorization: `Bearer ${token}`, "X-Goog-User-Project": projectId };
-  const request = async (address, init) => {
-    const response = await httpFetch(address, init);
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`BigQuery Billing HTTP ${response.status}: ${text.slice(0, 240)}`);
-    }
-    return response.json();
-  };
-
-  let result = await request(url, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      timeoutMs: QUERY_WAIT_MS,
-      query: sql,
-      useLegacySql: false,
-      location,
-      parameterMode: "NAMED",
-      queryParameters: parameters.map(([name, type, value]) => ({
-        name,
-        parameterType: { type },
-        parameterValue: { value },
-      })),
-    }),
+async function runBillingQuery(bigquery, { location, sql, params }) {
+  const [rows] = await bigquery.query({
+    query: sql,
+    params,
+    location,
+    jobTimeoutMs: QUERY_LIMIT_MS,
   });
-  const wait = new URLSearchParams({ location, timeoutMs: String(QUERY_WAIT_MS) });
-  for (let i = 0; result.jobComplete === false && i < MAX_RESULT_REQUESTS; i += 1) {
-    const job = encodeURIComponent(result.jobReference.jobId);
-    result = await request(`${url}/${job}?${wait}`, { method: "GET", headers });
-  }
-  // Without this check, an unfinished query would look like an empty bill.
-  if (result.jobComplete === false) {
-    throw new Error("BigQuery Billing: the query did not finish in time.");
-  }
-  return (result.rows ?? []).map((row) => row.f.map(({ v }) => v));
+  return rows;
 }
 
-export async function queryBilling(
-  httpFetch,
-  { projectId, token, billingTable, environment, days },
-) {
-  const bill = await describeBillingTable(httpFetch, { projectId, token, billingTable });
+export async function queryBilling(bigquery, { projectId, billingTable, environment, days }) {
+  const bill = await describeBillingTable(bigquery, { projectId, billingTable });
   const sql = `
     SELECT
       ${bill.service} AS service_name,
       COALESCE(${appLabel(bill.labels)}, 'project-level') AS label_scope,
-      ${bill.currency},
+      ${bill.currency} AS currency,
       ROUND(${bill.grossCost}, 4) AS gross_cost,
       ROUND(${bill.netCost}, 4) AS net_cost
     FROM \`${bill.table}\`
@@ -160,23 +133,17 @@ export async function queryBilling(
     GROUP BY 1, 2, 3
     ORDER BY net_cost DESC
   `;
-  const rows = await runBillingQuery(httpFetch, {
-    projectId,
-    token,
+  const rows = await runBillingQuery(bigquery, {
     location: bill.location,
     sql,
-    parameters: [
-      ["days", "INT64", String(days)],
-      ["projectId", "STRING", projectId],
-      ["environment", "STRING", environment],
-    ],
+    params: { days, projectId, environment },
   });
   return rows.map((row) => ({
-    service: row[0] ?? "Unknown",
-    labelScope: row[1] ?? "project-level",
-    currency: row[2] ?? "USD",
-    grossCostUsd: Number(row[3] ?? 0),
-    netCostUsd: Number(row[4] ?? 0),
+    service: row.service_name ?? "Unknown",
+    labelScope: row.label_scope,
+    currency: row.currency ?? "USD",
+    grossCostUsd: Number(row.gross_cost ?? 0),
+    netCostUsd: Number(row.net_cost ?? 0),
   }));
 }
 
@@ -197,15 +164,15 @@ function addAmounts(amounts) {
 
 /** Hosting cost of an exact period, before credits (FR-BI-02, FR-014, FR-018, FR-020, research R8). */
 export async function queryHosting(
-  httpFetch,
-  { projectId, token, billingTable, environment, period, currency },
+  bigquery,
+  { projectId, billingTable, environment, period, currency },
 ) {
-  const bill = await describeBillingTable(httpFetch, { projectId, token, billingTable });
+  const bill = await describeBillingTable(bigquery, { projectId, billingTable });
   const sql = `
     SELECT
       ${bill.service} AS service_name,
       ${appLabel(bill.labels)} AS app,
-      ${bill.currency},
+      ${bill.currency} AS currency,
       CAST(ROUND(CAST(${bill.grossCost} AS NUMERIC), 6) AS STRING) AS gross_cost,
       CAST(DATE(MAX(${bill.chargeStart})) AS STRING) AS last_day
     FROM \`${bill.table}\`
@@ -216,40 +183,35 @@ export async function queryHosting(
     GROUP BY 1, 2, 3
     ORDER BY 1
   `;
-  const rows = await runBillingQuery(httpFetch, {
-    projectId,
-    token,
+  const { from, toExclusive } = period;
+  const rows = await runBillingQuery(bigquery, {
     location: bill.location,
     sql,
-    parameters: [
-      ["from", "STRING", period.from],
-      ["toExclusive", "STRING", period.toExclusive],
-      ["projectId", "STRING", projectId],
-      ["environment", "STRING", environment],
-    ],
+    params: { from, toExclusive, projectId, environment },
   });
   return hostingFromRows(rows, { period, currency });
 }
 
 function hostingFromRows(rows, { period, currency }) {
-  const isHosting = ([service, app]) => app === "everlast-lm" && !CALCULATED_SERVICES.has(service);
+  const isCalculated = ({ service_name: service }) => CALCULATED_SERVICES.has(service);
+  const isHosting = (row) => row.app === "everlast-lm" && !isCalculated(row);
   const hosting = rows.filter(isHosting);
   const others = rows
-    .filter((row) => !isHosting(row) && !CALCULATED_SERVICES.has(row[0]) && Number(row[3]) !== 0)
-    .map(([service]) => service);
+    .filter((row) => !isHosting(row) && !isCalculated(row) && Number(row.gross_cost) !== 0)
+    .map(({ service_name: service }) => service);
   const result = (value) => ({ hosting: value, currency, otherServices: [...new Set(others)] });
   const notAvailable = (reason) => result({ status: "not_available", reason });
 
   const lastDay = new Date(Date.parse(period.toExclusive) - 86_400_000).toISOString().slice(0, 10);
   if (hosting.length === 0) return notAvailable("The bill has no entry for hosting in the period.");
-  if (!rows.some((row) => row[4] === lastDay)) {
+  if (!rows.some((row) => row.last_day === lastDay)) {
     return notAvailable(`The bill has no entry for the last day of the period, ${lastDay}, yet.`);
   }
-  const currencies = [...new Set(hosting.map((row) => row[2]))];
+  const currencies = [...new Set(hosting.map((row) => row.currency))];
   if (currencies.length > 1 || currencies[0] !== currency) {
     return notAvailable(
       `The bill is in ${currencies.join(" and ")}, but the prices are in ${currency}.`,
     );
   }
-  return result({ status: "available", amount: addAmounts(hosting.map((row) => row[3])) });
+  return result({ status: "available", amount: addAmounts(hosting.map((row) => row.gross_cost)) });
 }

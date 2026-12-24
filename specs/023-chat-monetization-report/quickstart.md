@@ -30,7 +30,7 @@ Start the local application with its fake AI models. Then run one short day of t
 **Needs the owner's approval of dates, accounts and budget (`D24`).**
 
 1. Set `startDate` in `scripts/usage-simulation/week.json`, set the sign-in data of each account in the environment and run `pnpm simulate:usage check`.
-2. Enter the euro prices of the models and of document recognition in `business-intelligence/pricing/prices.json`.
+2. Run `pnpm bi:prices`, check the change to `business-intelligence/pricing/prices.json` and commit it.
 3. Each day: start the database, run `pnpm simulate:usage run --day <n> --confirm-cloud-run`, then pause the database.
 4. After the last day, wait until the bill contains it. Only hosting needs the bill. Create the report within 30 days of the first day.
 5. Create the account list, the report and the comparison.

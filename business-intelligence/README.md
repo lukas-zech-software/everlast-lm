@@ -235,7 +235,13 @@ All options and exit codes are in the [command contract](../specs/023-chat-monet
 
 Both reports use [`pricing/prices.json`](pricing/prices.json). A model without a price is never given the price of another one: `bi:report` shows "no price", and `bi:pricing` stops.
 
-To change a price, add an entry and keep the old one, because old usage keeps its old price:
+Update the euro prices from Google's price list, then check and commit the change:
+
+```bash
+pnpm bi:prices
+```
+
+To change another price, add an entry and keep the old one, because old usage keeps its old price:
 
 | Field | Meaning |
 | :--- | :--- |

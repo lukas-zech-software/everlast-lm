@@ -176,7 +176,7 @@ The existing six tests in `scripts/test/bi-report.test.mjs` describe the behavio
 ### Simulated week on `dev`
 
 - [ ] T050 OWNER: Approve dates, number of accounts (at least 10 recommended) and budget; create the accounts (`Gate v4.6` #3, `D24`) in `specs/023-chat-monetization-report/validation.md`
-- [ ] T051 OWNER: Supply euro prices for the deployed models and for document recognition (confirm that Google's price is per 1,000 pages), valid from the first day of the week, with their source. A later price announced only in dollars names the dollar price, exchange rate and date (`FR-BI-02`, FR-009, FR-015) in `business-intelligence/pricing/prices.json`
+- [X] T051 Euro prices for the deployed models and for document recognition with their source, read from Google's price list instead of entered by the owner (T067). The price is per 1,000 pages (`FR-BI-02`, FR-009, FR-015) in `business-intelligence/pricing/prices.json`
 - [ ] T052 Commit the final plan before the first day. Run one day at a time after the owner's approval, and have the database paused in between (`Gate v4.6` #3, FR-033 to FR-035) in `scripts/usage-simulation/week.json`
 - [ ] T053 Once the bill covers the last day (needed for hosting only), and within 30 days of the first, create the report for the listed accounts and compare it with the log. Record totals and explained differences only, never raw telemetry (`Gate v4.6` #3, `FR-BI-01..03`, SC-003, SC-008) in `specs/023-chat-monetization-report/validation.md`
 
@@ -253,3 +253,6 @@ Findings of the code review of pull request 283. The tests came first.
 - [X] T062 Wait for a slow billing query instead of reading it as an empty bill (`FR-BI-02`, FR-018) in `business-intelligence/scripts/google-api.mjs`
 - [X] T063 Repeat the same upload request when a day continues, so that no document is added twice (`Gate v4.6` #3, FR-033) in `scripts/usage-simulation/runner.mjs`, `scripts/usage-simulation/user.mjs` and `scripts/cloud-dev/stages.mjs`
 - [X] T064 Let a browser question that cannot be typed or sent fail alone (`Gate v4.6` #3, FR-033) in `scripts/usage-simulation/user.mjs`
+- [X] T065 Write failing tests that use Google's client library against a local stand-in, and tests for prices from Google's price list (`FR-BI-02`, FR-009, FR-015, FR-016, FR-018) in `scripts/test/{pricing-billing,pricing-catalog,pricing-report,pricing-prices,bi-report}.test.mjs`
+- [X] T066 Read the bill with `@google-cloud/bigquery` instead of own requests, as the owner asked in the review (`FR-BI-02`, FR-014, FR-018) in `business-intelligence/scripts/google-api.mjs`
+- [X] T067 Add `pnpm bi:prices`, which reads the euro prices from Google's price list (`FR-BI-02`, FR-009, FR-015) in `business-intelligence/pricing/catalog.mjs` and `business-intelligence/scripts/update-prices.mjs`

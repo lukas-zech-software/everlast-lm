@@ -17,7 +17,12 @@ import { rateReport } from "../pricing/ratings.mjs";
 import { renderPricingReport } from "../pricing/render.mjs";
 import { buildReportData } from "../pricing/report-data.mjs";
 import { IncompleteDataError, readDataset } from "../pricing/telemetry.mjs";
-import { queryHosting, resolveAccessToken, resolveProjectId } from "./google-api.mjs";
+import {
+  createBigQuery,
+  queryHosting,
+  resolveAccessToken,
+  resolveProjectId,
+} from "./google-api.mjs";
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 90;
@@ -120,7 +125,7 @@ function signInWithGcloud({ projectId, env }) {
 
 /** Everything the calculation needs, from `dev`. Read-only. */
 async function devInput({ period, projectId, billingTable }, deps) {
-  const { now, env, fetch, wait, signIn } = deps;
+  const { now, env, fetch, wait, signIn, connect } = deps;
   const access = signIn({ projectId, env });
   if (!access.token) {
     throw new ReportError("You are not signed in. Run: gcloud auth application-default login");
@@ -128,8 +133,8 @@ async function devInput({ period, projectId, billingTable }, deps) {
   const table = billingTable || env.EVERLAST_BI_BILLING_TABLE;
   const bill =
     table &&
-    (await queryHosting(fetch, {
-      ...access,
+    (await queryHosting(connect(access), {
+      projectId: access.projectId,
       billingTable: table,
       environment: "dev",
       period,
@@ -200,6 +205,7 @@ export async function runPricingReportCli(argv, deps = {}) {
     env = process.env,
     fetch = globalThis.fetch,
     signIn = signInWithGcloud,
+    createBigQuery: connect = createBigQuery,
     wait,
     prices,
     log = (line) => console.log(line),
@@ -226,7 +232,7 @@ export async function runPricingReportCli(argv, deps = {}) {
   try {
     const input = options.synthetic
       ? syntheticInput()
-      : await devInput(options, { now, env, fetch, signIn, wait, prices });
+      : await devInput(options, { now, env, fetch, signIn, connect, wait, prices });
     const data = await createReportData({ ...input, accounts }, now);
     const folder = await writeReport(data, { out: options.out, kind: input.kind, write });
     log(`Pricing report created (${data.label}): ${RATING_TEXT[data.rating.overall]}`);

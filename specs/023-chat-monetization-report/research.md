@@ -54,10 +54,12 @@ Reading the code changed three assumptions.
 ## R6. Prices (`FR-BI-02`, FR-008, FR-009, FR-015, FR-016)
 
 - **Decision:** One reviewed file, `business-intelligence/pricing/prices.json`. Each entry has the exact model name, currency, three prices, source and start date. Both reports use it.
-- **Euros:** The Pricing page of Cloud Billing shows list prices in the currency of the billing account ([documentation](https://docs.cloud.google.com/billing/docs/how-to/pricing-table)). It shows only today's prices. The price from 1 January 2027 is announced in dollars, so the owner enters it in euros and names the dollar price, the exchange rate and its date as the source. It is replaced by the listed euro price once that is visible.
+- **Euros (changed in the review, 2026-12-24):** `pnpm bi:prices` reads them from Google's [Cloud Billing Catalog](https://docs.cloud.google.com/billing/docs/reference/rest/v1/services.skus/list) with the official library and saves changed prices in the file. The owner checks and commits the change. The entries it reads are the ones that the bill of `dev` names. Google converts the prices, not the command.
+- **Promotion:** The catalog lists only the full price of Gemini 3.8 Flash. The bill charges that price too and subtracts "Gemini 3.8 Flash Price Promotion - 50% off" as a credit. The promotion ends on 31 December 2026. `catalog.mjs` therefore states it explicitly and creates two entries. Without it, the cost of December would be twice as high.
+- **Precision:** The catalog rounds the price of a single token to a billionth of a euro. Compared with the bill, prices are therefore up to 0.5% lower.
 - **Two currencies in one file:** The existing report keeps dollars, as before. The pricing report uses euros for `dev`. Each report uses only entries in its own currency, and the pricing report stops if a model has a price only in another one.
 - **Fixes in the existing report:** It charges unknown models at the price of Gemini 2.5 Flash and charges cached tokens twice. The deployed models are not in its table, so its current AI cost is wrong. With the shared file, it charges cached tokens once and shows "no price" for an unknown model.
-- **Rejected:** Reading prices from an API at run time, because the same report could then change its values. Taking AI cost from the bill, because the bill does not know features or outcomes.
+- **Rejected:** Reading prices from an API while a report is created, because the same report could then change its values. The price export to BigQuery, because it is not switched on and the catalog needs no setup. Taking AI cost from the bill, because the bill does not know features or outcomes.
 
 ## R7. Exact arithmetic (`FR-BI-03`, FR-024)
 
@@ -68,9 +70,9 @@ Reading the code changed three assumptions.
 ## R8. Hosting and document recognition (`FR-BI-02`, FR-014, FR-018, FR-020)
 
 - **Decision:** Extend the existing billing query so that it accepts an exact period. Cloud services labelled `app=everlast-lm` count as hosting. Vertex AI and Document AI are left out, because their cost is calculated from tokens and calls. Any other project-level service is named in the report and not added.
-- **Late data:** The bill arrives hours to days later. If it has no entry for the last day of the period, hosting is "not available". A query that is still running is not an empty bill: its result is requested again for about five minutes, and then the command stops.
+- **Late data:** The bill arrives hours to days later. If it has no entry for the last day of the period, hosting is "not available". A query that is still running is not an empty bill: Google's library waits for it. After five minutes BigQuery stops the query, and the command reports an error.
 - **Document recognition (owner's decision, 2026-12-23):** Number of calls on `dev` × 15 pages × price per page. 15 is the most pages one call can send (`ONLINE_PAGE_LIMIT` in `packages/cloud/src/ocr.ts`). The telemetry has no page count, and at the expected use the cost is too small to matter, so the worst case is good enough.
-- **Price:** Google lists the Layout Parser, which `dev` uses, at $10.00 (read on 2026-12-23), so one call costs at most $0.15. The row names no unit. Per 1,000 pages is inferred from another example on the page, and the owner confirms it when entering the euro price.
+- **Price:** Google's catalog lists the Layout Parser per page and shows it per 1,000 pages (€9.11, or $10.00, read on 2026-12-24), so one call costs at most €0.14.
 - **Effect on the rating:** Too many pages can only make Chat's share look smaller. The estimate therefore cannot turn "Watchlist" into "Ready". Close to the 60% threshold it could do the opposite.
 - **Not checked:** No second source confirms the number of these calls, unlike tokens and attempts (R3). A failed read still stops the report.
 - **Later:** Compare the estimate with the billed amount after the next billing period and correct the rule.

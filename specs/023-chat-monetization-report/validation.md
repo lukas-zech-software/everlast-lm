@@ -160,3 +160,19 @@ need the owner's decisions and the simulated week. Two small gaps were found and
 | Boundary rules, by hand | PASS. `runner.mjs` now also imports `scripts/cloud-dev/stages.mjs`, as the plan allows |
 | A slow query on the real billing export, and a continued upload on `dev` | Not tested. Both are covered with stand-ins only |
 | `pnpm test`, `pnpm test:e2e` | Not repeated locally, because the application did not change. CI runs them on the pull request |
+
+## Owner's review: Google's client libraries (T065 to T067, `FR-BI-02`)
+
+2026-12-24. The owner asked for `@google-cloud/bigquery` instead of own requests, and for prices from Google's price list.
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the code | FAIL: no export `createBigQuery`, `catalog.mjs` not found, no euro prices |
+| After the change | PASS: `pnpm test:scripts` 318 of 318 |
+| Both billing exports of the project, read with the new code | PASS, same hosting cost from both. This found a bug: one export returns amounts as objects, not as numbers. Fixed, with a test |
+| `pnpm bi:prices` twice | PASS: 5 new prices, then "No price has changed" |
+| Entries of the price list compared with the bill of `dev` | PASS: the bill names the same entries for all three models. It has no document recognition and no cached tokens yet |
+| `pnpm bi:pricing` for the day of the pilot (local only) | PASS: 21 attempts and €0.0043 AI cost per answer, €0.0078 from 1 January. The pilot's own estimate was $0.0048 and $0.0086 |
+| Boundary rules, by hand | PASS. Only `google-api.mjs` imports the client libraries. Nothing in `apps/` or `packages/` changed |
+| `pnpm lint`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity`, `pnpm bi:report:demo`, `pnpm bi:pricing --synthetic` | PASS |
+| `pnpm test`, in two halves beside the other checks | FAIL at first: three files hit time limits under this load. PASS for these files on their own, 29 of 29. CI repeats all tests |

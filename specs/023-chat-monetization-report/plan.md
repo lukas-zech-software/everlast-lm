@@ -16,7 +16,7 @@ The application, its database and the cloud infrastructure do not change. The de
 ## Technical Context
 
 **Language/Version**: JavaScript modules (`.mjs`) with JSDoc on Node.js 24 or later, like all root scripts and the existing BI report
-**Primary Dependencies**: None new in the repository. The two font packages of the application are also listed in the root. Node's built-in `fetch` and test runner, the installed Playwright, and `gcloud` for sign-in
+**Primary Dependencies**: Google's client libraries `@google-cloud/bigquery` and `@google-cloud/billing`, and `google-auth-library`, which the application already uses. All three only in the root, for local commands. The two font packages of the application are also listed in the root. Node's built-in `fetch` and test runner, the installed Playwright, and `gcloud` for sign-in
 **Storage**: Local files only. Reports and simulation logs are ignored by Git
 **Authentication & Residency**: The owner's own Google sign-in, read-only. Telemetry stays where `D28` places it (`D3`). Region exceptions: none
 **Testing**: `node --test` through `pnpm test:scripts`, which CI already runs. Google APIs are replaced by stubs
@@ -36,7 +36,7 @@ The application, its database and the cloud infrastructure do not change. The de
 | `CC-05` | **IV. Contracts & Pipelines** | PASS | PASS | `C-01..C-03` unchanged. Deterministic pipeline, no agent |
 | `CC-06` | **V. Release & Package Order** | PASS, with a condition | PASS | Constitution 3.1.0 lists `v4.6` after `v4.5`, and `Gate v4.5` is recorded as passed. Both were merged into this branch before implementation started |
 | `CC-07` | **VI. Security, RBAC & Residency** | PASS | PASS | Read-only access with the owner's sign-in. No new role, secret or storage. Output has neutral labels only |
-| `CC-08` | **Platform & Cost** | PASS | PASS | No new dependency, service or fixed cost. The simulated week needs its own budget approval (`D24`). KPI sanity check: 0 failures |
+| `CC-08` | **Platform & Cost** | PASS | PASS | Three development dependencies of the root, chosen by the owner in the review. No new service or fixed cost, and nothing is added to the application. The simulated week needs its own budget approval (`D24`). KPI sanity check: 0 failures |
 | `CC-09` | **IV. Architectural Boundaries & Evidence** | PASS (manual) | PASS (manual) | Boundary inventory below. The automated checker covers `apps/` and `packages/` only, so it is UNAVAILABLE for these scripts |
 
 ## Architecture Boundary Evidence (mandatory; CC-09)
@@ -49,12 +49,14 @@ Owner of every row: the project owner (single developer).
 | `FR-BI-01`, `FR-BI-02` | `business-intelligence/pricing/telemetry.mjs` | Adapter: reads events, AI calls and document recognition calls, keeps allowed fields only, checks completeness | `readDataset` with `fetch` passed in, `IncompleteDataError` | No imports. The command passes in the sign-in | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`: pages, quota, missing data, other environments, dropped content |
 | `FR-BI-01`, `FR-BI-02` | `business-intelligence/pricing/kpis.mjs` | Calculation only, no input or output | `calculateKpis` | Imports `prices.mjs` | `pricing-report.mjs` | `scripts/test/pricing-kpis.test.mjs`: all expected results |
 | `FR-BI-02` | `business-intelligence/pricing/prices.mjs`, `prices.json` | Checks the price list, finds the valid price, calculates cost | `readPriceList`, `loadPrices`, `priceFor`, `tokenCost`, `pageCost`, `PriceError` | Used by both reports. No imports | Both commands | `scripts/test/pricing-prices.test.mjs` |
+| `FR-BI-02` | `business-intelligence/pricing/catalog.mjs` | Turns entries of Google's price list into price entries. Calculation only | `CATALOG_SKUS`, `pricesFromCatalog`, `mergePrices` | Imports `prices.mjs` | `update-prices.mjs` | `scripts/test/pricing-catalog.test.mjs` |
+| `FR-BI-02` | `business-intelligence/scripts/update-prices.mjs` | Command: reads the price list and saves changed prices in `prices.json` | `runUpdatePricesCli` | Imports `catalog.mjs`, `prices.mjs`, `google-api.mjs` | This file | `scripts/test/pricing-catalog.test.mjs` |
 | `FR-BI-03` | `business-intelligence/pricing/ratings.mjs` | Thresholds, minimum sample, overall rating | `rateReport`, `roundedPercent` | No imports | `pricing-report.mjs` | `scripts/test/pricing-ratings.test.mjs`: every threshold and its neighbours |
 | `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/report-data.mjs` | Builds the content of `data.json`: exact values as text, neutral labels, stated limits | `buildReportData` | Imports `ratings.mjs`, `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-report.test.mjs`, `scripts/test/pricing-render.test.mjs` |
 | `FR-BI-03`, `NFR-SEC-01` | `business-intelligence/pricing/render.mjs` | Turns `data.json` into HTML | `renderPricingReport` | Imports `page-style.mjs` and `scripts/html.mjs` | `pricing-report.mjs` | `scripts/test/pricing-render.test.mjs`: order, labels, words, comparable columns, no network, no private content |
 | `FR-BI-03` | `business-intelligence/pricing/page-style.mjs` | Styles and fonts of the page. Colours are a copy of the application's | `STYLE`, `TOKENS` | Reads the two font packages. No import from `apps/` | `render.mjs` | `scripts/test/pricing-render.test.mjs`: every colour equals the one in `apps/web/src/app/globals.css` |
 | `Gate v4.6` #1 | `business-intelligence/pricing/promo-week.mjs` | Creates the synthetic week in the format of the Google APIs | `promoWeek` | Used by `--synthetic` and tests | `pricing-report.mjs` | `scripts/test/pricing-telemetry.test.mjs`, `scripts/test/pricing-kpis.test.mjs` |
-| `FR-BI-02` | `business-intelligence/scripts/google-api.mjs` | Adapter: sign-in, project and billing query, moved out of `bi-report.mjs` | `resolveAccessToken`, `resolveProjectId`, `queryBilling`, `queryHosting` | Used by both reports | Both commands | Existing `scripts/test/bi-report.test.mjs` must pass before and after the move. `scripts/test/pricing-billing.test.mjs`: exact period and hosting rules |
+| `FR-BI-02` | `business-intelligence/scripts/google-api.mjs` | Adapter: sign-in, project, billing query and access to Google's price list | `resolveAccessToken`, `resolveProjectId`, `createBigQuery`, `createCatalog`, `queryBilling`, `queryHosting` | Used by both reports and `update-prices.mjs`. Imports Google's client libraries | The three commands | Existing `scripts/test/bi-report.test.mjs` must pass before and after the move. `scripts/test/pricing-billing.test.mjs`: exact period and hosting rules |
 | `FR-BI-03` | `business-intelligence/scripts/html.mjs` | Escaping and number formats, moved out of `render-html.mjs` | `escapeHtml`, `formatNumber`, `formatCurrency` | Used by both renderers | None | Existing `scripts/test/bi-report.test.mjs` |
 | `Gate v4.6` #3 | `scripts/usage-simulation/` (`cli.mjs`, `plan.mjs`, `runner.mjs`, `user.mjs`, `log.mjs`, `week.json`) | Simulated users: plan, allowed targets, limits, log, comparison | `runSimulationCli` | Imports `scripts/cloud-dev/{api,stages}.mjs`, Playwright and, only for the `accounts` command, `pricing/telemetry.mjs` and `google-api.mjs`. No application code | `cli.mjs` | `scripts/test/usage-simulation.test.mjs`: targets, limits, continuing, comparison |
 
@@ -85,7 +87,7 @@ specs/023-chat-monetization-report/
 
 ```text
 business-intelligence/
-├── pricing/             # new: telemetry, kpis, prices, ratings, report-data, render, page-style, promo-week, prices.json
+├── pricing/             # new: telemetry, kpis, prices, catalog, ratings, report-data, render, page-style, promo-week, prices.json
 ├── scripts/
 │   ├── pricing-report.mjs   # new command
 │   ├── google-api.mjs       # moved out of bi-report.mjs
@@ -113,7 +115,7 @@ package.json             # changed: bi:pricing, simulate:usage, test:scripts
 | Google's read quota slows down a busy week | Wait and retry. If the data stays incomplete, there is no report (R2, R3) |
 | Answers on `dev` are slow. In the pilot, 9 of 19 took over 10 seconds | The accounts work one after another. The busiest planned day has 47 questions, so it should take well under the limit of 90 minutes. A day can be continued |
 | Failed attempts did not occur in the pilot | Covered by synthetic data. The week reports them only if they really happen (FR-034) |
-| The euro price for January is not published in euros yet | The owner enters it with the dollar price and exchange rate as source (R6) |
+| Google's price list leaves out the promotion for Gemini 3.8 Flash | `catalog.mjs` states the promotion and its last day. The bill shows it as a credit, so the amount can be checked |
 
 ## Complexity Tracking
 

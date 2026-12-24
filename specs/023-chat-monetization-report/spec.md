@@ -139,7 +139,7 @@ separate count kept by the simulation shows whether the telemetry can be trusted
 - **Bill without an entry for the last day of the period**: Hosting is "not available".
 - **Scanned document**: The telemetry records the document recognition call, but not its number of pages. Every call counts as 15 pages, the most one call can send, also if it failed. The call names no notebook, so the cost covers the whole environment.
 - **Model without cached input or output**: Its price entry leaves those prices out. If such tokens appear anyway, the price is missing.
-- **Later price announced only in dollars**: The owner enters it in euros. The source names the dollar price, the exchange rate and its date.
+- **Promotion that Google's price list leaves out**: The price until its last day is reduced, and the full price applies from the next day. The source names the promotion.
 - **Price change during the period**: Each call uses the price that applied on its day.
 - **Bill in another currency than the prices**: Hosting counts as missing (FR-018), with the reason.
 - **Model with a price only in another currency**: Its price is missing, so there is no report. The message names the model and both currencies.
