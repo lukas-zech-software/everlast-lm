@@ -220,11 +220,11 @@ pnpm bi:pricing --synthetic
 ```
 
 ```bash
-# Seven days of simulated use on dev
-pnpm bi:pricing --from 2027-01-11 --to 2027-01-17 --accounts <file> --billing-table <id>
+# Usage recorded on dev, here the period of the first report
+pnpm bi:pricing --from 2026-12-18 --to 2026-12-23 --billing-table <id>
 ```
 
-- **No real customers.** Reports from `dev` always carry the label "Simulated usage", because [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) creates that usage. The label cannot be changed.
+- **No real customers.** Reports from `dev` always carry the label "Simulated usage", because it comes from tests, not from customers. [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) can add more, but costs money on `dev`. The label cannot be changed.
 - **Complete or nothing.** Google deletes this telemetry after 30 days. If anything is missing, the command names it and creates no report.
 - **Hosting** needs the billing export. Without it, only the cost including hosting is "not available".
 - Each report gets its own folder in `business-intelligence/reports/pricing/`, which is ignored by Git.

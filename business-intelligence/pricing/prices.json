@@ -66,8 +66,8 @@
     "input": "0.751",
     "cachedInput": "0.075",
     "output": "3.756",
-    "source": "Google Cloud Billing Catalog, 1C52-4B3A-E3E7, 59CA-8986-F33C, 8C46-0EC8-54F9, read on 2026-12-24, minus the promotion of 50% until 2026-12-31, which the bill shows as a credit",
-    "validFrom": "2026-12-23"
+    "source": "Google Cloud Billing Catalog, 1C52-4B3A-E3E7, 59CA-8986-F33C, 8C46-0EC8-54F9, read on 2026-12-24, minus the promotion of 50% until 2026-12-31, which the bill shows as a credit. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
   },
   {
     "model": "gemini-3.8-flash",
@@ -84,15 +84,15 @@
     "input": "0.3",
     "cachedInput": "0.03",
     "output": "2.504",
-    "source": "Google Cloud Billing Catalog, A078-09CB-E461, 61D9-8ED5-A8CB, A841-F27B-EE62, read on 2026-12-24",
-    "validFrom": "2026-12-23"
+    "source": "Google Cloud Billing Catalog, A078-09CB-E461, 61D9-8ED5-A8CB, A841-F27B-EE62, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
   },
   {
     "model": "gemini-embedding-001",
     "currency": "EUR",
     "input": "0.136",
-    "source": "Google Cloud Billing Catalog, E4FB-7AE2-9CAE, read on 2026-12-24",
-    "validFrom": "2026-12-23"
+    "source": "Google Cloud Billing Catalog, E4FB-7AE2-9CAE, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
   },
   {
     "service": "document-recognition",

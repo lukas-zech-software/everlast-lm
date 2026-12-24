@@ -306,9 +306,15 @@ test("FR-BI-03: a report from dev says that the usage came from tests and what w
   const { parent } = await runOnDev(PERIOD_ARGS);
   const { data, html } = await readReport(parent);
   const limits = data.limits.join(" ");
-  assert.match(limits, /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/);
+  assert.match(
+    limits,
+    /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/,
+  );
   assert.match(limits, /Answer rate and cost were measured/);
-  assert.match(html, /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/);
+  assert.match(
+    html,
+    /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/,
+  );
 });
 
 test("FR-BI-02: a report from dev is in euros, and a dollar price cannot replace a euro price", async () => {
