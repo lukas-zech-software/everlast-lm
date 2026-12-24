@@ -147,7 +147,7 @@ Scenario: Nobody used Chat
 | Input | Format | Constraint | Default |
 | :- | :- | :- | :- |
 | Model price | Amount per 1,000,000 tokens for input, cached input and output | Greater than or equal to 0, with currency, source and start date. A price that the model does not have is left out | None: a missing price stops the report |
-| Hosting cost | Amount for the period, before credits and discounts | Same currency as the model prices; never converted silently | Not available |
+| Hosting cost | Amount for the period, before credits and discounts. Includes the database, servers and storage, with or without a label in the bill | Same currency as the model prices; never converted silently | Not available |
 | Document recognition price | Amount per 1,000 pages | Greater than or equal to 0, with currency, source and start date. Applied to 15 pages per call, the most one call can send | None: a missing price stops the report if there is a call |
 
 **Outputs & state**

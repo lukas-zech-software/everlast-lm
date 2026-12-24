@@ -226,7 +226,7 @@ pnpm bi:pricing --from 2026-12-18 --to 2026-12-23 --billing-table <id>
 
 - **No real customers.** Reports from `dev` always carry the label "Simulated usage", because it comes from tests, not from customers. [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) can add more, but costs money on `dev`. The label cannot be changed.
 - **Complete or nothing.** Google deletes this telemetry after 30 days. If anything is missing, the command names it and creates no report.
-- **Hosting** needs the billing export. Without it, only the cost including hosting is "not available".
+- **Hosting** is the database, servers and storage, plus everything labelled `app=everlast-lm` except AI. It needs the billing export. Without it, only the cost including hosting is "not available".
 - Each report gets its own folder in `business-intelligence/reports/pricing/`, which is ignored by Git.
 
 All options and exit codes are in the [command contract](../specs/023-chat-monetization-report/contracts/cli.md).

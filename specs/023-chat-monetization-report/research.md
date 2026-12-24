@@ -69,7 +69,7 @@ Reading the code changed three assumptions.
 
 ## R8. Hosting and document recognition (`FR-BI-02`, FR-014, FR-018, FR-020)
 
-- **Decision:** Extend the existing billing query so that it accepts an exact period. Cloud services labelled `app=everlast-lm` count as hosting. Vertex AI and Document AI are left out, because their cost is calculated from tokens and calls. Any other project-level service is named in the report and not added.
+- **Decision:** Extend the existing billing query so that it accepts an exact period. Cloud services labelled `app=everlast-lm` count as hosting. So do Cloud SQL, Cloud Run and Cloud Storage without the label `app`, but not with the label of another app. Vertex AI and Document AI are left out, because their cost is calculated from tokens and calls. Any other project-level service is named in the report and not added.
 - **Late data:** The bill arrives hours to days later. If it has no entry for the last day of the period, hosting is "not available". A query that is still running is not an empty bill: Google's library waits for it. After five minutes BigQuery stops the query, and the command reports an error.
 - **Document recognition (owner's decision, 2026-12-23):** Number of calls on `dev` × 15 pages × price per page. 15 is the most pages one call can send (`ONLINE_PAGE_LIMIT` in `packages/cloud/src/ocr.ts`). The telemetry has no page count, and at the expected use the cost is too small to matter, so the worst case is good enough.
 - **Price:** Google's catalog lists the Layout Parser per page and shows it per 1,000 pages (€9.11, or $10.00, read on 2026-12-24), so one call costs at most €0.14.
@@ -77,7 +77,8 @@ Reading the code changed three assumptions.
 - **Not checked:** No second source confirms the number of these calls, unlike tokens and attempts (R3). A failed read still stops the report.
 - **Later:** Compare the estimate with the billed amount after the next billing period and correct the rule.
 - **Rejected:** Taking the amount from the bill, because the rated Chat share would then depend on a bill that arrives late. Recording the page count, because it needs a change to the application and a deployment for a negligible amount.
-- **Rejected for hosting:** Typing the amount by hand, because nobody could check it later.
+- **Corrected on 2026-12-24:** The first version counted only labelled entries. The bill of `dev` shows Cloud Run without labels, so the servers were missing. The project runs no other Cloud Run services than those of the application.
+- **Rejected for hosting:** Typing the amount by hand, because nobody could check it later. Adding labels to Cloud Run, because this needs a deployment and does not change past bills.
 
 ## R9. The report file (`FR-BI-03`, FR-021 to FR-031)
 

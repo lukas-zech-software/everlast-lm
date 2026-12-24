@@ -263,3 +263,5 @@ Findings of the code review of pull request 283. The tests came first.
 
 - [X] T068 Write failing tests: the report from `dev` says that the usage came from tests, and the price list starts on 2026-12-18 (`FR-BI-02`, `FR-BI-03`, FR-009, FR-029) in `scripts/test/pricing-report.test.mjs` and `scripts/test/pricing-prices.test.mjs`
 - [X] T069 Change the wording and the start date of the euro prices, which the bill confirms (`FR-BI-02`, `FR-BI-03`, FR-009, FR-029) in `business-intelligence/pricing/report-data.mjs` and `business-intelligence/pricing/prices.json` (T068 green)
+- [X] T070 Write a failing test: the database, servers and storage count as hosting without a label, but not with the label of another app (`FR-BI-02`, FR-014, FR-020) in `scripts/test/pricing-billing.test.mjs`
+- [X] T071 Count them as hosting, because the bill shows Cloud Run without labels (`FR-BI-02`, FR-014, FR-020) in `business-intelligence/scripts/google-api.mjs` (T070 green)

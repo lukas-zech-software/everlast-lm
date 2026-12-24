@@ -150,6 +150,9 @@ export async function queryBilling(bigquery, { projectId, billingTable, environm
 /** Their cost is calculated from tokens and calls, so it must not count as hosting as well (research R8). */
 const CALCULATED_SERVICES = new Set(["Vertex AI", "Cloud Document AI"]);
 
+/** Database, servers and storage are hosting, even without the label `app`. The bill shows Cloud Run without labels. */
+const HOSTING_SERVICES = new Set(["Cloud SQL", "Cloud Run", "Cloud Storage"]);
+
 /** Adds decimal amounts with at most six decimal places without rounding. */
 function addAmounts(amounts) {
   const millionths = amounts.reduce((sum, amount) => {
@@ -194,7 +197,9 @@ export async function queryHosting(
 
 function hostingFromRows(rows, { period, currency }) {
   const isCalculated = ({ service_name: service }) => CALCULATED_SERVICES.has(service);
-  const isHosting = (row) => row.app === "everlast-lm" && !isCalculated(row);
+  const isHosting = (row) =>
+    !isCalculated(row) &&
+    (row.app === "everlast-lm" || (!row.app && HOSTING_SERVICES.has(row.service_name)));
   const hosting = rows.filter(isHosting);
   const others = rows
     .filter((row) => !isHosting(row) && !isCalculated(row) && Number(row.gross_cost) !== 0)

@@ -190,7 +190,7 @@ The source-scope, citation and upload rules of `spec/requirements/README.md` do 
 - **FR-017 (`FR-BI-02`)**: *(Unwanted)* If the outcome of a chat call that used tokens cannot be determined, then the system MUST show its cost as "not assigned" and never add it to answered attempts.
 - **FR-018 (`FR-BI-02`)**: *(Unwanted)* If hosting cost is missing, then the system MUST say so, show the estimated full cost as "not available" and still show and rate all other values.
 - **FR-019 (`FR-BI-02`)**: *(Unwanted)* If there are no answered attempts, then the system MUST show the cost per answer as "not available".
-- **FR-020 (`FR-BI-02`)**: *(Ubiquitous)* Document recognition cost MUST be calculated as the number of calls in the period × 15 pages × the price per page, and the report MUST label it as an upper estimate. Hosting cost MUST come from the bill, before credits and discounts. The report MUST state that both cover the whole environment and not only the listed accounts. The system MUST NOT convert currencies.
+- **FR-020 (`FR-BI-02`)**: *(Ubiquitous)* Document recognition cost MUST be calculated as the number of calls in the period × 15 pages × the price per page, and the report MUST label it as an upper estimate. Hosting cost MUST come from the bill, before credits and discounts, and MUST include the database, the servers and the storage, even if the bill shows them without a label. The report MUST state that both cover the whole environment and not only the listed accounts. The system MUST NOT convert currencies.
 
 | Group (`FR-BI-02`) | Recorded features |
 | :--- | :--- |

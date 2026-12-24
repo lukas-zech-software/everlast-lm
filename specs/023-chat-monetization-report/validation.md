@@ -198,3 +198,17 @@ accounts belong to one person.
 
 **Limits:** Six accounts of one person, usage on only three of the six days, and no notebook used for Chat on two days. The hosting amount was read less than
 3 days after the period, so it can still change. It does not affect the rating.
+
+## Servers in the hosting cost (T070, T071, `FR-BI-02`, FR-014, FR-020)
+
+2026-12-24. Found while writing the answer to the CEO: the report named Cloud Run as "not included", although the servers belong to hosting.
+
+| Check | Result |
+| :-- | :-- |
+| Cause | The bill shows Cloud Run without labels, and only labelled entries counted. All its cost is in the region of `dev`, and the project runs only the application's own services |
+| New test before the code | FAIL: €6.25 instead of €8.01 |
+| After the change | PASS: `pnpm test:scripts` 320 of 320. `pnpm lint`, spec integrity, KPI sanity check and `pnpm bi:report:demo` also pass |
+| Report for 18 to 23 December, created again | PASS: hosting €7.59 instead of €5.76, and €0.0652 instead of €0.0503 per answer with hosting. €1.33 of the difference are the servers. The rest reached the bill later. All other values are the same |
+| Boundary rules, by hand | PASS. Only `google-api.mjs` changed, with no new import or export |
+
+**Limit:** The amount can still change until 26 December.
