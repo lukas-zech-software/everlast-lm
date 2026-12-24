@@ -47,6 +47,19 @@ test("FR-BI-02: labelled services are hosting, without AI and document recogniti
   });
 });
 
+test("FR-BI-02 (FR-014): database, servers and storage count as hosting without a label, but not for another app", async () => {
+  const { bill } = await hosting([
+    row("Cloud SQL", "everlast-lm", "EUR", "6.25"),
+    row("Cloud SQL", null, "EUR", "0.5"),
+    row("Cloud Run", null, "EUR", "1.25"),
+    row("Cloud Storage", null, "EUR", "0.01"),
+    row("Cloud Run", "another-app", "EUR", "9"),
+    row("Cloud DNS", null, "EUR", "0.04"),
+  ]);
+  assert.deepEqual(bill.hosting, { status: "available", amount: "8.01" });
+  assert.deepEqual(bill.otherServices, ["Cloud Run", "Cloud DNS"]);
+});
+
 for (const [field, gross] of [
   ["cost", /SUM\(cost\)/],
   ["BilledCost", /SUM\(BilledCost\) - .*x_Credits/],
