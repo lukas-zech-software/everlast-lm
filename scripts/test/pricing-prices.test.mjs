@@ -131,3 +131,10 @@ test("FR-BI-02 (FR-009, FR-015): it also covers the deployed models and document
   );
   assert.equal(Number(later.output), 2 * Number(now.output));
 });
+
+test("FR-BI-02: the price list covers the models on dev from the first day of the CEO's report", async () => {
+  const prices = await readPriceList();
+  for (const model of ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-embedding-001"]) {
+    assert.ok(find(prices, model, "2026-12-18", "EUR"), model);
+  }
+});

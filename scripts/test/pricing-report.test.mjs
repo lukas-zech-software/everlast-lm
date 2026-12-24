@@ -302,13 +302,13 @@ test("FR-BI-03: a report from dev is labelled as simulated usage, on the page an
   assert.ok(!html.includes("Synthetic"));
 });
 
-test("FR-BI-03: a report from dev says what was planned and what was measured", async () => {
+test("FR-BI-03: a report from dev says that the usage came from tests and what was measured", async () => {
   const { parent } = await runOnDev(PERIOD_ARGS);
   const { data, html } = await readReport(parent);
   const limits = data.limits.join(" ");
-  assert.match(limits, /adoption, concentration and repeat use were planned/);
+  assert.match(limits, /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/);
   assert.match(limits, /Answer rate and cost were measured/);
-  assert.match(html, /adoption, concentration and repeat use were planned/);
+  assert.match(html, /our own tests of the application, so adoption, concentration and repeat use say nothing about demand/);
 });
 
 test("FR-BI-02: a report from dev is in euros, and a dollar price cannot replace a euro price", async () => {
