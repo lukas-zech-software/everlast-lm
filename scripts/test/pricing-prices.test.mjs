@@ -6,6 +6,7 @@ import {
   pageCost,
   PriceError,
   priceFor,
+  readPriceList,
   tokenCost,
 } from "../../business-intelligence/pricing/prices.mjs";
 
@@ -116,4 +117,17 @@ test("FR-BI-02: the reviewed price list is valid and covers the deployed models 
   }
   assert.equal(find(prices, "gemini-3.8-flash", "2026-12-31").output, "4.125");
   assert.equal(find(prices, "gemini-3.8-flash", "2027-01-01").output, "8.25");
+});
+
+test("FR-BI-02 (FR-009, FR-015): it also covers the deployed models and document recognition in euros", async () => {
+  const prices = await readPriceList();
+  const euros = { currency: "EUR", day: "2026-12-24" };
+  for (const model of ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-embedding-001"]) {
+    assert.ok(priceFor(prices, { model }, euros));
+  }
+  assert.ok(priceFor(prices, { service: "document-recognition" }, euros));
+  const [now, later] = ["2026-12-31", "2027-01-01"].map((day) =>
+    priceFor(prices, { model: "gemini-3.8-flash" }, { currency: "EUR", day }),
+  );
+  assert.equal(Number(later.output), 2 * Number(now.output));
 });

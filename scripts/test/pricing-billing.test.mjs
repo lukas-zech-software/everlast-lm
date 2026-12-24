@@ -1,29 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { queryHosting } from "../../business-intelligence/scripts/google-api.mjs";
+import { bigQueryStub, HOSTING_COLUMNS } from "./helpers/bigquery.mjs";
 
 const LAST_DAY = "2026-12-20";
-const row = (service, app, currency, cost, lastDay = LAST_DAY) => ({
-  f: [service, app, currency, cost, lastDay].map((v) => ({ v })),
-});
+const row = (service, app, currency, cost, lastDay = LAST_DAY) => [
+  service,
+  app,
+  currency,
+  cost,
+  lastDay,
+];
 
-async function hosting(rows, { field = "cost", currency = "EUR" } = {}) {
-  const requests = [];
-  const fetch = async (url, { method, body }) => {
-    requests.push({ url, method, body: body && JSON.parse(body) });
-    return method === "GET"
-      ? Response.json({ location: "EU", schema: { fields: [{ name: field }] } })
-      : Response.json({ rows });
-  };
-  const bill = await queryHosting(fetch, {
+async function hosting(rows, { currency = "EUR", ...options } = {}) {
+  const stub = await bigQueryStub({ columns: HOSTING_COLUMNS, rows, ...options });
+  const access = { projectId: "everlast-test", token: "fake-test-token" };
+  const bill = await queryHosting(stub.createBigQuery(access), {
     projectId: "everlast-test",
-    token: "fake-test-token",
     billingTable: "billing.export",
     environment: "dev",
     period: { from: "2026-12-14", toExclusive: "2026-12-21", days: 7 },
     currency,
   });
-  return { bill, query: requests[1].body };
+  return { bill, stub };
 }
 
 const HOSTING = [
@@ -53,15 +52,14 @@ for (const [field, gross] of [
   ["BilledCost", /SUM\(BilledCost\) - .*x_Credits/],
 ]) {
   test(`FR-BI-02: the ${field} export is read for the exact period and before credits`, async () => {
-    const { query } = await hosting(HOSTING, { field });
-    assert.match(query.query, gross);
-    assert.match(query.query, />= TIMESTAMP\(@from\)/);
-    assert.match(query.query, /< TIMESTAMP\(@toExclusive\)/);
-    assert.ok(!query.query.includes("CURRENT_TIMESTAMP"));
-    const values = Object.fromEntries(
-      query.queryParameters.map(({ name, parameterValue }) => [name, parameterValue.value]),
-    );
-    assert.deepEqual(values, {
+    const { stub } = await hosting(HOSTING, { field });
+    const { query, parameters, location } = stub.query();
+    assert.match(query, gross);
+    assert.match(query, />= TIMESTAMP\(@from\)/);
+    assert.match(query, /< TIMESTAMP\(@toExclusive\)/);
+    assert.ok(!query.includes("CURRENT_TIMESTAMP"));
+    assert.equal(location, "EU");
+    assert.deepEqual(parameters, {
       from: "2026-12-14",
       toExclusive: "2026-12-21",
       projectId: "everlast-test",
@@ -88,41 +86,23 @@ for (const [name, rows, currency, reason] of [
   });
 }
 
-/** Answers like BigQuery when the query is not finished during the first `unfinished` requests. */
-async function slowHosting(unfinished) {
-  const requests = [];
-  const fetch = async (url, { method }) => {
-    if (url.includes("/tables/")) {
-      return Response.json({ location: "EU", schema: { fields: [{ name: "cost" }] } });
-    }
-    requests.push({ url: new URL(url), method });
-    return requests.length > unfinished
-      ? Response.json({ jobComplete: true, rows: HOSTING })
-      : Response.json({ jobComplete: false, jobReference: { jobId: "job-1" } });
-  };
-  const bill = await queryHosting(fetch, {
-    projectId: "everlast-test",
-    token: "fake-test-token",
-    billingTable: "billing.export",
-    environment: "dev",
-    period: { from: "2026-12-14", toExclusive: "2026-12-21", days: 7 },
-    currency: "EUR",
-  });
-  return { bill, requests };
-}
-
-test("FR-BI-02 (FR-018): a slow billing query is read when it is finished", async () => {
-  const { bill, requests } = await slowHosting(2);
-  assert.deepEqual(bill.hosting, { status: "available", amount: "21" });
-  assert.deepEqual(
-    requests.map(({ method }) => method),
-    ["POST", "GET", "GET"],
-  );
-  const { pathname, searchParams } = requests[1].url;
-  assert.equal(pathname, "/bigquery/v2/projects/everlast-test/queries/job-1");
-  assert.equal(searchParams.get("location"), "EU");
+test("FR-BI-02: the owner's sign-in and project are used", async () => {
+  const { stub } = await hosting(HOSTING);
+  for (const { headers } of stub.requests) {
+    assert.equal(headers.authorization, "Bearer fake-test-token");
+    assert.equal(headers["x-goog-user-project"], "everlast-test");
+  }
 });
 
-test("FR-BI-02 (FR-018): a billing query that never finishes is an error, not an empty bill", async () => {
-  await assert.rejects(slowHosting(Infinity), /not finish/);
+test("FR-BI-02 (FR-018): a slow billing query is read when it is finished", async () => {
+  const { bill, stub } = await hosting(HOSTING, { unfinished: 2 });
+  assert.deepEqual(bill.hosting, { status: "available", amount: "21" });
+  assert.equal(stub.requests.filter(({ path }) => path.includes("/queries/")).length, 3);
+});
+
+test("FR-BI-02 (FR-018): a query that BigQuery stops is an error, not an empty bill", async () => {
+  await assert.rejects(hosting(HOSTING, { failure: "Job timed out" }), /timed out/);
+  const { stub } = await hosting(HOSTING);
+  const { body } = stub.requests.find(({ method }) => method === "POST");
+  assert.equal(Number(body.configuration.jobTimeoutMs), 300_000);
 });

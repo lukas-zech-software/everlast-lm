@@ -11,6 +11,7 @@ import {
 } from "../../business-intelligence/scripts/bi-report.mjs";
 import { loadPrices } from "../../business-intelligence/pricing/prices.mjs";
 import { renderHtmlReport } from "../../business-intelligence/scripts/render-html.mjs";
+import { BILLING_COLUMNS, bigQueryStub } from "./helpers/bigquery.mjs";
 
 test("parseCliArgs parses flags and validates bounds", () => {
   const parsed = parseCliArgs([
@@ -101,7 +102,10 @@ test("demo mode writes data.json and report.html side-by-side in the reports sub
 });
 
 test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery responses", async () => {
-  const billingRequests = [];
+  const billing = await bigQueryStub({
+    columns: BILLING_COLUMNS,
+    rows: [["Cloud SQL", "everlast-lm", "USD", "12.5", "12.5"]],
+  });
   const cloudRunQueries = [];
   const stubFetch = async (url, init = {}) => {
     const parsed = new URL(url);
@@ -186,25 +190,6 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
         ],
       });
     }
-    if (parsed.hostname === "bigquery.googleapis.com") {
-      billingRequests.push({ path: parsed.pathname, body: JSON.parse(init.body ?? "null") });
-      if (init.method === "GET") {
-        return Response.json({ location: "EU", schema: { fields: [{ name: "cost" }] } });
-      }
-      return Response.json({
-        rows: [
-          {
-            f: [
-              { v: "Cloud SQL" },
-              { v: "everlast-lm" },
-              { v: "USD" },
-              { v: "12.5" },
-              { v: "12.5" },
-            ],
-          },
-        ],
-      });
-    }
     throw new Error(`Unexpected URL: ${url}`);
   };
 
@@ -219,25 +204,23 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
     },
     {
       fetch: stubFetch,
+      createBigQuery: billing.createBigQuery,
       token: "fake-test-token",
       generatedAt: "2026-12-22T05:00:00.000Z",
       prices: PRICES,
     },
   );
 
-  assert.deepEqual(
-    billingRequests.map(({ path }) => path),
-    [
-      "/bigquery/v2/projects/everlast-test/datasets/billing_export/tables/gcp_billing_export_v1_test",
-      "/bigquery/v2/projects/everlast-test/queries",
-    ],
+  assert.equal(
+    billing.requests[0].path,
+    "/bigquery/v2/projects/everlast-test/datasets/billing_export/tables/gcp_billing_export_v1_test",
   );
-  assert.equal(billingRequests[1].body.location, "EU");
-  assert.match(
-    billingRequests[1].body.query,
-    /FROM `everlast-test\.billing_export\.gcp_billing_export_v1_test`/,
-  );
-  assert.match(billingRequests[1].body.query, /SUM\(cost\)/);
+  assert.equal(billing.requests[1].path, "/bigquery/v2/projects/everlast-test/jobs");
+  const { query, parameters, location } = billing.query();
+  assert.equal(location, "EU");
+  assert.match(query, /FROM `everlast-test\.billing_export\.gcp_billing_export_v1_test`/);
+  assert.match(query, /SUM\(cost\)/);
+  assert.deepEqual(parameters, { days: "7", projectId: "everlast-test", environment: "dev" });
   assert.equal(data.meta.warnings.length, 1);
   assert.match(data.meta.warnings[0], /model-without-price.*no price/);
   assert.equal(data.meta.mode, "live");
@@ -263,26 +246,19 @@ test("collectLiveReportData aggregates stubbed Monitoring, Logging, and BigQuery
 
 test("uses the fully qualified FOCUS export and its BigQuery location", async () => {
   const billingTable = "billing-host.immutable_export.gcp_billing_export_focus_test";
-  const billingRequests = [];
-  const stubFetch = async (url, { method, body = "null" }) => {
-    const { hostname, pathname } = new URL(url);
+  const billing = await bigQueryStub({
+    location: "europe-west4",
+    field: "BilledCost",
+    columns: BILLING_COLUMNS,
+    rows: [["Vertex AI", "project-level", "EUR", "25", "20"]],
+  });
+  const stubFetch = async (url) => {
+    const { hostname } = new URL(url);
     if (hostname === "monitoring.googleapis.com") {
       return Response.json({ status: "success", data: { result: [] } });
     }
     if (hostname === "logging.googleapis.com") {
       return Response.json({ entries: [] });
-    }
-    if (hostname === "bigquery.googleapis.com") {
-      billingRequests.push({ path: pathname, body: JSON.parse(body) });
-      if (method === "GET") {
-        return Response.json({
-          location: "europe-west4",
-          schema: { fields: [{ name: "BilledCost" }] },
-        });
-      }
-      return Response.json({
-        rows: [{ f: ["Vertex AI", "project-level", "EUR", "25", "20"].map((v) => ({ v })) }],
-      });
     }
     throw new Error(`Unexpected URL: ${url}`);
   };
@@ -296,27 +272,22 @@ test("uses the fully qualified FOCUS export and its BigQuery location", async ()
       "--billing-table",
       billingTable,
     ]),
-    { fetch: stubFetch, token: "fake-test-token" },
+    { fetch: stubFetch, createBigQuery: billing.createBigQuery, token: "fake-test-token" },
   );
 
-  assert.deepEqual(
-    billingRequests.map(({ path }) => path),
-    [
-      "/bigquery/v2/projects/billing-host/datasets/immutable_export/tables/gcp_billing_export_focus_test",
-      "/bigquery/v2/projects/app-project/queries",
-    ],
+  assert.equal(
+    billing.requests[0].path,
+    "/bigquery/v2/projects/billing-host/datasets/immutable_export/tables/gcp_billing_export_focus_test",
   );
-  const { location, query, queryParameters } = billingRequests[1].body;
+  assert.equal(billing.requests[1].path, "/bigquery/v2/projects/app-project/jobs");
+  const { query, parameters, location } = billing.query();
   assert.equal(location, "europe-west4");
   assert.ok(query.includes(`FROM \`${billingTable}\``));
   assert.match(query, /ROUND\(SUM\(BilledCost\), 4\) AS net_cost/);
   assert.match(query, /UNNEST\(x_Credits\)/);
   assert.match(query, /SubAccountId = @projectId/);
   assert.match(query, /UNNEST\(x_Labels\)/);
-  assert.equal(
-    queryParameters.find(({ name }) => name === "projectId").parameterValue.value,
-    "app-project",
-  );
+  assert.equal(parameters.projectId, "app-project");
   assert.deepEqual(data.meta.warnings, []);
   assert.equal(data.sections.cloudCosts.status, "LIVE");
   assert.equal(data.sections.cloudCosts.currency, "EUR");

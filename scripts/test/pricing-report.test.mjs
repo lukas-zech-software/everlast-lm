@@ -8,6 +8,7 @@ import {
   runPricingReportCli,
 } from "../../business-intelligence/scripts/pricing-report.mjs";
 
+import { bigQueryStub, HOSTING_COLUMNS } from "./helpers/bigquery.mjs";
 import { aiSpan, googleApi, PLANTED, serverSpan, trace, usageEntry } from "./helpers/pricing.mjs";
 
 const NOW = new Date("2026-12-23T12:00:00.000Z");
@@ -23,6 +24,7 @@ async function run(argv, deps = {}) {
     env: {},
     fetch: () => assert.fail("the command used the network"),
     signIn: () => assert.fail("the command signed in"),
+    createBigQuery: () => assert.fail("the command used BigQuery"),
     log: (line) => lines.push(line),
     error: (line) => lines.push(line),
     ...deps,
@@ -275,22 +277,7 @@ function devApi(extra) {
   });
 }
 
-/** Adds a billing export to the other Google APIs. */
-function withBill(api, row) {
-  const fetch = async (address, init = {}) => {
-    const url = new URL(address);
-    if (url.hostname !== "bigquery.googleapis.com") return api.fetch(address, init);
-    api.requests.push({
-      url,
-      method: init.method ?? "GET",
-      body: init.body && JSON.parse(init.body),
-    });
-    return url.pathname.endsWith("/queries")
-      ? Response.json({ rows: [{ f: row.map((v) => ({ v })) }] })
-      : Response.json({ location: "EU", schema: { fields: [{ name: "cost" }] } });
-  };
-  return { ...api, fetch };
-}
+const billWith = (row) => bigQueryStub({ columns: HOSTING_COLUMNS, rows: [row] });
 
 async function runOnDev(argv, { api = devApi(), prices = EUR_PRICES, ...deps } = {}) {
   const parent = await newFolder();
@@ -359,8 +346,9 @@ test("FR-BI-01: only the listed accounts count, and the others are stated", asyn
 
 test("FR-BI-02: hosting comes from the billing export, or is not available", async () => {
   const row = ["Cloud Run", "everlast-lm", "EUR", "2", "2026-12-20"];
+  const { createBigQuery } = await billWith(row);
   const billed = await runOnDev([...PERIOD_ARGS, "--billing-table", "billing.export"], {
-    api: withBill(devApi(), row),
+    createBigQuery,
   });
   assert.equal(billed.code, 0, billed.output);
   const { data } = await readReport(billed.parent);
@@ -368,7 +356,7 @@ test("FR-BI-02: hosting comes from the billing export, or is not available", asy
   assert.equal(data.kpis.fullCostPerAnswer.display, "€1.0030");
 
   const fromEnvironment = await runOnDev(PERIOD_ARGS, {
-    api: withBill(devApi(), row),
+    createBigQuery,
     env: { EVERLAST_BI_BILLING_TABLE: "billing.export" },
   });
   const second = await readReport(fromEnvironment.parent);
@@ -380,17 +368,17 @@ test("FR-BI-02: hosting comes from the billing export, or is not available", asy
 
 test("FR-BI-01..03: creating a report only reads", async () => {
   const row = ["Cloud Run", "everlast-lm", "EUR", "2", "2026-12-20"];
+  const bill = await billWith(row);
   const { api } = await runOnDev([...PERIOD_ARGS, "--billing-table", "billing.export"], {
-    api: withBill(devApi(), row),
+    createBigQuery: bill.createBigQuery,
   });
-  assert.equal(new Set(api.requests.map(({ url }) => url.hostname)).size, 4);
-  for (const { url, method, body } of api.requests) {
+  assert.equal(new Set(api.requests.map(({ url }) => url.hostname)).size, 3);
+  for (const { url, method } of api.requests) {
     if (method === "GET") continue;
-    assert.equal(method, "POST");
-    if (url.href === "https://logging.googleapis.com/v2/entries:list") continue;
-    assert.match(url.href, /^https:\/\/bigquery\.googleapis\.com\/.*\/queries$/);
-    assert.match(body.query.trim(), /^SELECT\b/);
+    assert.equal(url.href, "https://logging.googleapis.com/v2/entries:list");
   }
+  assert.equal(bill.requests.filter(({ method }) => method !== "GET").length, 1);
+  assert.match(bill.query().query.trim(), /^SELECT\b/);
 });
 
 test("NFR-SEC-01 / SC-008: a report from dev contains no ID and no content of the telemetry", async () => {
