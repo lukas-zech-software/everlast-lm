@@ -93,7 +93,7 @@
     "jsdom": "^31.0.1",
     "kysely-codegen": "^0.20.0",
     "prettier": "^3.10.1",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "typescript-compiler": "npm:typescript@6.0.2",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
