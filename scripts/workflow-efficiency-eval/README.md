@@ -19,13 +19,13 @@ The default canary package (`Package 4.5.9 — Scoped Notebook Compliance Bundle
 | **Frozen Spec & Plan** *(default)* | `--mode frozen` | `speckit.tasks` → `speckit.analyze` → `speckit.implement` → bounded `speckit.converge` loop | Low-variance A/B comparisons across models, `AGENTS.md` updates, skills, or integrations (`codex`, `agy`, `claude`). |
 | **Full Spec Kit SDD** | `--mode full` | `speckit.specify` → `speckit.plan` → `speckit.tasks` → `speckit.analyze` → `speckit.implement` → bounded `speckit.converge` loop | Measuring full specification + plan authoring cost and `CC-01`..`CC-09` artifact compliance from an FR card. |
 
-Both modes execute headless workflow YAMLs in [scripts/workflow-efficiency-eval/workflows/](../scripts/workflow-efficiency-eval/workflows/mode-frozen-exec.yml) without modifying the protected production [pipeline workflow](../.specify/workflows/pipeline/workflow.yml).
+Both modes execute headless workflow YAMLs in [workflows/](workflows/mode-frozen-exec.yml) without modifying the protected production [pipeline workflow](../../.specify/workflows/pipeline/workflow.yml).
 
 ## Pinned Baseline + Live Harness Overlay (`eval-base`)
 
 To evaluate current setup changes (`AGENTS.md`, `.agents/skills/*`, `.specify/templates/overrides/*`, `.specify/workflows/*`) against a reproducible codebase snapshot (`--base-sha`, defaulting to `2eaa6567`):
 
-1. **External Orchestrator**: [scripts/eval-workflow-efficiency.mjs](../scripts/eval-workflow-efficiency.mjs) runs from your current checkout, outside the ephemeral `/tmp/everlast-wf-eval-<runId>` worktree.
+1. **External Orchestrator**: [scripts/eval-workflow-efficiency.mjs](../eval-workflow-efficiency.mjs) runs from your current checkout, outside the ephemeral `/tmp/everlast-wf-eval-<runId>` worktree.
 2. **Guidance Overlay (`eval-base`)**: Before starting the benchmark timer, the runner checks out `--base-sha`, overlays portable agent-guidance files from your current working tree (disable with `--no-overlay-harness` for control runs), materializes the `.tpl` benchmark fixtures and SRS index link, commits `eval-base`, pins `.specify/feature.json`, and runs `pnpm install --frozen-lockfile --prefer-offline`.
 3. **Isolated Diff & Cleanup**: All diff statistics and `PR_DIFF.patch` compare against `eval-base`, capturing 100% of the agent's work and 0% of setup files. Ephemeral worktrees and branches are deleted automatically unless `--keep-worktree` is set.
 
