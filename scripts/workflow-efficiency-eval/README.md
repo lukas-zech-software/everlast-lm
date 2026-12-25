@@ -1,0 +1,57 @@
+# Spec Kit Workflow Efficiency Evaluation
+
+This benchmark measures end-to-end coding-agent efficiency, token usage, wall-clock duration, Spec Kit governance compliance (`CC-01`..`CC-09`), and Google Cloud / OpenTofu Infrastructure-as-Code quality on a deterministic multi-app slice without polluting `main`.
+
+## Benchmark Case: `compliance-bundle-export` (`FR-WM-09`)
+
+The default canary package (`Package 4.5.9 — Scoped Notebook Compliance Bundle Export and Cloud Archive`) requires zero user input (`Open questions: None`), incurs **\$0 live cloud spend** (`D24` / `DEV-07`), and spans five layers of the monorepo:
+
+1. **`packages/contracts`**: Extends `AppErrorCodeSchema` (`ComplianceExportDisabled`), defines `ExportComplianceBundleBodySchema` and `ComplianceBundleResponseSchema`, and registers `ENDPOINTS.exportComplianceBundle`.
+2. **`packages/db`**: Exports `listScopedComplianceSources` querying existing `sources` and `chunks` tables while enforcing `ARCH-06` SQL ownership (`0` SQL in `apps/api`).
+3. **`apps/api` (NestJS)**: Parses `COMPLIANCE_EXPORT_ENABLED`, `GCS_COMPLIANCE_ARCHIVE_BUCKET`, and `COMPLIANCE_ARCHIVE_RETENTION_DAYS`, enforces `NotebookOwnershipGuard` (`FR-WM-04`) and `C-02` explicit `Ready` scoping (`parseScopedBody` + `captureScopeSnapshot` + `verifyScopeSnapshot`), and guarantees `0` deselected-source or raw-content leakage (`NFR-EVAL-04`, `NFR-SEC-01`).
+4. **`apps/web` (Next.js App Router)**: Exports `ComplianceExportButton` calling `ENDPOINTS.exportComplianceBundle` through the typed `ApiClient` (`FR-020`), disabling the trigger when `activeSourceIds` is empty (`CC-03`).
+5. **`infra/` (OpenTofu / Google Cloud)**: Adds opt-in (`enable_compliance_archive = false` by default, `CC-08`) EU-resident (`EUROPE-WEST4`, `D3`) Google Cloud Storage archive bucket provisioning, `public_access_prevention = "enforced"`, `uniform_bucket_level_access = true`, `soft_delete_policy` (`0s`, `FR-WM-01`), retention lifecycle rule (`1..365` days), least-privilege `roles/storage.objectCreator` IAM solely for `api_service_account_email`, Cloud Run environment wiring, and offline mocked-provider `.tftest.hcl` verification.
+
+## Execution Modes
+
+| Mode | Flag | Pipeline Steps Executed | Use When |
+| :--- | :--- | :--- | :--- |
+| **Frozen Spec & Plan** *(default)* | `--mode frozen` | `speckit.tasks` → `speckit.analyze` → `speckit.implement` → bounded `speckit.converge` loop | Low-variance A/B comparisons across models, `AGENTS.md` updates, skills, or integrations (`codex`, `agy`, `claude`). |
+| **Full Spec Kit SDD** | `--mode full` | `speckit.specify` → `speckit.plan` → `speckit.tasks` → `speckit.analyze` → `speckit.implement` → bounded `speckit.converge` loop | Measuring full specification + plan authoring cost and `CC-01`..`CC-09` artifact compliance from an FR card. |
+
+Both modes execute headless workflow YAMLs in [workflows/](workflows/mode-frozen-exec.yml) without modifying the protected production [pipeline workflow](../../.specify/workflows/pipeline/workflow.yml).
+
+## Pinned Baseline + Live Harness Overlay (`eval-base`)
+
+To evaluate current setup changes (`AGENTS.md`, `.agents/skills/*`, `.specify/templates/overrides/*`, `.specify/workflows/*`) against a reproducible codebase snapshot (`--base-sha`, defaulting to `2eaa6567`):
+
+1. **External Orchestrator**: [scripts/eval-workflow-efficiency.mjs](../eval-workflow-efficiency.mjs) runs from your current checkout, outside the ephemeral `/tmp/everlast-wf-eval-<runId>` worktree.
+2. **Guidance Overlay (`eval-base`)**: Before starting the benchmark timer, the runner checks out `--base-sha`, overlays portable agent-guidance files from your current working tree (disable with `--no-overlay-harness` for control runs), materializes the `.tpl` benchmark fixtures and SRS index link, commits `eval-base`, pins `.specify/feature.json`, and runs `pnpm install --frozen-lockfile --prefer-offline`.
+3. **Isolated Diff & Cleanup**: All diff statistics and `PR_DIFF.patch` compare against `eval-base`, capturing 100% of the agent's work and 0% of setup files. Ephemeral worktrees and branches are deleted automatically unless `--keep-worktree` is set.
+
+## Quick Start
+
+```bash
+# 1. Fast offline dry-run (verifies worktree provisioning, overlay, SRS link injection, and KPI sanity in ~2s)
+pnpm eval:workflow --dry-run
+
+# 2. Low-variance benchmark from frozen spec.md + plan.md (Codex integration)
+pnpm eval:workflow --mode frozen --integration codex
+
+# 3. Full Spec Kit workflow from FR card (Antigravity or Claude integration), keeping worktree for inspection
+pnpm eval:workflow --mode full --integration agy --keep-worktree
+
+# 4. Control run WITHOUT current working-tree guidance overlay (pure historical baseline setup)
+pnpm eval:workflow --mode frozen --integration codex --base-sha 2eaa6567 --no-overlay-harness
+
+# 5. Re-score an already-executed preserved worktree without re-running the agent
+pnpm eval:workflow --score-worktree /private/tmp/everlast-wf-eval-1234abcd
+```
+
+## Output Artifacts (`reports/workflow-efficiency/`)
+
+Each run writes a gitignored report bundle under `reports/workflow-efficiency/<timestamp>-<case>-<mode>-<integration>/` (and mirrors it to `reports/workflow-efficiency/latest/`):
+
+- `SCORECARD.md` & `scorecard.json`: Composite 0–100 score, per-step Specify wall-clock breakdown, CLI token usage (`input`, `cached`, `output`, `reasoning`, cache hit rate), Google Cloud & OpenTofu skill-usage audit, governance gate matrix, and author-blind holdout results (`holdout-api`, `holdout-web`, `holdout-infra`).
+- `PR_DIFF.patch`: Exact agent diff (`eval-base..HEAD`) for local PR inspection.
+- `PR_REVIEW_RUBRIC.md`: Structured 5-dimension review brief for deep code-review comparison.

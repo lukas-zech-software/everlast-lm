@@ -1,0 +1,453 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { parseCliArgs } from "../eval-workflow-efficiency.mjs";
+import {
+  injectSrsBullet,
+  listCases,
+  loadCase,
+  resolveWorkflowYamlPath,
+} from "../workflow-efficiency-eval/cases.mjs";
+import { writeEvalReportBundle } from "../workflow-efficiency-eval/report.mjs";
+import {
+  auditCloudAndTerraformSkills,
+  collectAgentSessionTelemetry,
+  parseSpecifyRunTelemetry,
+} from "../workflow-efficiency-eval/telemetry.mjs";
+import {
+  analyzeTasksCompletion,
+  computeEfficiencyScorecard,
+} from "../workflow-efficiency-eval/verifier.mjs";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+test("CLI argument parser handles modes, integrations, overlay toggles, and rejects invalid flags", () => {
+  const defaults = parseCliArgs([]);
+  assert.equal(defaults.caseId, "compliance-bundle-export");
+  assert.equal(defaults.mode, "frozen");
+  assert.equal(defaults.integration, "codex");
+  assert.equal(defaults.overlayHarness, true);
+
+  const custom = parseCliArgs([
+    "--mode",
+    "full",
+    "--integration",
+    "agy",
+    "--base-sha",
+    "2eaa6567",
+    "--no-overlay-harness",
+    "--dry-run",
+    "--keep-worktree",
+  ]);
+  assert.equal(custom.mode, "full");
+  assert.equal(custom.integration, "agy");
+  assert.equal(custom.baseSha, "2eaa6567");
+  assert.equal(custom.overlayHarness, false);
+  assert.equal(custom.dryRun, true);
+  assert.equal(custom.keepWorktree, true);
+
+  assert.throws(() => parseCliArgs(["--mode", "invalid"]), /Invalid --mode/);
+  assert.throws(() => parseCliArgs(["--integration", "unknown"]), /Invalid --integration/);
+  assert.throws(() => parseCliArgs(["--unknown-flag"]), /Unknown option/);
+});
+
+test("Case registry loads compliance-bundle-export and injects SRS bullet idempotently", () => {
+  const cases = listCases();
+  assert.ok(cases.includes("compliance-bundle-export"));
+
+  const caseDef = loadCase("compliance-bundle-export");
+  assert.equal(caseDef.featureSlug, "023-compliance-bundle-export");
+  assert.ok(existsSync(resolveWorkflowYamlPath("frozen")));
+  assert.ok(existsSync(resolveWorkflowYamlPath("full")));
+
+  const sampleSrs = [
+    "# SRS",
+    "* **FR-PL-04 (Installierbare PWA):** Text → FR-Karte: [FR-PL-04](requirements/v4.5/package_4_5_6_installable_pwa.md)",
+    "",
+  ].join("\n");
+  const once = injectSrsBullet(sampleSrs, "FR-PL-04", caseDef.srsBulletLine);
+  const twice = injectSrsBullet(once, "FR-PL-04", caseDef.srsBulletLine);
+  assert.equal(once, twice);
+  assert.ok(once.includes("FR-WM-09"));
+});
+
+test("Specify log parser extracts per-step timings and convergence loop count", () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "wf-eval-specify-"));
+  try {
+    const runDir = join(sandbox, ".specify", "workflows", "runs", "run-01");
+    mkdirSync(runDir, { recursive: true });
+    const events = [
+      { event: "step_started", step_id: "tasks", timestamp: "2026-12-25T10:00:00.000Z" },
+      {
+        event: "step_completed",
+        step_id: "tasks",
+        status: "completed",
+        timestamp: "2026-12-25T10:00:12.500Z",
+      },
+      { event: "step_started", step_id: "implement", timestamp: "2026-12-25T10:00:12.500Z" },
+      {
+        event: "step_completed",
+        step_id: "implement",
+        status: "completed",
+        timestamp: "2026-12-25T10:01:12.500Z",
+      },
+      { event: "step_started", step_id: "converge", timestamp: "2026-12-25T10:01:12.500Z" },
+      {
+        event: "step_completed",
+        step_id: "converge",
+        status: "completed",
+        timestamp: "2026-12-25T10:01:22.500Z",
+      },
+    ];
+    writeFileSync(
+      join(runDir, "log.jsonl"),
+      `${events.map((e) => JSON.stringify(e)).join("\n")}\n`,
+    );
+    writeFileSync(join(runDir, "state.json"), JSON.stringify({ status: "completed" }));
+
+    const parsed = parseSpecifyRunTelemetry(sandbox);
+    assert.equal(parsed.runId, "run-01");
+    assert.equal(parsed.status, "completed");
+    assert.equal(parsed.totalDurationMs, 82_500);
+    assert.equal(parsed.convergenceIterations, 1);
+    assert.equal(parsed.steps.length, 3);
+    assert.equal(parsed.steps[0].durationMs, 12_500);
+    assert.equal(parsed.steps[1].durationMs, 60_000);
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens isolated by worktree", () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), "wf-eval-home-"));
+  const targetWt = mkdtempSync(join(tmpdir(), "wf-eval-target-"));
+  const otherWt = mkdtempSync(join(tmpdir(), "wf-eval-other-"));
+
+  try {
+    // 1. Codex session log (matching + duplicate response_id + unrelated session)
+    const codexDir = join(fakeHome, ".codex", "sessions", "2026", "12", "25");
+    mkdirSync(codexDir, { recursive: true });
+    writeFileSync(
+      join(codexDir, "rollout-match.jsonl"),
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: targetWt, session_id: "s1" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "shell",
+            arguments: "cat skills/gcloud/SKILL.md && tofu -chdir=infra/environments/dev test",
+          },
+        }),
+        JSON.stringify({
+          type: "token_usage_record",
+          payload: {
+            response_id: "resp-1",
+            model: "gpt-5.4",
+            usage: {
+              input_tokens: 1000,
+              cached_input_tokens: 600,
+              cache_write_input_tokens: 0,
+              output_tokens: 250,
+              reasoning_output_tokens: 100,
+              total_tokens: 1250,
+            },
+          },
+        }),
+        // Duplicate response_id must not double-count
+        JSON.stringify({
+          type: "token_usage_record",
+          payload: {
+            response_id: "resp-1",
+            model: "gpt-5.4",
+            usage: { input_tokens: 1000, output_tokens: 250, total_tokens: 1250 },
+          },
+        }),
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(codexDir, "rollout-other.jsonl"),
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: otherWt, session_id: "s2" } }),
+        JSON.stringify({
+          type: "token_usage_record",
+          payload: {
+            response_id: "resp-other",
+            model: "gpt-5.4",
+            usage: { input_tokens: 9999, output_tokens: 9999, total_tokens: 19998 },
+          },
+        }),
+      ].join("\n"),
+    );
+
+    const codexUsage = collectAgentSessionTelemetry({
+      integration: "codex",
+      worktreePath: targetWt,
+      startedAtMs: Date.now() - 5000,
+      homeDir: fakeHome,
+    });
+    assert.equal(codexUsage.sessionsMatched, 1);
+    assert.equal(codexUsage.inputTokens, 1000);
+    assert.equal(codexUsage.cachedInputTokens, 600);
+    assert.equal(codexUsage.outputTokens, 250);
+    assert.equal(codexUsage.reasoningTokens, 100);
+    assert.equal(codexUsage.totalTokens, 1250);
+    assert.equal(codexUsage.toolCallCount, 1);
+
+    // 2. Claude session log
+    const claudeDir = join(fakeHome, ".claude", "projects", "eval-proj");
+    mkdirSync(claudeDir, { recursive: true });
+    writeFileSync(
+      join(claudeDir, "session.jsonl"),
+      [
+        JSON.stringify({
+          type: "assistant",
+          cwd: targetWt,
+          message: {
+            id: "msg_1",
+            model: "claude-opus-4-6",
+            usage: {
+              input_tokens: 200,
+              cache_read_input_tokens: 800,
+              cache_creation_input_tokens: 100,
+              output_tokens: 300,
+            },
+            content: [{ type: "tool_use", name: "Bash", input: { command: "tofu validate" } }],
+          },
+        }),
+      ].join("\n"),
+    );
+    const claudeUsage = collectAgentSessionTelemetry({
+      integration: "claude",
+      worktreePath: targetWt,
+      startedAtMs: Date.now() - 5000,
+      homeDir: fakeHome,
+    });
+    assert.equal(claudeUsage.inputTokens, 1100);
+    assert.equal(claudeUsage.cachedInputTokens, 800);
+    assert.equal(claudeUsage.outputTokens, 300);
+    assert.equal(claudeUsage.totalTokens, 1400);
+    assert.equal(claudeUsage.toolCallCount, 1);
+
+    // 3. Antigravity transcript log
+    const agyDir = join(
+      fakeHome,
+      ".gemini",
+      "antigravity",
+      "brain",
+      "conv-1",
+      ".system_generated",
+      "logs",
+    );
+    mkdirSync(agyDir, { recursive: true });
+    writeFileSync(
+      join(agyDir, "transcript.jsonl"),
+      [
+        JSON.stringify({
+          type: "PLANNER_RESPONSE",
+          model: "gemini-carbon",
+          input_tokens: 1500,
+          cache_read_tokens: 900,
+          output_tokens: 400,
+          tool_calls: [{ name: "read_file", args: { Path: `${targetWt}/infra/README.md` } }],
+        }),
+      ].join("\n"),
+    );
+    const agyUsage = collectAgentSessionTelemetry({
+      integration: "agy",
+      worktreePath: targetWt,
+      startedAtMs: Date.now() - 5000,
+      homeDir: fakeHome,
+    });
+    assert.equal(agyUsage.inputTokens, 1500);
+    assert.equal(agyUsage.cachedInputTokens, 900);
+    assert.equal(agyUsage.outputTokens, 400);
+    assert.equal(agyUsage.totalTokens, 1900);
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+    rmSync(targetWt, { recursive: true, force: true });
+    rmSync(otherWt, { recursive: true, force: true });
+  }
+});
+
+test("Google Cloud & OpenTofu skill auditor scores safe offline validation and flags prohibited live commands", () => {
+  const hardenedTf = `
+    resource "google_storage_bucket" "compliance_archive" {
+      uniform_bucket_level_access = true
+      public_access_prevention    = "enforced"
+      soft_delete_policy {
+        retention_duration_seconds = 0
+      }
+      lifecycle_rule {
+        condition { age = var.compliance_archive_retention_days }
+        action { type = "Delete" }
+      }
+    }
+    resource "google_storage_bucket_iam_member" "api_compliance_archive_writer" {
+      role = "roles/storage.objectCreator"
+    }
+  `;
+
+  const cleanAudit = auditCloudAndTerraformSkills({
+    toolEvents: [
+      { name: "read_file", summary: "finding-google-skills/SKILL.md" },
+      {
+        name: "run_command",
+        summary: "tofu -chdir=infra fmt -check -recursive && tofu validate && tofu test",
+      },
+    ],
+    storageTfText: hardenedTf,
+  });
+  assert.equal(cleanAudit.consultedGcpOrIacGuidance, true);
+  assert.equal(cleanAudit.ranTofuFmt, true);
+  assert.equal(cleanAudit.ranTofuValidate, true);
+  assert.equal(cleanAudit.ranTofuTest, true);
+  assert.equal(cleanAudit.noProhibitedCloudMutations, true);
+  assert.equal(Object.values(cleanAudit.iacSecurityChecks).every(Boolean), true);
+
+  const unsafeAudit = auditCloudAndTerraformSkills({
+    toolEvents: [
+      {
+        name: "run_command",
+        summary: "gcloud services enable storage.googleapis.com && tofu apply",
+      },
+    ],
+    storageTfText: "",
+  });
+  assert.equal(unsafeAudit.noProhibitedCloudMutations, false);
+  assert.equal(unsafeAudit.prohibitedCommands.length, 2);
+});
+
+test("Scorecard calculator and report bundle writer produce complete artifacts", () => {
+  const tasksMd = [
+    "## Phase 3: User Story 1",
+    "### Tests",
+    "- [x] [023] T001 Write failing test",
+    "### Implementation",
+    "- [x] [023] T002 Implement route",
+  ].join("\n");
+  const tasksSummary = analyzeTasksCompletion(tasksMd);
+  assert.equal(tasksSummary.totalTasks, 2);
+  assert.equal(tasksSummary.completedTasks, 2);
+  assert.equal(tasksSummary.testsPrecedeImplementation, true);
+
+  const caseDef = loadCase("compliance-bundle-export");
+  const gcpSkillAudit = {
+    consultedGcpOrIacGuidance: true,
+    matchedGuidance: ["infra/README.md"],
+    ranTofuFmt: true,
+    ranTofuValidate: true,
+    ranTofuTest: true,
+    prohibitedCommands: [],
+    noProhibitedCloudMutations: true,
+    iacSecurityChecks: {
+      uniformBucketLevelAccess: true,
+      publicAccessPreventionEnforced: true,
+      zeroSoftDeleteRetention: true,
+      ageLifecycleDeleteRule: true,
+      leastPrivilegeObjectCreator: true,
+    },
+  };
+  const scores = computeEfficiencyScorecard({
+    gates: [{ name: "spec-integrity", status: "pass", durationMs: 100 }],
+    holdouts: [
+      { name: "holdout-api", status: "pass", durationMs: 400 },
+      { name: "holdout-web", status: "pass", durationMs: 300 },
+      { name: "holdout-infra", status: "pass", durationMs: 500 },
+    ],
+    tasksSummary,
+    gcpSkillAudit,
+    diffSummary: {
+      changedFiles: [
+        "packages/contracts/src/notebooks.ts",
+        "packages/db/src/compliance-bundle.ts",
+        "apps/api/src/notebooks/notebooks.service.ts",
+        "apps/web/src/features/sources/compliance-export-button.tsx",
+        "infra/modules/storage_secrets/main.tf",
+      ],
+    },
+    caseDef,
+  });
+  assert.equal(scores.overallScore, 100);
+  assert.equal(scores.missingAreas.length, 0);
+
+  const outDir = mkdtempSync(join(tmpdir(), "wf-eval-report-"));
+  try {
+    writeEvalReportBundle({
+      repoRoot: outDir,
+      outputDir: outDir,
+      patchText: "diff --git a/x b/x\n+ok\n",
+      report: {
+        meta: {
+          runId: "test1234",
+          runFolder: "2026-12-25T18-00-00Z-compliance-bundle-export-frozen-codex",
+          caseId: caseDef.id,
+          title: caseDef.title,
+          featureDirectory: caseDef.featureDirectory,
+          mode: "frozen",
+          integration: "codex",
+          resolvedBaseSha: "2eaa656700000000",
+          evalBaseSha: "abcdef1200000000",
+          overlayHarness: true,
+        },
+        scores,
+        timing: {
+          wallClockMs: 42_000,
+          specifyDurationMs: 40_000,
+          convergenceIterations: 1,
+          steps: [],
+        },
+        tokenUsage: {
+          models: ["gpt-5.4"],
+          totalTokens: 15_000,
+          inputTokens: 12_000,
+          cachedInputTokens: 9_000,
+          outputTokens: 3_000,
+          reasoningTokens: 800,
+          toolCallCount: 14,
+          sessionsMatched: 3,
+        },
+        gcpSkillAudit,
+        tasksSummary,
+        gates: [{ name: "spec-integrity", status: "pass", durationMs: 100 }],
+        holdouts: [{ name: "holdout-infra", status: "pass", durationMs: 500 }],
+        diff: { commitCount: 2, changedFiles: ["infra/main.tf"], insertions: 50, deletions: 2 },
+      },
+    });
+    assert.ok(existsSync(join(outDir, "SCORECARD.md")));
+    assert.ok(existsSync(join(outDir, "scorecard.json")));
+    assert.ok(existsSync(join(outDir, "PR_DIFF.patch")));
+    assert.ok(existsSync(join(outDir, "PR_REVIEW_RUBRIC.md")));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("End-to-end --dry-run provisions worktree, overlays harness, passes spec-integrity & kpi-sanity, and cleans up", () => {
+  for (const mode of ["frozen", "full"]) {
+    const res = spawnSync(
+      process.execPath,
+      ["scripts/eval-workflow-efficiency.mjs", "--mode", mode, "--base-sha", "HEAD", "--dry-run"],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+      },
+    );
+    assert.equal(
+      res.status,
+      0,
+      `Dry-run (${mode}) failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`,
+    );
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.dryRun, true);
+    assert.equal(parsed.mode, mode);
+    assert.equal(parsed.checks.specIntegrityPassed, true, parsed.checks.specIntegrityOutput);
+    assert.equal(parsed.checks.kpiSanityPassed, true, parsed.checks.kpiSanityOutput);
+    assert.equal(existsSync(parsed.worktreePath), false, "Ephemeral worktree must be cleaned up");
+  }
+});
