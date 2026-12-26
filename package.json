@@ -95,7 +95,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-sonarjs": "^4.2.2",
-    "eslint-plugin-unicorn": "^80.0.0",
+    "eslint-plugin-unicorn": "^81.0.2",
     "globals": "^17.14.0",
     "google-auth-library": "^11.3.4",
     "jsdom": "^31.0.1",
