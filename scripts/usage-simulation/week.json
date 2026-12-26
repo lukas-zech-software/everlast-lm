@@ -1,0 +1,804 @@
+{
+  "days": 7,
+  "limits": {
+    "attemptsPerDay": 60,
+    "minutesPerDay": 90,
+    "failuresInRow": 3
+  },
+  "accounts": [
+    "heavy-1",
+    "heavy-2",
+    "regular-1",
+    "regular-2",
+    "regular-3",
+    "light-1",
+    "light-2",
+    "light-3",
+    "light-4",
+    "documents-1"
+  ],
+  "notebooks": [
+    {
+      "label": "N01",
+      "account": "heavy-1",
+      "title": "Operations",
+      "documents": [
+        "rentals",
+        "repairs",
+        "handbook",
+        "safety",
+        "winter"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 1,
+      "questions": [
+        8,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    {
+      "label": "N02",
+      "account": "heavy-1",
+      "title": "Winter preparation",
+      "documents": [
+        "winter",
+        "handbook"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 1,
+      "questions": [
+        4,
+        0,
+        4,
+        4,
+        0,
+        3,
+        3
+      ]
+    },
+    {
+      "label": "N03",
+      "account": "heavy-1",
+      "title": "Customer feedback",
+      "documents": [
+        "survey"
+      ],
+      "via": "browser",
+      "createdOn": 3,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N04",
+      "account": "heavy-1",
+      "title": "Old proposals",
+      "documents": [
+        "expansion"
+      ],
+      "via": "api",
+      "createdOn": 4,
+      "reports": 1,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N05",
+      "account": "heavy-2",
+      "title": "Workshop",
+      "documents": [
+        "repairs",
+        "safety",
+        "handbook"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 1,
+      "questions": [
+        6,
+        6,
+        6,
+        0,
+        6,
+        5,
+        5
+      ]
+    },
+    {
+      "label": "N06",
+      "account": "heavy-2",
+      "title": "Expansion",
+      "documents": [
+        "expansion",
+        "rentals"
+      ],
+      "via": "api",
+      "createdOn": 2,
+      "reports": 0,
+      "questions": [
+        0,
+        4,
+        0,
+        4,
+        3,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N07",
+      "account": "heavy-2",
+      "title": "Training",
+      "documents": [
+        "handbook"
+      ],
+      "via": "browser",
+      "createdOn": 5,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N08",
+      "account": "regular-1",
+      "title": "Station handbook",
+      "documents": [
+        "handbook",
+        "safety"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 0,
+      "questions": [
+        4,
+        0,
+        4,
+        4,
+        0,
+        3,
+        3
+      ]
+    },
+    {
+      "label": "N09",
+      "account": "regular-1",
+      "title": "Season review",
+      "documents": [
+        "rentals"
+      ],
+      "via": "browser",
+      "createdOn": 2,
+      "reports": 1,
+      "questions": [
+        0,
+        3,
+        0,
+        0,
+        3,
+        0,
+        2
+      ]
+    },
+    {
+      "label": "N10",
+      "account": "regular-1",
+      "title": "Survey",
+      "documents": [
+        "survey"
+      ],
+      "via": "api",
+      "createdOn": 6,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "label": "N11",
+      "account": "regular-2",
+      "title": "Planning",
+      "documents": [
+        "expansion",
+        "survey"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 1,
+      "questions": [
+        4,
+        0,
+        4,
+        0,
+        3,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N12",
+      "account": "regular-2",
+      "title": "Budget",
+      "documents": [
+        "winter",
+        "expansion"
+      ],
+      "via": "browser",
+      "createdOn": 3,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N13",
+      "account": "regular-2",
+      "title": "Accidents",
+      "documents": [
+        "safety"
+      ],
+      "via": "api",
+      "createdOn": 5,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N14",
+      "account": "regular-3",
+      "title": "Maintenance",
+      "documents": [
+        "repairs",
+        "winter"
+      ],
+      "via": "api",
+      "createdOn": 2,
+      "reports": 0,
+      "questions": [
+        0,
+        4,
+        0,
+        0,
+        3,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N15",
+      "account": "regular-3",
+      "title": "Quality",
+      "documents": [
+        "survey",
+        "safety"
+      ],
+      "via": "browser",
+      "createdOn": 3,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "label": "N16",
+      "account": "regular-3",
+      "title": "Rental figures",
+      "documents": [
+        "rentals"
+      ],
+      "via": "api",
+      "createdOn": 7,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "label": "N17",
+      "account": "light-1",
+      "title": "My station",
+      "documents": [
+        "handbook"
+      ],
+      "via": "browser",
+      "createdOn": 1,
+      "reports": 0,
+      "questions": [
+        3,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "label": "N18",
+      "account": "light-1",
+      "title": "Cold weather",
+      "documents": [
+        "winter"
+      ],
+      "via": "api",
+      "createdOn": 4,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label": "N19",
+      "account": "light-1",
+      "title": "Ideas",
+      "documents": [
+        "survey"
+      ],
+      "via": "api",
+      "createdOn": 6,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label": "N20",
+      "account": "light-2",
+      "title": "New stations",
+      "documents": [
+        "expansion"
+      ],
+      "via": "api",
+      "createdOn": 2,
+      "reports": 0,
+      "questions": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "label": "N21",
+      "account": "light-2",
+      "title": "Repairs",
+      "documents": [
+        "repairs"
+      ],
+      "via": "browser",
+      "createdOn": 3,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N22",
+      "account": "light-2",
+      "title": "Reading list",
+      "documents": [
+        "safety",
+        "handbook"
+      ],
+      "via": "api",
+      "createdOn": 5,
+      "reports": 1,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N23",
+      "account": "light-3",
+      "title": "First steps",
+      "documents": [
+        "handbook"
+      ],
+      "via": "browser",
+      "createdOn": 1,
+      "reports": 0,
+      "questions": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "label": "N24",
+      "account": "light-3",
+      "title": "Satisfaction",
+      "documents": [
+        "survey"
+      ],
+      "via": "api",
+      "createdOn": 4,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N25",
+      "account": "light-3",
+      "title": "Collection",
+      "documents": [
+        "rentals",
+        "repairs"
+      ],
+      "via": "api",
+      "createdOn": 6,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N26",
+      "account": "light-4",
+      "title": "Try-out",
+      "documents": [
+        "winter"
+      ],
+      "via": "browser",
+      "createdOn": 2,
+      "reports": 0,
+      "questions": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N27",
+      "account": "light-4",
+      "title": "Documents",
+      "documents": [
+        "expansion",
+        "safety"
+      ],
+      "via": "api",
+      "createdOn": 3,
+      "reports": 1,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N28",
+      "account": "light-4",
+      "title": "Unsorted",
+      "documents": [
+        "repairs"
+      ],
+      "via": "api",
+      "createdOn": 7,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N29",
+      "account": "documents-1",
+      "title": "Archive",
+      "documents": [
+        "handbook",
+        "winter",
+        "safety",
+        "expansion"
+      ],
+      "via": "api",
+      "createdOn": 1,
+      "reports": 1,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N30",
+      "account": "documents-1",
+      "title": "Reports",
+      "documents": [
+        "rentals",
+        "survey"
+      ],
+      "via": "api",
+      "createdOn": 2,
+      "reports": 2,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N31",
+      "account": "documents-1",
+      "title": "Policies",
+      "documents": [
+        "handbook",
+        "safety"
+      ],
+      "via": "api",
+      "createdOn": 4,
+      "reports": 1,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "N32",
+      "account": "documents-1",
+      "title": "Drafts",
+      "documents": [
+        "expansion"
+      ],
+      "via": "api",
+      "createdOn": 6,
+      "reports": 0,
+      "questions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "documents": {
+    "rentals": {
+      "text": "Brightwater Bikes: rentals by station, January to October.\n\nIn January the stations recorded these rentals: Harbour 420, Old Mill 491, Central Park 562, Riverside 604, University 675, Market Square 717.\n\nIn February the stations recorded these rentals: Harbour 462, Old Mill 533, Central Park 575, Riverside 646, University 688, Market Square 759.\n\nIn March the stations recorded these rentals: Harbour 504, Old Mill 575, Central Park 617, Riverside 688, University 730, Market Square 801.\n\nIn April the stations recorded these rentals: Harbour 546, Old Mill 588, Central Park 659, Riverside 701, University 772, Market Square 843.\n\nIn May the stations recorded these rentals: Harbour 588, Old Mill 630, Central Park 701, Riverside 743, University 814, Market Square 856.\n\nIn June the stations recorded these rentals: Harbour 601, Old Mill 672, Central Park 714, Riverside 785, University 827, Market Square 898.\n\nIn July the stations recorded these rentals: Harbour 643, Old Mill 714, Central Park 756, Riverside 827, University 869, Market Square 940.\n\nIn August the stations recorded these rentals: Harbour 685, Old Mill 727, Central Park 798, Riverside 840, University 911, Market Square 982.\n\nIn September the stations recorded these rentals: Harbour 727, Old Mill 769, Central Park 840, Riverside 882, University 953, Market Square 995.\n\nIn October the stations recorded these rentals: Harbour 740, Old Mill 811, Central Park 853, Riverside 924, University 995, Market Square 1037.\n\nA rental is counted when a bike leaves a station. Bikes moved by staff are not counted.\n\nMarket Square opened a second row of docks in June. The Harbour station was closed for four days in March because of flooding.",
+      "questions": [
+        "When is a rental counted?",
+        "Which station had the most rentals in October?",
+        "How did rentals at the Harbour station develop from January to June?",
+        "Why was the Harbour station closed in March?",
+        "Calculate the total number of rentals at the Harbour station from January to October.",
+        "Which month had the fewest rentals at Riverside?",
+        "Do the figures include bikes that staff moved?",
+        "What changed at Market Square in June?",
+        "Compare the rentals of University and Central Park in August.",
+        "How much money did the rentals bring in?",
+        "Which two stations grew the most between January and October?",
+        "Summarise the rental figures in three sentences."
+      ]
+    },
+    "repairs": {
+      "text": "Brightwater Bikes: repair log summary.\n\nThe Harbour station reported 12 flat tyres, 5 worn brake pads and 2 broken locks between January and October. Its workshop day is Monday, and its spare parts cabinet is checked on the first working day of each month.\n\nThe Old Mill station reported 15 flat tyres, 6 worn brake pads and 3 broken locks between January and October. Its workshop day is Tuesday, and its spare parts cabinet is checked on the first working day of each month.\n\nThe Central Park station reported 18 flat tyres, 7 worn brake pads and 4 broken locks between January and October. Its workshop day is Wednesday, and its spare parts cabinet is checked on the first working day of each month.\n\nThe Riverside station reported 21 flat tyres, 8 worn brake pads and 2 broken locks between January and October. Its workshop day is Thursday, and its spare parts cabinet is checked on the first working day of each month.\n\nThe University station reported 24 flat tyres, 9 worn brake pads and 3 broken locks between January and October. Its workshop day is Friday, and its spare parts cabinet is checked on the first working day of each month.\n\nThe Market Square station reported 27 flat tyres, 10 worn brake pads and 4 broken locks between January and October. Its workshop day is Saturday, and its spare parts cabinet is checked on the first working day of each month.\n\nA bike with a brake fault is locked in the system at once and must not be rented again before two people have signed the repair sheet.\n\nFlat tyres are repaired at the station. Broken frames go to the main workshop, which returns them within ten working days.",
+      "questions": [
+        "When may a bike with a brake fault be rented again?",
+        "Which station reported the most flat tyres?",
+        "Where are broken frames repaired, and how long does it take?",
+        "What is the workshop day of the Riverside station?",
+        "Compare the repair problems of University and Riverside.",
+        "How often is the spare parts cabinet checked?",
+        "Which supplier delivers the bike frames?",
+        "How many worn brake pads did all stations report together?",
+        "Where are flat tyres repaired?",
+        "Which stations reported four broken locks?",
+        "What happens in the system when a brake fault is found?",
+        "List the workshop days of all stations."
+      ]
+    },
+    "handbook": {
+      "text": "Brightwater Bikes: station handbook.\n\nStations open at 6:30 on working days and at 8:00 on weekends. They close at 22:00 every day.\n\nCustomers may keep a bike for up to 12 hours. After that a late fee of 4 euros per hour applies, up to 40 euros per day.\n\nHelmets are free of charge but must be returned with the bike. A missing helmet costs 25 euros.\n\nElectric bikes are charged when the battery falls below 30 percent. Batteries are never charged outdoors when it rains.\n\nStaff check brakes, lights and tyres before the first rental of the day and record the check in the station log.\n\nIf a customer reports an accident, staff first call for medical help, then block the bike, then fill in the accident form within two hours.",
+      "questions": [
+        "When do the stations open on weekends?",
+        "What happens when a customer keeps a bike for longer than 12 hours?",
+        "What does a missing helmet cost?",
+        "Which steps must staff follow after an accident?",
+        "When are electric bikes charged?",
+        "What do staff check before the first rental?",
+        "How high can the late fee be on one day?",
+        "What is the salary of a station manager?",
+        "May batteries be charged outside?",
+        "A customer returns a bike after 15 hours. What do they pay?",
+        "How quickly must the accident form be filled in?",
+        "Write a short checklist for opening a station."
+      ]
+    },
+    "winter": {
+      "text": "Brightwater Bikes: winter plan.\n\nFrom 1 December to 28 February the fleet is reduced from 640 to 400 bikes. The other 240 are stored in the Old Mill hall.\n\nWinter tyres are fitted to all electric bikes before 15 November. Stations are cleared of snow before 6:00.\n\nWhen the road temperature is below minus 5 degrees, electric bikes are taken out of service and customers receive a message.\n\nThe winter plan costs 18,500 euros: 9,000 for tyres, 6,500 for storage and 3,000 for snow clearing.",
+      "questions": [
+        "How much does the winter plan cost, and what is included?",
+        "How many bikes are in service in January?",
+        "When must winter tyres be fitted?",
+        "How many bikes did a competitor rent out last winter?",
+        "What happens to electric bikes in very cold weather?",
+        "Where are the unused bikes stored?",
+        "By when are the stations cleared of snow?",
+        "What share of the budget is for tyres?",
+        "How long does the winter plan last?",
+        "How do customers learn that electric bikes are out of service?",
+        "What costs more, storage or snow clearing?",
+        "Summarise the winter plan for a new colleague."
+      ]
+    },
+    "survey": {
+      "text": "Brightwater Bikes: customer survey, summer.\n\n812 customers took part. 71 percent rent for commuting, 19 percent for leisure and 10 percent for deliveries.\n\nThe most common complaint was empty stations in the morning, named by 38 percent. 22 percent wanted child seats.\n\nSatisfaction was 4.2 out of 5. University scored highest with 4.6, and Riverside lowest with 3.7 because of poor lighting.\n\n64 percent would pay two euros more per month for a guaranteed bike before 9:00.",
+      "questions": [
+        "What did customers complain about most?",
+        "How many customers took part in the survey?",
+        "Which station had the lowest satisfaction, and why?",
+        "Why do most customers rent a bike?",
+        "How many customers would pay more for a guaranteed bike?",
+        "How satisfied are the customers overall?",
+        "What did customers want besides more bikes?",
+        "Which station scored highest?",
+        "Roughly how many people in the survey use bikes for deliveries?",
+        "What do the results suggest we should improve first?",
+        "How old were the customers on average?",
+        "Summarise the survey in two sentences."
+      ]
+    },
+    "expansion": {
+      "text": "Brightwater Bikes: expansion proposal.\n\nTwo new stations are proposed: Airport and Hospital. Together they need 90 bikes and 110 docks.\n\nThe Airport station costs 84,000 euros to build and the Hospital station 61,000 euros. Yearly running costs are 19,000 and 15,500 euros.\n\nThe Hospital station is recommended first, because 1,900 staff work shifts that start before public transport runs.\n\nThe main risk is the shortage of mechanics. The proposal therefore includes one additional mechanic from the start.",
+      "questions": [
+        "Which new station should be built first, and why?",
+        "What does the Airport station cost to build?",
+        "What is the main risk of the expansion?",
+        "How many bikes do the new stations need?",
+        "Who is the mayor of the city?",
+        "What are the yearly running costs of both stations together?",
+        "What does the proposal do about the shortage of mechanics?",
+        "Compare the cost of the two stations.",
+        "How many people work shifts at the hospital?",
+        "How many docks are planned?",
+        "What would the Hospital station cost over five years, including building it?",
+        "Give me the three most important points of the proposal."
+      ]
+    },
+    "safety": {
+      "text": "Brightwater Bikes: safety review.\n\nThere were 14 reported accidents in ten months, compared with 21 in the same period of the previous year.\n\nNine happened at junctions, three on wet leaves and two because of a loose chain. Nobody was seriously injured.\n\nThe review recommends brighter rear lights, a yearly chain replacement and a two-minute safety video for new customers.\n\nBrighter rear lights cost 11 euros per bike. The fleet has 640 bikes.",
+      "questions": [
+        "What does the safety review recommend?",
+        "What were the main causes of accidents?",
+        "How did the number of accidents change?",
+        "Was anybody seriously injured?",
+        "What would brighter rear lights cost for the whole fleet?",
+        "Which insurance company covers the accidents?",
+        "How long is the proposed safety video?",
+        "How many accidents happened at junctions?",
+        "How often should chains be replaced?",
+        "What percentage of the accidents happened on wet leaves?",
+        "Which recommendation could prevent the accidents at junctions?",
+        "Summarise the safety review for the management."
+      ]
+    }
+  }
+}

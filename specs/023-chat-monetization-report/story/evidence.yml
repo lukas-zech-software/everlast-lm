@@ -1,0 +1,214 @@
+feature: chat-monetization-report
+fictional: [ceo, company, users]
+simulated: [usage_on_dev]
+real: [code, tests, reviews, pull_requests, deployment, recorded_telemetry_and_cost]
+steps:
+  - id: 1
+    title: CEO request
+    question: What does the business want?
+    date: 2026-12-23
+    commit: ee405663e682635ca7871571e3eb09d12b333c27
+    links: []
+    guided_by:
+      rule: Every piece of work starts in its own worktree, with one package per branch.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#worktree-prerequisite-mandatory-first-step
+    intervention: none
+    agent_work: Copied it into the feature folder.
+    turning_point: none
+    capture: { file: 01-request.png, state: planned }
+  - id: 2
+    title: Business brief
+    question: What would success look like, in numbers?
+    date: 2026-12-23
+    commit: f3df98d3732ea1e0b100100ccc7c5701edef425f
+    links: []
+    guided_by:
+      rule: NFR-OBS-04 already defines the usage events, so each question could be checked against recorded data.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/spec/requirements/v4.5/package_4_5_7_observability_telemetry.md#nfr-obs-04--notebook-usage-metrics
+    intervention: Set limits per account but report notebooks too, and asked for the cost with hosting beside the AI cost. Reviewed the proposed thresholds and kept them.
+    agent_work: Checked each question against the existing telemetry and drafted the KPIs, thresholds and open questions.
+    turning_point: The CEO asks about notebooks but wants to sell seats. The existing cost estimate also uses the wrong model prices. The CEO asked for full cost as well as AI cost.
+    capture: { file: 02-brief.png, state: planned }
+  - id: 3
+    title: Requirements
+    question: What must the system do?
+    date: 2026-12-23
+    commit: db1b2e5c490a0548b0a06fbecb50bc179ed103d6
+    links: []
+    guided_by:
+      rule: D24 requires stopping before long paid cloud runs, so a small pilot with a cost limit came first.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#hobby-tier-proportionality--anti-ceremony-guardrails-d24--dev-07
+    intervention: Made it its own small release, v4.6, instead of an add-on to the released v4.5. Chose real cloud data from simulated users instead of a synthetic dataset.
+    agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
+    turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step. After the first version, the synthetic dataset became the calculation test only, and a pilot was added before the specification. The pilot showed that the answer model doubles in price on 1 January 2027.
+    capture: { file: 03-requirements.png, state: planned }
+  - id: 4
+    title: Specification
+    question: What exactly will be built, and how is it tested?
+    date: 2026-12-23
+    commit: 86adce7124d62170aa16b4208bbb1d88b39ff8ec
+    links: []
+    guided_by:
+      rule: CC-01 ties every requirement to a requirement card and sends gaps back to that card.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
+    agent_work: Turned the three cards into four user stories, 35 requirements and 10 success criteria. Added rules for the simulated week to the card.
+    turning_point: The cards had no rules for the simulation itself, although the release gate depends on it.
+    capture: { file: 04-specification.png, state: planned }
+  - id: 5
+    title: Clarification
+    question: Which decisions would change the result?
+    date: 2026-12-23
+    commit: f3182bdc097a39a85a9443988f54294cf6639fc7
+    links: []
+    guided_by:
+      rule: The workflow settles open questions before planning.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#spec-kit-workflow
+    intervention: Answered three questions, each with the recommended option. Cancelled attempts are shown separately, Chat carries the same share of hosting as its share of AI cost, and amounts are in euros.
+    agent_work: Asked three questions with options and their effect on the numbers, then updated the specification, the card, the brief and the dataset.
+    turning_point: Counting cancelled attempts as unpaid would have moved that KPI from Ready to Watchlist in the test dataset.
+    capture: { file: 05-clarification.png, state: planned }
+  - id: 6
+    title: Technical plan
+    question: How can the report be built without changing the product?
+    date: 2026-12-23
+    commit: ec50fcb61ba74375554f570e16206c271711b2e4
+    links: []
+    guided_by:
+      rule: CC-08 limits new services and fixed cost, so the report runs locally and the BigQuery option was rejected.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
+    agent_work: Read the code and the pilot telemetry, compared options and wrote the plan, the data model and the command contracts.
+    turning_point: The code showed that note actions and Studio explanations also count as chat turns, so their cost moved from Other to Chat.
+    capture: { file: 06-plan.png, state: planned }
+  - id: 7
+    title: Task list
+    question: In what order is it built, and with which tests?
+    date: 2026-12-23
+    commit: 3911a96e808c6e67c8133becc36541dc8178c495
+    links: []
+    guided_by:
+      rule: CC-02 requires failing tests before the code they cover.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: none
+    agent_work: Split the plan into 53 tasks with files and requirement IDs, and checked that all 35 requirements have a test and an implementation task.
+    turning_point: The rule that telemetry older than 30 days stops the report would also have blocked the synthetic report from January on. The test data now brings its own fixed date.
+    capture: { file: 07-tasks.png, state: planned }
+  - id: 8
+    title: Analysis
+    question: Do the documents agree with each other?
+    date: 2026-12-23
+    commit: b5d3fab3c67d38bbf646ffa232fd6c90237f3431
+    links: []
+    guided_by:
+      rule: The workflow compares specification, plan and tasks before any code is written.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: >-
+      Settled a problem that nobody had planned for: the telemetry does not record how many pages a scanned document has. Lukas first proposed
+      calculating the cost from usage. The agent pointed out that the page count is missing and proposed recording it. Lukas rejected that and chose the
+      worst case, 15 pages per call, because the amount is negligible at the expected use. The rule is corrected once the next billing period gives better data.
+    agent_work: Compared all documents with each other and with the code, reported 17 findings and fixed them, then found and fixed two more that the fixes had caused. Applied the owner's decision to all documents afterwards.
+    turning_point: >-
+      Without a bill, Chat's share of cost would have looked higher than it is and could have turned "Watchlist" into "Ready". The first fix stopped rating it.
+      The owner's decision replaced that fix, so the rating no longer needs a bill.
+    capture: { file: 08-analysis.png, state: planned }
+  - id: 9
+    title: Implementation
+    question: How do we know that the numbers are right?
+    date: 2026-12-23
+    commit: b7e2f82313f84a67c65e8e784ad2b87594625244
+    links: []
+    guided_by:
+      rule: CC-02 requires failing tests before the code they cover.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#workflow--gates
+    intervention: >-
+      Lukas reviewed the finished page and rejected its layout. He chose four values for the top, asked for the design of the application, and pointed out
+      that tables mixed counts, amounts and text in one column.
+    agent_work: Built the report and the simulation in small steps, each with a commit of failing tests before the code. Rebuilt the page after the review. Compared the simulation's own log with the events of a local copy.
+    turning_point: >-
+      The completeness check compares the telemetry with two independent counts. A wrong metric name would have returned nothing and looked like complete
+      data. Now a missing count also stops the report.
+    capture: { file: 09-implementation.png, state: planned }
+  - id: 10
+    title: Convergence
+    question: Is anything specified but missing?
+    date: 2026-12-23
+    commit: c45f7e04b094b0507c35ce36c8a1131f0d5d9600
+    links: []
+    guided_by:
+      rule: CC-09 asks for a boundary review of the actual final diff, not of an earlier state.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#architectural-guardrails-all-agents
+    intervention: Reviewed the page a second time and asked for four small changes. Reported afterwards that the reading test passed.
+    agent_work: Compared the code with every requirement, repeated the boundary review and all local checks except the browser tests, and closed two small gaps.
+    turning_point: The boundary review had been ticked off before the page was rebuilt, so it no longer covered the final code.
+    capture: { file: 10-convergence.png, state: planned }
+  - id: 11
+    title: Pull request
+    question: Does it hold up outside the author's computer?
+    date: 2026-12-23
+    commit: 9ab4b93c7de1d31a2a485c3d77898f65ab65fca5
+    links:
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+    guided_by:
+      rule: D31 lets no change into main before all test jobs pass, without a bypass.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/docs/solution-architecture.md#d31--sql-ownership-domain-named-contracts-and-merge-gates-2026-12-22
+    intervention: Approved pushing the branch and opening the pull request.
+    agent_work: Wrote the summary, opened the pull request and fixed the one comment of the automatic code scan.
+    turning_point: none
+    capture: { file: 11-pull-request.png, state: planned }
+  - id: 12
+    title: Owner's review
+    question: Is this good enough to merge?
+    date: 2026-12-26
+    commit: 88e386cc7a76b451b0630bf35b38cc2e443468e3
+    links:
+      - label: The five review findings, fixed
+        url: https://github.com/lukas-zech-software/everlast-lm/commit/efc4ec9b6f820ad3fc4bf2d1c90e43d67ecbe70a
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+    guided_by:
+      rule: The constitution requires its gates to be checked again in the pull request review.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#governance
+    intervention: >-
+      Lukas started the code review and had its findings fixed. In his own comment, he asked for Google's official library instead of the hand-written
+      requests to the billing data. He then declared the review done.
+    agent_work: >-
+      Reviewed the change, posted five findings and fixed all five. Switched the bill and the price list to Google's official libraries.
+    turning_point: >-
+      The automatic review found errors in the code, such as a slow query that looked like an empty bill. Lukas's comment questioned the approach itself.
+    capture: { file: 12-review.png, state: planned }
+  - id: 15
+    title: Measure the result
+    question: Is Chat ready to be priced?
+    date: 2026-12-24
+    commit: 39738ceb5f3b9a36454824f9226789732ed88319
+    links: []
+    guided_by:
+      rule: D24 asks to change an unrealistic target instead of building effort around it.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/AGENTS.md#hobby-tier-proportionality--anti-ceremony-guardrails-d24--dev-07
+    intervention: >-
+      Lukas dropped the simulated week and chose the usage that dev had already recorded from 18 to 23 December. He also asked for Google's official
+      libraries and price list instead of own requests and prices entered by hand.
+    agent_work: >-
+      Checked which data existed, tried the report on it, compared the prices and tokens with the bill, corrected the wording and the requirements, and
+      created the report.
+    turning_point: >-
+      The sample is too small, with 58 of 200 attempts and 16 of 30 notebooks. The thresholds stayed as they were, so the report itself calls its results
+      directional and rates Chat as Watchlist.
+    capture: { file: 15-measure.png, state: planned }
+  - id: 16
+    title: Answer to the CEO
+    question: What should the CEO decide now?
+    date: 2026-12-24
+    commit: c6e3283e7d4c17875ee81bd3a5533b6c92682c0e
+    links: []
+    guided_by:
+      rule: The brief fixed the targets before any results existed, so the answer has to show the missed ones too.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/f3df98d3732ea1e0b100100ccc7c5701edef425f/specs/023-chat-monetization-report/story/02-brief.md#readiness-rules
+    intervention: Asked for the hosting cost to be corrected first, then approved the text without changes.
+    agent_work: Wrote the one-page answer from the report, checked its figures, and corrected the hosting cost.
+    turning_point: >-
+      While writing the answer, the agent noticed that the report left out the cost of the servers, because the bill shows them without a label. The cost per
+      answer with hosting rose from €0.050 to €0.065. The rating did not change.
+    capture: { file: 16-answer.png, state: planned }
