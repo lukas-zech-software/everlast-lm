@@ -31,7 +31,7 @@ Rows 1–6 are the minimum for a card to be usable.
 - **One file per release package**, named `v<N>/package_<N>_<M>_<short_name>.md`
   (e.g. `v1/package_1_2_text_pdf_ingestion_inspector.md`): the package header
   first (see template), then one FR card per FR in that package.
-  Release v4.5 uses `v4.5/package_4_5_<M>_<short_name>.md`.
+  Releases v4.5 and v4.6 use `v4.5/package_4_5_<M>_<short_name>.md` and `v4.6/package_4_6_<M>_<short_name>.md`.
 - **Evidence** goes in `../evidence/<FR-ID>/` and is referenced by relative path.
 - **The SRS stays the index**: keep the one-sentence FR there and add a link to its card.
 - **Language**: German or English; generated specs are written in English.
@@ -176,6 +176,7 @@ impossible requirement that each side be fully implemented first.
 | v3 | 3.1 extends C-01 adapters without changing the locator union; 3.2 and 3.3 consume existing contracts; 3.4 benchmarks the integrated v3 result. |
 | v4 | 4.1 flashcards/quizzes and 4.2 infographics precede the composite FR-ST-12 Learning Overview. Each generator remains an independent C-03 plugin. |
 | v4.5 | Strictly sequential 4.5.1 → 4.5.2 → 4.5.3 → 4.5.4 → 4.5.5 → 4.5.7 on `release/v4.5`; the 4.5.5 cut-over steps (`dev` deploy, Gate v4.5 live evaluation, merge into `main`) run after 4.5.7 has merged (`D28`); 4.5.6 (optional PWA) any time after 4.5.2; Gate v4.5 before any v5 implementation. |
+| v4.6 | 4.6.1 needs the usage and token signals of 4.5.7 (`NFR-OBS-02`, `NFR-OBS-04`) and Gate v4.5. It is built on a feature branch from `main`. Gate v4.6 before any v5 implementation. |
 | v5 | 5.1 TTS and v4 slide rendering precede 5.2 narrated video. Join-In also depends on the player in FR-ST-04. |
 | v6 | 6.1 identity/document authorization and quota policies precede 6.2 research. Package 6.3 and Gate v6.0 #3 remain deferred by D5; no feature spec is generated for 6.3. |
 

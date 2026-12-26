@@ -1,0 +1,104 @@
+[
+  {
+    "model": "gemini-3.8-flash",
+    "currency": "USD",
+    "input": "0.825",
+    "cachedInput": "0.0825",
+    "output": "4.125",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, non-global endpoint, introductory price",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "currency": "USD",
+    "input": "1.65",
+    "cachedInput": "0.165",
+    "output": "8.25",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, non-global endpoint, announced price",
+    "validFrom": "2027-01-01"
+  },
+  {
+    "model": "gemini-3.5-flash-lite",
+    "currency": "USD",
+    "input": "0.33",
+    "cachedInput": "0.033",
+    "output": "2.75",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, non-global endpoint",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-embedding-001",
+    "currency": "USD",
+    "input": "0.15",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, row \"Gemini Embedding\", $0.00015 per 1,000 tokens",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-2.5-flash",
+    "currency": "USD",
+    "input": "0.30",
+    "cachedInput": "0.03",
+    "output": "2.50",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, text",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-2.5-flash-lite",
+    "currency": "USD",
+    "input": "0.10",
+    "cachedInput": "0.01",
+    "output": "0.40",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, text",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-2.5-pro",
+    "currency": "USD",
+    "input": "1.25",
+    "cachedInput": "0.125",
+    "output": "10.00",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing, standard tier, read on 2026-12-23, requests up to 200,000 tokens",
+    "validFrom": "2026-12-23"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "currency": "EUR",
+    "input": "0.751",
+    "cachedInput": "0.075",
+    "output": "3.756",
+    "source": "Google Cloud Billing Catalog, 1C52-4B3A-E3E7, 59CA-8986-F33C, 8C46-0EC8-54F9, read on 2026-12-24, minus the promotion of 50% until 2026-12-31, which the bill shows as a credit. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "currency": "EUR",
+    "input": "1.502",
+    "cachedInput": "0.15",
+    "output": "7.512",
+    "source": "Google Cloud Billing Catalog, 1C52-4B3A-E3E7, 59CA-8986-F33C, 8C46-0EC8-54F9, read on 2026-12-24",
+    "validFrom": "2027-01-01"
+  },
+  {
+    "model": "gemini-3.5-flash-lite",
+    "currency": "EUR",
+    "input": "0.3",
+    "cachedInput": "0.03",
+    "output": "2.504",
+    "source": "Google Cloud Billing Catalog, A078-09CB-E461, 61D9-8ED5-A8CB, A841-F27B-EE62, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
+  },
+  {
+    "model": "gemini-embedding-001",
+    "currency": "EUR",
+    "input": "0.136",
+    "source": "Google Cloud Billing Catalog, E4FB-7AE2-9CAE, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+    "validFrom": "2026-12-18"
+  },
+  {
+    "service": "document-recognition",
+    "currency": "EUR",
+    "per1000Pages": "9.105499",
+    "source": "Google Cloud Billing Catalog, 7011-20A1-70DB, read on 2026-12-24",
+    "validFrom": "2026-12-23"
+  }
+]
