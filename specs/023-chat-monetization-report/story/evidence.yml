@@ -157,6 +157,27 @@ steps:
     agent_work: Wrote the summary, opened the pull request and fixed the one comment of the automatic code scan.
     turning_point: none
     capture: { file: 11-pull-request.png, state: planned }
+  - id: 12
+    title: Owner's review
+    question: Is this good enough to merge?
+    date: 2026-12-26
+    commit: 88e386cc7a76b451b0630bf35b38cc2e443468e3
+    links:
+      - label: The five review findings, fixed
+        url: https://github.com/lukas-zech-software/everlast-lm/commit/efc4ec9b6f820ad3fc4bf2d1c90e43d67ecbe70a
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+    guided_by:
+      rule: The constitution requires its gates to be checked again in the pull request review.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/2eaa6567d1beaf1fade4b983c3bacddb4e923879/.specify/memory/constitution.md#governance
+    intervention: >-
+      Lukas started the code review and had its findings fixed. In his own comment, he asked for Google's official library instead of the hand-written
+      requests to the billing data. He then declared the review done.
+    agent_work: >-
+      Reviewed the change, posted five findings and fixed all five. Switched the bill and the price list to Google's official libraries.
+    turning_point: >-
+      The automatic review found errors in the code, such as a slow query that looked like an empty bill. Lukas's comment questioned the approach itself.
+    capture: { file: 12-review.png, state: planned }
   - id: 15
     title: Measure the result
     question: Is Chat ready to be priced?
