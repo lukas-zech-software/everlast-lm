@@ -2,7 +2,7 @@
 
 > **Fictional scenario.** The CEO, the company and the users are invented. The numbers are real measurements from our own tests of the application.
 
-**To:** CEO / Head of Product · **Date:** 2026-12-24 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
+**To:** CEO / Head of Product · **Date:** 2026-12-24, updated 2026-12-26 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
 
 **Not yet. Chat is cheap to run and answers most questions, but we have no customer data to base a price or a limit on.**
 
@@ -30,7 +30,7 @@ A typical notebook made 2 attempts, and the busiest 10% made 12.5 on average. Fo
 | AI use from 1 January 2027, when a discount ends | €6.90 |
 | AI use today plus hosting, estimated | €65 |
 
-Hosting is mostly a fixed cost, so its part per answer falls as usage grows. The bill for these days is final on 26 December, so this amount can still change a little.
+Hosting is mostly a fixed cost, so its part per answer falls as usage grows. We checked the bill again on 26 December, three days after the period, and this amount did not change.
 
 All AI use in the six days cost €0.45. The report itself adds no fixed monthly cost.
 

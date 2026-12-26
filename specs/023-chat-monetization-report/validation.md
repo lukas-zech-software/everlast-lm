@@ -197,7 +197,7 @@ accounts belong to one person.
 | Internal IDs, email addresses, billing account | PASS. None in the report or its data file |
 
 **Limits:** Six accounts of one person, usage on only three of the six days, and no notebook used for Chat on two days. The hosting amount was read less than
-3 days after the period, so it can still change. It does not affect the rating.
+3 days after the period, so it could still change. The section below has the final amount. It does not affect the rating.
 
 ## Servers in the hosting cost (T070, T071, `FR-BI-02`, FR-014, FR-020)
 
@@ -211,4 +211,4 @@ accounts belong to one person.
 | Report for 18 to 23 December, created again | PASS: hosting €7.59 instead of €5.76, and €0.0652 instead of €0.0503 per answer with hosting. €1.33 of the difference are the servers. The rest reached the bill later. All other values are the same |
 | Boundary rules, by hand | PASS. Only `google-api.mjs` changed, with no new import or export |
 
-**Limit:** The amount can still change until 26 December.
+**Checked again on 2026-12-26**, three days after the period: hosting €7.59 and €0.0652 per answer, a difference of €0.000001 in the total. All other values are the same.
