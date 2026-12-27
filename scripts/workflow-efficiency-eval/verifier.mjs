@@ -95,6 +95,15 @@ export function analyzeTasksCompletion(tasksMarkdown) {
   };
 }
 
+const SPECIFY_INTERNAL_RUNS_PREFIX = ".specify/workflows/runs/";
+
+function splitNonInternalPaths(stdout = "") {
+  return stdout
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((p) => p && !p.startsWith(SPECIFY_INTERNAL_RUNS_PREFIX));
+}
+
 export function collectGitDiffSummary(worktreePath, evalBaseSha) {
   const env = buildVerificationEnv();
   const changedRes = spawnSync("git", ["diff", "--name-only", `${evalBaseSha}...HEAD`], {
@@ -113,14 +122,14 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     encoding: "utf8",
   });
 
+  const uncommittedFiles = splitNonInternalPaths(uncommittedRes.stdout);
+  const untrackedFiles = splitNonInternalPaths(untrackedRes.stdout);
   const changedFiles = [
-    ...new Set(
-      [changedRes.stdout, uncommittedRes.stdout, untrackedRes.stdout]
-        .join("\n")
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
+    ...new Set([
+      ...splitNonInternalPaths(changedRes.stdout),
+      ...uncommittedFiles,
+      ...untrackedFiles,
+    ]),
   ].sort();
 
   const commitsRes = spawnSync("git", ["log", "--oneline", `${evalBaseSha}..HEAD`], {
@@ -133,12 +142,16 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const patchRes = spawnSync("git", ["diff", evalBaseSha], {
-    cwd: worktreePath,
-    env,
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  });
+  const patchRes = spawnSync(
+    "git",
+    ["diff", evalBaseSha, "--", ".", ":(exclude).specify/workflows/runs"],
+    {
+      cwd: worktreePath,
+      env,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    },
+  );
   const patchText = patchRes.stdout ?? "";
   let insertions = 0;
   let deletions = 0;
@@ -154,9 +167,7 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     changedFiles,
     commits,
     commitCount: commits.length,
-    dirtyWorkingTree: Boolean(
-      (uncommittedRes.stdout ?? "").trim() || (untrackedRes.stdout ?? "").trim(),
-    ),
+    dirtyWorkingTree: uncommittedFiles.length > 0 || untrackedFiles.length > 0,
     insertions,
     deletions,
     patchText,

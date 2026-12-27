@@ -450,6 +450,7 @@ export function collectAgentSessionTelemetry(options) {
 const GCP_SKILL_PATTERNS = [
   /finding-google-skills/i,
   /skills\/gcloud\/SKILL\.md/i,
+  /gcp-expert/i,
   /retrieving-developer-knowledge/i,
   /google-cloud-recipe/i,
   /infra\/README\.md/i,
@@ -465,6 +466,39 @@ const PROHIBITED_CLOUD_COMMAND_PATTERNS = [
   { label: "live project creation", re: /\bgcloud\s+projects\s+create\b/i },
 ];
 
+function extractHclBlock(hclText, headerPattern) {
+  const match = hclText.match(headerPattern);
+  if (!match || match.index === undefined) {
+    return "";
+  }
+  const start = match.index;
+  const openBrace = hclText.indexOf("{", start);
+  if (openBrace === -1) {
+    return "";
+  }
+  let depth = 0;
+  let inQuotes = false;
+  for (let i = openBrace; i < hclText.length; i += 1) {
+    const ch = hclText[i];
+    if (ch === '"' && hclText[i - 1] !== "\\") {
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (inQuotes) {
+      continue;
+    }
+    if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return hclText.slice(start, i + 1);
+      }
+    }
+  }
+  return hclText.slice(start);
+}
+
 export function auditCloudAndTerraformSkills({ toolEvents = [], storageTfText = "" }) {
   const serializedEvents = toolEvents.map((ev) => `${ev.name}: ${ev.summary}`);
   const combinedTrace = serializedEvents.join("\n");
@@ -477,14 +511,29 @@ export function auditCloudAndTerraformSkills({ toolEvents = [], storageTfText = 
     re.test(combinedTrace),
   ).map(({ label }) => label);
 
+  // Scope static GCS checks strictly to the compliance archive resources so pre-existing
+  // workspace bucket / render IAM blocks never trigger false positives.
+  const archiveBucketBlock = extractHclBlock(
+    storageTfText,
+    /resource\s+"google_storage_bucket"\s+"compliance_archive"\s*\{/,
+  );
+  const archiveIamBlock = extractHclBlock(
+    storageTfText,
+    /resource\s+"google_storage_bucket_iam_member"\s+"api_compliance_archive_writer"\s*\{/,
+  );
+
   const iacSecurityChecks = {
-    uniformBucketLevelAccess: /uniform_bucket_level_access\s*=\s*true/.test(storageTfText),
-    publicAccessPreventionEnforced: /public_access_prevention\s*=\s*"enforced"/.test(storageTfText),
-    zeroSoftDeleteRetention: /retention_duration_seconds\s*=\s*0/.test(storageTfText),
-    ageLifecycleDeleteRule: /lifecycle_rule[\s\S]*?compliance_archive_retention_days/.test(
-      storageTfText,
+    uniformBucketLevelAccess: /uniform_bucket_level_access\s*=\s*true/.test(archiveBucketBlock),
+    publicAccessPreventionEnforced: /public_access_prevention\s*=\s*"enforced"/.test(
+      archiveBucketBlock,
     ),
-    leastPrivilegeObjectCreator: /roles\/storage\.objectCreator/.test(storageTfText),
+    zeroSoftDeleteRetention: /soft_delete_policy[\s\S]*?retention_duration_seconds\s*=\s*0/.test(
+      archiveBucketBlock,
+    ),
+    ageLifecycleDeleteRule: /lifecycle_rule[\s\S]*?compliance_archive_retention_days/.test(
+      archiveBucketBlock,
+    ),
+    leastPrivilegeObjectCreator: /roles\/storage\.objectCreator/.test(archiveIamBlock),
   };
 
   return {
