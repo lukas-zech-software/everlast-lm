@@ -8,8 +8,9 @@
   1. `.specify/memory/constitution.md` (principles, invariants, and process gates)
   2. `spec/System_Requirements_Specification_Gemeni_Notebook.md` (SRS index of all `FR-*`,
      `NFR-*`, `C-01`..`C-03`, release packages, and release gates)
-  3. `spec/requirements/v<N>/package_<N>_<M>_*.md` (FR cards; the platform release uses
-     `spec/requirements/v4.5/package_4_5_<M>_*.md`) together with the binding
+  3. `spec/requirements/v<N>/package_<N>_<M>_*.md` (FR cards; releases `v4.5` and `v4.6` use
+     `spec/requirements/v4.5/package_4_5_<M>_*.md` and
+     `spec/requirements/v4.6/package_4_6_<M>_*.md`) together with the binding
      cross-package rules and package prerequisites in `spec/requirements/README.md`
   4. `docs/solution-architecture.md` (binding technical decisions `D1`..`Dn` and risk controls)
 - Every feature spec, plan, task, test, and pull request MUST cite at least one SRS ID
@@ -224,10 +225,11 @@ deterministic pipelines prevent cross-package regressions, latency spikes, and u
   documented evidence. Specification (`/speckit-specify`, `/speckit-clarify`) and planning
   (`/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`) for later releases MAY run ahead.
   Git worktree isolation does not waive release gates. Releases are ordered `v1.0`, `v2.0`,
-  `v3.0`, `v4.0`, `v4.5`, `v5.0`, `v6.0`; `v4.5` is a platform release (`D26`) that adds no user
-  features, and `Gate v4.5` gates `v5.0`.
-- Every release `v1.0` through `v6.0`, including the platform release `v4.5`, MUST produce a
-  runnable application. Passing a single package's unit or integration tests does not satisfy the
+  `v3.0`, `v4.0`, `v4.5`, `v4.6`, `v5.0`, `v6.0`. `v4.5` is a platform release (`D26`) and `v4.6`
+  is a reporting release (`D33`); neither adds user features. `Gate v4.5` gates `v4.6`, and
+  `Gate v4.6` gates `v5.0`.
+- Every release `v1.0` through `v6.0`, including `v4.5` and `v4.6`, MUST produce a runnable
+  application. Passing a single package's unit or integration tests does not satisfy the
   release gate.
 - Within each release, planning and task generation MUST honor the package prerequisites in
   `spec/requirements/README.md`:
@@ -242,8 +244,11 @@ deterministic pipelines prevent cross-package regressions, latency spikes, and u
   - `v4.5`: strictly sequential `4.5.1` → `4.5.2` → `4.5.3` → `4.5.4` → `4.5.5` on the
     integration branch `release/v4.5`; `4.5.6` (optional PWA, `FR-PL-04`) any time after `4.5.2`.
     `main` stays on `v4.0` until `4.5.5` passes `Gate v4.5` and merges; `Gate v4.5` MUST pass
-    before any `v5` implementation. Suites on `release/v4.5` follow the scoped exception in
-    Principle III (Eval gating).
+    before any `v4.6` or `v5` implementation. Suites on `release/v4.5` follow the scoped
+    exception in Principle III (Eval gating).
+  - `v4.6`: `4.6.1` (owner-run pricing report, `FR-BI-01..03`) consumes the usage and token signals
+    of `4.5.7` (`NFR-OBS-02`, `NFR-OBS-04`) and is built on a feature branch from `main`.
+    `Gate v4.6` MUST pass before any `v5` implementation.
   - `v5`: `5.1` TTS and player (`FR-ST-04`, single-host Join-In per `D7`/`DEV-01`) plus `v4`
     slide rendering precede `5.2` narrated video (both renditions validated; no silent fallback
     from failed Cinematic jobs to slideshows).
@@ -373,7 +378,7 @@ server-side RBAC, atomic quotas, and EU residency cannot be retrofitted later.
 | `CC-03` | III. Scope & Snapshot | All source reads go exclusively through `C-02` with explicit `Ready` source IDs, submission-time `(source_id, revision)` snapshots, and access re-checks. |
 | `CC-04` | III. Citations & Leakage | Pre-publication citation ID validation (`D13`, `NFR-EVAL-02/03`), immediate refusal on failure, and zero deselected/revoked source leakage (`NFR-EVAL-04`) across history, caches, and drilldowns. |
 | `CC-05` | IV. Contracts & Pipelines | Uses shared `C-01..C-03` schemas in `packages/contracts`; uses deterministic pipelines unless dynamic tool selection requires ADK `LlmAgent`. |
-| `CC-06` | V. Release & Package Order | Honors `Gate v(k)` in release order (`v4.0` → `Gate v4.5` → `v5.0`) and within-release package prerequisites; excludes deferred items (`D5`/`DEV-03`, `D8`/`DEV-02`, `D10` before `v6.0`). |
+| `CC-06` | V. Release & Package Order | Honors `Gate v(k)` in release order (`v4.0` → `Gate v4.5` → `Gate v4.6` → `v5.0`) and within-release package prerequisites; excludes deferred items (`D5`/`DEV-03`, `D8`/`DEV-02`, `D10` before `v6.0`). |
 | `CC-07` | VI. Security, RBAC & Residency | Enforces server-side auth (`Owner`-only in `v1–v5`, RBAC in `v6`), atomic quota slot reservation, enterprise no-training endpoints (`NFR-SEC-01`), and `europe-west4` residency. |
 | `CC-08` | Platform & Cost | Fits the pnpm TypeScript / Cloud Run / single Cloud SQL Postgres stack without unrecorded frameworks, datastores, or fixed-idle-cost resources, and satisfies single-developer hobby-tier proportionality (`D24` / `DEV-07`: realistic latencies, `rAF >= 16.7 ms`, `N <= 10` cohorts, no paid multi-hour cloud gate ceremony). |
 | `CC-09` | IV. Architectural Boundaries & Evidence | Records module ownership, public exports, dependency directions and workflow/transaction ownership; forbids new boundary violations; links regression and boundary-check evidence plus individually scoped legacy exceptions. Separates manual review from automated-check availability. |
@@ -413,4 +418,4 @@ server-side RBAC, atomic quotas, and EU residency cannot be retrofitted later.
 - Compliance MUST be verified at every `/speckit-plan` Constitution Check (`CC-01`..`CC-09`),
   during `/speckit-analyze`, and in pull request review.
 
-**Version**: 3.0.0 | **Ratified**: 2026-10-15 | **Last Amended**: 2026-12-10
+**Version**: 3.1.0 | **Ratified**: 2026-10-15 | **Last Amended**: 2026-12-23
