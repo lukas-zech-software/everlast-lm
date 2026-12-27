@@ -130,6 +130,36 @@ function summarizeSpecifyEvents(runId, events, state) {
   };
 }
 
+function emptyConfigSets() {
+  return {
+    modelSet: new Set(),
+    thinkingLevelSet: new Set(),
+    reasoningSummarySet: new Set(),
+    providerSet: new Set(),
+    cliVersionSet: new Set(),
+    approvalPolicySet: new Set(),
+    sandboxPolicySet: new Set(),
+    serviceTierSet: new Set(),
+    speedSet: new Set(),
+    thinkingObserved: false,
+  };
+}
+
+function addIfPresent(set, value) {
+  if (value !== undefined && value !== null && value !== "") {
+    set.add(String(value));
+  }
+}
+
+function sortedValues(set) {
+  return [...set].sort();
+}
+
+function inferThinkingLevelFromModel(modelName) {
+  const match = String(modelName).match(/-(xhigh|high|medium|low)$/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
 function emptyUsage(integration) {
   return {
     integration,
@@ -143,6 +173,18 @@ function emptyUsage(integration) {
     totalTokens: 0,
     toolCallCount: 0,
     toolEvents: [],
+    modelConfig: {
+      models: [],
+      thinkingLevels: [],
+      reasoningSummaries: [],
+      providers: [],
+      cliVersions: [],
+      approvalPolicies: [],
+      sandboxPolicies: [],
+      serviceTiers: [],
+      speeds: [],
+      thinkingObserved: false,
+    },
   };
 }
 
@@ -159,6 +201,56 @@ function extractCodexToolEvent(record, toolEvents) {
   }
 }
 
+function recordCodexConfigMetadata(record, config) {
+  const payload = record.payload;
+  if (!payload || typeof payload !== "object") {
+    return;
+  }
+  if (record.type === "session_meta") {
+    addIfPresent(config.cliVersionSet, payload.cli_version);
+    addIfPresent(config.providerSet, payload.model_provider);
+    return;
+  }
+  if (record.type === "turn_context") {
+    addIfPresent(config.modelSet, payload.model);
+    addIfPresent(config.thinkingLevelSet, payload.effort);
+    addIfPresent(config.reasoningSummarySet, payload.summary);
+    addIfPresent(config.approvalPolicySet, payload.approval_policy);
+    const sandboxPolicy =
+      typeof payload.sandbox_policy === "object"
+        ? payload.sandbox_policy?.type
+        : payload.sandbox_policy;
+    addIfPresent(config.sandboxPolicySet, sandboxPolicy);
+  }
+}
+
+function recordCodexTokenUsage(payload, accumulator, seenResponses, filePath) {
+  if (!payload?.usage) {
+    return;
+  }
+  const dedupeKey = String(
+    payload.response_id ?? payload.turn_id ?? `${filePath}:${accumulator.totalTokens}`,
+  );
+  if (seenResponses.has(dedupeKey)) {
+    return;
+  }
+  seenResponses.add(dedupeKey);
+  const usage = payload.usage;
+  addIfPresent(accumulator.config.modelSet, payload.model);
+  const reasoning = Number(usage.reasoning_output_tokens ?? 0);
+  if (reasoning > 0) {
+    accumulator.config.thinkingObserved = true;
+  }
+  accumulator.inputTokens += Number(usage.input_tokens ?? 0);
+  accumulator.cachedInputTokens += Number(usage.cached_input_tokens ?? 0);
+  accumulator.cacheWriteInputTokens += Number(usage.cache_write_input_tokens ?? 0);
+  accumulator.outputTokens += Number(usage.output_tokens ?? 0);
+  accumulator.reasoningTokens += reasoning;
+  accumulator.totalTokens += Number(
+    usage.total_tokens ?? Number(usage.input_tokens ?? 0) + Number(usage.output_tokens ?? 0),
+  );
+}
+
 function parseCodexSessionFile(filePath, canonicalWorktree, accumulator, seenResponses) {
   const records = parseJsonLines(filePath);
   const matchesWorktree = records.some((rec) => {
@@ -170,39 +262,20 @@ function parseCodexSessionFile(filePath, canonicalWorktree, accumulator, seenRes
   }
 
   for (const rec of records) {
+    recordCodexConfigMetadata(rec, accumulator.config);
     if (rec.type === "response_item") {
       extractCodexToolEvent(rec, accumulator.toolEvents);
       continue;
     }
-    if (rec.type !== "token_usage_record" || !rec.payload?.usage) {
-      continue;
+    if (rec.type === "token_usage_record") {
+      recordCodexTokenUsage(rec.payload, accumulator, seenResponses, filePath);
     }
-    const dedupeKey = String(
-      rec.payload.response_id ?? rec.payload.turn_id ?? `${filePath}:${accumulator.totalTokens}`,
-    );
-    if (seenResponses.has(dedupeKey)) {
-      continue;
-    }
-    seenResponses.add(dedupeKey);
-    const usage = rec.payload.usage;
-    if (rec.payload.model) {
-      accumulator.modelSet.add(String(rec.payload.model));
-    }
-    accumulator.inputTokens += Number(usage.input_tokens ?? 0);
-    accumulator.cachedInputTokens += Number(usage.cached_input_tokens ?? 0);
-    accumulator.cacheWriteInputTokens += Number(usage.cache_write_input_tokens ?? 0);
-    accumulator.outputTokens += Number(usage.output_tokens ?? 0);
-    accumulator.reasoningTokens += Number(usage.reasoning_output_tokens ?? 0);
-    accumulator.totalTokens += Number(
-      usage.total_tokens ?? Number(usage.input_tokens ?? 0) + Number(usage.output_tokens ?? 0),
-    );
   }
   return true;
 }
 
 function collectCodexTelemetry(canonicalWorktree, minMtimeMs, homeDir) {
-  const result = emptyUsage("codex");
-  const acc = { ...result, modelSet: new Set() };
+  const acc = { ...emptyUsage("codex"), config: emptyConfigSets() };
   const seenResponses = new Set();
   const files = walkJsonlFiles(join(homeDir, ".codex", "sessions"), minMtimeMs);
   for (const file of files) {
@@ -213,11 +286,17 @@ function collectCodexTelemetry(canonicalWorktree, minMtimeMs, homeDir) {
   return finalizeAccumulator(acc);
 }
 
+function recordClaudeRecordMetadata(rec, config) {
+  addIfPresent(config.cliVersionSet, rec.version);
+  addIfPresent(config.thinkingLevelSet, rec.effort);
+  addIfPresent(config.approvalPolicySet, rec.permissionMode);
+}
+
 function recordClaudeAssistantTurn(message, acc) {
-  if (message.model) {
-    acc.modelSet.add(String(message.model));
-  }
+  addIfPresent(acc.config.modelSet, message.model);
   const usage = message.usage ?? {};
+  addIfPresent(acc.config.serviceTierSet, usage.service_tier);
+  addIfPresent(acc.config.speedSet, usage.speed);
   const input = Number(usage.input_tokens ?? 0);
   const cacheRead = Number(usage.cache_read_input_tokens ?? 0);
   const cacheWrite = Number(usage.cache_creation_input_tokens ?? 0);
@@ -231,7 +310,9 @@ function recordClaudeAssistantTurn(message, acc) {
 
   const content = Array.isArray(message.content) ? message.content : [];
   for (const block of content) {
-    if (block?.type === "tool_use") {
+    if (block?.type === "thinking") {
+      acc.config.thinkingObserved = true;
+    } else if (block?.type === "tool_use") {
       acc.toolEvents.push({
         name: String(block.name ?? "unknown"),
         summary: JSON.stringify(block.input ?? {}).slice(0, 600),
@@ -251,6 +332,7 @@ function parseClaudeSessionFile(filePath, canonicalWorktree, acc, seenMessages) 
   }
 
   for (const rec of records) {
+    recordClaudeRecordMetadata(rec, acc.config);
     if (rec.type !== "assistant" || !rec.message) {
       continue;
     }
@@ -265,7 +347,7 @@ function parseClaudeSessionFile(filePath, canonicalWorktree, acc, seenMessages) 
 }
 
 function collectClaudeTelemetry(canonicalWorktree, minMtimeMs, homeDir) {
-  const acc = { ...emptyUsage("claude"), modelSet: new Set() };
+  const acc = { ...emptyUsage("claude"), config: emptyConfigSets() };
   const seenMessages = new Set();
   const files = walkJsonlFiles(join(homeDir, ".claude", "projects"), minMtimeMs);
   for (const file of files) {
@@ -286,7 +368,11 @@ function parseAgyTranscriptFile(filePath, worktreeAliases, acc) {
       continue;
     }
     if (rec.model) {
-      acc.modelSet.add(String(rec.model));
+      addIfPresent(acc.config.modelSet, rec.model);
+      addIfPresent(acc.config.thinkingLevelSet, inferThinkingLevelFromModel(rec.model));
+    }
+    if (typeof rec.thinking === "string" && rec.thinking.length > 0) {
+      acc.config.thinkingObserved = true;
     }
     const input = Number(rec.input_tokens ?? 0);
     const cached = Number(rec.cache_read_tokens ?? 0);
@@ -308,7 +394,7 @@ function parseAgyTranscriptFile(filePath, worktreeAliases, acc) {
 }
 
 function collectAgyTelemetry(worktreeAliases, minMtimeMs, homeDir) {
-  const acc = { ...emptyUsage("agy"), modelSet: new Set() };
+  const acc = { ...emptyUsage("agy"), config: emptyConfigSets() };
   const brainDir = join(homeDir, ".gemini", "antigravity", "brain");
   const files = walkJsonlFiles(brainDir, minMtimeMs).filter((f) => f.endsWith("transcript.jsonl"));
   for (const file of files) {
@@ -320,11 +406,24 @@ function collectAgyTelemetry(worktreeAliases, minMtimeMs, homeDir) {
 }
 
 function finalizeAccumulator(acc) {
-  const { modelSet, ...rest } = acc;
+  const { config, ...rest } = acc;
+  const models = sortedValues(config.modelSet);
   return {
     ...rest,
-    models: [...modelSet].sort(),
+    models,
     toolCallCount: rest.toolEvents.length,
+    modelConfig: {
+      models,
+      thinkingLevels: sortedValues(config.thinkingLevelSet),
+      reasoningSummaries: sortedValues(config.reasoningSummarySet),
+      providers: sortedValues(config.providerSet),
+      cliVersions: sortedValues(config.cliVersionSet),
+      approvalPolicies: sortedValues(config.approvalPolicySet),
+      sandboxPolicies: sortedValues(config.sandboxPolicySet),
+      serviceTiers: sortedValues(config.serviceTierSet),
+      speeds: sortedValues(config.speedSet),
+      thinkingObserved: config.thinkingObserved,
+    },
   };
 }
 

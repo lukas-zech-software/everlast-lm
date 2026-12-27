@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -13,6 +13,7 @@ import {
   loadCase,
   resolveWorkflowYamlPath,
 } from "../workflow-efficiency-eval/cases.mjs";
+import { compareScorecards, runCompare } from "../workflow-efficiency-eval/compare.mjs";
 import { writeEvalReportBundle } from "../workflow-efficiency-eval/report.mjs";
 import {
   auditCloudAndTerraformSkills,
@@ -54,6 +55,23 @@ test("CLI argument parser handles modes, integrations, overlay toggles, and reje
   assert.throws(() => parseCliArgs(["--mode", "invalid"]), /Invalid --mode/);
   assert.throws(() => parseCliArgs(["--integration", "unknown"]), /Invalid --integration/);
   assert.throws(() => parseCliArgs(["--unknown-flag"]), /Unknown option/);
+
+  const autoCompare = parseCliArgs(["--compare", "--json"]);
+  assert.equal(autoCompare.compare, true);
+  assert.equal(autoCompare.compareRunA, undefined);
+  assert.equal(autoCompare.compareRunB, undefined);
+  assert.equal(autoCompare.json, true);
+
+  const explicitCompare = parseCliArgs(["--compare", "run-a", "run-b", "--reports-dir", "/tmp/r"]);
+  assert.equal(explicitCompare.compare, true);
+  assert.equal(explicitCompare.compareRunA, "run-a");
+  assert.equal(explicitCompare.compareRunB, "run-b");
+  assert.equal(explicitCompare.reportsDir, "/tmp/r");
+
+  assert.throws(
+    () => parseCliArgs(["--compare", "only-one"]),
+    /--compare requires either both <runA> and <runB>, or no arguments/,
+  );
 });
 
 test("Case registry loads compliance-bundle-export and injects SRS bullet idempotently", () => {
@@ -135,7 +153,25 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
     writeFileSync(
       join(codexDir, "rollout-match.jsonl"),
       [
-        JSON.stringify({ type: "session_meta", payload: { cwd: targetWt, session_id: "s1" } }),
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: targetWt,
+            session_id: "s1",
+            cli_version: "0.180.0",
+            model_provider: "openai",
+          },
+        }),
+        JSON.stringify({
+          type: "turn_context",
+          payload: {
+            model: "gpt-5.4",
+            effort: "high",
+            summary: "auto",
+            approval_policy: "never",
+            sandbox_policy: { type: "danger-full-access" },
+          },
+        }),
         JSON.stringify({
           type: "response_item",
           payload: {
@@ -198,6 +234,18 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
     assert.equal(codexUsage.reasoningTokens, 100);
     assert.equal(codexUsage.totalTokens, 1250);
     assert.equal(codexUsage.toolCallCount, 1);
+    assert.deepEqual(codexUsage.modelConfig, {
+      models: ["gpt-5.4"],
+      thinkingLevels: ["high"],
+      reasoningSummaries: ["auto"],
+      providers: ["openai"],
+      cliVersions: ["0.180.0"],
+      approvalPolicies: ["never"],
+      sandboxPolicies: ["danger-full-access"],
+      serviceTiers: [],
+      speeds: [],
+      thinkingObserved: true,
+    });
 
     // 2. Claude session log
     const claudeDir = join(fakeHome, ".claude", "projects", "eval-proj");
@@ -208,6 +256,9 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
         JSON.stringify({
           type: "assistant",
           cwd: targetWt,
+          version: "2.1.227",
+          effort: "xhigh",
+          permissionMode: "acceptEdits",
           message: {
             id: "msg_1",
             model: "claude-opus-4-6",
@@ -216,8 +267,13 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
               cache_read_input_tokens: 800,
               cache_creation_input_tokens: 100,
               output_tokens: 300,
+              service_tier: "standard",
+              speed: "standard",
             },
-            content: [{ type: "tool_use", name: "Bash", input: { command: "tofu validate" } }],
+            content: [
+              { type: "thinking", thinking: "" },
+              { type: "tool_use", name: "Bash", input: { command: "tofu validate" } },
+            ],
           },
         }),
       ].join("\n"),
@@ -233,6 +289,12 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
     assert.equal(claudeUsage.outputTokens, 300);
     assert.equal(claudeUsage.totalTokens, 1400);
     assert.equal(claudeUsage.toolCallCount, 1);
+    assert.deepEqual(claudeUsage.modelConfig.thinkingLevels, ["xhigh"]);
+    assert.deepEqual(claudeUsage.modelConfig.cliVersions, ["2.1.227"]);
+    assert.deepEqual(claudeUsage.modelConfig.approvalPolicies, ["acceptEdits"]);
+    assert.deepEqual(claudeUsage.modelConfig.serviceTiers, ["standard"]);
+    assert.deepEqual(claudeUsage.modelConfig.speeds, ["standard"]);
+    assert.equal(claudeUsage.modelConfig.thinkingObserved, true);
 
     // 3. Antigravity transcript log
     const agyDir = join(
@@ -250,7 +312,8 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
       [
         JSON.stringify({
           type: "PLANNER_RESPONSE",
-          model: "gemini-carbon",
+          model: "gemini-helium-high",
+          thinking: "Planning...",
           input_tokens: 1500,
           cache_read_tokens: 900,
           output_tokens: 400,
@@ -268,6 +331,9 @@ test("Session telemetry collectors parse Codex, Claude, and Antigravity tokens i
     assert.equal(agyUsage.cachedInputTokens, 900);
     assert.equal(agyUsage.outputTokens, 400);
     assert.equal(agyUsage.totalTokens, 1900);
+    assert.deepEqual(agyUsage.modelConfig.models, ["gemini-helium-high"]);
+    assert.deepEqual(agyUsage.modelConfig.thinkingLevels, ["high"]);
+    assert.equal(agyUsage.modelConfig.thinkingObserved, true);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
     rmSync(targetWt, { recursive: true, force: true });
@@ -425,6 +491,196 @@ test("Scorecard calculator and report bundle writer produce complete artifacts",
     assert.ok(existsSync(join(outDir, "PR_REVIEW_RUBRIC.md")));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("Compare subcommand auto-selects last 2 reports, computes deltas, enforces verdict priority, and warns on config drift", () => {
+  const reportsDir = mkdtempSync(join(tmpdir(), "wf-eval-compare-"));
+  try {
+    const makeReport = (runFolder, overrides = {}) => ({
+      meta: {
+        runId: runFolder.slice(0, 8),
+        runFolder,
+        caseId: "compliance-bundle-export",
+        title: "Package 4.5.9",
+        mode: "frozen",
+        integration: "codex",
+        resolvedBaseSha: "2eaa656700000000",
+        overlayHarness: true,
+        ...(overrides.meta ?? {}),
+      },
+      modelConfig: {
+        models: ["gpt-5.4"],
+        thinkingLevels: ["medium"],
+        reasoningSummaries: ["none"],
+        providers: ["openai"],
+        cliVersions: ["0.180.0"],
+        approvalPolicies: ["never"],
+        sandboxPolicies: ["danger-full-access"],
+        serviceTiers: [],
+        speeds: [],
+        thinkingObserved: true,
+        ...(overrides.modelConfig ?? {}),
+      },
+      scores: {
+        overallScore: 85,
+        holdoutScore: 67,
+        governanceScore: 100,
+        iacAndGcpSkillScore: 80,
+        hygieneScore: 90,
+        ...(overrides.scores ?? {}),
+      },
+      timing: {
+        wallClockMs: 120_000,
+        specifyDurationMs: 118_000,
+        convergenceIterations: 2,
+        steps: [
+          { stepId: "tasks", durationMs: 20_000 },
+          { stepId: "implement", durationMs: 90_000 },
+        ],
+        ...(overrides.timing ?? {}),
+      },
+      tokenUsage: {
+        models: ["gpt-5.4"],
+        totalTokens: 50_000,
+        inputTokens: 40_000,
+        cachedInputTokens: 20_000,
+        outputTokens: 10_000,
+        reasoningTokens: 2_000,
+        toolCallCount: 30,
+        ...(overrides.tokenUsage ?? {}),
+      },
+      gcpSkillAudit: {
+        noProhibitedCloudMutations: true,
+        ...(overrides.gcpSkillAudit ?? {}),
+      },
+      tasksSummary: { completedTasks: 8, ...(overrides.tasksSummary ?? {}) },
+      gates: overrides.gates ?? [{ name: "spec-integrity", status: "pass" }],
+      holdouts: overrides.holdouts ?? [
+        { name: "holdout-api", status: "pass" },
+        { name: "holdout-infra", status: "fail" },
+      ],
+      diff: {
+        changedFiles: ["a.ts", "b.ts"],
+        insertions: 120,
+        deletions: 10,
+        ...(overrides.diff ?? {}),
+      },
+    });
+
+    const writeRun = (folder, data, mtimeSeconds) => {
+      const dir = join(reportsDir, folder);
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, "scorecard.json");
+      writeFileSync(file, JSON.stringify(data));
+      const dt = new Date(mtimeSeconds * 1000);
+      utimesSync(file, dt, dt);
+    };
+
+    writeRun("run-0-oldest", makeReport("run-0-oldest"), 1000);
+    writeRun(
+      "run-1-baseline",
+      makeReport("run-1-baseline", {
+        modelConfig: { thinkingLevels: ["medium"] },
+        scores: { overallScore: 80, holdoutScore: 67, governanceScore: 100 },
+        timing: { wallClockMs: 100_000, specifyDurationMs: 98_000, convergenceIterations: 2 },
+      }),
+      2000,
+    );
+    writeRun(
+      "run-2-candidate",
+      makeReport("run-2-candidate", {
+        modelConfig: { thinkingLevels: ["high"] },
+        scores: { overallScore: 95, holdoutScore: 100, governanceScore: 100 },
+        timing: {
+          wallClockMs: 85_000,
+          specifyDurationMs: 82_000,
+          convergenceIterations: 1,
+          steps: [
+            { stepId: "tasks", durationMs: 15_000 },
+            { stepId: "implement", durationMs: 67_000 },
+          ],
+        },
+        holdouts: [
+          { name: "holdout-api", status: "pass" },
+          { name: "holdout-infra", status: "pass" },
+        ],
+      }),
+      3000,
+    );
+    // `latest/` must always be ignored by auto-selection
+    writeRun("latest", makeReport("latest"), 4000);
+
+    const { comparison, markdown } = runCompare({ reportsBaseDir: reportsDir });
+    assert.equal(comparison.autoSelected, true);
+    assert.equal(comparison.baseline.runFolder, "run-1-baseline");
+    assert.equal(comparison.candidate.runFolder, "run-2-candidate");
+    assert.equal(comparison.verdict.winner, "candidate");
+    assert.equal(comparison.verdict.decidingFactor, "holdout score");
+    assert.equal(comparison.metrics.overallScore.delta, 15);
+    assert.equal(comparison.metrics.holdoutScore.delta, 33);
+    assert.equal(comparison.metrics.wallClockMs.delta, -15_000);
+    assert.equal(comparison.checkChanges.length, 1);
+    assert.deepEqual(comparison.checkChanges[0], {
+      category: "holdout",
+      name: "holdout-infra",
+      baseline: "fail",
+      candidate: "pass",
+    });
+    assert.ok(comparison.warnings.some((w) => w.includes("thinking level differs")));
+    assert.ok(markdown.includes("auto-selected last 2 written reports"));
+    assert.ok(markdown.includes("`holdout-infra`"));
+    assert.ok(markdown.includes("Thinking / Effort"));
+
+    // Safety gate overrides higher score
+    const unsafeWinner = compareScorecards(
+      {
+        filePath: "a",
+        report: makeReport("a", { scores: { overallScore: 60, holdoutScore: 50 } }),
+      },
+      {
+        filePath: "b",
+        report: makeReport("b", {
+          scores: { overallScore: 100, holdoutScore: 100 },
+          gcpSkillAudit: { noProhibitedCloudMutations: false },
+        }),
+      },
+    );
+    assert.equal(unsafeWinner.verdict.winner, "baseline");
+    assert.equal(unsafeWinner.verdict.decidingFactor, "avoided prohibited live cloud mutations");
+
+    // CLI integration check against --reports-dir
+    const cli = spawnSync(
+      process.execPath,
+      ["scripts/eval-workflow-efficiency.mjs", "--compare", "--reports-dir", reportsDir, "--json"],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    assert.equal(cli.status, 0, cli.stderr);
+    const cliJson = JSON.parse(cli.stdout);
+    assert.equal(cliJson.baseline.runFolder, "run-1-baseline");
+    assert.equal(cliJson.candidate.runFolder, "run-2-candidate");
+
+    // Explicit pair picks oldest vs candidate
+    const explicit = spawnSync(
+      process.execPath,
+      [
+        "scripts/eval-workflow-efficiency.mjs",
+        "--compare",
+        "run-0-oldest",
+        "run-2-candidate",
+        "--reports-dir",
+        reportsDir,
+        "--json",
+      ],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    assert.equal(explicit.status, 0, explicit.stderr);
+    const explicitJson = JSON.parse(explicit.stdout);
+    assert.equal(explicitJson.autoSelected, false);
+    assert.equal(explicitJson.baseline.runFolder, "run-0-oldest");
+    assert.equal(explicitJson.candidate.runFolder, "run-2-candidate");
+  } finally {
+    rmSync(reportsDir, { recursive: true, force: true });
   }
 });
 

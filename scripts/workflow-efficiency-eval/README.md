@@ -46,12 +46,27 @@ pnpm eval:workflow --mode frozen --integration codex --base-sha 2eaa6567 --no-ov
 
 # 5. Re-score an already-executed preserved worktree without re-running the agent
 pnpm eval:workflow --score-worktree /private/tmp/everlast-wf-eval-1234abcd
+
+# 6. Compare the last 2 reports written in reports/workflow-efficiency/ (auto-selected)
+pnpm eval:workflow --compare
+
+# 7. Compare two explicit runs (folder names, directories, or scorecard.json paths; add --json for JSON output)
+pnpm eval:workflow --compare <runA> <runB>
 ```
 
 ## Output Artifacts (`reports/workflow-efficiency/`)
 
 Each run writes a gitignored report bundle under `reports/workflow-efficiency/<timestamp>-<case>-<mode>-<integration>/` (and mirrors it to `reports/workflow-efficiency/latest/`):
 
-- `SCORECARD.md` & `scorecard.json`: Composite 0–100 score, per-step Specify wall-clock breakdown, CLI token usage (`input`, `cached`, `output`, `reasoning`, cache hit rate), Google Cloud & OpenTofu skill-usage audit, governance gate matrix, and author-blind holdout results (`holdout-api`, `holdout-web`, `holdout-infra`).
+- `SCORECARD.md` & `scorecard.json`: Composite 0–100 score, per-step Specify wall-clock breakdown, CLI token usage (`input`, `cached`, `output`, `reasoning`, cache hit rate), model & runtime parameters (`modelConfig`: model IDs, thinking/effort level, reasoning summary, CLI version, approval/sandbox policy, service tier/speed, thinking activity), Google Cloud & OpenTofu skill-usage audit, governance gate matrix, and author-blind holdout results (`holdout-api`, `holdout-web`, `holdout-infra`).
 - `PR_DIFF.patch`: Exact agent diff (`eval-base..HEAD`) for local PR inspection.
 - `PR_REVIEW_RUBRIC.md`: Structured 5-dimension review brief for deep code-review comparison.
+
+## Comparing Runs (`--compare`)
+
+Running `pnpm eval:workflow --compare` prints a Markdown comparison table (or JSON with `--json`) with **Run A** as baseline and **Run B** as candidate:
+
+- **Default (no run arguments)**: automatically picks the **last 2 reports written** under `reports/workflow-efficiency/` (excluding `latest/`), ordered oldest as Run A and newest as Run B.
+- **Explicit pair**: pass two run folder names, report directories, or `scorecard.json` paths (`--compare <runA> <runB>`).
+- **Verdict precedence**: prohibited live cloud mutations → holdout score → governance score → overall weighted score → wall-clock time → total tokens.
+- **Comparability notes**: flags differing `caseId`, `mode`, `resolvedBaseSha`, `overlayHarness`, `integration`, `models`, or `thinkingLevels`.

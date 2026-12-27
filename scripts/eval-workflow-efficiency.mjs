@@ -20,6 +20,7 @@ import {
   VALID_INTEGRATIONS,
   VALID_MODES,
 } from "./workflow-efficiency-eval/cases.mjs";
+import { defaultReportsBaseDir, runCompare } from "./workflow-efficiency-eval/compare.mjs";
 import { writeEvalReportBundle } from "./workflow-efficiency-eval/report.mjs";
 import {
   auditCloudAndTerraformSkills,
@@ -51,6 +52,9 @@ Options:
   --score-worktree <path>   Re-score an existing preserved eval worktree without running Specify
   --keep-worktree           Preserve the ephemeral /tmp worktree after scoring
   --output-dir <path>       Custom report directory (default: reports/workflow-efficiency/<runFolder>)
+  --reports-dir <path>      Base reports directory for --compare (default: reports/workflow-efficiency)
+  --compare [runA] [runB]   Compare two runs (path, scorecard.json, or folder name). When omitted,
+                            automatically compares the last 2 reports written in --reports-dir
   --list-cases              List available benchmark cases and exit
   --json                    Print JSON summary to stdout
   --help                    Show this help message
@@ -71,6 +75,7 @@ const VALUE_FLAG_KEYS = {
   "--base-sha": "baseSha",
   "--score-worktree": "scoreWorktree",
   "--output-dir": "outputDir",
+  "--reports-dir": "reportsDir",
 };
 
 const BOOLEAN_FLAG_VALUES = {
@@ -84,6 +89,19 @@ const BOOLEAN_FLAG_VALUES = {
   "--json": ["json", true],
 };
 
+function readCompareArgs(argv, startIndex) {
+  const args = [];
+  let cursor = startIndex;
+  while (cursor + 1 < argv.length && !argv[cursor + 1].startsWith("--") && args.length < 2) {
+    cursor += 1;
+    args.push(argv[cursor]);
+  }
+  if (args.length === 1) {
+    throw new Error("--compare requires either both <runA> and <runB>, or no arguments");
+  }
+  return { compareRunA: args[0], compareRunB: args[1], nextIndex: cursor };
+}
+
 export function parseCliArgs(argv) {
   const opts = {
     caseId: "compliance-bundle-export",
@@ -95,6 +113,10 @@ export function parseCliArgs(argv) {
     keepWorktree: false,
     scoreWorktree: undefined,
     outputDir: undefined,
+    reportsDir: undefined,
+    compare: false,
+    compareRunA: undefined,
+    compareRunB: undefined,
     listOnly: false,
     json: false,
     help: false,
@@ -102,6 +124,14 @@ export function parseCliArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg === "--compare") {
+      const parsed = readCompareArgs(argv, i);
+      opts.compare = true;
+      opts.compareRunA = parsed.compareRunA;
+      opts.compareRunB = parsed.compareRunB;
+      i = parsed.nextIndex;
+      continue;
+    }
     const boolMapping = BOOLEAN_FLAG_VALUES[arg];
     if (boolMapping) {
       opts[boolMapping[0]] = boolMapping[1];
@@ -266,7 +296,7 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
     .replace(/\.\d+Z$/, "Z");
   const runFolder = `${timestampSlug}-${caseDef.id}-${opts.mode}-${opts.integration}`;
   const { patchText, ...diffWithoutPatch } = verification.diffSummary;
-  const { toolEvents: _rawToolEvents, ...tokenSummary } = tokenUsage;
+  const { toolEvents: _rawToolEvents, modelConfig, ...tokenSummary } = tokenUsage;
 
   const report = {
     meta: {
@@ -284,6 +314,7 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
         opts.keepWorktree || Boolean(opts.scoreWorktree) ? provisioned.worktreePath : null,
       specifyExitCode: execStats.exitCode,
     },
+    modelConfig,
     scores,
     timing: {
       wallClockMs: execStats.wallClockMs || specifyTelemetry.totalDurationMs,
@@ -343,6 +374,16 @@ function main() {
   }
 
   const repoRoot = realpathSync(process.cwd());
+  if (opts.compare) {
+    const reportsBaseDir = opts.reportsDir ?? defaultReportsBaseDir(repoRoot);
+    const { comparison, markdown } = runCompare({
+      reportsBaseDir,
+      runA: opts.compareRunA,
+      runB: opts.compareRunB,
+    });
+    console.log(opts.json ? JSON.stringify(comparison, null, 2) : markdown);
+    return;
+  }
   const caseDef = loadCase(opts.caseId);
   const workflowYamlPath = resolveWorkflowYamlPath(opts.mode);
   const runId = randomUUID().slice(0, 8);

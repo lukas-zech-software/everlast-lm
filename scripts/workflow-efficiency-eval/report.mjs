@@ -29,6 +29,42 @@ function formatPhaseTable(steps) {
   return lines.join("\n");
 }
 
+function formatCodeList(values, fallback = "_unavailable_") {
+  return Array.isArray(values) && values.length > 0
+    ? values.map((v) => `\`${v}\``).join(", ")
+    : fallback;
+}
+
+function formatModelConfigBlock(report) {
+  const cfg = report.modelConfig ?? {};
+  const models = cfg.models?.length ? cfg.models : (report.tokenUsage?.models ?? []);
+  const lines = [
+    `- **Models Observed**: ${formatCodeList(models)}`,
+    `- **Thinking / Effort Level**: ${formatCodeList(cfg.thinkingLevels)}`,
+  ];
+  if (cfg.reasoningSummaries?.length) {
+    lines.push(`- **Reasoning Summary**: ${formatCodeList(cfg.reasoningSummaries)}`);
+  }
+  if (cfg.providers?.length) {
+    lines.push(`- **Model Provider**: ${formatCodeList(cfg.providers)}`);
+  }
+  if (cfg.cliVersions?.length) {
+    lines.push(`- **CLI Version**: ${formatCodeList(cfg.cliVersions)}`);
+  }
+  if (cfg.approvalPolicies?.length || cfg.sandboxPolicies?.length) {
+    lines.push(
+      `- **Approval / Sandbox Policy**: ${formatCodeList(cfg.approvalPolicies, "_n/a_")} / ${formatCodeList(cfg.sandboxPolicies, "_n/a_")}`,
+    );
+  }
+  if (cfg.serviceTiers?.length || cfg.speeds?.length) {
+    lines.push(
+      `- **Service Tier / Speed**: ${formatCodeList(cfg.serviceTiers, "_n/a_")} / ${formatCodeList(cfg.speeds, "_n/a_")}`,
+    );
+  }
+  lines.push(`- **Thinking Activity Observed**: \`${Boolean(cfg.thinkingObserved)}\``);
+  return lines.join("\n");
+}
+
 export function renderScorecardMarkdown(report) {
   const { meta, scores, timing, tokenUsage, gcpSkillAudit, tasksSummary, gates, holdouts, diff } =
     report;
@@ -59,11 +95,14 @@ export function renderScorecardMarkdown(report) {
 
 - **Wall-Clock Workflow Runtime**: \`${formatSeconds(timing.wallClockMs)}\`
 - **Specify Pipeline Duration**: \`${formatSeconds(timing.specifyDurationMs)}\` (Convergence passes: \`${timing.convergenceIterations}\`)
-- **Models Observed**: ${tokenUsage.models.length > 0 ? tokenUsage.models.map((m) => `\`${m}\``).join(", ") : "_unavailable_"}
 - **Total Tokens**: \`${tokenUsage.totalTokens.toLocaleString("en-US")}\`
   - Input Tokens: \`${tokenUsage.inputTokens.toLocaleString("en-US")}\` (Cached Read: \`${tokenUsage.cachedInputTokens.toLocaleString("en-US")}\`, Cache Hit Rate: \`${cacheHitPct}\`)
   - Output Tokens: \`${tokenUsage.outputTokens.toLocaleString("en-US")}\` (Reasoning: \`${tokenUsage.reasoningTokens.toLocaleString("en-US")}\`)
 - **Agent Tool Calls**: \`${tokenUsage.toolCallCount}\` across \`${tokenUsage.sessionsMatched}\` session log(s)
+
+### Model & Runtime Parameters
+
+${formatModelConfigBlock(report)}
 
 ### Per-Step Spec Kit Timings
 
