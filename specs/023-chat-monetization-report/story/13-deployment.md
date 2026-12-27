@@ -13,7 +13,7 @@ reads what the application has already recorded.
 | Commit | `e6217a585d503eebb13b7ab28d17c66ad4c6c8b8`, with exactly the content that was reviewed |
 | Changes in `apps/`, `packages/` and `infra/` | None |
 | Checks on `main` after the merge | All passed: [CI](https://github.com/lukas-zech-software/everlast-lm/actions/runs/52021449185), [spec integrity](https://github.com/lukas-zech-software/everlast-lm/actions/runs/52021449182) |
-| Release | v4.6.0, waits for the owner's approval |
+| Release | [v4.6.0](https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.6.0), published on 2026-12-27 at 03:18 UTC on the merge commit, after the owner approved the notes |
 
 ## What `dev` runs
 

@@ -178,6 +178,40 @@ steps:
     turning_point: >-
       The automatic review found errors in the code, such as a slow query that looked like an empty bill. Lukas's comment questioned the approach itself.
     capture: { file: 12-review.png, state: planned }
+  - id: 13
+    title: Merge and release
+    question: Is it running?
+    date: 2026-12-26
+    commit: e6217a585d503eebb13b7ab28d17c66ad4c6c8b8
+    links:
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+      - label: Release v4.6.0
+        url: https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.6.0
+    guided_by:
+      rule: The constitution gives every feature a release. v4.6 is a reporting release without new user features.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/e6217a585d503eebb13b7ab28d17c66ad4c6c8b8/.specify/memory/constitution.md#v-release-gates
+    intervention: Told the agent to merge the pull request, then approved the release notes and the publication of v4.6.0 on 27 December.
+    agent_work: Merged the pull request, checked that the merged content is the reviewed content, and wrote and published the release notes.
+    turning_point: >-
+      There was nothing to deploy, because the report runs on the owner's computer and the application did not change. The story says so instead of staging
+      a deployment.
+    capture: { file: 13-release.png, state: planned }
+  - id: 14
+    title: Check the merged version
+    question: Does it work where users would use it?
+    date: 2026-12-26
+    commit: b9ce28ff5f10d8eb01edd9b880ad0ec30ddfed72
+    links: []
+    guided_by:
+      rule: The constitution does not accept passing tests alone. Every release needs a version that runs.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/e6217a585d503eebb13b7ab28d17c66ad4c6c8b8/.specify/memory/constitution.md#v-release-gates
+    intervention: none
+    agent_work: >-
+      Ran the tests and the reports in a new checkout of the merge commit and went through the acceptance scenarios. 16 of 17 passed there. The comparison
+      of a simulation with the telemetry was not repeated, because it had passed on 23 December.
+    turning_point: none
+    capture: { file: 14-check.png, state: planned }
   - id: 15
     title: Measure the result
     question: Is Chat ready to be priced?
