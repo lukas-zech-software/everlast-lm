@@ -1,5 +1,9 @@
-> [!IMPORTANT]
-> I’m rebuilding the documentation and will publish a new project presentation in the next few days.
+> [!NOTE]
+> **From business goal to shipped feature — one owner, zero handoffs.**
+>
+> Most engineering projects lose momentum in the gap between business goals and technical execution. I bridge that gap with over 16 years of full-stack engineering and agentic AI development — understanding requirements, writing the specs, and shipping production systems and reporting the KPIs in a single holistic development process.
+>
+> [![Explore the Proof-of-Craft Portfolio](https://img.shields.io/badge/Explore_the_Proof--of--Craft_Portfolio-1d4ed8?style=for-the-badge)](https://lukas-zech-software.github.io/everlast-lm/)
 
 <img src="docs/assets/readme-header.png" width="100%" alt="everlast-lm — Agentic Software Engineering Showcase. Lukas Zech, AI Product Engineer.">
 

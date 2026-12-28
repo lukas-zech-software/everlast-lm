@@ -1,0 +1,274 @@
+audit_metadata:
+  commit_sha: "3a9a356d2d77d481a299ae618faf28d344df2b40"
+  repo_url: "https://github.com/lukas-zech-software/everlast-lm"
+  audited_at: "2026-12-27T04:01:17Z"
+  working_tree_clean: false
+
+positioning:
+  angle: "The Zero-Handoff Product Builder (Founder-Backed)"
+  target_roles:
+    - "Senior Product Engineer"
+    - "Senior Backend Engineer (End-to-End Ownership)"
+  target_market: "SaaS & Product Companies / Scale-ups"
+  hero_headline: "From business goal to shipped feature — one owner, zero handoffs."
+  hero_subline: >
+    Most engineering projects lose momentum in the gap between business goals and technical
+    execution. I bridge that gap with over 16 years of full-stack engineering and agentic AI
+    development — understanding requirements, writing the specs, and shipping production systems
+    and reporting the KPIs in a single holistic development process.
+  origin_story: >
+    Most of my real-world production work lives inside private repositories under NDA. I built
+    this open-source project for two reasons: to satisfy my own curiosity by applying modern
+    engineering concepts inside a complex system, and to give hiring teams concrete proof they
+    can inspect before the first interview. It is intentionally not a commercial product—the
+    domain serves as a realistic vehicle for the engineering behind it.
+  closing_hook: >
+    I genuinely enjoy building complex software—that is why this project exists in the first
+    place. Still, I would much rather put that energy into a real product than a billboard.
+  primary_cta:
+    label: "Contact Details"
+    target: "https://github.com/lukas-zech-software"
+
+commercial_sprint:
+  title: "From a CEO's business requirement to a decision-ready answer"
+  release_tag: "v4.6.0"
+  release_url: "https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.6.0"
+  pr_url: "https://github.com/lukas-zech-software/everlast-lm/pull/283"
+  honesty_note: "This walkthrough uses a simulated business scenario—the CEO and company are fictional, while the requirements, review trail, automated checks, and finished report are real work in this repository."
+  executive_report_path: "specs/023-chat-monetization-report/story/16-report.md"
+  executive_report_permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/specs/023-chat-monetization-report/story/16-report.md"
+  steps:
+    - id: "01-ceo-brief"
+      label: "Business input"
+      headline: "Business input: The CEO's requirements"
+      summary: "The CEO needs to know whether a free chat feature is ready for paid plans. Before anything is built, we agree on the exact business questions to answer and what readiness looks like."
+      proof_label: "Read the business brief"
+      repo_path: "specs/023-chat-monetization-report/story/02-brief.md"
+      line_range: "L1-L55"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/specs/023-chat-monetization-report/story/02-brief.md#L1-L55"
+    - id: "02-formal-spec"
+      label: "Step 2"
+      headline: "Written rules before building"
+      summary: "Those business questions are turned into clear, testable rules—including privacy limits and what happens when data is missing—so there are no surprises later."
+      proof_label: "Read the written rules"
+      repo_path: "spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md"
+      line_range: "L26-L80"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/spec/requirements/v4.6/package_4_6_1_chat_pricing_insights.md#L26-L80"
+    - id: "03-agent-plan"
+      label: "Step 3"
+      headline: "Design & cost check"
+      summary: "Before work starts, the plan checks how the new piece fits the product and rejects expensive cloud add-ons in favor of a simpler, zero-fixed-cost setup."
+      proof_label: "Inspect the plan"
+      repo_path: "specs/023-chat-monetization-report/plan.md"
+      line_range: "L28-L68"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/specs/023-chat-monetization-report/plan.md#L28-L68"
+    - id: "04-pull-request"
+      label: "Step 4"
+      headline: "Built, tested & peer-reviewed"
+      summary: "Every calculation is backed by automated checks written before the solution. Five review findings are caught and fixed before anything is approved."
+      proof_label: "See the review trail"
+      repo_path: "business-intelligence/pricing/kpis.mjs"
+      line_range: null
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/pull/283"
+    - id: "05-release-deploy"
+      label: "Step 5"
+      headline: "Published without disrupting users"
+      summary: "Once every automated check passes, the work ships as Release v4.6.0. Because it reuses data the product already collects, nothing in the live app is put at risk."
+      proof_label: "View Release v4.6.0"
+      repo_path: "specs/023-chat-monetization-report/story/13-deployment.md"
+      line_range: "L8-L17"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.6.0"
+    - id: "06-live-verification"
+      label: "Step 6"
+      headline: "Verified end-to-end"
+      summary: "The finished release is checked from scratch against real recorded usage to confirm that every scenario behaves as promised outside the author's own setup."
+      proof_label: "Read the verification log"
+      repo_path: "specs/023-chat-monetization-report/story/13-deployment.md"
+      line_range: "L26-L57"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/specs/023-chat-monetization-report/story/13-deployment.md#L26-L57"
+    - id: "07-executive-report"
+      label: "Business output"
+      headline: "Business output: A delivered feature and KPI report"
+      summary: "The CEO receives a one-page business intelligence answer in plain language—complete with a clear recommendation, honest limits, and concrete next steps."
+      proof_label: "Inspect the final report"
+      repo_path: "specs/023-chat-monetization-report/story/16-report.md"
+      line_range: "L1-L51"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/specs/023-chat-monetization-report/story/16-report.md#L1-L51"
+
+claims:
+  - id: "claim-01-end-to-end-ownership"
+    audience: "Hiring Manager / Head of Product"
+    employer_pain: >
+      In growing SaaS teams, speed and commercial context get lost in the handoffs between
+      product ideas, backend engineering, operations, and business analytics.
+    headline: "From business use case to sellable product—and the production numbers behind it."
+    narrative: >
+      Having built a commercial product from scratch with non-technical co-founders, I know
+      engineering doesn't end when code merges. I listen to the business case, architect and
+      ship a usable system to production, and build the reporting layer so stakeholders can
+      measure how the product actually performs.
+    required_proof: >
+      A traceable end-to-end chain in the repository connecting all three beats: documented
+      business/product requirements, the working backend and deployment setup, and concrete
+      business intelligence or production metric outputs.
+    verification_status: "VERIFIED"
+    evidence:
+      - summary: "FR card NFR-OBS-04: the owner requirement to see per-notebook usage and token consumption, written as testable EARS statements plus a user story."
+        artifact_type: "spec_contract"
+        repo_path: "spec/requirements/v4.5/package_4_5_7_observability_telemetry.md"
+        line_range: "L257-L264"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/spec/requirements/v4.5/package_4_5_7_observability_telemetry.md#L257-L264"
+        why_it_proves_claim: "Line 264 states the business question (which notebooks and features matter, and what they cost); lines 258-262 define the events that answer it. This is the requirements beat of the chain."
+      - summary: "Production code path in the NestJS chat service that records one usage event per answered, refused or failed chat turn."
+        artifact_type: "code"
+        repo_path: "apps/api/src/chat/chat.service.ts"
+        line_range: "L194-L218"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/apps/api/src/chat/chat.service.ts#L194-L218"
+        why_it_proves_claim: "Implements the chat-turn clause of the requirement above: lines 207-211 classify the published answer, line 215 excludes cancelled turns. The API service it runs in is deployed by the Cloud Run resource at infra/modules/compute/main.tf line 240."
+      - summary: "Saved BI report data from the live dev environment over 30 days: product actions by outcome, and request health of the deployed Cloud Run services."
+        artifact_type: "bi_analytics"
+        repo_path: "business-intelligence/examples/2026-12-22-dev/data.json"
+        line_range: "L401-L487"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/business-intelligence/examples/2026-12-22-dev/data.json#L401-L487"
+        why_it_proves_claim: "Lines 412-416 and 442-446 report 34 answered and 3 refused chat turns, the outcomes recorded by the code above. Lines 459-486 show the deployed API, web and worker serving requests. Lines 3-5 mark the data as live and from dev, so it is development usage, not customer traffic."
+
+  - id: "claim-02-controlled-ai"
+    audience: "CTO / VP Engineering"
+    employer_pain: >
+      AI coding tools boost raw output, but without hard guardrails they flood codebases with
+      unmaintainable slop, subtle regressions, and heavy PR review overhead.
+    headline: "AI-accelerated delivery backed by engineering discipline, not guesswork."
+    narrative: >
+      I don't use AI to generate unchecked code faster—I constrain it with formal specifications,
+      explicit contracts, and automated verification gates. The result is higher shipping velocity
+      with predictable, auditable, production-grade output.
+    required_proof: >
+      Concrete guardrails and workflows committed to the repository (formal specs, schemas,
+      agent constraints, or automated verification checks) that demonstrably steer and validate
+      AI-assisted development.
+    verification_status: "VERIFIED"
+    evidence:
+      - summary: "Nine-gate Constitution Check (CC-01 to CC-09) that every agent-written plan must evaluate before research and again after design."
+        artifact_type: "spec_contract"
+        repo_path: ".specify/memory/constitution.md"
+        line_range: "L368-L384"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/.specify/memory/constitution.md#L368-L384"
+        why_it_proves_claim: "The gates are specific constraints on agent output: cited requirement IDs (CC-01), failing tests before code (CC-02), shared schemas (CC-05) and module boundaries (CC-09). Lines 371-372 state that a table entry alone does not justify a CC-09 exception."
+      - summary: "CI steps that run the architecture checker's own fixtures, then check dependency boundaries and feature evidence against the pull request's base commit."
+        artifact_type: "ci_pipeline"
+        repo_path: ".github/workflows/spec-integrity.yml"
+        line_range: "L36-L50"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/.github/workflows/spec-integrity.yml#L36-L50"
+        why_it_proves_claim: "Lines 42-50 compare the exception list with the base commit, so a change cannot approve its own violation. At this commit the checker reports 0 findings and 0 exceptions."
+      - summary: "Mutation-style type proofs: 12 committed patches each introduce one breaking change, and the type-check must fail in the named file."
+        artifact_type: "test"
+        repo_path: "scripts/type-proofs.mjs"
+        line_range: "L19-L119"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/type-proofs.mjs#L19-L119"
+        why_it_proves_claim: "The table (lines 19-87) names the file where each break must surface; lines 104-119 fail the proof if the compiler stays green or reports the error elsewhere. This validates the guardrail itself, not only the code."
+
+  - id: "claim-03-pragmatic-architecture"
+    audience: "Tech Lead / Technical Reviewer"
+    employer_pain: >
+      Scale-ups lose months to two extremes: fragile prototypes that break under real customers,
+      or over-engineered abstractions nobody dares to change six months later.
+    headline: "Clean boundaries and maintainable architecture—without over-engineering."
+    narrative: >
+      The real test of backend architecture is how safely and quickly a team can adapt when the
+      business evolves half a year from now. I favor crisp module boundaries, explicit contracts,
+      and documented trade-offs over speculative layers of abstraction.
+    required_proof: >
+      Clear repository layout with well-defined responsibilities, explicit interface contracts,
+      meaningful automated tests, and documented architectural decisions—including where
+      complexity was deliberately avoided.
+    verification_status: "VERIFIED"
+    evidence:
+      - summary: "Workspace packages directory: eight shared libraries (cloud, contracts, db, evals, notes, studio, telemetry, testkit), separate from the application code in apps/."
+        artifact_type: "architecture_doc"
+        repo_path: "packages"
+        line_range: null
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/tree/3a9a356d2d77d481a299ae618faf28d344df2b40/packages"
+        why_it_proves_claim: "Each folder is its own workspace package with a named responsibility, for example contracts for the shared API schemas and db for persistence. The no-cross-app and no-shared-to-app rules in scripts/architecture/rules enforce the dependency direction in CI."
+      - summary: "Contract tests for source scoping: a chat turn is dropped from history when any source it used is no longer selected."
+        artifact_type: "test"
+        repo_path: "packages/contracts/test/context-provenance.test.ts"
+        line_range: "L19-L66"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/packages/contracts/test/context-provenance.test.ts#L19-L66"
+        why_it_proves_claim: "The tests assert behaviour at the shared contract boundary, not implementation details. Lines 46-66 cover the subtle case where a deselected source was used but never cited."
+      - summary: "Decision D27: retire the signed-authorisation, calibrated-clock and bridge benchmark tooling instead of porting it to the new backend."
+        artifact_type: "architecture_doc"
+        repo_path: "docs/solution-architecture.md"
+        line_range: "L581-L591"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/docs/solution-architecture.md#L581-L591"
+        why_it_proves_claim: "Records complexity deliberately removed, why it was disproportionate, and the simpler replacement checks (lines 587-589), including what was deleted as a consequence."
+
+  - id: "claim-04-force-multiplier"
+    audience: "Engineering Manager / Technical Recruiter"
+    employer_pain: >
+      Many senior hires only raise their own individual output, while onboarding friction, stale
+      docs, and manual workflows keep slowing down everyone else.
+    headline: "I don't just ship faster myself—I remove friction for the whole team."
+    narrative: >
+      Reproducible setups, living documentation, and workflow automation are part of my definition
+      of done. That shortens ramp-up time for new teammates, removes recurring operational errors,
+      and keeps delivery sustainable as the team scales.
+    required_proof: >
+      Reproducible developer experience and automation (scripts, CI checks, one-command local
+      setup) alongside concise, current documentation that lets a stranger understand and run
+      the system without hand-holding.
+    verification_status: "VERIFIED"
+    evidence:
+      - summary: "Single dev runner that starts PostgreSQL in Docker, creates and migrates the database, then launches the API, worker and web app."
+        artifact_type: "code"
+        repo_path: "scripts/dev.mjs"
+        line_range: "L28-L95"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/dev.mjs#L28-L95"
+        why_it_proves_claim: "Lines 28-35 prepare the database and lines 58-95 start all services with generated local settings, so one command after install brings up the stack. The --offline flag (line 16) removes the need for cloud credentials, without model answers."
+      - summary: "CI step that regenerates telemetry names, the signal catalog and dashboards, and fails if the committed files differ."
+        artifact_type: "ci_pipeline"
+        repo_path: ".github/workflows/ci.yml"
+        line_range: "L187-L196"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/.github/workflows/ci.yml#L187-L196"
+        why_it_proves_claim: "Line 190 includes docs/TELEMETRY_CATALOG.md in the drift check, so that reference document cannot go stale unnoticed. The failure message names the command that fixes it."
+      - summary: "README local commands section: prerequisites, two commands, the local URLs and the limits of offline mode."
+        artifact_type: "architecture_doc"
+        repo_path: "README.md"
+        line_range: "L128-L139"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/README.md#L128-L139"
+        why_it_proves_claim: "Gives a newcomer the complete local start in 12 lines. Lines 138-139 name what the dev runner starts and say that offline mode returns no model answers."
+
+  - id: "claim-05-applied-curiosity"
+    audience: "CTO / Engineering Manager"
+    employer_pain: >
+      Technology shifts fast, leaving teams caught between senior engineers who stop evolving
+      and hype-chasers who read about new tools without ever stress-testing them in real systems.
+    headline: "I don't just read about new concepts—I build real systems to master them."
+    narrative: >
+      Natural curiosity pushes me to keep learning new skills, and my drive to build pushes me
+      to apply them under real architectural constraints rather than stopping at books or
+      tutorials. I enjoy engineering complex software for its own sake—which means I bring
+      genuine craft and momentum to hard product problems without needing micromanagement.
+    required_proof: >
+      Non-trivial, self-directed application of modern concepts integrated into a working system
+      (not isolated toy demos), backed by documented learnings, experiments, or iterative
+      refinement visible in the repository.
+    verification_status: "VERIFIED"
+    evidence:
+      - summary: "Hybrid retrieval in one SQL statement: pgvector similarity and PostgreSQL full-text search merged by reciprocal rank fusion."
+        artifact_type: "code"
+        repo_path: "packages/db/src/scoped-context.ts"
+        line_range: "L100-L145"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/packages/db/src/scoped-context.ts#L100-L145"
+        why_it_proves_claim: "Both ranking paths join the selected source revisions (lines 110 and 117) before fusion in lines 123-127, and the scope is re-verified in the same transaction (line 101). A current retrieval technique applied under a real access constraint."
+      - summary: "Run history of the live model evaluation: two failed gate runs, their root causes and fixes, then a pass."
+        artifact_type: "architecture_doc"
+        repo_path: "docs/gate-v1-live-evaluation.md"
+        line_range: "L128-L138"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/docs/gate-v1-live-evaluation.md#L128-L138"
+        why_it_proves_claim: "Shows iterative refinement with causes: run 1 failed on a PDF fixture defect, run 2 on ambiguous pronouns in the answers. Line 138 states that no threshold was relaxed and no case excluded."
+      - summary: "Engineering note on a telemetry check that passed although a deliberate fault had been injected, because a privacy filter removed the fault first."
+        artifact_type: "architecture_doc"
+        repo_path: "LESSONS_LEARNED.md"
+        line_range: "L230-L238"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/LESSONS_LEARNED.md#L230-L238"
+        why_it_proves_claim: "Documents a first-hand learning from integrating OpenTelemetry Weaver: lines 234-236 explain why the check was blind and how it was changed to inspect raw spans."
