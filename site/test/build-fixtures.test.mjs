@@ -24,7 +24,7 @@ test("D30: a fixture build renders approved media and published entries and excl
     [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
   };
   await Promise.all(
-    ["src", "public", "astro.config.mjs", "tsconfig.json", "package.json"].map((path) =>
+    ["src", "public", "spec", "astro.config.mjs", "tsconfig.json", "package.json"].map((path) =>
       cp(join(site, path), join(root, path), { recursive: true }),
     ),
   );
@@ -48,15 +48,15 @@ const fixture = {
   alt: "Solid green test image",
 };
 export const media = {
-  ...Object.fromEntries(["S02", "S03", "S04", "S05", "S06", "S07", "S08"].map((id) => [id, fixture])),
-  S01: { ...fixture, state: "ready", approved: true, release: "FIXTURE" },
-  V01: { kind: "video", state: "pending", poster: "S01", caption: "Fixture walkthrough" },
+  ...Object.fromEntries(["S01", "S03", "S04", "S05", "S06", "S07", "S08"].map((id) => [id, fixture])),
+  S02: { ...fixture, state: "ready", approved: true, release: "FIXTURE" },
+  V01: { kind: "video", state: "pending", poster: "S02", caption: "Fixture walkthrough" },
 };
   `,
   );
   const empty = build(root);
   assert.notEqual(empty.status, 0);
-  assert.match(empty.stderr + empty.stdout, /S01: missing ready asset fixture\.png/);
+  assert.match(empty.stderr + empty.stdout, /S02: missing ready asset fixture\.png/);
 
   await sharp({ create: { width: 720, height: 405, channels: 3, background: "#395633" } })
     .png()
@@ -77,8 +77,8 @@ export const media = {
     assert.doesNotMatch(await readFile(join(dist, file), "utf8"), /marker x6pg4/);
   }
 
-  const home = await readFile(join(dist, "index.html"), "utf8");
-  assert.match(home, /Enlarge fixture capture/);
-  assert.match(home, /<img[^>]+alt="Solid green test image/);
-  assert.match(home, /srcset="[^"]+\.webp/);
+  const product = await readFile(join(dist, "product/index.html"), "utf8");
+  assert.match(product, /Enlarge fixture capture/);
+  assert.match(product, /<img[^>]+alt="Solid green test image/);
+  assert.match(product, /srcset="[^"]+\.webp/);
 });
