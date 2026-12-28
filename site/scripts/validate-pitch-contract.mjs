@@ -44,9 +44,7 @@ if (!ctaTarget || (ctaTarget.startsWith("[") && ctaTarget.endsWith("]"))) {
 }
 
 const sprint = contract?.commercial_sprint;
-if (!sprint) {
-  errors.push("Missing top-level commercial_sprint block");
-} else {
+if (sprint) {
   checkGitHubUrl(sprint.release_url, repoUrl, "commercial_sprint.release_url");
   checkGitHubUrl(sprint.pr_url, repoUrl, "commercial_sprint.pr_url");
   checkGitHubUrl(
@@ -61,6 +59,8 @@ if (!sprint) {
     checkPath(step.repo_path, label);
     checkGitHubUrl(step.permalink, repoUrl, `${label}.permalink`);
   }
+} else {
+  errors.push("Missing top-level commercial_sprint block");
 }
 
 let evidenceCount = 0;
@@ -90,6 +90,6 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(
-  `OK: pitch_contract.yml validated (${contract.claims.length} claims, ${evidenceCount} evidence proofs, ${sprint.steps.length} sprint steps, ${warnings.length} warnings).`,
+process.stdout.write(
+  `OK: pitch_contract.yml validated (${contract.claims.length} claims, ${evidenceCount} evidence proofs, ${sprint.steps.length} sprint steps, ${warnings.length} warnings).\n`,
 );
