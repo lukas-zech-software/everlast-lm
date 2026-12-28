@@ -38,7 +38,10 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
   // Vertical workflow timeline (no KPI strip, no technical jargon in workflow section)
   assert(normalizedHtml.includes(escapeHtml(contract.commercial_sprint.title)));
   assert(normalizedHtml.includes(escapeHtml(contract.commercial_sprint.honesty_note)));
-  assert(!html.includes("pf-kpi-grid"), "KPI results strip should be removed from workflow section");
+  assert(
+    !html.includes("pf-kpi-grid"),
+    "KPI results strip should be removed from workflow section",
+  );
 
   const workflowMatch = /<section[^>]*id="workflow"[\s\S]*?<\/section>/.exec(html);
   assert(workflowMatch, "Missing #workflow section");
@@ -75,10 +78,7 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
       normalizedHtml.includes(escapeHtml(step.summary)),
       `Missing timeline summary for ${step.id}`,
     );
-    assert(
-      html.includes(`href="${step.permalink}"`),
-      `Missing timeline permalink for ${step.id}`,
-    );
+    assert(html.includes(`href="${step.permalink}"`), `Missing timeline permalink for ${step.id}`);
   }
 
   // Executive report dialog modal

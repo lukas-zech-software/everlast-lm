@@ -67,7 +67,9 @@ let evidenceCount = 0;
 for (const [idx, claim] of (contract?.claims ?? []).entries()) {
   const label = `claims[${idx}] (${claim.id})`;
   if (claim.verification_status !== "VERIFIED") {
-    warnings.push(`${label}: verification_status is ${claim.verification_status} (expected VERIFIED)`);
+    warnings.push(
+      `${label}: verification_status is ${claim.verification_status} (expected VERIFIED)`,
+    );
   }
   for (const [evIdx, ev] of (claim.evidence ?? []).entries()) {
     evidenceCount += 1;

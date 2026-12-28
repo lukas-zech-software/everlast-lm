@@ -152,7 +152,9 @@ export function loadPitchContract(): PitchContract {
   const ctaObj = assertObject(posObj.primary_cta, "positioning.primary_cta");
   const ctaTarget = assertString(ctaObj.target, "positioning.primary_cta.target");
   if (isPlaceholderTarget(ctaTarget)) {
-    console.warn(`[pitch-contract] WARNING: primary_cta.target is still a placeholder: ${ctaTarget}`);
+    console.warn(
+      `[pitch-contract] WARNING: primary_cta.target is still a placeholder: ${ctaTarget}`,
+    );
   }
 
   const positioning: Positioning = {
@@ -255,10 +257,7 @@ export function loadPitchContract(): PitchContract {
     const evidence: EvidenceItem[] = assertArray(obj.evidence, `claims[${i}].evidence`).map(
       (ev, j) => {
         const evObj = assertObject(ev, `claims[${i}].evidence[${j}]`);
-        const repo_path = assertString(
-          evObj.repo_path,
-          `claims[${i}].evidence[${j}].repo_path`,
-        );
+        const repo_path = assertString(evObj.repo_path, `claims[${i}].evidence[${j}].repo_path`);
         if (checkDisk && !existsSync(resolve(repoRoot, repo_path))) {
           throw new Error(
             `pitch_contract.yml: missing claims[${i}].evidence[${j}].repo_path on disk: ${repo_path}`,

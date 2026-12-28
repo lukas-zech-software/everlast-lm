@@ -10,11 +10,12 @@ positioning:
     - "Senior Product Engineer"
     - "Senior Backend Engineer (End-to-End Ownership)"
   target_market: "SaaS & Product Companies / Scale-ups"
-  hero_headline: "My co-founders brought the business idea. I engineered the product we sold—and the numbers that proved it."
+  hero_headline: "From business goal to shipped feature — one owner, zero handoffs."
   hero_subline: >
-    I bring that same technical co-founder ownership to SaaS product teams. Because real
-    company code lives under NDA, this open-source reference build lets you inspect my
-    backend architecture, delivery workflow, and production analytics directly.
+    Most engineering projects lose momentum in the gap between business goals and technical
+    execution. I bridge that gap with over 16 years of full-stack engineering and agentic AI
+    development — understanding requirements, writing the specs, and shipping production systems
+    and reporting the KPIs in a single holistic development process.
   origin_story: >
     Most of my real-world production work lives inside private repositories under NDA. I built
     this open-source project for two reasons: to satisfy my own curiosity by applying modern
