@@ -20,7 +20,14 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
   const normalizedHtml = normalize(html);
 
   // Immutable positioning copy
-  for (const key of ["hero_headline", "hero_subline", "origin_story", "closing_hook"]) {
+  for (const key of [
+    "eyebrow",
+    "hero_headline",
+    "hero_subline",
+    "testbed_context",
+    "origin_story",
+    "closing_hook",
+  ]) {
     const expected = normalize(escapeHtml(contract.positioning[key]));
     assert(normalizedHtml.includes(expected), `Missing frozen positioning.${key}`);
   }
@@ -28,11 +35,17 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     normalizedHtml.includes(escapeHtml(contract.positioning.primary_cta.label)),
     "Missing frozen primary_cta.label",
   );
-  assert.equal(contract.positioning.primary_cta.target, "https://github.com/lukas-zech-software");
+  assert.equal(contract.positioning.primary_cta.label, "Start a conversation");
+  assert.equal(contract.positioning.primary_cta.email, "product-engineer@lukas-zech-software.de");
   assert(
-    html.includes('href="https://github.com/lukas-zech-software"'),
-    "Primary CTA href missing in dist/index.html",
+    html.includes('href="#contact"'),
+    "Primary CTA buttons should link to on-page #contact section",
   );
+  assert(
+    html.includes('href="mailto:product-engineer@lukas-zech-software.de?subject='),
+    "Contact card mailto link with subject missing in dist/index.html",
+  );
+  assert(html.includes('id="copy-email-btn"'), "Copy email button missing in dist/index.html");
   assert(!html.includes("[Your calendar link"), "Placeholder CTA leaked into rendered HTML");
 
   // Vertical workflow timeline (no KPI strip, no technical jargon in workflow section)
@@ -81,6 +94,26 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     assert(html.includes(`href="${step.permalink}"`), `Missing timeline permalink for ${step.id}`);
   }
 
+  // Step 7 Executive Verdict Preview Card
+  assert(
+    workflowHtml.includes(escapeHtml(contract.commercial_sprint.executive_verdict.badge)),
+    "Missing Executive Verdict badge in #workflow",
+  );
+  for (const kpi of contract.commercial_sprint.executive_verdict.kpis) {
+    assert(
+      workflowHtml.includes(escapeHtml(kpi.value)),
+      `Missing verdict KPI value ${kpi.value} in #workflow`,
+    );
+  }
+  assert(
+    !workflowHtml.includes("Business input: The CEO"),
+    "Redundant 'Business input:' prefix should be removed from Step 1 headline",
+  );
+  assert(
+    !workflowHtml.includes("Business output: A delivered"),
+    "Redundant 'Business output:' prefix should be removed from Step 7 headline",
+  );
+
   // Executive report dialog modal
   assert(html.includes('<dialog class="pf-dialog" id="executive-report-modal"'));
   assert(normalizedHtml.includes("Not yet. Chat is cheap to run"));
@@ -106,4 +139,17 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
       assert(html.includes(`href="${ev.permalink}"`), `Missing evidence permalink ${ev.permalink}`);
     }
   }
+  // Claim 1 cites v4.6.0 Executive Report (no v4.5 dev data.json mismatch)
+  const claim1 = contract.claims.find((claim) => claim.id === "claim-01-end-to-end-ownership");
+  assert(claim1, "Missing claim-01-end-to-end-ownership");
+  assert(
+    claim1.evidence.some(
+      (ev) => ev.repo_path === "specs/023-chat-monetization-report/story/16-report.md",
+    ),
+    "Claim 1 should cite v4.6.0 16-report.md",
+  );
+  assert(
+    !claim1.evidence.some((ev) => ev.repo_path.includes("2026-12-22-dev/data.json")),
+    "Claim 1 should no longer cite older v4.5 2026-12-22-dev/data.json",
+  );
 });

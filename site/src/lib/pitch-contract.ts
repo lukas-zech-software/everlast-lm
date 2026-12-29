@@ -13,16 +13,31 @@ export interface AuditMetadata {
 
 export interface Positioning {
   angle: string;
+  eyebrow: string;
   target_roles: string[];
   target_market: string;
   hero_headline: string;
   hero_subline: string;
+  testbed_context: string;
   origin_story: string;
   closing_hook: string;
   primary_cta: {
     label: string;
     target: string;
+    email: string;
+    linkedin?: string;
   };
+}
+
+export interface VerdictKpi {
+  value: string;
+  label: string;
+}
+
+export interface ExecutiveVerdict {
+  badge: string;
+  footnote: string;
+  kpis: VerdictKpi[];
 }
 
 export interface SprintStep {
@@ -44,6 +59,7 @@ export interface CommercialSprint {
   honesty_note: string;
   executive_report_path: string;
   executive_report_permalink: string;
+  executive_verdict: ExecutiveVerdict;
   steps: SprintStep[];
 }
 
@@ -157,19 +173,28 @@ export function loadPitchContract(): PitchContract {
     );
   }
 
+  const linkedinRaw =
+    typeof ctaObj.linkedin === "string" && ctaObj.linkedin.trim().length > 0
+      ? ctaObj.linkedin.trim()
+      : undefined;
+
   const positioning: Positioning = {
     angle: assertString(posObj.angle, "positioning.angle"),
+    eyebrow: assertString(posObj.eyebrow, "positioning.eyebrow"),
     target_roles: assertArray(posObj.target_roles, "positioning.target_roles").map((role, i) =>
       assertString(role, `positioning.target_roles[${i}]`),
     ),
     target_market: assertString(posObj.target_market, "positioning.target_market"),
     hero_headline: assertString(posObj.hero_headline, "positioning.hero_headline"),
     hero_subline: assertString(posObj.hero_subline, "positioning.hero_subline"),
+    testbed_context: assertString(posObj.testbed_context, "positioning.testbed_context"),
     origin_story: assertString(posObj.origin_story, "positioning.origin_story"),
     closing_hook: assertString(posObj.closing_hook, "positioning.closing_hook"),
     primary_cta: {
       label: assertString(ctaObj.label, "positioning.primary_cta.label"),
       target: ctaTarget,
+      email: assertString(ctaObj.email, "positioning.primary_cta.email"),
+      ...(linkedinRaw ? { linkedin: linkedinRaw } : {}),
     },
   };
 
@@ -215,6 +240,21 @@ export function loadPitchContract(): PitchContract {
     },
   );
 
+  const verdictObj = assertObject(
+    sprintObj.executive_verdict,
+    "commercial_sprint.executive_verdict",
+  );
+  const verdictKpis: VerdictKpi[] = assertArray(
+    verdictObj.kpis,
+    "commercial_sprint.executive_verdict.kpis",
+  ).map((kpi, i) => {
+    const kpiObj = assertObject(kpi, `commercial_sprint.executive_verdict.kpis[${i}]`);
+    return {
+      value: assertString(kpiObj.value, `commercial_sprint.executive_verdict.kpis[${i}].value`),
+      label: assertString(kpiObj.label, `commercial_sprint.executive_verdict.kpis[${i}].label`),
+    };
+  });
+
   const commercial_sprint: CommercialSprint = {
     title: assertString(sprintObj.title, "commercial_sprint.title"),
     release_tag: assertString(sprintObj.release_tag, "commercial_sprint.release_tag"),
@@ -238,6 +278,11 @@ export function loadPitchContract(): PitchContract {
       repoUrl,
       "commercial_sprint.executive_report_permalink",
     ),
+    executive_verdict: {
+      badge: assertString(verdictObj.badge, "commercial_sprint.executive_verdict.badge"),
+      footnote: assertString(verdictObj.footnote, "commercial_sprint.executive_verdict.footnote"),
+      kpis: verdictKpis,
+    },
     steps,
   };
 
