@@ -13,16 +13,35 @@ export interface AuditMetadata {
 
 export interface Positioning {
   angle: string;
+  availability_status: string;
+  eyebrow: string;
   target_roles: string[];
   target_market: string;
   hero_headline: string;
   hero_subline: string;
+  testbed_context: string;
   origin_story: string;
   closing_hook: string;
   primary_cta: {
     label: string;
+    nav_label: string;
+    closing_label: string;
+    closing_note: string;
     target: string;
+    email: string;
+    linkedin?: string;
   };
+}
+
+export interface VerdictKpi {
+  value: string;
+  label: string;
+}
+
+export interface ExecutiveVerdict {
+  badge: string;
+  footnote: string;
+  kpis: VerdictKpi[];
 }
 
 export interface SprintStep {
@@ -42,8 +61,11 @@ export interface CommercialSprint {
   release_url: string;
   pr_url: string;
   honesty_note: string;
+  initial_request_path: string;
+  initial_request_permalink: string;
   executive_report_path: string;
   executive_report_permalink: string;
+  executive_verdict: ExecutiveVerdict;
   steps: SprintStep[];
 }
 
@@ -157,25 +179,50 @@ export function loadPitchContract(): PitchContract {
     );
   }
 
+  const linkedinRaw =
+    typeof ctaObj.linkedin === "string" && ctaObj.linkedin.trim().length > 0
+      ? ctaObj.linkedin.trim()
+      : undefined;
+
   const positioning: Positioning = {
     angle: assertString(posObj.angle, "positioning.angle"),
+    availability_status: assertString(
+      posObj.availability_status,
+      "positioning.availability_status",
+    ),
+    eyebrow: assertString(posObj.eyebrow, "positioning.eyebrow"),
     target_roles: assertArray(posObj.target_roles, "positioning.target_roles").map((role, i) =>
       assertString(role, `positioning.target_roles[${i}]`),
     ),
     target_market: assertString(posObj.target_market, "positioning.target_market"),
     hero_headline: assertString(posObj.hero_headline, "positioning.hero_headline"),
     hero_subline: assertString(posObj.hero_subline, "positioning.hero_subline"),
+    testbed_context: assertString(posObj.testbed_context, "positioning.testbed_context"),
     origin_story: assertString(posObj.origin_story, "positioning.origin_story"),
     closing_hook: assertString(posObj.closing_hook, "positioning.closing_hook"),
     primary_cta: {
       label: assertString(ctaObj.label, "positioning.primary_cta.label"),
+      nav_label: assertString(ctaObj.nav_label, "positioning.primary_cta.nav_label"),
+      closing_label: assertString(ctaObj.closing_label, "positioning.primary_cta.closing_label"),
+      closing_note: assertString(ctaObj.closing_note, "positioning.primary_cta.closing_note"),
       target: ctaTarget,
+      email: assertString(ctaObj.email, "positioning.primary_cta.email"),
+      ...(linkedinRaw ? { linkedin: linkedinRaw } : {}),
     },
   };
 
   const checkDisk = hasRepoContext();
 
   const sprintObj = assertObject(parsed.commercial_sprint, "commercial_sprint");
+  const initialRequestPath = assertString(
+    sprintObj.initial_request_path,
+    "commercial_sprint.initial_request_path",
+  );
+  if (checkDisk && !existsSync(resolve(repoRoot, initialRequestPath))) {
+    throw new Error(
+      `pitch_contract.yml: missing commercial_sprint.initial_request_path on disk: ${initialRequestPath}`,
+    );
+  }
   const executiveReportPath = assertString(
     sprintObj.executive_report_path,
     "commercial_sprint.executive_report_path",
@@ -215,6 +262,21 @@ export function loadPitchContract(): PitchContract {
     },
   );
 
+  const verdictObj = assertObject(
+    sprintObj.executive_verdict,
+    "commercial_sprint.executive_verdict",
+  );
+  const verdictKpis: VerdictKpi[] = assertArray(
+    verdictObj.kpis,
+    "commercial_sprint.executive_verdict.kpis",
+  ).map((kpi, i) => {
+    const kpiObj = assertObject(kpi, `commercial_sprint.executive_verdict.kpis[${i}]`);
+    return {
+      value: assertString(kpiObj.value, `commercial_sprint.executive_verdict.kpis[${i}].value`),
+      label: assertString(kpiObj.label, `commercial_sprint.executive_verdict.kpis[${i}].label`),
+    };
+  });
+
   const commercial_sprint: CommercialSprint = {
     title: assertString(sprintObj.title, "commercial_sprint.title"),
     release_tag: assertString(sprintObj.release_tag, "commercial_sprint.release_tag"),
@@ -229,6 +291,15 @@ export function loadPitchContract(): PitchContract {
       "commercial_sprint.pr_url",
     ),
     honesty_note: assertString(sprintObj.honesty_note, "commercial_sprint.honesty_note"),
+    initial_request_path: initialRequestPath,
+    initial_request_permalink: assertGitHubUrl(
+      assertString(
+        sprintObj.initial_request_permalink,
+        "commercial_sprint.initial_request_permalink",
+      ),
+      repoUrl,
+      "commercial_sprint.initial_request_permalink",
+    ),
     executive_report_path: executiveReportPath,
     executive_report_permalink: assertGitHubUrl(
       assertString(
@@ -238,6 +309,11 @@ export function loadPitchContract(): PitchContract {
       repoUrl,
       "commercial_sprint.executive_report_permalink",
     ),
+    executive_verdict: {
+      badge: assertString(verdictObj.badge, "commercial_sprint.executive_verdict.badge"),
+      footnote: assertString(verdictObj.footnote, "commercial_sprint.executive_verdict.footnote"),
+      kpis: verdictKpis,
+    },
     steps,
   };
 
@@ -302,18 +378,26 @@ export function loadPitchContract(): PitchContract {
   return { audit_metadata, positioning, commercial_sprint, claims };
 }
 
-export function loadExecutiveReportHtml(contract: PitchContract): string | null {
-  const reportAbs = resolve(repoRoot, contract.commercial_sprint.executive_report_path);
-  if (!existsSync(reportAbs)) {
+function loadStoryMarkdownHtml(contract: PitchContract, repoPath: string): string | null {
+  const fileAbs = resolve(repoRoot, repoPath);
+  if (!existsSync(fileAbs)) {
     return null;
   }
-  const markdown = readFileSync(reportAbs, "utf8");
-  const baseDir = dirname(contract.commercial_sprint.executive_report_path).replaceAll("\\", "/");
+  const markdown = readFileSync(fileAbs, "utf8");
+  const baseDir = dirname(repoPath).replaceAll("\\", "/");
   return renderReportMarkdown(markdown, {
     repoUrl: contract.audit_metadata.repo_url,
     commitSha: contract.audit_metadata.commit_sha,
     baseDir,
   });
+}
+
+export function loadInitialRequestHtml(contract: PitchContract): string | null {
+  return loadStoryMarkdownHtml(contract, contract.commercial_sprint.initial_request_path);
+}
+
+export function loadExecutiveReportHtml(contract: PitchContract): string | null {
+  return loadStoryMarkdownHtml(contract, contract.commercial_sprint.executive_report_path);
 }
 
 export function formatArtifactType(type: string): string {

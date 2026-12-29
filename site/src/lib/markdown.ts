@@ -151,21 +151,27 @@ function consumeList(
   return { html: `<${tag}>${inner}</${tag}>`, next: i };
 }
 
+function isHtmlCommentLine(trimmed: string): boolean {
+  return trimmed.startsWith("<!--") && trimmed.endsWith("-->");
+}
+
 function consumeParagraph(
   lines: string[],
   start: number,
   ctx: LinkContext,
 ): { html: string; next: number } {
-  const blockStart = /^(#{1,3}\s+|>\s?|[-*]\s+|\d+\.\s+)/;
-  const paragraphLines: string[] = [];
+  const blockStart = /^(#{1,3}\s+|>\s?|[-*]\s+|\d+\.\s+|---+$)/;
+  const parts: string[] = [];
   let i = start;
   while (i < lines.length) {
-    const current = (lines[i] ?? "").trim();
-    if (!current || blockStart.test(current)) break;
-    paragraphLines.push(current);
+    const raw = lines[i] ?? "";
+    const current = raw.trim();
+    if (!current || blockStart.test(current) || isHtmlCommentLine(current)) break;
+    const hardBreak = / {2,}$/.test(raw);
+    parts.push(`${renderInline(current, ctx)}${hardBreak ? "<br />" : " "}`);
     i += 1;
   }
-  return { html: `<p>${renderInline(paragraphLines.join(" "), ctx)}</p>`, next: i };
+  return { html: `<p>${parts.join("").trim()}</p>`, next: i };
 }
 
 function consumeBlock(
@@ -174,6 +180,8 @@ function consumeBlock(
   ctx: LinkContext,
 ): { html: string; next: number } {
   const trimmed = (lines[index] ?? "").trim();
+  if (isHtmlCommentLine(trimmed)) return { html: "", next: index + 1 };
+  if (/^---+$/.test(trimmed)) return { html: "<hr />", next: index + 1 };
   const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
   if (heading) {
     const level = Math.min(heading[1].length + 2, 5);
@@ -202,7 +210,7 @@ export function renderReportMarkdown(markdown: string, ctx: LinkContext): string
       continue;
     }
     const block = consumeBlock(lines, i, ctx);
-    blocks.push(block.html);
+    if (block.html) blocks.push(block.html);
     i = block.next;
   }
   return blocks.join("\n");

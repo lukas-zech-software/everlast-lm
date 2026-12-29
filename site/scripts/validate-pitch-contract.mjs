@@ -48,6 +48,12 @@ if (sprint) {
   checkGitHubUrl(sprint.release_url, repoUrl, "commercial_sprint.release_url");
   checkGitHubUrl(sprint.pr_url, repoUrl, "commercial_sprint.pr_url");
   checkGitHubUrl(
+    sprint.initial_request_permalink,
+    repoUrl,
+    "commercial_sprint.initial_request_permalink",
+  );
+  checkPath(sprint.initial_request_path, "commercial_sprint.initial_request_path");
+  checkGitHubUrl(
     sprint.executive_report_permalink,
     repoUrl,
     "commercial_sprint.executive_report_permalink",

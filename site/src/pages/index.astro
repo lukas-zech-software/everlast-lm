@@ -3,12 +3,14 @@ import PortfolioLayout from "../layouts/PortfolioLayout.astro";
 import {
   formatArtifactType,
   loadExecutiveReportHtml,
+  loadInitialRequestHtml,
   loadPitchContract,
 } from "../lib/pitch-contract";
 import { route } from "../lib/site";
 
 const contract = loadPitchContract();
 const { audit_metadata: meta, positioning, commercial_sprint: sprint, claims } = contract;
+const initialRequestHtml = loadInitialRequestHtml(contract);
 const executiveReportHtml = loadExecutiveReportHtml(contract);
 const firstStep = sprint.steps[0];
 const middleSteps = sprint.steps.slice(1, -1);
@@ -17,6 +19,8 @@ const lastStep = sprint.steps[sprint.steps.length - 1];
 const shortSha = meta.commit_sha.slice(0, 7);
 const commitUrl = `${meta.repo_url}/commit/${meta.commit_sha}`;
 const auditedDate = meta.audited_at.slice(0, 10);
+const mailtoSubject = encodeURIComponent("Senior Product Engineer — everlast-lm Work Sample");
+const mailtoHref = `mailto:${positioning.primary_cta.email}?subject=${mailtoSubject}`;
 
 const lensOptions = [
   { id: "all", label: "Everyone" },
@@ -69,10 +73,8 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         </div>
         <a
           class="btn btn-primary btn-sm"
-          href={positioning.primary_cta.target}
-          target="_blank"
-          rel="noopener noreferrer"
-        >{positioning.primary_cta.label}</a>
+          href="#contact"
+        >{positioning.primary_cta.nav_label}</a>
       </nav>
     </div>
   </header>
@@ -82,21 +84,23 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
     <section class="pf-hero" aria-labelledby="hero-headline">
       <div class="container">
         <div class="pf-hero-inner">
-          <p class="pf-role-line">Senior Product Engineer for SaaS &amp; scale-up teams</p>
+          <p class="pf-status-pill">
+            <span class="pf-live-dot" aria-hidden="true"></span>
+            <span>{positioning.availability_status}</span>
+          </p>
           <h1 id="hero-headline">{positioning.hero_headline}</h1>
           <p class="pf-lead">{positioning.hero_subline}</p>
           <div class="pf-hero-actions">
             <a
               class="btn btn-primary"
-              href={positioning.primary_cta.target}
-              target="_blank"
-              rel="noopener noreferrer"
+              href="#contact"
             >{positioning.primary_cta.label}</a>
             <a class="btn btn-secondary" href="#workflow">See how a feature gets built</a>
           </div>
           <aside class="pf-origin-callout" aria-label="Why I built this project in public">
             <p class="pf-origin-label">Why I built this project in public</p>
             <p>{positioning.origin_story}</p>
+            <p class="pf-testbed-context">{positioning.testbed_context}</p>
           </aside>
         </div>
       </div>
@@ -108,7 +112,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         <header class="pf-section-header pf-section-header--center">
           <h2 id="workflow-heading">{sprint.title}</h2>
           <p class="pf-section-sub">
-            The CEO shares a business requirement and receives a clear, evidence-backed business intelligence answer. Everything in between—rules, architecture, testing, review, and release—is complexity handled behind the scenes by a product engineer.
+            The CEO brings a business question and gets a decision-ready answer. Every step in between—normally split across product, backend, DevOps, and analytics—is executed by me in one Product Engineer role.
           </p>
         </header>
 
@@ -122,12 +126,19 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-timeline-kicker pf-timeline-kicker--input">{firstStep.label}</span>
               <h3>{firstStep.headline}</h3>
               <p>{firstStep.summary}</p>
-              <a
-                class="pf-timeline-link"
-                href={firstStep.permalink}
-                target="_blank"
-                rel="noopener noreferrer"
-              >{firstStep.proof_label} <span aria-hidden="true">↗</span></a>
+              <div class="pf-timeline-card-actions">
+                {initialRequestHtml && (
+                  <button type="button" class="btn btn-secondary btn-sm" id="open-request-modal">
+                    Read the CEO's Request
+                  </button>
+                )}
+                <a
+                  class="pf-timeline-link"
+                  href={firstStep.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{firstStep.proof_label} <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
           </li>
 
@@ -142,10 +153,10 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-timeline-toggle-icon" data-toggle-icon aria-hidden="true">+</span>
               <span class="pf-timeline-toggle-copy">
                 <span class="pf-timeline-toggle-title" data-toggle-label>
-                  Zoom in: {middleSteps.length} engineering steps handled behind the scenes
+                  Inspect the {middleSteps.length} engineering steps I owned end to end
                 </span>
                 <span class="pf-timeline-toggle-sub">
-                  Written rules, design &amp; cost check, build &amp; review, safe release, and live verification
+                  Spec, design &amp; cost check, build &amp; review, safe release, and live verification — one owner, zero handoffs
                 </span>
               </span>
             </button>
@@ -181,12 +192,33 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-timeline-kicker pf-timeline-kicker--output">{lastStep.label}</span>
               <h3>{lastStep.headline}</h3>
               <p>{lastStep.summary}</p>
-              <a
-                class="pf-timeline-link"
-                href={lastStep.permalink}
-                target="_blank"
-                rel="noopener noreferrer"
-              >{lastStep.proof_label} <span aria-hidden="true">↗</span></a>
+              <div class="pf-verdict-card" aria-label="Executive verdict preview">
+                <div class="pf-verdict-head">
+                  <span class="pf-verdict-badge">{sprint.executive_verdict.badge}</span>
+                </div>
+                <dl class="pf-verdict-kpis">
+                  {sprint.executive_verdict.kpis.map((kpi) => (
+                    <div class="pf-verdict-kpi">
+                      <dt class="pf-verdict-value">{kpi.value}</dt>
+                      <dd class="pf-verdict-label">{kpi.label}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p class="pf-verdict-footnote">{sprint.executive_verdict.footnote}</p>
+              </div>
+              <div class="pf-timeline-card-actions">
+                {executiveReportHtml && (
+                  <button type="button" class="btn btn-secondary btn-sm" id="open-report-modal">
+                    Read the finished executive report
+                  </button>
+                )}
+                <a
+                  class="pf-timeline-link"
+                  href={lastStep.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{lastStep.proof_label} <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
           </li>
         </ol>
@@ -194,11 +226,6 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         <div class="pf-workflow-footer">
           <p class="pf-honesty-note">{sprint.honesty_note}</p>
           <div class="pf-workflow-actions">
-            {executiveReportHtml && (
-              <button type="button" class="btn btn-secondary" id="open-report-modal">
-                Read the finished executive report
-              </button>
-            )}
             <a
               class="btn btn-secondary"
               href={sprint.executive_report_permalink}
@@ -299,24 +326,47 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       </div>
     </section>
 
-    <!-- Closing Hook -->
-    <section class="pf-closing" aria-label="Closing note">
+    <!-- Closing Hook & On-Page Contact Card -->
+    <section class="pf-closing" aria-labelledby="contact-heading">
       <div class="container">
         <div class="pf-closing-inner">
           <p class="pf-closing-hook">{positioning.closing_hook}</p>
-          <div class="pf-closing-actions">
-            <a
-              class="btn btn-primary"
-              href={positioning.primary_cta.target}
-              target="_blank"
-              rel="noopener noreferrer"
-            >{positioning.primary_cta.label}</a>
-            <a
-              class="btn btn-secondary"
-              href={meta.repo_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >Browse full repository</a>
+          <div class="pf-closing-cta-wrap">
+            <a class="btn btn-primary" href="#contact">{positioning.primary_cta.closing_label}</a>
+            <p class="pf-closing-note">{positioning.primary_cta.closing_note}</p>
+          </div>
+          <div class="pf-contact-card" id="contact">
+            <div class="pf-contact-head">
+              <p class="pf-contact-kicker">Direct contact</p>
+              <h2 id="contact-heading" class="pf-contact-title">Hiring a Senior Product Engineer?</h2>
+              <p class="pf-contact-sub">
+                I'm currently looking for my next full-time role with a SaaS or scale-up team. Send a quick note or role link directly:
+              </p>
+            </div>
+            <div class="pf-contact-email-row">
+              <a class="btn btn-primary" href={mailtoHref}>
+                Email {positioning.primary_cta.email}
+              </a>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                id="copy-email-btn"
+                data-copy-email={positioning.primary_cta.email}
+              >Copy email</button>
+              <span class="pf-copy-status" id="copy-email-status" aria-live="polite"></span>
+            </div>
+            <div class="pf-contact-secondary">
+              {positioning.primary_cta.linkedin && (
+                <a
+                  href={positioning.primary_cta.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >LinkedIn <span aria-hidden="true">↗</span></a>
+              )}
+              <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">
+                GitHub repository (everlast-lm) <span aria-hidden="true">↗</span>
+              </a>
+            </div>
           </div>
           <nav class="pf-archive-links" aria-label="Additional repository guides">
             <span>More from this project:</span>
@@ -351,6 +401,27 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       </p>
     </div>
   </footer>
+
+  {initialRequestHtml && (
+    <dialog class="pf-dialog" id="ceo-request-modal" aria-labelledby="request-modal-title">
+      <div class="pf-dialog-shell">
+        <header class="pf-dialog-header">
+          <h2 class="pf-dialog-title" id="request-modal-title">CEO's Initial Request ({sprint.release_tag})</h2>
+          <button type="button" class="pf-close-btn" id="close-request-modal" aria-label="Close CEO request preview">×</button>
+        </header>
+        <div class="pf-dialog-body" set:html={initialRequestHtml} />
+        <footer class="pf-dialog-footer">
+          <code class="pf-mono-path">{sprint.initial_request_path}</code>
+          <a
+            class="btn btn-secondary btn-sm"
+            href={sprint.initial_request_permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+          >View raw file on GitHub</a>
+        </footer>
+      </div>
+    </dialog>
+  )}
 
   {executiveReportHtml && (
     <dialog class="pf-dialog" id="executive-report-modal" aria-labelledby="report-modal-title">
@@ -453,7 +524,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         if (toggleLabel) {
           toggleLabel.textContent = expanded
             ? `Hide the ${middleItems.length} engineering steps`
-            : `Zoom in: ${middleItems.length} engineering steps handled behind the scenes`;
+            : `Inspect the ${middleItems.length} engineering steps I owned end to end`;
         }
 
         if (expanded && !prefersReducedMotion.matches) {
@@ -514,15 +585,72 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       });
     }
 
-    const modal = document.getElementById("executive-report-modal") as HTMLDialogElement | null;
-    const openBtn = document.getElementById("open-report-modal");
-    const closeBtn = document.getElementById("close-report-modal");
+    function wireModal(modalId: string, openId: string, closeId: string) {
+      const dialog = document.getElementById(modalId) as HTMLDialogElement | null;
+      const openButton = document.getElementById(openId);
+      const closeButton = document.getElementById(closeId);
+      if (!dialog || !openButton || !closeButton) return;
+      openButton.addEventListener("click", () => dialog.showModal());
+      closeButton.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
 
-    if (modal && openBtn && closeBtn) {
-      openBtn.addEventListener("click", () => modal.showModal());
-      closeBtn.addEventListener("click", () => modal.close());
-      modal.addEventListener("click", (event) => {
-        if (event.target === modal) modal.close();
+    wireModal("ceo-request-modal", "open-request-modal", "close-request-modal");
+    wireModal("executive-report-modal", "open-report-modal", "close-report-modal");
+
+    const copyBtn = document.getElementById("copy-email-btn") as HTMLButtonElement | null;
+    const copyStatus = document.getElementById("copy-email-status");
+    let copyResetTimer: number | undefined;
+
+    async function copyText(text: string): Promise<boolean> {
+      try {
+        if (navigator.clipboard?.writeText) {
+          const result = await Promise.race([
+            navigator.clipboard.writeText(text).then(() => true),
+            new Promise<false>((resolve) => window.setTimeout(() => resolve(false), 250)),
+          ]);
+          if (result) return true;
+        }
+      } catch {
+        // Fall through to legacy selection copy
+      }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.append(textarea);
+      textarea.select();
+      try {
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        const email = copyBtn.dataset.copyEmail ?? "";
+        if (!email) return;
+        const ok = await copyText(email);
+        if (ok) {
+          copyBtn.textContent = "Copied";
+          copyBtn.dataset.copied = "true";
+          if (copyStatus) copyStatus.textContent = "Email address copied to clipboard.";
+        } else {
+          copyBtn.textContent = "Select email to copy";
+          if (copyStatus) copyStatus.textContent = email;
+        }
+        window.clearTimeout(copyResetTimer);
+        copyResetTimer = window.setTimeout(() => {
+          copyBtn.textContent = "Copy email";
+          delete copyBtn.dataset.copied;
+          if (copyStatus) copyStatus.textContent = "";
+        }, 2400);
       });
     }
   </script>
