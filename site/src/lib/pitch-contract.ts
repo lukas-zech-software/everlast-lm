@@ -13,6 +13,7 @@ export interface AuditMetadata {
 
 export interface Positioning {
   angle: string;
+  availability_status: string;
   eyebrow: string;
   target_roles: string[];
   target_market: string;
@@ -23,6 +24,9 @@ export interface Positioning {
   closing_hook: string;
   primary_cta: {
     label: string;
+    nav_label: string;
+    closing_label: string;
+    closing_note: string;
     target: string;
     email: string;
     linkedin?: string;
@@ -182,6 +186,10 @@ export function loadPitchContract(): PitchContract {
 
   const positioning: Positioning = {
     angle: assertString(posObj.angle, "positioning.angle"),
+    availability_status: assertString(
+      posObj.availability_status,
+      "positioning.availability_status",
+    ),
     eyebrow: assertString(posObj.eyebrow, "positioning.eyebrow"),
     target_roles: assertArray(posObj.target_roles, "positioning.target_roles").map((role, i) =>
       assertString(role, `positioning.target_roles[${i}]`),
@@ -194,6 +202,9 @@ export function loadPitchContract(): PitchContract {
     closing_hook: assertString(posObj.closing_hook, "positioning.closing_hook"),
     primary_cta: {
       label: assertString(ctaObj.label, "positioning.primary_cta.label"),
+      nav_label: assertString(ctaObj.nav_label, "positioning.primary_cta.nav_label"),
+      closing_label: assertString(ctaObj.closing_label, "positioning.primary_cta.closing_label"),
+      closing_note: assertString(ctaObj.closing_note, "positioning.primary_cta.closing_note"),
       target: ctaTarget,
       email: assertString(ctaObj.email, "positioning.primary_cta.email"),
       ...(linkedinRaw ? { linkedin: linkedinRaw } : {}),

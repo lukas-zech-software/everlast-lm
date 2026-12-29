@@ -252,12 +252,28 @@ a:focus-visible {
   max-width: 840px;
 }
 
-.pf-role-line {
+.pf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
   margin: 0;
-  font-size: 0.94rem;
+  padding: 0.34rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--pine-border);
+  background: var(--pine-bg);
+  font-size: 0.84rem;
   font-weight: 600;
-  color: var(--cobalt);
+  color: var(--pine);
   letter-spacing: -0.005em;
+}
+
+.pf-live-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 }
 
 .pf-hero h1 {
@@ -1180,6 +1196,21 @@ a:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.85rem;
+}
+
+.pf-closing-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-bottom: 1.5rem;
+}
+
+.pf-closing-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 /* On-page Contact Card */

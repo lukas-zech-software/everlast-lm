@@ -6,7 +6,8 @@ audit_metadata:
 
 positioning:
   angle: "The Zero-Handoff Product Builder (Founder-Backed)"
-  eyebrow: "Senior Product Engineer · Open-Source Work Sample"
+  availability_status: "Open to Senior Product Engineer roles (Remote) · Work Sample"
+  eyebrow: "Open to Senior Product Engineer roles (Remote) · Work Sample"
   target_roles:
     - "Senior Product Engineer"
     - "Senior Backend Engineer (End-to-End Ownership)"
@@ -29,7 +30,10 @@ positioning:
     I genuinely enjoy building complex software—that is why this project exists in the first
     place. Still, I would much rather put that energy into a real product than a billboard.
   primary_cta:
-    label: "Start a conversation"
+    label: "Discuss an open role"
+    nav_label: "Discuss a role"
+    closing_label: "Discuss a role on your team"
+    closing_note: "Currently interviewing for full-time SaaS & scale-up roles · Direct email"
     target: "mailto:product-engineer@lukas-zech-software.de"
     email: "product-engineer@lukas-zech-software.de"
 

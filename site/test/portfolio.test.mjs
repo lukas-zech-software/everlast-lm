@@ -21,7 +21,7 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
 
   // Immutable positioning copy
   for (const key of [
-    "eyebrow",
+    "availability_status",
     "hero_headline",
     "hero_subline",
     "testbed_context",
@@ -31,11 +31,15 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     const expected = normalize(escapeHtml(contract.positioning[key]));
     assert(normalizedHtml.includes(expected), `Missing frozen positioning.${key}`);
   }
-  assert(
-    normalizedHtml.includes(escapeHtml(contract.positioning.primary_cta.label)),
-    "Missing frozen primary_cta.label",
-  );
-  assert.equal(contract.positioning.primary_cta.label, "Start a conversation");
+  for (const ctaKey of ["label", "nav_label", "closing_label", "closing_note"]) {
+    assert(
+      normalizedHtml.includes(escapeHtml(contract.positioning.primary_cta[ctaKey])),
+      `Missing primary_cta.${ctaKey}`,
+    );
+  }
+  assert.equal(contract.positioning.primary_cta.label, "Discuss an open role");
+  assert.equal(contract.positioning.primary_cta.nav_label, "Discuss a role");
+  assert.equal(contract.positioning.primary_cta.closing_label, "Discuss a role on your team");
   assert.equal(contract.positioning.primary_cta.email, "product-engineer@lukas-zech-software.de");
   assert(
     html.includes('href="#contact"'),
@@ -63,6 +67,14 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     assert(!workflowHtml.includes(jargon), `Technical jargon '${jargon}' found in #workflow`);
   }
   assert(!/\bfounder\b/i.test(workflowHtml), "Found 'founder' inside #workflow (should be 'CEO')");
+  assert(
+    !/behind the scenes/i.test(workflowHtml),
+    "Found passive 'behind the scenes' wording inside #workflow",
+  );
+  assert(
+    workflowHtml.includes("Inspect the 5 engineering steps I owned end to end"),
+    "Missing single-role ownership toggle label",
+  );
 
   // Collapsible zoom-in timeline: only Input and Output visible initially
   assert(
