@@ -12,11 +12,11 @@ positioning:
     - "Senior Product Engineer"
     - "Senior Backend Engineer (End-to-End Ownership)"
   target_market: "SaaS & Product Companies / Scale-ups"
-  hero_headline: "You bring the business case. I engineer the backend—and the numbers that prove it."
+  hero_headline: "You bring the business case. I engineer the solution—and deliver the KPIs you need to prove it."
   hero_subline: >
     16+ years of software engineering, including co-founding a product from scratch. Since
-    commercial code lives under NDA, this open-source build lets you inspect how I turn
-    requirements into production software and live KPIs.
+    commercial code lives under NDA, this open-source build lets you inspect how I use agentic
+    software engineering to turn requirements into production software with measurable KPIs.
   testbed_context: >
     Testbed domain: an open-source AI research notebook with grounded Chat and Studio artifact
     generation, deployed on Google Cloud.
