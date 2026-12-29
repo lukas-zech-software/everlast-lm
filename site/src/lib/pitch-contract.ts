@@ -57,6 +57,8 @@ export interface CommercialSprint {
   release_url: string;
   pr_url: string;
   honesty_note: string;
+  initial_request_path: string;
+  initial_request_permalink: string;
   executive_report_path: string;
   executive_report_permalink: string;
   executive_verdict: ExecutiveVerdict;
@@ -201,6 +203,15 @@ export function loadPitchContract(): PitchContract {
   const checkDisk = hasRepoContext();
 
   const sprintObj = assertObject(parsed.commercial_sprint, "commercial_sprint");
+  const initialRequestPath = assertString(
+    sprintObj.initial_request_path,
+    "commercial_sprint.initial_request_path",
+  );
+  if (checkDisk && !existsSync(resolve(repoRoot, initialRequestPath))) {
+    throw new Error(
+      `pitch_contract.yml: missing commercial_sprint.initial_request_path on disk: ${initialRequestPath}`,
+    );
+  }
   const executiveReportPath = assertString(
     sprintObj.executive_report_path,
     "commercial_sprint.executive_report_path",
@@ -269,6 +280,15 @@ export function loadPitchContract(): PitchContract {
       "commercial_sprint.pr_url",
     ),
     honesty_note: assertString(sprintObj.honesty_note, "commercial_sprint.honesty_note"),
+    initial_request_path: initialRequestPath,
+    initial_request_permalink: assertGitHubUrl(
+      assertString(
+        sprintObj.initial_request_permalink,
+        "commercial_sprint.initial_request_permalink",
+      ),
+      repoUrl,
+      "commercial_sprint.initial_request_permalink",
+    ),
     executive_report_path: executiveReportPath,
     executive_report_permalink: assertGitHubUrl(
       assertString(
@@ -347,18 +367,26 @@ export function loadPitchContract(): PitchContract {
   return { audit_metadata, positioning, commercial_sprint, claims };
 }
 
-export function loadExecutiveReportHtml(contract: PitchContract): string | null {
-  const reportAbs = resolve(repoRoot, contract.commercial_sprint.executive_report_path);
-  if (!existsSync(reportAbs)) {
+function loadStoryMarkdownHtml(contract: PitchContract, repoPath: string): string | null {
+  const fileAbs = resolve(repoRoot, repoPath);
+  if (!existsSync(fileAbs)) {
     return null;
   }
-  const markdown = readFileSync(reportAbs, "utf8");
-  const baseDir = dirname(contract.commercial_sprint.executive_report_path).replaceAll("\\", "/");
+  const markdown = readFileSync(fileAbs, "utf8");
+  const baseDir = dirname(repoPath).replaceAll("\\", "/");
   return renderReportMarkdown(markdown, {
     repoUrl: contract.audit_metadata.repo_url,
     commitSha: contract.audit_metadata.commit_sha,
     baseDir,
   });
+}
+
+export function loadInitialRequestHtml(contract: PitchContract): string | null {
+  return loadStoryMarkdownHtml(contract, contract.commercial_sprint.initial_request_path);
+}
+
+export function loadExecutiveReportHtml(contract: PitchContract): string | null {
+  return loadStoryMarkdownHtml(contract, contract.commercial_sprint.executive_report_path);
 }
 
 export function formatArtifactType(type: string): string {

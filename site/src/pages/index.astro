@@ -3,12 +3,14 @@ import PortfolioLayout from "../layouts/PortfolioLayout.astro";
 import {
   formatArtifactType,
   loadExecutiveReportHtml,
+  loadInitialRequestHtml,
   loadPitchContract,
 } from "../lib/pitch-contract";
 import { route } from "../lib/site";
 
 const contract = loadPitchContract();
 const { audit_metadata: meta, positioning, commercial_sprint: sprint, claims } = contract;
+const initialRequestHtml = loadInitialRequestHtml(contract);
 const executiveReportHtml = loadExecutiveReportHtml(contract);
 const firstStep = sprint.steps[0];
 const middleSteps = sprint.steps.slice(1, -1);
@@ -107,7 +109,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         <header class="pf-section-header pf-section-header--center">
           <h2 id="workflow-heading">{sprint.title}</h2>
           <p class="pf-section-sub">
-            The CEO shares a business requirement and receives a clear, evidence-backed business intelligence answer. Everything in between—rules, architecture, testing, review, and release—is complexity handled behind the scenes by a product engineer.
+            As product engineer I own every step in between in one holistic process without handoffs.
           </p>
         </header>
 
@@ -121,12 +123,19 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-timeline-kicker pf-timeline-kicker--input">{firstStep.label}</span>
               <h3>{firstStep.headline}</h3>
               <p>{firstStep.summary}</p>
-              <a
-                class="pf-timeline-link"
-                href={firstStep.permalink}
-                target="_blank"
-                rel="noopener noreferrer"
-              >{firstStep.proof_label} <span aria-hidden="true">↗</span></a>
+              <div class="pf-timeline-card-actions">
+                {initialRequestHtml && (
+                  <button type="button" class="btn btn-secondary btn-sm" id="open-request-modal">
+                    Read the CEO's Request
+                  </button>
+                )}
+                <a
+                  class="pf-timeline-link"
+                  href={firstStep.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{firstStep.proof_label} <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
           </li>
 
@@ -141,10 +150,10 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-timeline-toggle-icon" data-toggle-icon aria-hidden="true">+</span>
               <span class="pf-timeline-toggle-copy">
                 <span class="pf-timeline-toggle-title" data-toggle-label>
-                  Zoom in: {middleSteps.length} engineering steps handled behind the scenes
+                  Click here to see the {middleSteps.length} steps of my holistic product engineering workflow
                 </span>
                 <span class="pf-timeline-toggle-sub">
-                  Written rules, design &amp; cost check, build &amp; review, safe release, and live verification
+                  Spec, design &amp; cost check, build &amp; review, safe release, and live verification — one owner, zero handoffs
                 </span>
               </span>
             </button>
@@ -386,6 +395,27 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
     </div>
   </footer>
 
+  {initialRequestHtml && (
+    <dialog class="pf-dialog" id="ceo-request-modal" aria-labelledby="request-modal-title">
+      <div class="pf-dialog-shell">
+        <header class="pf-dialog-header">
+          <h2 class="pf-dialog-title" id="request-modal-title">CEO's Initial Request ({sprint.release_tag})</h2>
+          <button type="button" class="pf-close-btn" id="close-request-modal" aria-label="Close CEO request preview">×</button>
+        </header>
+        <div class="pf-dialog-body" set:html={initialRequestHtml} />
+        <footer class="pf-dialog-footer">
+          <code class="pf-mono-path">{sprint.initial_request_path}</code>
+          <a
+            class="btn btn-secondary btn-sm"
+            href={sprint.initial_request_permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+          >View raw file on GitHub</a>
+        </footer>
+      </div>
+    </dialog>
+  )}
+
   {executiveReportHtml && (
     <dialog class="pf-dialog" id="executive-report-modal" aria-labelledby="report-modal-title">
       <div class="pf-dialog-shell">
@@ -487,7 +517,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         if (toggleLabel) {
           toggleLabel.textContent = expanded
             ? `Hide the ${middleItems.length} engineering steps`
-            : `Zoom in: ${middleItems.length} engineering steps handled behind the scenes`;
+            : `Click here to see the ${middleItems.length} steps of my holistic product engineering workflow`;
         }
 
         if (expanded && !prefersReducedMotion.matches) {
@@ -548,17 +578,20 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       });
     }
 
-    const modal = document.getElementById("executive-report-modal") as HTMLDialogElement | null;
-    const openBtn = document.getElementById("open-report-modal");
-    const closeBtn = document.getElementById("close-report-modal");
-
-    if (modal && openBtn && closeBtn) {
-      openBtn.addEventListener("click", () => modal.showModal());
-      closeBtn.addEventListener("click", () => modal.close());
-      modal.addEventListener("click", (event) => {
-        if (event.target === modal) modal.close();
+    function wireModal(modalId: string, openId: string, closeId: string) {
+      const dialog = document.getElementById(modalId) as HTMLDialogElement | null;
+      const openButton = document.getElementById(openId);
+      const closeButton = document.getElementById(closeId);
+      if (!dialog || !openButton || !closeButton) return;
+      openButton.addEventListener("click", () => dialog.showModal());
+      closeButton.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
       });
     }
+
+    wireModal("ceo-request-modal", "open-request-modal", "close-request-modal");
+    wireModal("executive-report-modal", "open-report-modal", "close-report-modal");
 
     const copyBtn = document.getElementById("copy-email-btn") as HTMLButtonElement | null;
     const copyStatus = document.getElementById("copy-email-status");

@@ -114,6 +114,13 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     "Redundant 'Business output:' prefix should be removed from Step 7 headline",
   );
 
+  // CEO's initial request dialog modal
+  assert(html.includes('<dialog class="pf-dialog" id="ceo-request-modal"'));
+  assert(normalizedHtml.includes("We need real numbers before we put a price tag on Chat"));
+  assert(workflowHtml.includes("Read the CEO's Request"));
+  assert(workflowHtml.includes("Inspect the business brief on GitHub"));
+  assert(workflowHtml.includes("Inspect the final report on GitHub"));
+
   // Executive report dialog modal
   assert(html.includes('<dialog class="pf-dialog" id="executive-report-modal"'));
   assert(normalizedHtml.includes("Not yet. Chat is cheap to run"));

@@ -1389,6 +1389,19 @@ a:focus-visible {
   color: var(--ink);
 }
 
+.pf-dialog-body h5 {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  margin: 1.15rem 0 0.45rem;
+  color: var(--ink);
+}
+
+.pf-dialog-body hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.2rem 0;
+}
+
 .pf-dialog-body blockquote {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
