@@ -151,18 +151,22 @@ function consumeList(
   return { html: `<${tag}>${inner}</${tag}>`, next: i };
 }
 
+function isHtmlCommentLine(trimmed: string): boolean {
+  return trimmed.startsWith("<!--") && trimmed.endsWith("-->");
+}
+
 function consumeParagraph(
   lines: string[],
   start: number,
   ctx: LinkContext,
 ): { html: string; next: number } {
-  const blockStart = /^(#{1,3}\s+|>\s?|[-*]\s+|\d+\.\s+|---+$|<!--.*-->$)/;
+  const blockStart = /^(#{1,3}\s+|>\s?|[-*]\s+|\d+\.\s+|---+$)/;
   const parts: string[] = [];
   let i = start;
   while (i < lines.length) {
     const raw = lines[i] ?? "";
     const current = raw.trim();
-    if (!current || blockStart.test(current)) break;
+    if (!current || blockStart.test(current) || isHtmlCommentLine(current)) break;
     const hardBreak = / {2,}$/.test(raw);
     parts.push(`${renderInline(current, ctx)}${hardBreak ? "<br />" : " "}`);
     i += 1;
@@ -176,7 +180,7 @@ function consumeBlock(
   ctx: LinkContext,
 ): { html: string; next: number } {
   const trimmed = (lines[index] ?? "").trim();
-  if (/^<!--.*-->$/.test(trimmed)) return { html: "", next: index + 1 };
+  if (isHtmlCommentLine(trimmed)) return { html: "", next: index + 1 };
   if (/^---+$/.test(trimmed)) return { html: "<hr />", next: index + 1 };
   const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
   if (heading) {
