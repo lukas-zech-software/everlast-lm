@@ -108,9 +108,9 @@ export function GuestDisclaimerScreen({
             onChange={(event) => setChecked(event.target.checked)}
           />
           <span>
-            I understand this is a time-limited demo, that my demo data may be tracked for technical
-            reasons, that I must not enter personal information, and that the demo is provided
-            without liability.
+            I understand this is a time-limited demo, that my demo data will be logged and tracked
+            for technical reasons, that I must not enter personal information, and that the demo is
+            provided without liability.
           </span>
         </label>
         {error ? (
