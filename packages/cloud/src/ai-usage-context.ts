@@ -148,9 +148,9 @@ function deny(state: AttemptState): never {
 async function reserve(state: AttemptState, call: MeteredCall<never>, bytes: number) {
   const output = call.maxOutputTokens ?? 0;
   const { attemptId } = state.attempt;
-  const attempt = async (input: number) =>
+  const attempt = async (input: number, exactInput?: number) =>
     (await state.gate.reserveTokens({ attemptId, tokens: input + output }))
-      ? input + output
+      ? { tokens: input + output, exactInput }
       : undefined;
 
   let exact: number | undefined;
@@ -158,10 +158,11 @@ async function reserve(state: AttemptState, call: MeteredCall<never>, bytes: num
     // Without an answer the byte bound still protects the limit.
     exact = await call.countInput().catch(() => undefined);
   }
-  const reserved = await attempt(exact ?? bytes);
+  const reserved = await attempt(exact ?? bytes, exact);
   if (reserved !== undefined) return reserved;
   if (exact !== undefined || !call.countInput) return deny(state);
-  return (await attempt(await call.countInput())) ?? deny(state);
+  exact = await call.countInput();
+  return (await attempt(exact, exact)) ?? deny(state);
 }
 
 /** Sends one AI call. Inside a guest attempt it starts only when its largest possible use fits (FR-GA-05). */
@@ -171,7 +172,7 @@ export async function meterGuestCall<T>(call: MeteredCall<T>, send: () => Promis
   const bytes = Buffer.byteLength(
     typeof call.request === "string" ? call.request : JSON.stringify(call.request),
   );
-  const reserved = await reserve(state, call as MeteredCall<never>, bytes);
+  const { tokens: reserved, exactInput } = await reserve(state, call as MeteredCall<never>, bytes);
   const finish = async (used: TokenUsage | undefined) => {
     const inputTokens = count(used?.inputTokens);
     const outputTokens = count(used?.outputTokens);
@@ -188,16 +189,20 @@ export async function meterGuestCall<T>(call: MeteredCall<T>, send: () => Promis
       outputTokens,
     });
   };
-  const estimate = { inputTokens: bytes / BYTES_PER_TOKEN };
+  // An aborted or timed-out call may still be billed, so an unknown use counts as if the output limit was reached.
+  const unknown = {
+    inputTokens: exactInput ?? bytes / BYTES_PER_TOKEN,
+    outputTokens: call.maxOutputTokens ?? 0,
+  };
   let result: T;
   try {
     result = await send();
   } catch (err) {
-    await finish(rejectedByProvider(err) ? undefined : estimate);
+    await finish(rejectedByProvider(err) ? undefined : unknown);
     throw err;
   }
   const reported = call.usage(result);
   const known = count(reported?.inputTokens) + count(reported?.outputTokens) > 0;
-  await finish(known ? reported : estimate);
+  await finish(known ? reported : unknown);
   return result;
 }

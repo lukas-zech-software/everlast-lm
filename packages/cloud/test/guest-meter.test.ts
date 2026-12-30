@@ -160,7 +160,7 @@ describe("Metering of guest AI calls (FR-GA-05)", () => {
     expect(state.reserved).toBe(0);
   });
 
-  it("counts an estimate without usage, and nothing when Google rejected the call", async () => {
+  it("counts the input and the whole output limit when the use is unknown, and nothing when Google rejected the call", async () => {
     const { gate, state } = fakeGate();
     const attempt = await open(gate);
     const run = (send: () => Promise<unknown>) =>
@@ -176,11 +176,31 @@ describe("Metering of guest AI calls (FR-GA-05)", () => {
       run(() => Promise.reject(Object.assign(new Error("busy"), { status: 429 }))),
     ).rejects.toThrow("busy");
     expect(state.finished).toEqual([
-      { reserved: 450, inputTokens: 100, outputTokens: 0 },
-      { reserved: 450, inputTokens: 100, outputTokens: 0 },
+      { reserved: 450, inputTokens: 100, outputTokens: 50 },
+      { reserved: 450, inputTokens: 100, outputTokens: 50 },
       { reserved: 450, inputTokens: 0, outputTokens: 0 },
     ]);
     expect(state.reserved).toBe(0);
+  });
+
+  it("counts the exact input of an aborted call when it is known (FR-GA-05)", async () => {
+    const { gate, state } = fakeGate();
+    const attempt = await open(gate);
+    const send = () => Promise.reject(new DOMException("aborted", "AbortError"));
+    await expect(
+      attempt.run(() =>
+        meterGuestCall(
+          {
+            request: "x".repeat(60_000),
+            maxOutputTokens: 50,
+            countInput: () => Promise.resolve(20_000),
+            usage: () => undefined,
+          },
+          send,
+        ),
+      ),
+    ).rejects.toThrow("aborted");
+    expect(state.finished).toEqual([{ reserved: 20_050, inputTokens: 20_000, outputTokens: 50 }]);
   });
 
   it("reports the reached limit even when a library replaced the error", async () => {

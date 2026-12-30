@@ -6,7 +6,7 @@ import type { NotebookDto } from "@everlast-lm/contracts";
 import { useToast } from "../../components/toast.tsx";
 import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { isNotFound, messageOf } from "../../lib/errors/messages.ts";
-import { GuestCountdownBadge } from "../guest/guest-countdown-badge.tsx";
+import { GuestStatus } from "../guest/guest-status.tsx";
 import { EmojiPicker } from "../preferences/emoji-picker.tsx";
 import { NotebookLanguage } from "../preferences/notebook-language.tsx";
 import { SettingsMenu } from "../preferences/settings-menu.tsx";
@@ -150,11 +150,7 @@ export function WorkspaceHeader({
         </button>
         <NotebookLanguage notebookId={notebook.id} />
         {isGuest ? (
-          <GuestCountdownBadge
-            serverNow={guest.serverNow}
-            expiresAt={guest.expiresAt}
-            onExpired={guest.markExpired}
-          />
+          <GuestStatus guest={guest} />
         ) : (
           <>
             <SettingsMenu />

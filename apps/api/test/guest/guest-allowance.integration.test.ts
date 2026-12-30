@@ -15,6 +15,8 @@ import {
   type TestDatabase,
 } from "@everlast-lm/db/testing";
 import { ChatService } from "../../src/chat/chat.service.ts";
+import { ReadyWatcherService } from "../../src/source-guides/ready-watcher.service.ts";
+import { SourceGuidesService } from "../../src/source-guides/source-guides.service.ts";
 import {
   createTestApp,
   DeterministicQuizModel,
@@ -58,6 +60,8 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
   let app: TestApp;
   let root: string;
   let calls: Record<Kind, number>;
+  let guides: SourceGuidesService;
+  let watcher: ReadyWatcherService;
   let mode: "answer" | "refuse" | "clarify" | "fail" | "wait";
   let waiting: (() => void) | undefined;
 
@@ -126,6 +130,8 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
       overrides: {
         storage: new LocalObjectStorage({ root, publicBaseUrl: "http://127.0.0.1:8080" }),
         embedder,
+        // The watcher for new sources runs only when a test starts it, so that it cannot change the sums.
+        curationLimits: { readyWatcherIntervalMs: 3_600_000 },
         groundedModel,
         topicEmoji: { suggest: () => Promise.resolve(null) },
         structuredModel: {
@@ -146,8 +152,8 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
           model: "test-grader",
           location: "eu",
           generateStructured: <T>(input: StructuredGenerationInput<T>) =>
-            metered("grading", () => {
-              const parsed = input.schema.safeParse({ correct: true });
+            metered<T>("grading", () => {
+              const parsed = input.schema.safeParse({ correct: true, rationale: "Same meaning." });
               return parsed.success
                 ? Promise.resolve(parsed.data)
                 : Promise.reject(new Error("unexpected schema"));
@@ -155,6 +161,8 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
         },
       },
     });
+    guides = app.app.get(SourceGuidesService);
+    watcher = app.app.get(ReadyWatcherService);
   });
 
   afterAll(async () => {
@@ -245,6 +253,14 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
       [userId],
     );
     return rows[0];
+  }
+
+  async function attemptCount(a: Account): Promise<number> {
+    const { rows } = await db.pool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM guest_quota_reservations WHERE guest_user_id = $1",
+      [a.userId],
+    );
+    return rows[0]!.count;
   }
 
   const api = (a: Account, method: string, path: string, body?: unknown) =>
@@ -537,7 +553,16 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
       for (const path of ["/chat", "/notes", "/sources", `/studio/artifacts/${quizItem.id}`]) {
         expect((await api(guest, "GET", path)).status, path).toBe(200);
       }
+      await guides.idle();
       expect(calls).toEqual(before);
+
+      // The watcher for new sources must not start a guide for this guest either. It also serves other accounts.
+      const attempts = await attemptCount(guest);
+      const { tokens } = (await ledger(guest.userId))!;
+      await watcher.tick();
+      await watcher.idle();
+      expect(await attemptCount(guest)).toBe(attempts);
+      expect((await ledger(guest.userId))!.tokens).toBe(tokens);
     }
   });
 

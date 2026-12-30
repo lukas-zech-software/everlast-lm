@@ -13,17 +13,20 @@ import {
 export type SourceKind =
   "pdf" | "text" | "markdown" | "pasted" | "note" | "docx" | "pptx" | "audio" | "web" | "video";
 
+const DOCUMENT_EXTENSIONS = [".pdf", ".txt", ".md", ".markdown", ".docx", ".pptx"];
+
 export const UPLOAD_ACCEPT = [
-  ".pdf",
-  ".txt",
-  ".md",
-  ".markdown",
-  ".docx",
-  ".pptx",
+  ...DOCUMENT_EXTENSIONS,
   ".mp3",
   ".wav",
   ".m4a",
   ...UPLOADABLE_MEDIA_TYPES,
+].join(",");
+
+/** Guests cannot add recordings (FR-GA-05). */
+export const GUEST_UPLOAD_ACCEPT = [
+  ...DOCUMENT_EXTENSIONS,
+  ...UPLOADABLE_MEDIA_TYPES.filter((type) => !type.startsWith("audio/")),
 ].join(",");
 
 export function sourceKind(source: {

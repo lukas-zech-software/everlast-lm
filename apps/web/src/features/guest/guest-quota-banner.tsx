@@ -1,17 +1,29 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { GuestLimitKind } from "@everlast-lm/contracts";
 import styles from "./guest.module.css";
 
+const REACHED: Record<GuestLimitKind, string> = {
+  requests: "You have used all of your demo's AI requests.",
+  tokens: "Your demo has reached its overall AI limit, although requests may be left.",
+};
+
 /**
- * Visible banner rendered when a guest reaches their AI usage limit (FR-GA-05, FR-GA-06, SC-005).
+ * Notice when a guest has used up the allowance; it names the limit (FR-GA-05, FR-GA-06, FR-GA-07).
  */
-export function GuestQuotaBanner({ contactEmail }: { contactEmail: string }): ReactNode {
+export function GuestQuotaBanner({
+  contactEmail,
+  limit,
+}: {
+  contactEmail: string;
+  limit: GuestLimitKind | null;
+}): ReactNode {
   return (
     <div className={styles.banner} data-testid="guest-quota-banner" role="alert">
       <span>
-        Your demo AI usage limit has been reached, so new AI requests are disabled. You can still
-        read your existing notebooks, sources, and chat history.
+        {limit ? REACHED[limit] : "Your demo AI usage limit has been reached."} New AI requests are
+        disabled. You can still read your notebooks, sources, notes, Studio items and chat history.
       </span>
       {contactEmail ? (
         <span>
