@@ -18,7 +18,15 @@
 - **Within-Release Prerequisites (`spec/requirements/README.md`)**: Package 4.5.8 and `Gate v4.6`. The release order in the constitution must include `v4.7` before implementation starts.
 - **Role Phasing (`FR-WM-04/05`, `NFR-SEC-02`)**: Guests are isolated owners of their own workspace. Roles do not change.
 - **Data Residency (`D3`)**: `europe-west4`; no new exception.
-- **Upstream Flow-Back Status (`CC-01`)**: The FR cards, the SRS and `D36` contain the first draft. Answers from `/speckit-clarify` flow back to them.
+- **Upstream Flow-Back Status (`CC-01`)**: The answers of 2026-12-30 are in the FR cards, the SRS and `D36`.
+
+## Clarifications
+
+### Session 2026-12-30
+
+- Q: What uses up a request? → A: Only finished results: an answered question, a Studio item or a note action. Uploads and quiz grading use none; their tokens count (`FR-GA-07`).
+- Q: How are reading scanned pages and transcribing recordings limited for guests? → A: Both are turned off for guests. They are billed by page and by minute, so the token limit does not cover them (`FR-GA-05`).
+- Q: What does the guest see? → A: The requests left, and a warning when less than 20% of the token limit is left (`FR-GA-07`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -59,7 +67,7 @@ However a guest uses the app, the AI use of this guest stays within the token li
 1. **Given** a token limit that fits one more call, **When** ten calls start at the same moment, **Then** at most one is sent and the tokens used never exceed the limit (`FR-GA-05`).
 2. **Given** 1 request left, **When** three questions arrive at the same moment, **Then** at most one reaches the AI model (`FR-GA-05`, `FR-GA-07`).
 3. **Given** a call whose largest possible use does not fit into the tokens left, **When** it is about to start, **Then** it is not sent (`FR-GA-05`).
-4. **Given** a guest whose allowance is used up, **When** a scanned PDF or a recording is uploaded, **Then** neither text recognition nor transcription starts (`FR-GA-05`).
+4. **Given** any guest, **When** the guest adds a scanned PDF, a recording or a video without captions, **Then** neither text recognition nor transcription starts, and the guest is told that demo accounts need documents with text (`FR-GA-05`).
 5. **Given** an owner account, **When** it uses any function, **Then** nothing is counted or limited by the guest rules (`FR-GA-05`).
 
 ---
@@ -79,7 +87,8 @@ The welcome screen states how many requests the guest has and what uses one. In 
 
 1. **Given** a new guest, **When** the welcome screen opens, **Then** it shows the number of requests and explains what uses one (`FR-GA-07`).
 2. **Given** 30 requests left, **When** the guest receives an answer, **Then** the workspace shows 29 without a page reload (`FR-GA-07`).
-3. **Given** the allowance is used up, **When** the guest opens notebooks, sources, chat history, notes and Studio items, **Then** everything is readable, a notice names the limit that was reached and the owner's contact address, and no AI call starts (`FR-GA-06`, `FR-GA-07`).
+3. **Given** less than 20% of the token limit is left, **When** the guest is in the workspace, **Then** a warning says that the demo's AI functions may end before all requests are used (`FR-GA-07`).
+4. **Given** the allowance is used up, **When** the guest opens notebooks, sources, chat history, notes and Studio items, **Then** everything is readable, a notice names the limit that was reached and the owner's contact address, and no AI call starts (`FR-GA-06`, `FR-GA-07`).
 
 ### Edge Cases *(mandatory)*
 
@@ -91,6 +100,9 @@ The welcome screen states how many requests the guest has and what uses one. In 
 - **Token limit reached first (`FR-GA-07`)**: The notice says so, although requests are left.
 - **Source or notebook deleted (`FR-GA-05`)**: Used requests and tokens are not given back.
 - **Source deleted during generation (`C-02`, `C-03`)**: Nothing is published, so no request counts. The tokens count.
+- **PDF with text pages and scanned pages (`FR-GA-05`)**: The text pages are imported. Pages without text are left out, as empty pages are today.
+- **PDF without any text (`FR-GA-05`)**: The import fails with a clear message and frees the source slot under the existing rules.
+- **Video link with captions (`FR-SI-01`)**: It works as before, because reading captions makes no paid call.
 - **Session expired (`FR-GA-02`)**: No call starts, as today.
 
 ## Requirements *(mandatory)*
@@ -100,16 +112,16 @@ The welcome screen states how many requests the guest has and what uses one. In 
 - **FR-001 (`FR-GA-07`)**: *(Event-driven)* When a guest receives an answered question, a finished Studio item or a finished note action, the system MUST count exactly one request, however many AI calls were needed.
 - **FR-002 (`FR-GA-07`)**: *(Unwanted)* If an attempt ends in a refusal, an error or a cancellation, then the system MUST count no request.
 - **FR-003 (`FR-GA-07`)**: *(Ubiquitous)* The system MUST count no request for its own calls: Source Guide, topic emoji, notebook overview, report suggestions and follow-up suggestions.
-- **FR-004 (`FR-GA-07`)**: *(Ubiquitous)* Preparing an upload and grading a quiz answer MUST count no request. [NEEDS CLARIFICATION: Should an upload or a graded quiz answer use a request?]
+- **FR-004 (`FR-GA-07`)**: *(Ubiquitous)* Preparing an upload and grading a quiz answer MUST count no request.
 - **FR-005 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST count the tokens of every AI call for a guest, including refused, failed, cancelled and own calls and the embedding of questions and sources.
 - **FR-006 (`FR-GA-05`)**: *(Event-driven)* Before an AI call starts, the system MUST atomically reserve the largest number of tokens it can use, and afterwards replace it with the reported number.
 - **FR-007 (`FR-GA-05`)**: *(Ubiquitous)* Tokens used plus tokens reserved MUST never exceed the token limit, also with simultaneous calls from the API and the worker.
 - **FR-008 (`FR-GA-05`)**: *(Unwanted)* If the largest possible use of a call does not fit into the tokens left, then the system MUST NOT start it.
 - **FR-009 (`FR-GA-05`)**: *(Unwanted)* If a call was sent and no usage is reported, then the system MUST count its input by its own estimate.
 - **FR-010 (`FR-GA-07`)**: *(State-driven)* While an attempt that can become a counted request is running, the system MUST hold one request for it, and requests used plus held MUST never exceed the request limit.
-- **FR-011 (`FR-GA-05`)**: *(Unwanted)* If either limit is reached, then the system MUST start no AI call for this guest, including text recognition and transcription, and MUST keep existing content readable.
-- **FR-012 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST limit text recognition and transcription for guests. They are billed by page and by minute, so the token limit does not cover them. [NEEDS CLARIFICATION: Which limit applies to scanned pages and recordings?]
-- **FR-013 (`FR-GA-07`)**: *(State-driven)* While a guest session is active, the interface MUST show the requests left on the welcome screen and in the workspace, and MUST update the number after each attempt without a page reload. [NEEDS CLARIFICATION: Does the guest also see the token limit?]
+- **FR-011 (`FR-GA-05`)**: *(Unwanted)* If either limit is reached, then the system MUST start no AI call for this guest and MUST keep existing content readable.
+- **FR-012 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST NOT start text recognition or transcription for a guest, on any import path. It MUST reject recordings before storing them, and MUST tell the guest that demo accounts need documents with text.
+- **FR-013 (`FR-GA-07`)**: *(State-driven)* While a guest session is active, the interface MUST show the requests left on the welcome screen and in the workspace, and MUST update the number after each attempt without a page reload. While less than 20% of the token limit is left, it MUST also show a warning.
 - **FR-014 (`FR-GA-07`, `FR-GA-06`)**: *(Event-driven)* When the allowance is used up, the interface MUST name the limit that was reached and the owner's contact address.
 - **FR-015 (`FR-GA-05`)**: *(Ubiquitous)* Owner accounts MUST NOT be counted or limited by these rules and MUST NOT see the display.
 - **FR-016 (`FR-GA-05`)**: *(Ubiquitous)* The default limits stay at 30 requests, 200,000 tokens and 2,048 output tokens per call.
@@ -126,7 +138,7 @@ The welcome screen states how many requests the guest has and what uses one. In 
 - **SC-001 (`FR-GA-07`, `Gate v4.7` #1)**: With default limits and one real upload, a guest receives 30 answers. Before the change it was 13.
 - **SC-002 (`FR-GA-07`, `Gate v4.7` #1)**: Refusals, failures and the app's own calls use 0 requests in all tests.
 - **SC-003 (`FR-GA-05`, `Gate v4.7` #2)**: In tests with simultaneous calls, neither limit is exceeded in any run.
-- **SC-004 (`FR-GA-05`, `Gate v4.7` #3)**: With the allowance used up, 0 AI, text recognition and transcription calls start, and all existing content opens.
+- **SC-004 (`FR-GA-05`, `Gate v4.7` #3)**: With the allowance used up, 0 AI calls start and all existing content opens. For guests, 0 text recognition and transcription calls start at any time.
 - **SC-005 (`FR-GA-07`)**: The number shown matches the server's number after every attempt in the interface tests.
 - **SC-006 (`Gate v4.7` #4)**: The existing automated suites pass, and owner accounts behave as before.
 
@@ -134,6 +146,7 @@ The welcome screen states how many requests the guest has and what uses one. In 
 
 - **In-Scope Release Constraints**: All tests run locally with stand-ins for the AI services and cost nothing (`D24`). The stand-ins report realistic token numbers, so that SC-001 also shows whether 30 answers fit into the token limit. The baseline of 13 was measured on 2026-12-30.
 - **Existing guests**: No guest has been invited yet, so no used allowance has to be converted.
+- **Changed decision**: On 2026-12-21, guests were given the full feature set. Text recognition and transcription are now the exception.
 - **Consequence of the strict limit**: A guest can be stopped slightly below the token limit, because the next call might not fit.
 - **Out of Scope / Deferred**: Deployment, invitations, top-ups, prices, and labels for guest usage in the pricing report.
 
@@ -141,4 +154,4 @@ The welcome screen states how many requests the guest has and what uses one. In 
 
 - **Affected invariants / SRS IDs**: `FR-GA-05`, `FR-GA-07`. `C-01..C-03`, access checks, publication, cancellation and the restart rule (`D16`) keep their behaviour. Counting a request must agree with publishing the result.
 - **Review relevance**: R1 (API and worker share the allowance), R2 (each service decides whether a result counts) and R3 (shared packages use the allowance only through its public port). See `docs/agent-architecture-guardrails.md`.
-- **Unresolved ownership questions**: None for the product. Planning decides where text recognition checks the allowance.
+- **Unresolved ownership questions**: None.

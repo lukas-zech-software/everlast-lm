@@ -34,9 +34,10 @@
 - *Event:* When a guest receives an answer, a finished Studio item or a finished note action, the system shall count exactly one request, however many AI calls were needed.
 - *Unwanted:* If an attempt ends in a refusal, an error or a cancellation, then the system shall count no request and shall still count the tokens that were used.
 - *Event:* When the system makes one of its own calls for a guest, it shall count no request and shall count the tokens.
-- *Event:* When a guest uploads a source, the system shall count no request for its preparation and shall count the tokens.
+- *Event:* When a guest uploads a source or has a quiz answer graded, the system shall count no request and shall count the tokens.
 - *State:* While an attempt that can become a counted request is running, the system shall hold one request for it, so that simultaneous attempts cannot pass the request limit.
 - *State:* While a guest session is active, the interface shall show how many requests are left, on the welcome screen and in the workspace.
+- *State:* While less than 20% of the token limit is left, the interface shall warn that the demo's AI functions may end before all requests are used.
 - *Event:* When an attempt ends, the interface shall update the number without a page reload.
 - *Unwanted:* If the allowance is used up, then the system shall start no AI call for this guest, shall say which limit was reached, and shall keep existing content readable.
 
@@ -50,9 +51,10 @@
 | :- | :- | :- | :- |
 | Request limit | Positive integer | Set per invitation (`FR-GA-05`) | 30, unchanged |
 | Token limit | Positive integer | Set per invitation (`FR-GA-05`) | 200,000, unchanged |
+| Warning | Share of the token limit left | Fixed | Below 20% |
 
 **Outputs & state**
-- Visible: requests left; a notice when the allowance is used up, with the owner's contact address.
+- Visible: requests left; a warning when few tokens are left; a notice when the allowance is used up, with the owner's contact address.
 - Persisted: for each attempt, its tokens and whether it counted as a request.
 
 **Acceptance criteria (Gherkin)**
@@ -113,7 +115,4 @@ Scenario: The allowance is used up
 
 **Out of scope:** Different prices per action; giving unused requests to another guest.
 
-**Open questions:**
-1. Does an upload or a graded quiz answer count as a request? Proposal: no.
-2. Text recognition and transcription are billed by page and by minute, not in tokens. How are they limited? See the amendment to `FR-GA-05`.
-3. Does the guest see only the requests left, or the token limit too? Proposal: requests, and a notice when the token limit is close.
+**Open questions:** None. Decided by the owner on 2026-12-30: uploads and quiz grading use no request; text recognition and transcription are off for guests; the guest sees the requests left and a warning when less than 20% of the token limit is left.

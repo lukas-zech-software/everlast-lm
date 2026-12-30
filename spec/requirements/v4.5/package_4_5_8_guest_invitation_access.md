@@ -339,7 +339,8 @@ Scenario: Startup failure shows clear recovery and contact email
 - *Ubiquitous:* The tokens used plus the tokens reserved shall never exceed a guest's token budget, also with simultaneous calls from the API and the worker.
 - *Unwanted:* If the largest possible use of a call does not fit into the tokens left, then the system shall not start the call.
 - *Unwanted:* If a call was sent and the provider reports no usage, then the system shall count its input by the system's own estimate.
-- *Unwanted:* If a guest's allowance is used up, then the system shall start neither text recognition nor transcription.
+- *Ubiquitous:* The system shall start neither text recognition nor transcription for a guest. They are billed by page and by minute, so the token budget does not cover them. This limits the full feature set granted on 2026-12-21.
+- *Unwanted:* If a guest adds a recording, a PDF without text or a video without captions, then the system shall reject it and say that demo accounts need documents with text.
 
 **User story:** As the owner paying for Vertex AI / Gemini usage, I want strict per-guest request and token caps enforced atomically on the server so no single guest can trigger runaway prompts, oversized responses, or excessive API costs.
 
