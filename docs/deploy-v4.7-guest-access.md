@@ -7,16 +7,16 @@ The project owner runs every step here. **None of them has been run yet.** The i
 **What this deployment does:** it replaces the version of 2026-12-19 (`fb03db0b`) on `dev` and switches on guest access. The database keeps its data.
 It does not need to be recreated, because the three new migrations only add to it or remove an unused index.
 
-**The order:** fix two errors → prepare → images → backup → secret → apply → first sign-in → smoke check → first invitation.
+**The order:** prepare → images → backup → secret → apply → first sign-in → smoke check → first invitation.
 
-## Fix first: two errors that block the deployment
+## Two errors found while writing this runbook
 
-Both were found while writing this runbook, with temporary tests. Do not start before the fixes are merged.
+Both are fixed together with this runbook, each with a test that failed before. So deploy only a version of `main` that contains this file.
 
-| Error | What would happen | Fix |
-| :-- | :-- | :-- |
-| The worker gets the guest secret, but has no right to read it. The contract says that the worker must never get it. | Cloud Run is expected to refuse the new worker, so `tofu apply` fails | Remove the secret from the worker in [the compute module](../infra/modules/compute/main.tf), with a test |
-| With guest access on, only a guest can start a paused database. The owner's sign-in does not ask for it, although the API would allow it. | After every start of the API, the owner only gets errors until a guest opens the app | Let the web app wake the database for the owner too, with a test |
+| Error | What would have happened |
+| :-- | :-- |
+| The worker got the guest secret, but had no right to read it | Cloud Run was expected to refuse the new worker, so `tofu apply` would have failed |
+| Only a guest could start a paused database, not the owner's sign-in | After every start of the API, the owner would only have got errors until a guest opened the app |
 
 ## Decide before you start
 
@@ -37,7 +37,7 @@ whether that still fits the mode you choose.
 
 ## 1. Prepare
 
-Use a clean checkout of `main` that contains both fixes. Set these once per shell:
+Use a clean checkout of `main` that contains this file. Set these once per shell:
 
 ```bash
 export PROJECT=<project-id> REGION=europe-west4 TAG=$(git rev-parse --short HEAD)

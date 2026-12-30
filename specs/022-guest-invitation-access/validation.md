@@ -57,3 +57,10 @@
 
 - **Behavior (`FR-GA-01`, `FR-GA-02`, `D32`)**: The CLI no longer applies migrations. With pending migrations, `create`, `list` and `revoke` exit `1`, name them and leave the database unchanged. Two process tests cover one missing migration and an empty database. Both failed against the previous code and pass now, along with the three existing tests. This replaces the migration step described in the section above.
 - **CC-09 manual review**: The read-only query lives in `packages/db/src/migrate.ts` as the public export `getPendingMigrations`. The CLI's composition root decides to refuse. API and `pnpm db:migrate` behavior is unchanged. `pnpm lint`, including the architecture checks, passed with zero findings and zero legacy exceptions.
+
+## Findings from the deployment runbook (`T053`, `T054`, 2026-12-30)
+
+- **Guest secret (`T053`, `NFR-SEC-01`)**: The worker mounted `GUEST_SESSION_SECRET`, although only the API service account may read it. The new assertion failed before the fix (`2 passed, 1 failed`). Now only `everlast-api` mounts it, and all 24 tests of the compute module pass.
+- **Owner's sign-in (`T054`, FR-019, `FR-GA-04`)**: The API already accepted an owner token on `POST /guest/wake`, but the web app never sent one. Six of seven new web tests failed before the fix. They cover the start screen, a restart of the API without losing a draft, one start for several requests, a failed start with retry, an expired sign-in and a single repetition. The API test for the owner's token passed from the start, because that part was not broken.
+- **CC-09 manual review**: The API client detects the refusal and repeats the request. The session provider owns the start, as it does for guests. No new export, dependency, route or SQL.
+- **Live check on `dev`**: `UNAVAILABLE`. It is step 10 of the [v4.7 deployment runbook](../../docs/deploy-v4.7-guest-access.md#7-smoke-check).

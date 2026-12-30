@@ -251,6 +251,7 @@ Scenario: Accepting the disclaimer persists acknowledgement and unlocks workspac
 - *Unwanted:* If on-demand startup fails or exceeds its startup timeout, then the frontend shall display a clear unavailable/retry notice including the owner's contact email address rather than hanging indefinitely.
 - *Event:* When the running backend has received zero authenticated requests and has zero in-flight background jobs for the configured idle pause window (default `30 minutes`), the system shall automatically pause the database to eliminate idle compute charges.
 - *Event:* When a returning guest with a valid, non-expired session arrives while the database is paused following an idle shutdown, the entry layer shall validate that active session BEFORE triggering on-demand re-wake, show the "Starting demo environment…" screen, and restore the guest directly into their workspace once `Ready` (expired or locked sessions shall NEVER trigger re-wake).
+- *Event:* When the owner uses the app with a valid sign-in while the environment is paused, the entry layer shall validate the sign-in, start the environment without a guest, and complete the refused request once `Ready`.
 
 **User story:** As the owner keeping cloud costs near zero when nobody is using the app, I want paused backend services to wake up automatically only when a guest clicks a valid invitation link—while showing a clean startup screen—so I never pay for idle uptime and random scanners cannot wake my database.
 
