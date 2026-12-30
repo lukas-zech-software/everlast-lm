@@ -116,7 +116,7 @@ variable "api_min_instances" {
 }
 
 variable "api_max_instances" {
-  description = "Maximum instances for everlast-api. 1 while release v2 data lives in API memory (D16 proof of concept)."
+  description = "Maximum instances for everlast-api. Must be 1 (D16): running chat generations are cancelled in process, the ready-source watcher polls in process, and the restart sweeps assume one instance."
   type        = number
   default     = 1
 }
