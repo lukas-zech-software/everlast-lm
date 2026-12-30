@@ -69,4 +69,16 @@ run "guest_access_enabled_wires_api_worker_and_web_env" {
     condition     = one([for e in google_cloud_run_v2_service.web.template[0].containers[0].env : e.value if e.name == "GUEST_CONTACT_EMAIL"]) == "owner@example.com"
     error_message = "everlast-web must receive GUEST_CONTACT_EMAIL."
   }
+  # The secret signs guest sessions. Only everlast-api may read it, so only everlast-api may mount it (T053).
+  assert {
+    condition     = one([for e in one([for c in google_cloud_run_v2_service.api.template[0].containers : c if c.name == "api"]).env : e.value_source[0].secret_key_ref[0].secret if e.name == "GUEST_SESSION_SECRET"]) == "everlast-dev-guest-session-secret"
+    error_message = "everlast-api must mount GUEST_SESSION_SECRET."
+  }
+  assert {
+    condition = length(concat(
+      [for e in one([for c in google_cloud_run_v2_service.worker.template[0].containers : c if c.name == "worker"]).env : e if e.name == "GUEST_SESSION_SECRET"],
+      [for e in google_cloud_run_v2_service.web.template[0].containers[0].env : e if e.name == "GUEST_SESSION_SECRET"],
+    )) == 0
+    error_message = "everlast-worker and everlast-web must not mount GUEST_SESSION_SECRET: their service accounts cannot read it."
+  }
 }
