@@ -9,7 +9,7 @@ export TEST_DATABASE_URL=postgres://everlast:everlast@127.0.0.1:54329/everlast
 
 | Check | Command | Expected | SRS ID |
 | :--- | :--- | :--- | :--- |
-| Answers after one real upload | `pnpm vitest run apps/worker/test/guest-allowance.acceptance.integration.test.ts` | 13 before the change, 30 after it | `FR-GA-07`, `Gate v4.7` #1 |
+| Answers after one real upload | `pnpm vitest run apps/api/test/guest/guest-allowance.acceptance.integration.test.ts` | 13 before the change, 30 after it | `FR-GA-07`, `Gate v4.7` #1 |
 | Simultaneous calls | `pnpm vitest run packages/db/test/guest-allowance.integration.test.ts` | Neither limit exceeded | `FR-GA-05`, `Gate v4.7` #2 |
 | Every AI adapter counts | `pnpm vitest run packages/cloud/test/guest-meter.test.ts` | No call without a reservation | `FR-GA-05` |
 | Scans and recordings | `pnpm vitest run apps/worker/test/guest-worker.integration.test.ts` | 0 paid recognition calls | `FR-GA-05`, `Gate v4.7` #3 |
