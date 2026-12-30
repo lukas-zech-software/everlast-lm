@@ -229,6 +229,11 @@ pnpm bi:pricing --from 2026-12-18 --to 2026-12-23 --billing-table <id>
 - **Hosting** is the database, servers and storage, plus everything labelled `app=everlast-lm` except AI. It needs the billing export. Without it, only the cost including hosting is "not available".
 - Each report gets its own folder in `business-intelligence/reports/pricing/`, which is ignored by Git.
 
+The report behind the [answer to the CEO](../specs/023-chat-monetization-report/story/16-report.md) is saved here, because its telemetry expires in January 2027. It covers 18 to 23 December 2026. All six accounts belong to one person, so it shows our own tests and not customers.
+
+- [Data JSON](examples/2026-12-23-pricing-dev/data.json)
+- [HTML report](examples/2026-12-23-pricing-dev/report.html)
+
 All options and exit codes are in the [command contract](../specs/023-chat-monetization-report/contracts/cli.md).
 
 ### Price List
