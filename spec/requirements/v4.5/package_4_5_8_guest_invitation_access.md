@@ -334,6 +334,13 @@ Scenario: Startup failure shows clear recovery and contact email
 - *Unwanted:* If a guest has reached or exceeded their granted LLM request or token budget, then the system shall reject any new LLM-invoking request server-side (`429` with a distinct `GuestQuotaExceeded` error code), trigger zero outbound model calls, and preserve read-only access to the guest's existing notebooks, sources, chat history, notes, and already-generated artifacts until session expiry.
 - *Unwanted:* If concurrent AI requests arrive from the same guest account near the remaining budget, then atomic server-side reservation/accounting shall prevent concurrent requests from bypassing the quota ceiling.
 
+**Amendment of 2026-12-30 (release v4.7, package [4.7.1](../v4.7/package_4_7_1_fair_guest_allowance.md)).** A check found that simultaneous calls could pass the token budget, and that text recognition ran before the quota check. [`FR-GA-07`](../v4.7/package_4_7_1_fair_guest_allowance.md#fr-ga-07--fair-guest-allowance) now defines what counts as a request. It replaces the rule below that background calls use up requests. They still use tokens.
+- *Event:* Before an AI call starts for a guest, the system shall reserve the largest number of tokens this call can use, and shall replace it with the reported number afterwards.
+- *Ubiquitous:* The tokens used plus the tokens reserved shall never exceed a guest's token budget, also with simultaneous calls from the API and the worker.
+- *Unwanted:* If the largest possible use of a call does not fit into the tokens left, then the system shall not start the call.
+- *Unwanted:* If a call was sent and the provider reports no usage, then the system shall count its input by the system's own estimate.
+- *Unwanted:* If a guest's allowance is used up, then the system shall start neither text recognition nor transcription.
+
 **User story:** As the owner paying for Vertex AI / Gemini usage, I want strict per-guest request and token caps enforced atomically on the server so no single guest can trigger runaway prompts, oversized responses, or excessive API costs.
 
 **Reference behaviour:** Not applicable.
