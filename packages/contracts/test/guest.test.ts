@@ -33,7 +33,7 @@ describe("Guest invitation & quota contracts (FR-GA-01..06)", () => {
     });
   });
 
-  it("includes all 7 guest error codes in AppErrorCodeSchema", () => {
+  it("includes all 8 guest error codes in AppErrorCodeSchema", () => {
     for (const code of [
       "GuestInvitationInvalid",
       "GuestSessionExpired",
@@ -42,6 +42,8 @@ describe("Guest invitation & quota contracts (FR-GA-01..06)", () => {
       "GuestPromptTooLong",
       "GuestAccountRestricted",
       "GuestRateLimited",
+      // [027-fair-guest-allowance] T003 (FR-GA-05)
+      "GuestFileTypeUnavailable",
     ]) {
       expect(AppErrorCodeSchema.safeParse(code).success).toBe(true);
     }
@@ -95,6 +97,10 @@ describe("Guest invitation & quota contracts (FR-GA-01..06)", () => {
       max_source_bytes: 10_000_000,
       max_source_words: 50_000,
       exhausted: false,
+      // [027-fair-guest-allowance] T003: what is left, the warning and the reached limit (FR-GA-07).
+      requests_left: 30,
+      tokens_low: false,
+      exhausted_limit: null,
     };
     const baseSession = {
       server_now: "2026-12-21T18:50:00.000Z",
@@ -107,6 +113,17 @@ describe("Guest invitation & quota contracts (FR-GA-01..06)", () => {
       quota,
     };
     expect(GuestSessionResponseSchema.safeParse(baseSession).success).toBe(true);
+    for (const invalid of [
+      { requests_left: -1 },
+      { requests_left: undefined },
+      { tokens_low: undefined },
+      { exhausted_limit: "money" },
+    ]) {
+      expect(
+        GuestSessionResponseSchema.safeParse({ ...baseSession, quota: { ...quota, ...invalid } })
+          .success,
+      ).toBe(false);
+    }
     expect(
       GuestRedeemResponseSchema.safeParse({
         ...baseSession,

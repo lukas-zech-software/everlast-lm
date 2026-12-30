@@ -10,10 +10,6 @@ import {
   lockGuestAccount,
   provisionGuestInvitation,
   redeemGuestInvitation,
-  releaseGuestAiQuota,
-  releaseOrphanedGuestReservations,
-  reserveGuestAiQuota,
-  settleGuestAiQuota,
   verifyScopeSnapshot,
 } from "../src/index.ts";
 import { createTestDatabase, seedReadySource, type TestDatabase } from "../src/testing.ts";
@@ -155,59 +151,6 @@ describe("Guest access PostgreSQL persistence & C-02 fence (FR-GA-01..05)", () =
     expect(limits?.maxSourceWords).toBe(50_000);
     expect(limits?.maxPromptChars).toBe(2_000);
     expect(limits?.maxOutputTokensPerCall).toBe(512);
-
-    // 4 concurrent reservations against a cap of 2 -> exactly 2 succeed.
-    const concurrent = await Promise.all([
-      reserveGuestAiQuota(testDb.pool, { userId: provisioned.guestUserId, feature: "chat" }),
-      reserveGuestAiQuota(testDb.pool, { userId: provisioned.guestUserId, feature: "chat" }),
-      reserveGuestAiQuota(testDb.pool, { userId: provisioned.guestUserId, feature: "chat" }),
-      reserveGuestAiQuota(testDb.pool, { userId: provisioned.guestUserId, feature: "chat" }),
-    ]);
-    const admitted = concurrent.filter((r) => r.status === "admitted");
-    const exhausted = concurrent.filter((r) => r.status === "exhausted");
-    expect(admitted).toHaveLength(2);
-    expect(exhausted).toHaveLength(2);
-
-    // Release one (upstream failure -> no burn), settle the other with 600 tokens.
-    if (admitted[0]?.status === "admitted") {
-      await releaseGuestAiQuota(testDb.pool, admitted[0].reservationId);
-    }
-    if (admitted[1]?.status === "admitted") {
-      await settleGuestAiQuota(testDb.pool, {
-        reservationId: admitted[1].reservationId,
-        inputTokens: 400,
-        outputTokens: 200,
-      });
-    }
-
-    // 1 request slot left (used=1/2, tokens=600/1000) -> reserve succeeds, settle 500 -> tokens=1100 >= 1000 -> exhausted!
-    const next = await reserveGuestAiQuota(testDb.pool, {
-      userId: provisioned.guestUserId,
-      feature: "report",
-    });
-    expect(next.status).toBe("admitted");
-    if (next.status === "admitted") {
-      // Simulate a crashed process leaving a reserved row, then sweep it.
-      const swept = await releaseOrphanedGuestReservations(testDb.pool);
-      expect(swept).toBeGreaterThanOrEqual(1);
-    }
-
-    const afterSweep = await reserveGuestAiQuota(testDb.pool, {
-      userId: provisioned.guestUserId,
-      feature: "report",
-    });
-    expect(afterSweep.status).toBe("admitted");
-    if (afterSweep.status === "admitted") {
-      await settleGuestAiQuota(testDb.pool, {
-        reservationId: afterSweep.reservationId,
-        inputTokens: 300,
-        outputTokens: 200,
-      });
-    }
-    const blocked = await reserveGuestAiQuota(testDb.pool, {
-      userId: provisioned.guestUserId,
-      feature: "chat",
-    });
-    expect(blocked.status).toBe("exhausted");
+    // The request and token rules are covered by guest-allowance.integration.test.ts ([027] T004).
   });
 });

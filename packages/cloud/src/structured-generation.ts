@@ -19,7 +19,7 @@ import {
   type EnterpriseGeminiConfig,
   type GeminiModelRole,
 } from "./gemini-config.ts";
-import { capMaxOutputTokens, reportTokenUsage } from "./ai-usage-context.ts";
+import { capMaxOutputTokens, getGuestMaxOutputTokens, meterGuestCall } from "./ai-usage-context.ts";
 
 /**
  * FR-SI-02, FR-GC-04/05, NFR-SEC-01: enterprise structured generation.
@@ -44,6 +44,10 @@ export interface GenerateContentRequest {
 export interface GenAiClientLike {
   models: {
     generateContent: (request: GenerateContentRequest) => Promise<{ text?: string | undefined }>;
+    /** Only used close to a guest's token limit and for large guest requests (FR-GA-05). */
+    countTokens?: (
+      request: GenerateContentRequest,
+    ) => Promise<{ totalTokens?: number | undefined }>;
   };
 }
 export type GenAiFactory = (options: GenAiFactoryOptions) => GenAiClientLike;
@@ -465,6 +469,29 @@ export class VertexStructuredGenerationClient<
     });
   }
 
+  /** Exact input size of a request: Google counts instructions and contents, the schema is added in bytes. */
+  private inputCounter(
+    client: GenAiClientLike,
+    request: GenerateContentRequest,
+    input: { systemInstruction?: string | undefined; responseSchema: object },
+  ): (() => Promise<number>) | undefined {
+    const countTokens = client.models.countTokens?.bind(client.models);
+    if (!countTokens) return undefined;
+    return async () => {
+      const { totalTokens } = await withGenAiSpan(
+        { operation: "count_tokens", model: this.model },
+        () =>
+          countTokens({
+            model: request.model,
+            contents: request.contents,
+            config: input.systemInstruction ? { systemInstruction: input.systemInstruction } : {},
+          }),
+      );
+      if (totalTokens === undefined) throw new Error("Qualified token count unavailable");
+      return totalTokens + Buffer.byteLength(JSON.stringify(input.responseSchema));
+    };
+  }
+
   /** Serialize scoped data and validate the JSON output against the caller's schema. */
   async generateStructured<T>(
     input: StructuredGenerationInput<T, CallConfig<Options>>,
@@ -497,12 +524,23 @@ export class VertexStructuredGenerationClient<
             : { responseSchema: input.responseSchema }),
         },
       };
-      const response = await withGenAiSpan(
-        { operation: "generate_content", model: this.model, input: request },
-        () => client.models.generateContent(request),
-        geminiUsage,
+      if (input.cachedContent && getGuestMaxOutputTokens() !== undefined) {
+        throw new Error("A guest call cannot use a cached context: its size is unknown");
+      }
+      const response = await meterGuestCall(
+        {
+          request,
+          maxOutputTokens: effectiveMaxOutputTokens,
+          countInput: this.inputCounter(client, request, input),
+          usage: geminiUsage,
+        },
+        () =>
+          withGenAiSpan(
+            { operation: "generate_content", model: this.model, input: request },
+            () => client.models.generateContent(request),
+            geminiUsage,
+          ),
       );
-      reportTokenUsage(geminiUsage(response));
       text = response.text ?? "";
     } catch (error) {
       logUpstreamFailure(this.model, error, Boolean(input.cachedContent));

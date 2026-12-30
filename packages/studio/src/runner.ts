@@ -7,17 +7,17 @@ import {
   isTerminalStudioStatus,
   requiredReportSections,
   SourceSnapshotInvalidError,
-  type GuestAiReservation,
   type GuestQuotaGate,
   type SourceRevisionPair,
   type StudioFailure,
+  type StudioGeneratorPlugin,
   type StudioPayloadJson,
   type StudioPluginRegistry,
   type StudioPluginType,
   type StudioReportPayload,
   type UnifiedDocumentChunk,
 } from "@everlast-lm/contracts";
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { openGuestAttempt, type GuestAttemptScope } from "@everlast-lm/cloud";
 import {
   StudioLeaseFenceError,
   type StudioArtifactRecord,
@@ -601,8 +601,7 @@ export class StudioJobRunner {
     registry: StudioPluginRegistry,
     leaseToken?: string,
   ): Promise<StudioFailure | null> {
-    const { repo, scopedContext } = this.deps;
-    const snapshot = artifact.source_revisions_snapshot;
+    const { scopedContext } = this.deps;
     const guard = (): void => {
       if (signal.aborted) throw new CancelledSignal();
     };
@@ -615,9 +614,53 @@ export class StudioJobRunner {
     const initial = await this.resolveInitialChunks(artifact, streaming);
     guard();
     if (initial.failure) return initial.failure;
-    let chunks = initial.chunks;
 
-    const session = streaming ? await this.acquireSession(artifact, signal) : undefined;
+    // Only a published item uses a request of a guest's allowance (FR-GA-07).
+    const attempt = await openGuestAttempt(this.deps.guestQuota, {
+      userId: artifact.owner_id,
+      feature: STUDIO_FEATURE[artifact.plugin_type],
+      holdsRequest: true,
+    });
+    let published = false;
+    try {
+      const failure = await this.generateAndPublish(artifact, signal, {
+        plugin: registry.get(artifact.plugin_type),
+        chunks: initial.chunks,
+        streaming,
+        attempt,
+        leaseToken,
+      });
+      published = failure === null;
+      return failure;
+    } finally {
+      await attempt.end({ counted: published });
+    }
+  }
+
+  private async generateAndPublish(
+    artifact: StudioArtifactRecord,
+    signal: AbortSignal,
+    input: {
+      plugin: StudioGeneratorPlugin;
+      chunks: UnifiedDocumentChunk[];
+      streaming: boolean;
+      attempt: GuestAttemptScope;
+      leaseToken: string | undefined;
+    },
+  ): Promise<StudioFailure | null> {
+    const { repo, scopedContext } = this.deps;
+    const { plugin, streaming, attempt, leaseToken } = input;
+    const snapshot = artifact.source_revisions_snapshot;
+    const guard = (): void => {
+      if (signal.aborted) throw new CancelledSignal();
+    };
+    let chunks = input.chunks;
+    // A cached context is billed by size and time, outside of the call. Guests send their sources with each call.
+    const maxOutputTokens = attempt.maxOutputTokens;
+    const session =
+      streaming && maxOutputTokens === undefined
+        ? await this.acquireSession(artifact, signal)
+        : undefined;
     const streamState = { originalCount: 0, complete: false };
     const originals = async function* (stream: AsyncIterable<UnifiedDocumentChunk[]>) {
       for await (const page of stream) {
@@ -626,8 +669,7 @@ export class StudioJobRunner {
       }
       streamState.complete = true;
     };
-    const plugin = registry.get(artifact.plugin_type);
-    const generation = await this.generateWithGuestQuota(artifact, (maxOutputTokens) =>
+    const outcome = await attempt.run(() =>
       plugin.generate({
         artifact_id: artifact.id,
         notebook_id: artifact.notebook_id,
@@ -669,9 +711,8 @@ export class StudioJobRunner {
         },
       }),
     );
-    if ("failure" in generation) return generation.failure;
-    const outcome = generation.outcome;
     guard();
+    if (outcome.status === "refused" && attempt.denied) throw attempt.denied;
     if (outcome.status === "refused") return { code: outcome.code, message: outcome.message };
 
     if (scopedContext.streamOriginals && scopedContext.loadCitedChunks) {
@@ -698,51 +739,5 @@ export class StudioJobRunner {
 
     await this.publishCompleted(artifact, outcome.payload, leaseToken);
     return null;
-  }
-
-  private async generateWithGuestQuota<T>(
-    artifact: StudioArtifactRecord,
-    run: (maxOutputTokens?: number) => Promise<T>,
-  ): Promise<{ outcome: T } | { failure: StudioFailure }> {
-    const quota = this.deps.guestQuota;
-    let reservation: GuestAiReservation | null = null;
-    if (quota) {
-      const reserved = await quota.reserveAiCall({
-        userId: artifact.owner_id,
-        feature: STUDIO_FEATURE[artifact.plugin_type],
-        mode: "interactive",
-      });
-      if (reserved === "exhausted") {
-        return {
-          failure: {
-            code: "GuestQuotaExceeded",
-            message: "Demo AI usage limit reached. No further AI requests can be processed.",
-          },
-        };
-      }
-      reservation = reserved;
-    }
-
-    let settled = false;
-    try {
-      const ran = await runWithGuestAiContext(
-        { maxOutputTokens: reservation?.maxOutputTokens },
-        () => run(reservation?.maxOutputTokens),
-      );
-      if (reservation && quota) {
-        await quota.settleAiCall({
-          reservationId: reservation.reservationId,
-          inputTokens: ran.usage.inputTokens,
-          outputTokens: ran.usage.outputTokens,
-        });
-        settled = true;
-      }
-      return { outcome: ran.result };
-    } catch (err) {
-      if (reservation && !settled && quota) {
-        await quota.releaseAiCall(reservation.reservationId).catch(() => undefined);
-      }
-      throw err;
-    }
   }
 }

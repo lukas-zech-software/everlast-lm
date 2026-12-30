@@ -22,17 +22,18 @@ import {
 import {
   AppError,
   CONTENT_QUARANTINED_MESSAGE,
+  GUEST_FILE_TYPE_MESSAGE,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_WORDS,
   isAudioMediaType,
   isOfficeMediaType,
-  type GuestAiReservation,
   type GuestQuotaGate,
   type SourceProgress,
   type ViewerKind,
 } from "@everlast-lm/contracts";
 import {
-  runWithGuestAiContext,
+  isGuestLimit,
+  runUncounted,
   type Embedder,
   type ObjectStorage,
   type OcrEngine,
@@ -85,6 +86,8 @@ export interface AdapterContext {
   progress: (progress: SourceProgress) => Promise<void>;
   /** Raw upload bytes (uploads only; linked sources fetch their own content). */
   readUpload: () => Promise<Buffer>;
+  /** Demo accounts: recordings must not be transcribed, because that is billed by minute (FR-GA-05). */
+  textOnly?: boolean | undefined;
 }
 
 export type SourceAdapter = (ctx: AdapterContext) => Promise<NormalizedSource>;
@@ -155,11 +158,58 @@ export function contentHashOf(doc: CanonicalDocument): string {
   return `sha256:${hash.digest("hex")}`;
 }
 
-/** Normalizes one source through v1 extraction or its v3 adapter. */
+/** Demo accounts import text only: scans and recordings are billed outside of their token limit (FR-GA-05). */
+export const guestFileTypeUnavailable = () =>
+  new IngestionFailure("GuestFileTypeUnavailable", GUEST_FILE_TYPE_MESSAGE);
+
+/** Turns a used-up allowance into a failure that the guest can read; other errors stay as they are. */
+async function withGuestFailure<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof AppError && isGuestLimit(err)) {
+      throw new IngestionFailure(err.code, err.message);
+    }
+    throw err;
+  }
+}
+
+/** Normalizes one source: upload, link or repeated import. Guests cause no text or speech recognition (FR-GA-05). */
 export async function normalizeSource(
   deps: IngestionDeps,
   source: SourceRecord,
   progress: (p: SourceProgress) => Promise<void>,
+): Promise<NormalizedSource> {
+  const { ownerId, isGuest } = await resolveIngestionLimits(deps, source.notebook_id);
+  if (!ownerId || !isGuest) return normalizeWith(deps, source, progress, false);
+  await withGuestFailure(async () => {
+    await deps.guestQuota?.assertAvailable({ userId: ownerId, holdsRequest: false });
+  });
+  if (isAudioMediaType(source.media_type)) throw guestFileTypeUnavailable();
+  let scanned = false;
+  const ocr: OcrEngine = {
+    name: "disabled-for-guests",
+    recognize: () => {
+      scanned = true;
+      return Promise.resolve(new Map<number, string>());
+    },
+  };
+  const normalized = await normalizeWith({ ...deps, ocr }, source, progress, true).catch(
+    (err: unknown) => {
+      const noText = err instanceof IngestionFailure && err.code === "NoExtractableText";
+      throw scanned && noText ? guestFileTypeUnavailable() : err;
+    },
+  );
+  if (scanned && normalized.doc.pages.length === 0) throw guestFileTypeUnavailable();
+  return normalized;
+}
+
+/** Normalizes one source through v1 extraction or its v3 adapter. */
+async function normalizeWith(
+  deps: IngestionDeps,
+  source: SourceRecord,
+  progress: (p: SourceProgress) => Promise<void>,
+  textOnly: boolean,
 ): Promise<NormalizedSource> {
   const readUpload = async () => {
     if (!source.object_name || !source.object_generation)
@@ -176,7 +226,7 @@ export async function normalizeSource(
   if (key) {
     const adapter = deps.adapters?.[key];
     if (!adapter) throw new AdapterUnavailableError(key);
-    return adapter({ source, deps, progress, readUpload });
+    return adapter({ source, deps, progress, readUpload, textOnly });
   }
   const bytes = await readUpload();
   const doc =
@@ -252,59 +302,21 @@ async function screenNormalizedDocument(
   }
 }
 
-async function reserveIngestionQuota(
-  deps: IngestionDeps,
-  ownerId: string | null,
-): Promise<GuestAiReservation | null> {
-  if (!ownerId || !deps.guestQuota) return null;
-  try {
-    const reserved = await deps.guestQuota.reserveAiCall({
-      userId: ownerId,
-      feature: "ingestion",
-      mode: "interactive",
-    });
-    if (reserved === "exhausted") {
-      throw new IngestionFailure("GuestQuotaExceeded", "Demo AI usage limit reached.");
-    }
-    return reserved;
-  } catch (err) {
-    if (
-      err instanceof AppError &&
-      (err.code === "GuestQuotaExceeded" || err.code === "GuestSessionExpired")
-    ) {
-      throw new IngestionFailure(err.code, err.message);
-    }
-    throw err;
-  }
-}
-
-async function embedChunksWithGuestQuota(
+/** An import uses no request of a guest, but its tokens count (FR-GA-05, FR-GA-07). */
+function embedChunks(
   deps: IngestionDeps,
   notebookId: string,
   ownerId: string | null,
   texts: string[],
 ): Promise<number[][]> {
-  const reservation = await reserveIngestionQuota(deps, ownerId);
-  try {
-    const ran = await runWithGuestAiContext({ maxOutputTokens: reservation?.maxOutputTokens }, () =>
-      runWithTelemetryContext({ feature: "ingestion", notebookId }, () =>
-        deps.embedder.embed(texts, "RETRIEVAL_DOCUMENT"),
-      ),
+  const embed = () =>
+    runWithTelemetryContext({ feature: "ingestion", notebookId }, () =>
+      deps.embedder.embed(texts, "RETRIEVAL_DOCUMENT"),
     );
-    if (reservation && deps.guestQuota) {
-      await deps.guestQuota.settleAiCall({
-        reservationId: reservation.reservationId,
-        inputTokens: ran.usage.inputTokens,
-        outputTokens: ran.usage.outputTokens,
-      });
-    }
-    return ran.result;
-  } catch (err) {
-    if (reservation && deps.guestQuota) {
-      await deps.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
-    }
-    throw err;
-  }
+  if (!ownerId) return embed();
+  return withGuestFailure(() =>
+    runUncounted(deps.guestQuota, { userId: ownerId, feature: "ingestion" }, embed),
+  );
 }
 
 /**
@@ -346,7 +358,7 @@ export async function prepareRevision(
       ? chunkTranscript(doc, source.id, revision)
       : chunkDocumentAnchored(doc, source.id, revision, deps.chunker);
   if (anchored.length === 0) throw new IngestionFailure("NoExtractableText", MSG_NO_TEXT);
-  const embeddings = await embedChunksWithGuestQuota(
+  const embeddings = await embedChunks(
     deps,
     source.notebook_id,
     ownerId,

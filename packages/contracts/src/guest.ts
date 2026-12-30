@@ -37,6 +37,9 @@ export const GuestInvitationStatusSchema = z.enum([
 ]);
 export type GuestInvitationStatus = z.infer<typeof GuestInvitationStatusSchema>;
 
+export const GuestLimitKindSchema = z.enum(["requests", "tokens"]);
+export type GuestLimitKind = z.infer<typeof GuestLimitKindSchema>;
+
 export const GuestQuotaSummarySchema = z
   .object({
     requests_used: z.number().int().nonnegative(),
@@ -50,6 +53,11 @@ export const GuestQuotaSummarySchema = z
     max_source_bytes: z.number().int().positive(),
     max_source_words: z.number().int().positive(),
     exhausted: z.boolean(),
+    /** FR-GA-07: requests that are not used yet; a running one still counts as left. */
+    requests_left: z.number().int().nonnegative(),
+    /** Less than 20% of the token limit is left. */
+    tokens_low: z.boolean(),
+    exhausted_limit: GuestLimitKindSchema.nullable(),
   })
   .strict();
 
@@ -142,26 +150,42 @@ export interface GuestWorkspaceLimits {
   readonly maxOutputTokensPerCall: number;
 }
 
-export interface GuestAiReservation {
-  readonly reservationId: string;
+/** FR-GA-05: scans and recordings are billed by page and minute, so demo accounts cannot import them. */
+export const GUEST_FILE_TYPE_MESSAGE =
+  "Demo accounts need documents with text. Scans and recordings are not supported.";
+
+export const GUEST_LIMIT_MESSAGE =
+  "Demo AI usage limit reached. You can continue reading your notebooks and history.";
+
+/** One question, Studio item, import or own call of the app. It can contain any number of AI calls. */
+export interface GuestAttempt {
+  readonly attemptId: string;
   readonly maxOutputTokens: number;
 }
 
 /**
- * Explicit port implemented by the DB-backed guest quota service and injected into API & worker AI callers
- * (FR-GA-05, CC-09). Returns `null` for owner accounts.
+ * Port to the guest allowance (FR-GA-05, FR-GA-07, CC-09); implemented over PostgreSQL in the API and the worker.
+ * Services decide whether an attempt counts as a request. AI adapters reserve and count its tokens.
  */
 export interface GuestQuotaGate {
+  /** `null` for owner accounts. */
   getLimitsForUser: (userId: string) => Promise<GuestWorkspaceLimits | null>;
-  reserveAiCall: (input: {
+  /** Throws `GuestQuotaExceeded` or `GuestSessionExpired` like `beginAttempt`, but holds nothing. */
+  assertAvailable: (input: { userId: string; holdsRequest: boolean }) => Promise<void>;
+  /** `null` for owner accounts. `holdsRequest`: the attempt can become a counted request. */
+  beginAttempt: (input: {
     userId: string;
     feature: string;
-    mode: "interactive" | "background";
-  }) => Promise<GuestAiReservation | "exhausted" | null>;
-  settleAiCall: (input: {
-    reservationId: string;
+    holdsRequest: boolean;
+  }) => Promise<GuestAttempt | null>;
+  /** False when the tokens do not fit into the rest of the limit; the call must not start then. */
+  reserveTokens: (input: { attemptId: string; tokens: number }) => Promise<boolean>;
+  finishTokens: (input: {
+    attemptId: string;
+    reserved: number;
     inputTokens: number;
     outputTokens: number;
   }) => Promise<void>;
-  releaseAiCall: (reservationId: string) => Promise<void>;
+  /** Only the first end of an attempt has an effect. */
+  endAttempt: (input: { attemptId: string; counted: boolean }) => Promise<void>;
 }

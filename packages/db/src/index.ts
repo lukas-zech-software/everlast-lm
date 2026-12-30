@@ -172,9 +172,15 @@ export {
 export {
   getGuestWorkspaceLimits,
   hasActiveOutboxJobs,
-  releaseGuestAiQuota,
-  releaseOrphanedGuestReservations,
-  reserveGuestAiQuota,
-  settleGuestAiQuota,
-  type ReserveGuestAiQuotaResult,
+  beginGuestAttempt,
+  checkGuestAllowance,
+  endGuestAttempt,
+  endOrphanedGuestAttempts,
+  finishGuestTokens,
+  reserveGuestTokens,
+  type BeginGuestAttemptResult,
+  type GuestAllowanceCheck,
+  type GuestAllowanceExhausted,
+  type GuestProcess,
 } from "./guest/quota-repository.ts";
+export { createGuestQuotaGate, type GuestQuotaGateOptions } from "./guest/quota-gate.ts";

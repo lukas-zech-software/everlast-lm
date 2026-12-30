@@ -102,6 +102,7 @@ describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
       "0001_baseline.sql",
       "0002_guest_access.sql",
       "0003_drop_unused_vector_index.sql",
+      "0004_fair_guest_allowance.sql",
     ]);
     const applied = await pool.query<{ version: string }>(
       "SELECT version FROM schema_migrations ORDER BY version",

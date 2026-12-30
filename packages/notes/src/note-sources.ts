@@ -4,7 +4,6 @@ import {
   NOTE_SOURCE_MEDIA_TYPE,
   SourceQuotaExceededError,
   type Citation,
-  type GuestAiReservation,
   type GuestQuotaGate,
   type NoteSource,
   type NoteSourceOrigin,
@@ -21,7 +20,7 @@ import {
   type Pool,
   type SourceRecord,
 } from "@everlast-lm/db";
-import { runWithGuestAiContext, type Embedder, type ObjectStorage } from "@everlast-lm/cloud";
+import { isGuestLimit, runUncounted, type Embedder, type ObjectStorage } from "@everlast-lm/cloud";
 import { ingestNoteSource } from "./note-source-ingest.ts";
 import type { NoteSourceStore } from "./note-source-store.ts";
 import { logFailure } from "@everlast-lm/cloud/log";
@@ -69,22 +68,6 @@ function toNoteSource(
     origin_citations,
     created_at: source.created_at,
   };
-}
-
-async function reserveNoteSourceGuestQuota(
-  guestQuota: GuestQuotaGate | undefined,
-  ownerId: string,
-): Promise<GuestAiReservation | null> {
-  if (!guestQuota) return null;
-  const reserved = await guestQuota.reserveAiCall({
-    userId: ownerId,
-    feature: "ingestion",
-    mode: "interactive",
-  });
-  if (reserved === "exhausted") {
-    throw new AppError("GuestQuotaExceeded", 429, "Demo AI usage limit reached.");
-  }
-  return reserved;
 }
 
 async function cleanupFailedNoteSource(
@@ -183,28 +166,15 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
       const effectiveSourceLimit = guestLimits
         ? Math.min(options.sourceLimit, guestLimits.maxSourcesPerNotebook)
         : options.sourceLimit;
-      let guestReservation = await reserveNoteSourceGuestQuota(options.guestQuota, ownerId);
-      const releaseGuest = async () => {
-        if (guestReservation && options.guestQuota) {
-          const id = guestReservation.reservationId;
-          guestReservation = null;
-          await options.guestQuota.releaseAiCall(id).catch(() => undefined);
-        }
-      };
-
-      let reserved: SourceRecord;
-      try {
-        reserved = await admitNoteSourceSlot(
-          options,
-          ownerId,
-          notebookId,
-          input,
-          effectiveSourceLimit,
-        );
-      } catch (err) {
-        await releaseGuest();
-        throw err;
-      }
+      // An import uses no request of a guest, but its tokens count (FR-GA-07). Stop here before a slot is taken.
+      await options.guestQuota?.assertAvailable({ userId: ownerId, holdsRequest: false });
+      const reserved = await admitNoteSourceSlot(
+        options,
+        ownerId,
+        notebookId,
+        input,
+        effectiveSourceLimit,
+      );
       await recordNoteSourceProvenance(pool, {
         notebook_id: notebookId,
         source_id: reserved.id,
@@ -212,33 +182,30 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
         origin_citations: input.origin_citations,
       });
       let outcome;
-      let usage = { inputTokens: 0, outputTokens: 0 };
+      let limit: unknown;
       try {
-        const ran = await runWithGuestAiContext(
-          { maxOutputTokens: guestReservation?.maxOutputTokens },
+        outcome = await runUncounted(
+          options.guestQuota,
+          { userId: ownerId, feature: "ingestion" },
           () =>
             ingestNoteSource(
               { pool, storage, embedder },
               { source: reserved, markdown: input.markdown },
             ),
         );
-        outcome = ran.result;
-        usage = ran.usage;
       } catch (err) {
-        logFailure("note_source.ingest", { notebook_id: notebookId, source_id: reserved.id }, err);
+        if (isGuestLimit(err)) limit = err;
+        else
+          logFailure(
+            "note_source.ingest",
+            { notebook_id: notebookId, source_id: reserved.id },
+            err,
+          );
         outcome = null;
       }
       if (outcome?.status !== "ready") {
-        await releaseGuest();
         await cleanupFailedNoteSource(pool, storage, notebookId, reserved);
-        throw new NoteSourceIngestionError();
-      }
-      if (guestReservation && options.guestQuota) {
-        await options.guestQuota.settleAiCall({
-          reservationId: guestReservation.reservationId,
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-        });
+        throw limit ?? new NoteSourceIngestionError();
       }
       return toNoteSource(
         await getSource(pool, ownerId, notebookId, reserved.id),
