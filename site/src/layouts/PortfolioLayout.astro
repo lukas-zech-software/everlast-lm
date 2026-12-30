@@ -2,6 +2,7 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "../styles/portfolio.css";
+import FooterNav from "../components/FooterNav.astro";
 import { route } from "../lib/site";
 
 interface Props {
@@ -36,5 +37,11 @@ const shareAlt = share?.alt ?? "Lukas Zech — Senior Product Engineer. End-to-E
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <slot />
+    <footer class="pf-footer">
+      <div class="container">
+        <FooterNav />
+        <slot name="footer" />
+      </div>
+    </footer>
   </body>
 </html>

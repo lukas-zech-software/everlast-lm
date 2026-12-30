@@ -14,8 +14,9 @@ positioning:
   hero_headline: "You bring the business case. I engineer the solution—and deliver the KPIs you need to prove it."
   hero_subline: >
     16+ years of software engineering, including co-founding a product from scratch. Since
-    commercial code lives under NDA, this open-source build lets you inspect how I direct coding
-    agents: I set the goals, architecture and acceptance criteria. Agents wrote the code and tests.
+    commercial code lives under NDA, this open-source build lets you inspect my agentic development
+    process. Starting from requirements drafted with Gemini, I set the goals, architecture and
+    acceptance criteria, direct coding agents through implementation and testing, and decide what ships.
   testbed_context: >
     Testbed domain: an open-source AI research notebook inspired by NotebookLM, with grounded Chat
     and Studio artifact generation. It is built for Google Cloud and run in a private dev environment.
@@ -52,7 +53,7 @@ commercial_sprint:
     footnote: "One person's test traffic, €0.45 of AI cost in total. It validates the metering pipeline, not customer demand."
     kpis:
       - value: "€3.70 → €6.90"
-        label: "AI cost per 1,000 useful answers, today and after the January 1 price change. €65 including hosting (mostly fixed, falls with volume)"
+        label: "AI cost per 1,000 useful answers, in December 2026 and from January 2027. €65 including hosting (mostly fixed, falls with volume)"
       - value: "48.8% vs 41.3%"
         label: "Studio versus Chat share of AI cost in our tests, so plan limits for both"
       - value: "87.9%"
@@ -128,10 +129,11 @@ claims:
       product ideas, backend engineering, operations, and business analytics.
     headline: "From business use case to sellable product—and the usage and cost numbers behind it."
     narrative: >
-      Having built a commercial product from scratch with non-technical co-founders, I know
-      engineering doesn't end when code merges. I listen to the business case, architect and
-      ship a usable system to a cloud environment, and build the reporting layer so stakeholders can
-      measure how the product actually performs.
+      Working software is only an intermediate state: a use case is solved when the business
+      benefits. I learned that while building a commercial product from scratch with non-technical
+      co-founders. I listen to the business case, architect and ship a usable system to a cloud
+      environment, and build the reporting layer so stakeholders can measure how the product
+      actually performs.
     required_proof: >
       A traceable end-to-end chain in the repository connecting all three beats: documented
       business/product requirements, the working backend and deployment setup, and concrete
@@ -173,7 +175,7 @@ claims:
       AI-assisted development.
     verification_status: "VERIFIED"
     evidence:
-      - summary: "Nine-gate Constitution Check (CC-01 to CC-09) that every agent-written plan must evaluate before research and again after design."
+      - summary: "Nine-gate Constitution Check (CC-01 to CC-09) that every implementation plan must evaluate before research and again after design."
         artifact_type: "spec_contract"
         repo_path: ".specify/memory/constitution.md"
         line_range: "L368-L384"
@@ -265,14 +267,14 @@ claims:
   - id: "claim-05-applied-curiosity"
     audience: "CTO / Engineering Manager"
     employer_pain: >
-      Technology shifts fast, leaving teams caught between senior engineers who stop evolving
-      and hype-chasers who read about new tools without ever stress-testing them in real systems.
+      Technology shifts fast, and reading about a new tool says little about how it behaves in a
+      real system. Teams then adopt it too late or bet on hype.
     headline: "I don't just read about new concepts—I build real systems to master them."
     narrative: >
       Natural curiosity pushes me to keep learning new skills, and my drive to build pushes me
       to apply them under real architectural constraints rather than stopping at books or
       tutorials. I enjoy engineering complex software for its own sake—which means I bring
-      genuine craft and momentum to hard product problems without needing micromanagement.
+      genuine craft and momentum to hard product problems.
     required_proof: >
       Non-trivial, self-directed application of modern concepts integrated into a working system
       (not isolated toy demos), backed by documented learnings, experiments, or iterative

@@ -22,7 +22,7 @@ export const topics = {
   },
   "agentic-development": {
     title: "Agentic development",
-    question: "How did Lukas direct and verify an agent-built product?",
+    question: "How did Lukas direct agentic development and verify the results?",
     summary:
       "From defining the product and its architecture to checking where a deliberate breaking change had to fail.",
     decision: "CC-01 · CC-09",

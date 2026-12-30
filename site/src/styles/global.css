@@ -196,14 +196,12 @@
   .wordmark strong {
     color: var(--accent);
   }
-  .site-header nav,
-  .site-footer nav {
+  .site-header nav {
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem clamp(0.8rem, 2.5vw, 2.25rem);
   }
   .site-header nav a,
-  .site-footer nav a,
   .repo-link {
     display: inline-flex;
     align-items: center;
@@ -224,9 +222,6 @@
   .repo-link {
     justify-self: end;
     gap: 0.48rem;
-  }
-  .site-footer a span[aria-hidden] {
-    margin-inline-start: 0.25rem;
   }
   .site-footer {
     margin-top: clamp(3.5rem, 8vw, 8rem);
