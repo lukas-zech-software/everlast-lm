@@ -116,7 +116,7 @@ The welcome screen states how many requests the guest has and what uses one. In 
 - **FR-005 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST count the tokens of every AI call for a guest, including refused, failed, cancelled and own calls and the embedding of questions and sources.
 - **FR-006 (`FR-GA-05`)**: *(Event-driven)* Before an AI call starts, the system MUST atomically reserve the largest number of tokens it can use, and afterwards replace it with the reported number.
 - **FR-007 (`FR-GA-05`)**: *(Ubiquitous)* Tokens used plus tokens reserved MUST never exceed the token limit, also with simultaneous calls from the API and the worker.
-- **FR-008 (`FR-GA-05`)**: *(Unwanted)* If the largest possible use of a call does not fit into the tokens left, then the system MUST NOT start it.
+- **FR-008 (`FR-GA-05`)**: *(Unwanted)* If the largest possible use of a call does not fit into the tokens left, then the system MUST NOT start it. If fewer tokens are left than four times the output limit per call (8,192 with the defaults), the token limit MUST count as reached.
 - **FR-009 (`FR-GA-05`)**: *(Unwanted)* If a call was sent and no usage is reported, then the system MUST count its input by its own estimate.
 - **FR-010 (`FR-GA-07`)**: *(State-driven)* While an attempt that can become a counted request is running, the system MUST hold one request for it, and requests used plus held MUST never exceed the request limit.
 - **FR-011 (`FR-GA-05`)**: *(Unwanted)* If either limit is reached, then the system MUST start no AI call for this guest and MUST keep existing content readable.
