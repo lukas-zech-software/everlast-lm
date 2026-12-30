@@ -203,6 +203,7 @@ after creation (`FR-WM-01`, `FR-WM-04`).
 - [X] T107 [US6] Exercise baseline failure, the time budget and disconnected consumers for P1–P12 in `scripts/test/type-proofs.test.mjs` (`FR-PL-03`, `FR-032`, `SC-006`, `CC-02`).
 - [X] T108 [US6] Replace patch execution with direct compiler proofs in `scripts/type-proofs.mjs` and `scripts/type-proofs/`, preserving the CI command and expected files (`FR-PL-03`, `FR-032`, `SC-006`).
 - [X] T109 [US6] Verify the real suite, regression fixtures, documentation links and harness boundaries on the final diff (`FR-PL-03`, `CC-09`).
+- [X] T110 [US6] Reproduce and reject nested decoy reads and conditional default guards. Verify the revised checks against the reference mutations (`FR-PL-03`, `FR-030`, `FR-032`, `CC-02`, `CC-09`).
 
 ---
 

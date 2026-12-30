@@ -5,32 +5,34 @@ import ts from "typescript-compiler";
 import { declaredFunction, nodes, unalias } from "./compiler.mjs";
 import { schemaOutput } from "./contracts.mjs";
 
-function annotation(checker, variable) {
+function annotation(checker, variable, parameter) {
   const declaration = variable.valueDeclaration;
-  if (declaration && ts.isBindingElement(declaration)) {
+  if (declaration && ts.isBindingElement(declaration) && declaration.parent === parameter?.name) {
     const props = checker.getTypeAtLocation(declaration.parent);
     const key = declaration.propertyName?.text ?? variable.name;
     return props.getProperty(key)?.valueDeclaration?.type;
   }
-  return declaration?.type;
+  return declaration === parameter ? declaration?.type : undefined;
 }
 
 function guardsDefault(checker, statement, variable, guard) {
   const fallback = statement.caseBlock.clauses.find(ts.isDefaultClause);
-  if (!fallback) {
+  // No preceding fallback may consume a member before the guard sees it.
+  const first = fallback?.statements[0];
+  const branch = first && ts.isBlock(first) ? first.statements[0] : first;
+  const call = branch && ts.isReturnStatement(branch) && branch.expression;
+  if (!call || !ts.isCallExpression(call)) {
     return false;
   }
-  return nodes(fallback, ts.isCallExpression).some((call) => {
-    const [arg] = call.arguments;
-    return (
-      arg &&
-      ts.isIdentifier(arg) &&
-      checker.getSymbolAtLocation(arg) === variable &&
-      unalias(checker, checker.getSymbolAtLocation(call.expression)) === guard &&
-      checker.getTypeAtLocation(arg).flags === ts.TypeFlags.Never &&
-      checker.getContextualType(arg)?.flags === ts.TypeFlags.Never
-    );
-  });
+  const [arg] = call.arguments;
+  return (
+    arg &&
+    ts.isIdentifier(arg) &&
+    checker.getSymbolAtLocation(arg) === variable &&
+    unalias(checker, checker.getSymbolAtLocation(call.expression)) === guard &&
+    checker.getTypeAtLocation(arg).flags === ts.TypeFlags.Never &&
+    checker.getContextualType(arg)?.flags === ts.TypeFlags.Never
+  );
 }
 
 export function exhaustiveUnion(consumer, module, name, discriminant) {
@@ -47,28 +49,27 @@ export function exhaustiveUnion(consumer, module, name, discriminant) {
     );
     assert.ok(derivesFromSchema && output.isUnion(), `${name} must derive from ${name}Schema`);
 
-    const exhaustive = nodes(declaredFunction(unit, consumer), ts.isSwitchStatement).some(
-      (statement) => {
-        let value = statement.expression;
-        if (discriminant) {
-          if (!ts.isPropertyAccessExpression(value) || value.name.text !== discriminant) {
-            return false;
-          }
-          value = value.expression;
-        }
-        const variable = checker.getSymbolAtLocation(value);
-        if (!variable || checker.getTypeAtLocation(value) !== output) {
+    const handler = declaredFunction(unit, consumer);
+    const exhaustive = nodes(handler.body, ts.isSwitchStatement).some((statement) => {
+      let value = statement.expression;
+      if (discriminant) {
+        if (!ts.isPropertyAccessExpression(value) || value.name.text !== discriminant) {
           return false;
         }
-        const ref = annotation(checker, variable);
-        return (
-          ref &&
-          ts.isTypeReferenceNode(ref) &&
-          unalias(checker, checker.getSymbolAtLocation(ref.typeName)) === contract &&
-          guardsDefault(checker, statement, variable, guard)
-        );
-      },
-    );
+        value = value.expression;
+      }
+      const variable = checker.getSymbolAtLocation(value);
+      if (!variable || checker.getTypeAtLocation(value) !== output) {
+        return false;
+      }
+      const ref = annotation(checker, variable, handler.parameters[0]);
+      return (
+        ref &&
+        ts.isTypeReferenceNode(ref) &&
+        unalias(checker, checker.getSymbolAtLocation(ref.typeName)) === contract &&
+        guardsDefault(checker, statement, variable, guard)
+      );
+    });
     assert.ok(exhaustive, `Switch over the shared ${name} and narrow it to never at assertNever`);
   };
 }

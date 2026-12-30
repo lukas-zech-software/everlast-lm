@@ -59,6 +59,8 @@ const fixtures = {
     type Independent<T> = Omit<T, "title"> & { title: string };
     type NotebookRow = Parameters<typeof import("./src/workspace/notebook-mappers.ts").toNotebookDto>[0];
     export function toNotebookDto(row: Independent<NotebookRow>): Omit<NotebookDto, "updated_at"> & { updated_at: string } {
+      function audit(): NotebookDto { return { ...fields, updated_at: row.updated_at.toISOString() }; }
+      void audit;
       return { ...fields, title: row.title, updated_at: row.updated_at.toISOString() };
     }
     export function toSourceDto(row: Independent<Selectable<Sources>>) { return { title: row.title }; }
@@ -117,6 +119,13 @@ const fixtures = {
       switch (status) { case "Ready": return "ok"; default: return assertNever(status as never); }
     }
     export function statusLabel(status: StudioJobStatus) {
+      function audit(status: StudioJobStatus) {
+        switch (status) {
+          case "Queued": case "Running": case "Completed": case "Failed": case "Cancelled": return status;
+          default: return assertNever(status);
+        }
+      }
+      void audit;
       switch (status) { case "Queued": return "wait"; default: return "fallback"; }
     }
     export function exportLabel(format: "png" | "svg") {
@@ -127,6 +136,31 @@ const fixtures = {
       const [states, setStates] = useState<object>({});
       setStates(progress.item_states_json);
       return { states };
+    }
+  `,
+  "apps/web/decoys.ts": `
+    import { assertNever, type NotebookDto, type NotebookListResponse, type SourceStatus } from "@everlast-lm/contracts";
+    import { formatCount, formatDateTime } from "./src/lib/format/format.ts";
+    declare const other: NotebookDto;
+    export function NotebookCard({ notebook }: { notebook: { title: string; updated_at: string } }) {
+      void other.title;
+      void formatDateTime(other.updated_at);
+      function audit(notebook: NotebookDto) { return notebook.title + formatDateTime(notebook.updated_at); }
+      void audit;
+      return notebook.title + formatDateTime(notebook.updated_at);
+    }
+    export function NotebookCounter({ list }: { list: NotebookListResponse }) {
+      function audit() { return formatCount(list.notebooks_used); }
+      void audit;
+      return String(list.notebooks_used);
+    }
+    export function formatSourceStatus(status: SourceStatus) {
+      switch (status) {
+        case "Ready": return "ok";
+        default:
+          if (typeof status === "string") return "fallback";
+          return assertNever(status);
+      }
     }
   `,
   "apps/web/secondary-state.ts": `
@@ -165,6 +199,15 @@ const reasons = {
   P11: [/MindmapExportFormat/],
   P12: [/getProgress must return/, /learning hook/],
 };
+
+for (const id of ["P2", "P3", "P5", "P7"]) {
+  test(`FR-PL-03 ${id} rejects a nested read or a fallback before the guard`, () => {
+    const proof = PROOFS.find((entry) => entry.id === id);
+    const index = proof.checks.findIndex(({ file }) => file.startsWith("apps/web/"));
+    const fixture = load("apps/web/decoys.ts");
+    assert.throws(() => proof.checks[index].verify(fixture), reasons[id][index]);
+  });
+}
 
 test("P1 rejects a second, independent title origin on the mapper parameter", () => {
   const proof = PROOFS.find(({ id }) => id === "P1");

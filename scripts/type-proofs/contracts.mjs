@@ -23,9 +23,19 @@ function hasOrigin(checker, type, key, expected) {
 }
 
 function reads({ checker, unit }, consumer, key, origin) {
-  return nodes(declaredFunction(unit, consumer), ts.isPropertyAccessExpression).filter(
+  const component = declaredFunction(unit, consumer);
+  const props = component.parameters[0]?.name;
+  const keyName = consumer === "NotebookCard" ? "notebook" : "list";
+  const binding =
+    props &&
+    ts.isObjectBindingPattern(props) &&
+    props.elements.find((entry) => (entry.propertyName ?? entry.name).text === keyName);
+  assert.ok(binding, `Missing ${keyName} prop on ${consumer}`);
+  return nodes(component.body, ts.isPropertyAccessExpression).filter(
     (node) =>
       node.name.text === key &&
+      ts.findAncestor(node, ts.isFunctionLike) === component &&
+      checker.getSymbolAtLocation(node.expression)?.valueDeclaration === binding &&
       hasOrigin(checker, checker.getTypeAtLocation(node.expression), key, origin),
   );
 }
@@ -90,6 +100,7 @@ export function notebookTimestamp(context) {
     (entry) =>
       entry.name.text === "updated_at" &&
       ts.isReturnStatement(entry.parent.parent) &&
+      ts.findAncestor(entry, ts.isFunctionLike) === mapper &&
       hasOrigin(checker, checker.getContextualType(entry.parent), "updated_at", origin) &&
       checker.getTypeAtLocation(entry.initializer) === checker.getStringType() &&
       checker.getContextualType(entry.initializer) === checker.getStringType(),

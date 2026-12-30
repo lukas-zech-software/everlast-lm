@@ -101,6 +101,8 @@ an auth port with local and Firebase adapters.
 
 ## CC-09 review of the Compiler API proofs (T107–T109)
 
+For T110, verify the component's own input and require the default clause to guard the switched value directly. Regression fixtures must reject unused nested consumers and partial switches hidden by a fallback (`FR-030`, `FR-032`).
+
 The [runner](../../scripts/type-proofs.mjs) owns P0 and the 300-second limit. Its helpers read database, API and web
 sources using the existing development compiler dependency. The CI command, production imports, exports, runtime
 workflow owners and architecture exceptions are unchanged. The [regression tests](../../scripts/test/type-proofs.test.mjs)
