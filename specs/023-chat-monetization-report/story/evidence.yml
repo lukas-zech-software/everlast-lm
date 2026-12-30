@@ -1,6 +1,6 @@
 feature: chat-monetization-report
 fictional: [ceo, company, users]
-simulated: [usage_on_dev]
+owner_tests: [usage_on_dev]
 real: [code, tests, reviews, pull_requests, deployment, recorded_telemetry_and_cost]
 steps:
   - id: 1

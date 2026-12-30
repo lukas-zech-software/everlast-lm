@@ -1,7 +1,7 @@
 # Business brief: is Chat ready to price?
 
-> **Fictional scenario.** The CEO, the company and the users are invented. The engineering work is real, and so is the telemetry: simulated
-> users create it by using the deployed application.
+> **Fictional scenario.** The CEO, the company and the users are invented. The engineering work is real. The telemetry is real and comes
+> from the owner's own tests and a pilot on `dev`.
 
 **Status:** confirmed by the CEO · **Date:** 2026-12-23 · **Request:** [01-request.md](01-request.md)
 
