@@ -96,9 +96,13 @@ async function sqlState(promise: Promise<unknown>): Promise<string | undefined> 
 }
 
 describe("T009 schema invariants (FR-WM-01, FR-WM-04, FR-WM-07)", () => {
-  it("[020-active-learning-cutover] DB-01: baseline and additive guest migration build the schema idempotently (FR-PL-03, DEV-08, FR-GA-01..05)", async () => {
+  it("[020-active-learning-cutover] DB-01: baseline and later migrations build the schema idempotently (FR-PL-03, DEV-08, FR-GA-01..05)", async () => {
     const files = getAvailableMigrations().map((f) => f.split("/").pop());
-    expect(files).toEqual(["0001_baseline.sql", "0002_guest_access.sql"]);
+    expect(files).toEqual([
+      "0001_baseline.sql",
+      "0002_guest_access.sql",
+      "0003_drop_unused_vector_index.sql",
+    ]);
     const applied = await pool.query<{ version: string }>(
       "SELECT version FROM schema_migrations ORDER BY version",
     );

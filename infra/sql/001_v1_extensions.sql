@@ -7,7 +7,7 @@
 -- (`everlast-<env>-api-sa@<project>.iam`, `everlast-<env>-worker-sa@<project>.iam`).
 -- Application tables and indexes come from the SQL migrations in `packages/db`, which the API applies at startup.
 
--- 1. Enable pgvector for 768-dim text-embedding-005 HNSW cosine similarity search
+-- 1. Enable pgvector for 768-dim text-embedding-005 cosine similarity search
 CREATE EXTENSION IF NOT EXISTS vector;
 
 -- 2. Enable pgcrypto / uuid-ossp for deterministic and random UUID generation

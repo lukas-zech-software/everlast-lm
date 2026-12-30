@@ -3,6 +3,8 @@ import pg from "pg";
 import type { Pool } from "pg";
 import { runMigrations } from "./migrate.ts";
 import { createDatabase } from "./kysely.ts";
+import type { ScopeSnapshot } from "./scope-guard.ts";
+import type { RetrievalOptions, RetrievedChunk } from "./scoped-context.ts";
 import { ensureUser } from "./workspace/user-repository.ts";
 import {
   provisionGuestInvitation,
@@ -202,4 +204,57 @@ export async function seedTestGuestInvitation(
     invitationId: provisioned.invitationId,
     inviteExpiresAt: provisioned.inviteExpiresAt,
   };
+}
+
+/** One node of `EXPLAIN (FORMAT JSON)`; only the fields that tests read. */
+export interface PlanNode {
+  "Node Type": string;
+  "Index Name"?: string;
+  "Sort Key"?: string[];
+  "Actual Rows"?: number;
+  Plans?: PlanNode[];
+}
+
+/**
+ * TEST-ONLY: runs `retrieveScopedChunks` and explains the very statement it sends, with the same parameters and in the
+ * same transaction. A query typed again for a test can have a different plan than the one in production.
+ * `settings` lists every `SET` statement of that transaction.
+ */
+export async function explainScopedRetrieval(
+  pool: Pool,
+  snapshot: ScopeSnapshot,
+  options: RetrievalOptions,
+): Promise<{ chunks: RetrievedChunk[]; plan: PlanNode; settings: string[] }> {
+  const { retrieveScopedChunks } = await import("./scoped-context.ts");
+  const plans: PlanNode[] = [];
+  const settings: string[] = [];
+  const client = await pool.connect();
+  try {
+    const observed = {
+      query: async (text: string, values?: unknown[]) => {
+        if (/^\s*SET\s/i.test(text)) settings.push(text);
+        if (text.includes("<=>")) {
+          const explained = await client.query<{ "QUERY PLAN": Array<{ Plan: PlanNode }> }>(
+            `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`,
+            values,
+          );
+          const root = explained.rows[0]?.["QUERY PLAN"][0]?.Plan;
+          if (root) plans.push(root);
+        }
+        return client.query(text, values);
+      },
+      release: () => undefined,
+    };
+    const chunks = await retrieveScopedChunks(
+      { connect: () => Promise.resolve(observed) } as unknown as Pool,
+      snapshot,
+      options,
+    );
+    const [plan] = plans;
+    if (!plan || plans.length > 1)
+      throw new Error(`Expected one vector search statement, found ${plans.length}`);
+    return { chunks, plan, settings };
+  } finally {
+    client.release();
+  }
 }

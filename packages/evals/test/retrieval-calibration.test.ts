@@ -41,7 +41,7 @@ describe("NFR-PERF-01 C-02 retrieval calibration evaluation", () => {
 
     expect(res.scopePreserved).toBe(true);
     expect(res.needleRecalled).toBe(true);
-    expect(res.queryPlan.length).toBeGreaterThan(0);
+    expect(JSON.stringify(res.queryPlan)).toContain("<=>");
     expect(res.recallVsExact).toBeGreaterThan(0);
   });
 });

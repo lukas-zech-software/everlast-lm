@@ -36,7 +36,7 @@ resource "google_sql_database_instance" "postgres" {
       value = "100"
     }
 
-    # Point-in-time recovery covering relational tables + pgvector HNSW index + FTS (§5.2)
+    # Point-in-time recovery covering relational tables + pgvector embeddings + FTS (§5.2)
     backup_configuration {
       enabled                        = true
       start_time                     = "02:00"
