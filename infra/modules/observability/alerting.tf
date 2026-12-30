@@ -591,7 +591,7 @@ resource "google_monitoring_alert_policy" "database_unavailable" {
       threshold_value = 1
 
       aggregations {
-        alignment_period     = "60s"
+        alignment_period = "60s"
         # The metric is a number (0 or 1). Cloud Monitoring rejects ALIGN_FRACTION_TRUE, which needs a boolean one.
         per_series_aligner   = "ALIGN_MIN"
         cross_series_reducer = "REDUCE_MIN"
