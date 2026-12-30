@@ -59,8 +59,8 @@ export function layoutParserPages(blocks: LayoutBlock[]): Map<number, string> {
     if (!page || !text.trim()) return;
     pages.set(page, [...(pages.get(page) ?? []), text.trim()]);
   };
-  const textOf = (list: LayoutBlock[] | undefined): string =>
-    (list ?? [])
+  const textOf = (list: LayoutBlock[] = []): string =>
+    list
       .map((b) => [b.textBlock?.text ?? "", textOf(b.textBlock?.blocks)].filter(Boolean).join("\n"))
       .filter(Boolean)
       .join(" ");

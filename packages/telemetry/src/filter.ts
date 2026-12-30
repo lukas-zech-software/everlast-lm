@@ -67,8 +67,8 @@ function maskAttributes(attributes: Attributes): Attributes {
 }
 
 function filterEvent(event: TimedEvent): TimedEvent {
-  const { attributes, ...rest } = event;
-  return { ...rest, attributes: filterAttributes(attributes ?? {}, EVENT_ATTRIBUTES) };
+  const { attributes = {}, ...rest } = event;
+  return { ...rest, attributes: filterAttributes(attributes, EVENT_ATTRIBUTES) };
 }
 
 export class AllowlistSpanExporter implements SpanExporter {

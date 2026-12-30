@@ -77,8 +77,7 @@ export async function createWorkerHarness(): Promise<WorkerHarness> {
     ownerId,
     notebookId,
     newNotebook,
-    async ingest({ name, bytes, mediaType, ocr, notebookId: nb, deps }) {
-      const target = nb ?? notebookId;
+    async ingest({ name, bytes, mediaType, ocr, notebookId: target = notebookId, deps }) {
       const attemptId = randomUUID();
       const [admitted] = await reserveSources(
         db.pool,

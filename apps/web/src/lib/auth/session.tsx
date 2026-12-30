@@ -397,9 +397,9 @@ export function SessionProvider({
   }, []);
 
   const markGuestExpired = useCallback(
-    (emailOverride?: string) => {
+    (emailOverride = contactEmail) => {
       writeStoredGuestToken(null);
-      setGuestState({ kind: "expired", contactEmail: emailOverride ?? contactEmail });
+      setGuestState({ kind: "expired", contactEmail: emailOverride });
     },
     [contactEmail],
   );

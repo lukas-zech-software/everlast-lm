@@ -222,9 +222,9 @@ function buildDailyTrafficSection({ start, byDay }, series) {
     byDay.map((day, index) => [start.getTime() + (index + 1) * DAY_MS, day]),
   );
   let hasMetrics = false;
-  for (const { metric, points } of series) {
+  for (const { metric, points = [] } of series) {
     const isError = ["4xx", "5xx"].includes(metric?.labels?.response_code_class);
-    for (const { interval, value } of points ?? []) {
+    for (const { interval, value } of points) {
       const day = dayByEnd.get(Date.parse(interval?.endTime));
       const count = Number(value?.int64Value);
       if (!day || !Number.isSafeInteger(count) || count < 0) {
