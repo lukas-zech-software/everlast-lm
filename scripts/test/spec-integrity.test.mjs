@@ -1,5 +1,5 @@
 // CC-01 citation check in scripts/check-spec-integrity.mjs; release v4.5 (D26) adds `Gate v4.5` and FR-PL IDs,
-// release v4.6 (D33) adds `Gate v4.6`.
+// release v4.6 (D33) adds `Gate v4.6`, release v4.7 (D36) adds `Gate v4.7`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -39,8 +39,13 @@ test("accepts a spec citing only Gate v4.6", (t) => {
   assert.equal(status, 0, stderr);
 });
 
-test("rejects a spec citing an unknown gate", (t) => {
+test("accepts a spec citing only Gate v4.7", (t) => {
   const { status, stderr } = fixture(t, "Covers Gate v4.7 acceptance.");
+  assert.equal(status, 0, stderr);
+});
+
+test("rejects a spec citing an unknown gate", (t) => {
+  const { status, stderr } = fixture(t, "Covers Gate v4.8 acceptance.");
   assert.equal(status, 1);
   assert.match(stderr, /missing SRS requirement\/contract citation \(CC-01\)/);
 });
