@@ -63,7 +63,7 @@
 
 - [ ] T018 [US2] Write failing tests across API and worker: simultaneous attempts near both limits; a report with parallel calls; an allowance that runs out during an attempt; 0 calls and readable content when it is used up; unchanged owner accounts (`FR-GA-05`, `NFR-SEC-02`, `Gate v4.7` #2, #3) in `apps/api/test/guest/guest-allowance.integration.test.ts`
 - [ ] T019 [P] [US2] Write failing tests: a guest's scanned, mixed and text PDF, also inside Drive, Office and web imports; audio file; video with and without captions; sync; the same files for an owner (`FR-GA-05`, `FR-SI-01`, `Gate v4.7` #3) in `apps/worker/test/guest-worker.integration.test.ts`
-- [ ] T020 [P] [US2] Write failing test: a recording is rejected before a source slot is reserved (`FR-GA-05`, `FR-SI-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
+- [ ] T020 [US2] Write failing test: a recording is rejected before a source slot is reserved (`FR-GA-05`, `FR-SI-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
 
 ### Implementation for User Story 2
 
