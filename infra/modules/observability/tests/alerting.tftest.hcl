@@ -53,8 +53,8 @@ run "defaults_create_eu_bucket_log_metrics_and_six_alert_policies" {
     error_message = "Async failure alert defaults to >= 3 Cloud Task failures OR >= 2 render job failures with WARNING severity."
   }
   assert {
-    condition     = google_monitoring_alert_policy.database_unavailable.severity == "CRITICAL" && google_monitoring_alert_policy.database_unavailable.conditions[0].condition_threshold[0].duration == "120s" && google_monitoring_alert_policy.database_unavailable.conditions[0].condition_threshold[0].aggregations[0].per_series_aligner == "ALIGN_FRACTION_TRUE"
-    error_message = "Database availability alert uses ALIGN_FRACTION_TRUE on database/up for 120s with CRITICAL severity."
+    condition     = google_monitoring_alert_policy.database_unavailable.severity == "CRITICAL" && google_monitoring_alert_policy.database_unavailable.conditions[0].condition_threshold[0].duration == "120s" && google_monitoring_alert_policy.database_unavailable.conditions[0].condition_threshold[0].aggregations[0].per_series_aligner == "ALIGN_MIN"
+    error_message = "Database availability alert uses ALIGN_MIN on database/up for 120s with CRITICAL severity."
   }
   assert {
     condition     = length(google_monitoring_alert_policy.app_critical_logs.alert_strategy[0].notification_channel_strategy) == 0 && google_monitoring_alert_policy.app_critical_logs.alert_strategy[0].auto_close == "3600s"

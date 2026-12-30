@@ -5,9 +5,12 @@ import {
   createDatabase,
   createPool,
   databaseConfigFromEnv,
+  isDatabaseSettled,
+  isDatabaseUnavailable,
   runMigrations,
   type Database,
   type Pool,
+  type PoolConfig,
 } from "@everlast-lm/db";
 
 /**
@@ -26,7 +29,15 @@ export type DatabaseLifecycleState = "paused" | "starting" | "ready";
 export interface DatabaseLifecycleOptions {
   databaseUrl?: string | undefined;
   lazy?: boolean | undefined;
+  /** How long the server must have been up before `tryReady()` accepts it. */
+  minUptimeSeconds?: number | undefined;
 }
+
+/**
+ * Cloud SQL restarts PostgreSQL once while it starts an instance. On dev this happened 8, 15 and 18 seconds after the
+ * first "ready to accept connections" (T055).
+ */
+const DEFAULT_MIN_UPTIME_SECONDS = 30;
 
 type ReadyHook = (database: Database, pool: Pool) => Promise<void>;
 
@@ -34,6 +45,7 @@ type ReadyHook = (database: Database, pool: Pool) => Promise<void>;
 export class DatabaseLifecycle implements OnApplicationShutdown {
   readonly isLazy: boolean;
   private readonly databaseUrl: string | undefined;
+  private readonly minUptimeSeconds: number;
   private stateValue: DatabaseLifecycleState;
   private poolInstance: Pool | null = null;
   private databaseInstance: Database | null = null;
@@ -43,6 +55,7 @@ export class DatabaseLifecycle implements OnApplicationShutdown {
   constructor(options: DatabaseLifecycleOptions = {}) {
     this.databaseUrl = options.databaseUrl;
     this.isLazy = options.lazy === true;
+    this.minUptimeSeconds = options.minUptimeSeconds ?? DEFAULT_MIN_UPTIME_SECONDS;
     this.stateValue = this.isLazy ? "paused" : "starting";
   }
 
@@ -78,17 +91,36 @@ export class DatabaseLifecycle implements OnApplicationShutdown {
     return this.databaseInstance;
   }
 
+  private poolConfig(): PoolConfig {
+    return this.databaseUrl === undefined
+      ? databaseConfigFromEnv()
+      : { connectionString: this.databaseUrl, max: 10 };
+  }
+
+  /**
+   * Connects if the database can be used. False means "still starting": Cloud SQL reports a running instance minutes
+   * before PostgreSQL accepts connections (T055). Every other failure is thrown.
+   */
+  async tryReady(): Promise<boolean> {
+    if (this.isLazy && !(await isDatabaseSettled(this.poolConfig(), this.minUptimeSeconds))) {
+      return false;
+    }
+    try {
+      await this.ensureReady();
+      return true;
+    } catch (err) {
+      if (isDatabaseUnavailable(err)) return false;
+      throw err;
+    }
+  }
+
   async ensureReady(): Promise<void> {
     if (this.isReady()) return;
     if (this.startingPromise) return this.startingPromise;
 
     this.stateValue = "starting";
     const start = (async () => {
-      const pool = createPool(
-        this.databaseUrl === undefined
-          ? databaseConfigFromEnv()
-          : { connectionString: this.databaseUrl, max: 10 },
-      );
+      const pool = createPool(this.poolConfig());
       pool.on("error", (err) => {
         logFailure("db.pool", {}, err, "WARNING", { messages: "none" });
       });

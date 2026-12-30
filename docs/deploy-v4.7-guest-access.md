@@ -2,7 +2,8 @@
 
 Traceability: `FR-GA-01..07`, `D29`/`DEV-10`, `D32`, `D35`, `D36`, [infrastructure contract](../specs/022-guest-invitation-access/contracts/infrastructure.md).
 
-The project owner runs every step here. **None of them has been run yet.** The infrastructure code was only checked offline, with mocked plans.
+**Run on 2026-12-30, up to step 7 of the smoke check.** A coding agent ran the commands after the project owner had approved them. The project owner did every step in the browser.
+The smoke check found an error that has to be fixed before the first invitation. See [what the first run showed](#what-the-first-run-showed).
 
 **What this deployment does:** it replaces the version of 2026-12-19 (`fb03db0b`) on `dev` and switches on guest access. The database keeps its data.
 It does not need to be recreated, because the three new migrations only add to it or remove an unused index.
@@ -61,7 +62,7 @@ cp "$VARS" "$VARS.before-v4.7.bak"
 
 | Variable | New value |
 | :-- | :-- |
-| `api_image`, `web_image`, `worker_image`, `render_image` | The images from step 2 |
+| `api_image`, `web_image`, `worker_image`, `render_image` | The images from step 2, with their digest (`@sha256:…`) instead of the tag |
 | `guest_access_enabled` | `true` |
 | `guest_contact_email` | Your contact address |
 | `guest_idle_pause_minutes` | `30` |
@@ -146,7 +147,8 @@ Read the plan before you apply it.
 | `EVERLAST_TELEMETRY_CONTENT` unchanged, with the value `full` | Older images, or secrets being removed |
 | The role `everlast_dev_sql_lifecycle` with exactly two rights, for the API only | New rights for `web` |
 
-It can also show alert rules and dashboards that were merged after 2026-12-19. To leave out the alert rules, set `alerting_enabled = false`.
+It can also show alert rules and dashboards that were merged after 2026-12-19. With `alerting_enabled = false`, the alert rules are still created, but switched off.
+The browser key for the sign-in can change too, if Google has replaced it since the last deployment.
 
 ```bash
 tofu -chdir=infra/environments/dev apply tfplan.v47
@@ -187,7 +189,7 @@ gcloud iam service-accounts add-iam-policy-binding $API_SA --project=$PROJECT --
 Start the connection in a second terminal and leave it open. Set the variables from step 1 there first.
 
 ```bash
-cloud-sql-proxy --port=55432 --auto-iam-authn --impersonate-service-account=$API_SA $PROJECT:$REGION:everlast-dev-pg
+cloud-sql-proxy --port=55432 --auto-iam-authn --impersonate-service-account=$API_SA "${PROJECT}:${REGION}:everlast-dev-pg"
 ```
 
 In the first terminal:
@@ -230,13 +232,13 @@ Use a private browser window for the guest. Write down what you see, including f
 
 | # | Do this | Expected | Seen |
 | :-- | :-- | :-- | :-- |
-| 1 | Open `<web origin>/invite/invalid-code-test` | "Invalid" screen with the contact address. The database stays `NEVER` | |
-| 2 | Open the link of the test guest | Start screen, then the welcome screen. The database is `ALWAYS`. Note how long it took | |
-| 3 | Read and accept the notice | The workspace opens. It shows the time left and 2 requests, but no account settings | |
-| 4 | Create a notebook and upload a short text file | The file becomes ready. Still 2 requests left | |
-| 5 | Ask one question about the file | An answer with a source reference. 1 request left | |
-| 6 | Ask a second question, then a third | The second is answered. The third is not possible, and a notice names the limit. Notebook and answers stay readable | |
-| 7 | Close every tab of the app, but keep the private window open with an empty tab. Wait 35 minutes | The database is `NEVER` | |
+| 1 | Open `<web origin>/invite/invalid-code-test` | "Invalid" screen with the contact address. The database stays `NEVER` | As expected |
+| 2 | Open the link of the test guest | Start screen, then the welcome screen. The database is `ALWAYS`. Note how long it took | **Failed twice** with "Internal server error", because the database was still starting. The third try worked, 3 minutes 44 seconds after the first |
+| 3 | Read and accept the notice | The workspace opens. It shows the time left and 2 requests, but no account settings | As expected, also after a reload, after going back and after opening the link again |
+| 4 | Create a notebook and upload a short text file | The file becomes ready. Still 2 requests left | As expected. Ready after about 18 seconds |
+| 5 | Ask one question about the file | An answer with a source reference. 1 request left | As expected |
+| 6 | Ask a second question, then a third | The second is answered. The third is not possible, and a notice names the limit. Notebook and answers stay readable | As expected. 2 of 2 requests and 19,328 of 200,000 tokens used |
+| 7 | Close every tab of the app, but keep the private window open with an empty tab. Wait 35 minutes | The database is `NEVER` | As expected. It paused by itself 30 minutes after the last request |
 | 8 | Open the web app again in that private window | The start screen, then the notebook from before | |
 | 9 | Run `node scripts/guest-admin.mjs list`, then `revoke <guest-user-id>` | 2 of 2 requests used. The guest is locked out at the next click, and `list` shows `locked` | |
 | 10 | Close every tab of the app and wait 35 minutes again. Do not pause the database by hand here, because the API would not notice. Then sign in with your own account | The app starts the database, and your notebooks open | |
@@ -246,6 +248,16 @@ If step 4 stays unfinished, the worker may be missing rights on the new tables. 
 below them, because that check expects the old schema.
 
 The results belong in the [validation record](../specs/022-guest-invitation-access/validation.md). A step that was not run is `UNAVAILABLE`.
+
+### What the first run showed
+
+- **The app said "ready" too early.** Google reports a running database seconds after the start command. The database could be used only about three minutes
+  later, and it restarts once on the way. Now the app waits until a connection works and the database has been up for 30 seconds.
+- **A start takes 3 to 4 minutes,** not 30 to 90 seconds as the start screen said. The text is corrected.
+- **The first deployment stopped** because Google rejected one alert rule. The rule is corrected.
+- **The command for the database connection failed in zsh,** the standard shell on a Mac. It is corrected above.
+
+Both corrections to the app need a new deployment. After it, repeat steps 1, 2 and 8 of the smoke check.
 
 ### Clean up
 
