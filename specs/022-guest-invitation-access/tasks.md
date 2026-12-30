@@ -235,4 +235,4 @@ description: "Task list for Package 4.5.8 — Guest Invitation & Time-Limited De
 ## Phase 11: Findings from the deployment runbook (2026-12-30)
 
 - [X] T053 [022-guest-invitation-access] Mount `GUEST_SESSION_SECRET` on `everlast-api` only. The worker mounted it without the right to read it (`FR-GA-04`, `NFR-SEC-01`, `D32`, `CC-02`). Scope: `infra/modules/compute/main.tf`, `infra/modules/compute/tests/guest_access.tftest.hcl`.
-- [X] T054 [022-guest-invitation-access] Start a paused environment for the owner's sign-in and repeat the refused request once (FR-019, `FR-GA-04`, `D32`, `CC-02`, `CC-09`). Scope: `apps/web/src/lib/api/client.ts`, `apps/web/src/lib/auth/session.tsx`, `apps/web/test/owner-wake.test.tsx`, `apps/api/test/guest/guest-wake-idle.integration.test.ts`.
+- [X] T054 [022-guest-invitation-access] Start a paused environment for the owner's sign-in and repeat the refused request once (FR-019, `FR-GA-04`, `D32`, `CC-02`, `CC-09`). Scope: `apps/web/src/lib/api/client.ts`, `apps/web/src/lib/auth/{session.tsx,token-account.ts}`, `apps/web/test/owner-wake.test.tsx`, `apps/api/test/guest/guest-wake-idle.integration.test.ts`.

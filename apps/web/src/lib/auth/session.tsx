@@ -23,6 +23,7 @@ import { createApiClient, type ApiClient } from "../api/client.ts";
 import { ApiError } from "../api/errors.ts";
 import type { AuthClient, SessionUser } from "./auth-client.ts";
 import { createAuthClient as defaultCreateAuthClient } from "./create-auth-client.ts";
+import { isSameAccount } from "./token-account.ts";
 
 /**
  * Session state (FR-024, FR-020, FR-GA-01..06):
@@ -459,8 +460,9 @@ export function SessionProvider({
   const wakeForOwner = useCallback(
     (authClient: AuthClient): Promise<boolean> => {
       const run = async (): Promise<boolean> => {
+        let token: string | null = null;
         try {
-          const token = await authClient.getToken();
+          token = await authClient.getToken();
           if (token === null) return false;
           const woke = await pollUntilReady(
             {
@@ -476,7 +478,8 @@ export function SessionProvider({
         } catch (err) {
           if (err instanceof ApiError && err.status === 401) {
             setOwnerWake(null);
-            await authClient.signOut();
+            // Only the account that was refused: another one may have signed in meanwhile.
+            if (isSameAccount(token, await authClient.getToken())) await authClient.signOut();
             return false;
           }
           setOwnerWake({

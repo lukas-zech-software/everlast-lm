@@ -18,6 +18,7 @@ import {
   type NoteAssistantFinalEvent,
   type NoteAssistantStatusEvent,
 } from "@everlast-lm/contracts";
+import { isSameAccount } from "../auth/token-account.ts";
 import { ApiError, ApiUnavailableError } from "./errors.ts";
 
 /**
@@ -241,9 +242,8 @@ async function readSseStream<S, F>(
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const base = options.baseUrl.replace(/\/+$/, "");
 
-  async function sendOnce(path: string, init: RequestInit): Promise<Response> {
+  async function sendAs(token: string | null, path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
-    const token = await options.getToken();
     if (token !== null) headers.set("Authorization", `Bearer ${token}`);
     try {
       return await fetch(`${base}${path}`, { ...init, headers });
@@ -253,13 +253,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
   }
 
-  /** Sends an authorized request, and once more if it was refused because the environment was paused. */
+  /**
+   * Sends an authorized request, and once more if it was refused because the environment was paused. Never under
+   * another account: somebody else may have signed in while the environment started (NFR-SEC-02).
+   */
   async function send(path: string, init: RequestInit): Promise<Response> {
-    const response = await sendOnce(path, init);
+    const token = await options.getToken();
+    const response = await sendAs(token, path, init);
     if (response.status !== 503 || !options.wakeEnvironment) return response;
     const envelope = ErrorEnvelopeSchema.safeParse(await readJson(response.clone()));
     const paused = envelope.success && isPaused(503, envelope.data.error.details);
-    return paused && (await options.wakeEnvironment()) ? sendOnce(path, init) : response;
+    if (!paused || !(await options.wakeEnvironment())) return response;
+    const current = await options.getToken();
+    return isSameAccount(token, current) ? sendAs(current, path, init) : response;
   }
 
   /** Posts JSON and reads an SSE answer; errors before the stream arrive as a JSON envelope. */

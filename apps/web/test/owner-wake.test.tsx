@@ -32,6 +32,8 @@ class PausedBackend {
   canStart = true;
   wakes: string[] = [];
   requests: string[] = [];
+  /** Who sent each request in `requests`. */
+  senders: string[] = [];
   /** Answers of `/guest/wake` in order; the last one repeats. */
   answers: Array<() => Response> = [READY];
 
@@ -46,6 +48,7 @@ class PausedBackend {
       return Promise.resolve(response);
     }
     this.requests.push(url.replace(BASE, ""));
+    this.senders.push(new Headers(init?.headers).get("authorization") ?? "none");
     return Promise.resolve(
       this.isReady
         ? NOTEBOOKS()
@@ -53,6 +56,15 @@ class PausedBackend {
     );
   };
 }
+
+/** An unsigned token in the format of an ID token; `version` stands for a refresh. */
+function idToken(subject: string, version = 1): string {
+  const part = (value: object) => btoa(JSON.stringify(value));
+  return [part({ alg: "none" }), part({ iss: "test", sub: subject, version }), "none"].join(".");
+}
+
+/** What `getToken` returns. Another tab can change it without telling this one. */
+let currentToken: string;
 
 function ownerClient(): AuthClient {
   let user: { email: string; displayName: null } | null = {
@@ -69,7 +81,7 @@ function ownerClient(): AuthClient {
       for (const listener of listeners) listener(null);
       return Promise.resolve();
     },
-    getToken: () => Promise.resolve("owner-token"),
+    getToken: () => Promise.resolve(currentToken),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -114,7 +126,11 @@ const load = () => {
   });
 };
 
+const OWNER = `Bearer ${idToken("owner")}`;
+const OTHER = `Bearer ${idToken("other")}`;
+
 beforeEach(() => {
+  currentToken = idToken("owner");
   localStorage.clear();
   results.length = 0;
 });
@@ -134,11 +150,7 @@ describe("FR-GA-04: the owner's app starts a paused environment", () => {
     await waitFor(() => {
       expect(results).toEqual(["loaded"]);
     });
-    expect(backend.wakes).toEqual([
-      "Bearer owner-token",
-      "Bearer owner-token",
-      "Bearer owner-token",
-    ]);
+    expect(backend.wakes).toEqual([OWNER, OWNER, OWNER]);
   });
 
   it("repeats the request without leaving the workspace when only the API had restarted", async () => {
@@ -204,6 +216,53 @@ describe("FR-GA-04: the owner's app starts a paused environment", () => {
     });
     expect(backend.requests).toHaveLength(2);
     expect(backend.wakes).toHaveLength(1);
+  });
+
+  it("never repeats a request under another account that signed in meanwhile (NFR-SEC-02)", async () => {
+    const backend = new PausedBackend();
+    backend.answers = [STARTING];
+    await openWorkspace(backend);
+    load();
+    await screen.findByTestId("guest-wake-screen");
+    currentToken = idToken("other");
+    backend.answers = [READY];
+    await waitFor(() => {
+      expect(results).toEqual(["ServiceUnavailable message"]);
+    });
+    expect(backend.senders).toEqual([OWNER]);
+
+    await screen.findByTestId("workspace");
+    load();
+    await waitFor(() => {
+      expect(results).toEqual(["ServiceUnavailable message", "loaded"]);
+    });
+    expect(backend.senders).toEqual([OWNER, OTHER]);
+  });
+
+  it("repeats a request with the refreshed token of the same account", async () => {
+    const backend = new PausedBackend();
+    backend.answers = [STARTING];
+    await openWorkspace(backend);
+    load();
+    await screen.findByTestId("guest-wake-screen");
+    currentToken = idToken("owner", 2);
+    backend.answers = [READY];
+    await waitFor(() => {
+      expect(results).toEqual(["loaded"]);
+    });
+    expect(backend.senders).toEqual([OWNER, `Bearer ${idToken("owner", 2)}`]);
+  });
+
+  it("does not sign out another account when the first one's sign-in had expired", async () => {
+    const backend = new PausedBackend();
+    backend.answers = [STARTING];
+    await openWorkspace(backend);
+    load();
+    await screen.findByTestId("guest-wake-screen");
+    currentToken = idToken("other");
+    backend.answers = [() => failure(401, "Unauthenticated")];
+    await screen.findByTestId("workspace");
+    expect(backend.senders).toEqual([OWNER]);
   });
 
   it("does not start anything after another kind of failure", async () => {
