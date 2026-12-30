@@ -1,6 +1,6 @@
 feature: chat-monetization-report
 fictional: [ceo, company, users]
-simulated: [usage_on_dev]
+owner_tests: [usage_on_dev]
 real: [code, tests, reviews, pull_requests, deployment, recorded_telemetry_and_cost]
 steps:
   - id: 1
@@ -15,7 +15,6 @@ steps:
     intervention: none
     agent_work: Copied it into the feature folder.
     turning_point: none
-    capture: { file: 01-request.png, state: planned }
   - id: 2
     title: Business brief
     question: What would success look like, in numbers?
@@ -28,7 +27,6 @@ steps:
     intervention: Set limits per account but report notebooks too, and asked for the cost with hosting beside the AI cost. Reviewed the proposed thresholds and kept them.
     agent_work: Checked each question against the existing telemetry and drafted the KPIs, thresholds and open questions.
     turning_point: The CEO asks about notebooks but wants to sell seats. The existing cost estimate also uses the wrong model prices. The CEO asked for full cost as well as AI cost.
-    capture: { file: 02-brief.png, state: planned }
   - id: 3
     title: Requirements
     question: What must the system do?
@@ -41,7 +39,6 @@ steps:
     intervention: Made it its own small release, v4.6, instead of an add-on to the released v4.5. Chose real cloud data from simulated users instead of a synthetic dataset.
     agent_work: Wrote three requirement cards, the release entries, and the synthetic promo week with its expected results.
     turning_point: Whether cancelled attempts count as unpaid cost moves that KPI from Ready to Watchlist. Left open for the clarify step. After the first version, the synthetic dataset became the calculation test only, and a pilot was added before the specification. The pilot showed that the answer model doubles in price on 1 January 2027.
-    capture: { file: 03-requirements.png, state: planned }
   - id: 4
     title: Specification
     question: What exactly will be built, and how is it tested?
@@ -54,7 +51,6 @@ steps:
     intervention: none
     agent_work: Turned the three cards into four user stories, 35 requirements and 10 success criteria. Added rules for the simulated week to the card.
     turning_point: The cards had no rules for the simulation itself, although the release gate depends on it.
-    capture: { file: 04-specification.png, state: planned }
   - id: 5
     title: Clarification
     question: Which decisions would change the result?
@@ -67,7 +63,6 @@ steps:
     intervention: Answered three questions, each with the recommended option. Cancelled attempts are shown separately, Chat carries the same share of hosting as its share of AI cost, and amounts are in euros.
     agent_work: Asked three questions with options and their effect on the numbers, then updated the specification, the card, the brief and the dataset.
     turning_point: Counting cancelled attempts as unpaid would have moved that KPI from Ready to Watchlist in the test dataset.
-    capture: { file: 05-clarification.png, state: planned }
   - id: 6
     title: Technical plan
     question: How can the report be built without changing the product?
@@ -80,7 +75,6 @@ steps:
     intervention: none
     agent_work: Read the code and the pilot telemetry, compared options and wrote the plan, the data model and the command contracts.
     turning_point: The code showed that note actions and Studio explanations also count as chat turns, so their cost moved from Other to Chat.
-    capture: { file: 06-plan.png, state: planned }
   - id: 7
     title: Task list
     question: In what order is it built, and with which tests?
@@ -93,7 +87,6 @@ steps:
     intervention: none
     agent_work: Split the plan into 53 tasks with files and requirement IDs, and checked that all 35 requirements have a test and an implementation task.
     turning_point: The rule that telemetry older than 30 days stops the report would also have blocked the synthetic report from January on. The test data now brings its own fixed date.
-    capture: { file: 07-tasks.png, state: planned }
   - id: 8
     title: Analysis
     question: Do the documents agree with each other?
@@ -111,7 +104,6 @@ steps:
     turning_point: >-
       Without a bill, Chat's share of cost would have looked higher than it is and could have turned "Watchlist" into "Ready". The first fix stopped rating it.
       The owner's decision replaced that fix, so the rating no longer needs a bill.
-    capture: { file: 08-analysis.png, state: planned }
   - id: 9
     title: Implementation
     question: How do we know that the numbers are right?
@@ -128,7 +120,6 @@ steps:
     turning_point: >-
       The completeness check compares the telemetry with two independent counts. A wrong metric name would have returned nothing and looked like complete
       data. Now a missing count also stops the report.
-    capture: { file: 09-implementation.png, state: planned }
   - id: 10
     title: Convergence
     question: Is anything specified but missing?
@@ -141,7 +132,6 @@ steps:
     intervention: Reviewed the page a second time and asked for four small changes. Reported afterwards that the reading test passed.
     agent_work: Compared the code with every requirement, repeated the boundary review and all local checks except the browser tests, and closed two small gaps.
     turning_point: The boundary review had been ticked off before the page was rebuilt, so it no longer covered the final code.
-    capture: { file: 10-convergence.png, state: planned }
   - id: 11
     title: Pull request
     question: Does it hold up outside the author's computer?
@@ -156,7 +146,6 @@ steps:
     intervention: Approved pushing the branch and opening the pull request.
     agent_work: Wrote the summary, opened the pull request and fixed the one comment of the automatic code scan.
     turning_point: none
-    capture: { file: 11-pull-request.png, state: planned }
   - id: 12
     title: Owner's review
     question: Is this good enough to merge?
@@ -177,7 +166,38 @@ steps:
       Reviewed the change, posted five findings and fixed all five. Switched the bill and the price list to Google's official libraries.
     turning_point: >-
       The automatic review found errors in the code, such as a slow query that looked like an empty bill. Lukas's comment questioned the approach itself.
-    capture: { file: 12-review.png, state: planned }
+  - id: 13
+    title: Merge and release
+    question: Is it running?
+    date: 2026-12-26
+    commit: e6217a585d503eebb13b7ab28d17c66ad4c6c8b8
+    links:
+      - label: Pull request 283
+        url: https://github.com/lukas-zech-software/everlast-lm/pull/283
+      - label: Release v4.6.0
+        url: https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.6.0
+    guided_by:
+      rule: The constitution gives every feature a release. v4.6 is a reporting release without new user features.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/e6217a585d503eebb13b7ab28d17c66ad4c6c8b8/.specify/memory/constitution.md#v-release-gates
+    intervention: Told the agent to merge the pull request, then approved the release notes and the publication of v4.6.0 on 27 December.
+    agent_work: Merged the pull request, checked that the merged content is the reviewed content, and wrote and published the release notes.
+    turning_point: >-
+      There was nothing to deploy, because the report runs on the owner's computer and the application did not change. The story says so instead of staging
+      a deployment.
+  - id: 14
+    title: Check the merged version
+    question: Does it work where users would use it?
+    date: 2026-12-26
+    commit: b9ce28ff5f10d8eb01edd9b880ad0ec30ddfed72
+    links: []
+    guided_by:
+      rule: The constitution does not accept passing tests alone. Every release needs a version that runs.
+      url: https://github.com/lukas-zech-software/everlast-lm/blob/e6217a585d503eebb13b7ab28d17c66ad4c6c8b8/.specify/memory/constitution.md#v-release-gates
+    intervention: none
+    agent_work: >-
+      Ran the tests and the reports in a new checkout of the merge commit and went through the acceptance scenarios. 16 of 17 passed there. The comparison
+      of a simulation with the telemetry was not repeated, because it had passed on 23 December.
+    turning_point: none
   - id: 15
     title: Measure the result
     question: Is Chat ready to be priced?
@@ -196,7 +216,6 @@ steps:
     turning_point: >-
       The sample is too small, with 58 of 200 attempts and 16 of 30 notebooks. The thresholds stayed as they were, so the report itself calls its results
       directional and rates Chat as Watchlist.
-    capture: { file: 15-measure.png, state: planned }
   - id: 16
     title: Answer to the CEO
     question: What should the CEO decide now?
@@ -211,4 +230,3 @@ steps:
     turning_point: >-
       While writing the answer, the agent noticed that the report left out the cost of the servers, because the bill shows them without a label. The cost per
       answer with hosting rose from €0.050 to €0.065. The rating did not change.
-    capture: { file: 16-answer.png, state: planned }

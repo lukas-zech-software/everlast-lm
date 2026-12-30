@@ -1,104 +1,644 @@
 ---
-import Base from "../layouts/Base.astro";
-import TourFigure from "../components/TourFigure.astro";
+import PortfolioLayout from "../layouts/PortfolioLayout.astro";
+import {
+  formatArtifactType,
+  loadExecutiveReportHtml,
+  loadInitialRequestHtml,
+  loadPitchContract,
+} from "../lib/pitch-contract";
 import { route } from "../lib/site";
-import { getMedia } from "../lib/tour";
 
-const video = getMedia("V01");
-const walkthroughReady = video.kind === "video" && video.state === "ready";
-const walkthroughPath = walkthroughReady ? "product/#walkthrough" : "product/";
+const contract = loadPitchContract();
+const { audit_metadata: meta, positioning, commercial_sprint: sprint, claims } = contract;
+const initialRequestHtml = loadInitialRequestHtml(contract);
+const executiveReportHtml = loadExecutiveReportHtml(contract);
+const firstStep = sprint.steps[0];
+const middleSteps = sprint.steps.slice(1, -1);
+const lastStep = sprint.steps[sprint.steps.length - 1];
 
-const destinations = [
-  { title: "Product", description: "Follow one notebook from imported sources to a cited answer, mind map and quiz.", link: "Read the guided tour", path: "product/#guided-tour" },
-  { title: "Engineering", description: "See how the product was directed, rebuilt and verified, with links to the evidence.", link: "Inspect the engineering", path: "engineering/" },
-  { title: "Journal", description: "Read about the surprises, mistakes and decisions that shaped Everlast LM.", link: "Read the journal", path: "journal/" },
+const shortSha = meta.commit_sha.slice(0, 7);
+const profileUrl = meta.repo_url.slice(0, meta.repo_url.lastIndexOf("/"));
+const commitUrl = `${meta.repo_url}/commit/${meta.commit_sha}`;
+const auditedDate = meta.audited_at.slice(0, 10);
+const mailtoSubject = encodeURIComponent("Senior Product Engineer — everlast-lm Work Sample");
+const mailtoHref = `mailto:${positioning.primary_cta.email}?subject=${mailtoSubject}`;
+
+const lensOptions = [
+  { id: "all", label: "Everyone" },
+  { id: "product", label: "Hiring Manager & Product" },
+  { id: "cto", label: "CTO & Tech Lead" },
+  { id: "em", label: "Engineering Manager & HR" },
 ];
+
+function claimLenses(audience: string): string {
+  const lower = audience.toLowerCase();
+  const lenses = new Set<string>();
+  if (lower.includes("hiring manager") || lower.includes("product")) lenses.add("product");
+  if (
+    lower.includes("cto") ||
+    lower.includes("vp engineering") ||
+    lower.includes("tech lead") ||
+    lower.includes("reviewer")
+  ) {
+    lenses.add("cto");
+  }
+  if (lower.includes("engineering manager") || lower.includes("recruiter")) lenses.add("em");
+  return Array.from(lenses).join(" ");
+}
+
+function formatRepoRef(repoPath: string, lineRange: string | null): string {
+  return lineRange ? `${repoPath}#${lineRange}` : repoPath;
+}
 ---
-<Base title="Everlast LM — Research with a paper trail" description="Lukas Zech’s AI product engineering project, from the research notebook in action to the decisions and checks behind it." home>
-  <section class="wrap hero" aria-labelledby="hero-title">
-    <div class="hero-copy">
-      <p class="eyebrow">Lukas Zech · AI product engineering</p>
-      <h1 id="hero-title">Research with a <em>paper trail.</em></h1>
-      <p class="lede">Everlast LM is a research notebook. Follow an answer to the passage behind it, then use the same material for a mind map or quiz.</p>
-      <p class="ownership">I set the product goals, made the architecture decisions and defined how to verify the result. Coding agents wrote the application and tests. I reviewed their work and the evidence.</p>
-      <a class="button button-primary" href={route(walkthroughPath)}>
-        {walkthroughReady ? `Watch the ${video.duration} walkthrough` : "Take the product tour"} <span aria-hidden="true">↗</span>
-      </a>
-      <p class="access"><span aria-hidden="true"></span> Private application · No public live demo</p>
-    </div>
-    <TourFigure id="S01" prominent />
-  </section>
-
-  <nav class="wrap route-nav" aria-label="Explore the portfolio">
-    {destinations.map(({ title, description, link, path }) => (
-      <a class="route-card" href={route(path)}>
-        <h2>{title}</h2>
-        <p>{description}</p>
-        <span class="route-action">{link} <span aria-hidden="true">↗</span></span>
-      </a>
-    ))}
-  </nav>
-
-  <section class="wrap example">
-    <div class="example-panel">
-      <div>
-        <h2>A rebuild shaped around working user journeys.</h2>
+<PortfolioLayout
+  title="Lukas Zech — Senior Product Engineer | Proof-of-Craft Portfolio"
+  description={positioning.hero_subline.replace(/\s+/g, " ").trim()}
+>
+  <header class="pf-header">
+    <div class="container pf-header-inner">
+      <div class="pf-brand">
+        <a class="pf-brand-link" href={route()}>Lukas Zech</a>
       </div>
-      <div>
-        <p>For the v4.5 rebuild, I chose to start with one working path from the browser through the API to the database. That gave me a real user journey to review as the agents brought back chat, Studio and active learning.</p>
-        <a href={route("engineering/architecture/")} class="text-link">Explore the v4.5 rebuild <span aria-hidden="true">↗</span></a>
+      <nav class="pf-nav" aria-label="Primary navigation">
+        <div class="pf-nav-links">
+          <a href="#workflow">How I work</a>
+          <a href="#claims">Five claims</a>
+          <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+        <a
+          class="btn btn-primary btn-sm"
+          href="#contact"
+        >{positioning.primary_cta.nav_label}</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Layer 1 — Cold-Outreach Hero -->
+    <section class="pf-hero" aria-labelledby="hero-headline">
+      <div class="container">
+        <div class="pf-hero-inner">
+          <p class="pf-status-pill">
+            <span class="pf-live-dot" aria-hidden="true"></span>
+            <span>{positioning.availability_status}</span>
+          </p>
+          <h1 id="hero-headline">{positioning.hero_headline}</h1>
+          <p class="pf-lead">{positioning.hero_subline}</p>
+          <div class="pf-hero-actions">
+            <a
+              class="btn btn-primary"
+              href="#contact"
+            >{positioning.primary_cta.label}</a>
+            <a class="btn btn-secondary" href="#workflow">See how a feature gets built</a>
+          </div>
+          <aside class="pf-origin-callout" aria-label="Why I built this project in public">
+            <p class="pf-origin-label">Why I built this project in public</p>
+            <p>{positioning.origin_story}</p>
+            <p class="pf-testbed-context">{positioning.testbed_context}</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Centerpiece — Alternating Vertical Workflow Timeline -->
+    <section class="pf-section pf-workflow-section" id="workflow" aria-labelledby="workflow-heading">
+      <div class="container">
+        <header class="pf-section-header pf-section-header--center">
+          <h2 id="workflow-heading">{sprint.title}</h2>
+          <p class="pf-section-sub">
+            The CEO brings a business question and gets a decision-ready answer. I own every step in between, normally split across product, backend, DevOps and analytics. Coding agents write the code and tests. I set the goals, architecture and acceptance criteria, and decide what ships.
+          </p>
+        </header>
+
+        <ol class="pf-timeline" data-timeline data-expanded="false">
+          <span class="pf-timeline-spine" aria-hidden="true"></span>
+          <span class="pf-timeline-spine-fill" data-timeline-fill aria-hidden="true"></span>
+
+          <li class="pf-timeline-item pf-timeline-item--input" data-timeline-step={firstStep.id} data-side="left">
+            <span class="pf-timeline-node" aria-hidden="true">1</span>
+            <article class="pf-timeline-card" data-timeline-card>
+              <span class="pf-timeline-kicker pf-timeline-kicker--input">{firstStep.label}</span>
+              <h3>{firstStep.headline}</h3>
+              <p>{firstStep.summary}</p>
+              <div class="pf-timeline-card-actions">
+                {initialRequestHtml && (
+                  <button type="button" class="btn btn-secondary btn-sm" id="open-request-modal">
+                    Read the CEO's Request
+                  </button>
+                )}
+                <a
+                  class="pf-timeline-link"
+                  href={firstStep.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{firstStep.proof_label} <span aria-hidden="true">↗</span></a>
+              </div>
+            </article>
+          </li>
+
+          <li class="pf-timeline-bridge">
+            <button
+              type="button"
+              class="pf-timeline-toggle"
+              id="timeline-zoom-toggle"
+              aria-expanded="false"
+              aria-controls="timeline-middle-steps"
+            >
+              <span class="pf-timeline-toggle-icon" data-toggle-icon aria-hidden="true">+</span>
+              <span class="pf-timeline-toggle-copy">
+                <span class="pf-timeline-toggle-title" data-toggle-label>
+                  Inspect the {middleSteps.length} engineering steps I owned end to end
+                </span>
+                <span class="pf-timeline-toggle-sub">
+                  Steps 2 to 6: spec, design &amp; cost check, build &amp; review, release, and verification against recorded usage — one owner, zero handoffs
+                </span>
+              </span>
+            </button>
+          </li>
+
+          <li class="pf-timeline-middle-wrap" id="timeline-middle-steps" hidden>
+            <ol class="pf-timeline-middle-list" start="2">
+              {middleSteps.map((step, index) => (
+                <li
+                  class="pf-timeline-item pf-timeline-item--middle"
+                  data-timeline-step={step.id}
+                  data-side={index % 2 === 0 ? "right" : "left"}
+                >
+                  <span class="pf-timeline-node" aria-hidden="true">{index + 2}</span>
+                  <article class="pf-timeline-card" data-timeline-card>
+                    <h3>{step.headline}</h3>
+                    <p>{step.summary}</p>
+                    <div class="pf-timeline-card-actions">
+                      <a
+                        class="pf-timeline-link"
+                        href={step.permalink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >{step.proof_label} <span aria-hidden="true">↗</span></a>
+                      {step.second_proof && (
+                        <a
+                          class="pf-timeline-link"
+                          href={step.second_proof.permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >{step.second_proof.label} <span aria-hidden="true">↗</span></a>
+                      )}
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ol>
+          </li>
+
+          <li class="pf-timeline-item pf-timeline-item--output" data-timeline-step={lastStep.id}>
+            <span class="pf-timeline-node" aria-hidden="true">{sprint.steps.length}</span>
+            <article class="pf-timeline-card" data-timeline-card>
+              <span class="pf-timeline-kicker pf-timeline-kicker--output">{lastStep.label}</span>
+              <h3>{lastStep.headline}</h3>
+              <p>{lastStep.summary}</p>
+              <div class="pf-verdict-card" aria-label="Executive verdict preview">
+                <div class="pf-verdict-head">
+                  <span class="pf-verdict-badge">{sprint.executive_verdict.badge}</span>
+                </div>
+                <dl class="pf-verdict-kpis">
+                  {sprint.executive_verdict.kpis.map((kpi) => (
+                    <div class="pf-verdict-kpi">
+                      <dt class="pf-verdict-value">{kpi.value}</dt>
+                      <dd class="pf-verdict-label">{kpi.label}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p class="pf-verdict-footnote">{sprint.executive_verdict.footnote}</p>
+              </div>
+              <div class="pf-timeline-card-actions">
+                {executiveReportHtml && (
+                  <button type="button" class="btn btn-secondary btn-sm" id="open-report-modal">
+                    Read the finished executive report
+                  </button>
+                )}
+                <a
+                  class="pf-timeline-link"
+                  href={lastStep.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{lastStep.proof_label} <span aria-hidden="true">↗</span></a>
+              </div>
+            </article>
+          </li>
+        </ol>
+
+        <div class="pf-workflow-footer">
+          <p class="pf-honesty-note">{sprint.honesty_note}</p>
+          <div class="pf-workflow-actions">
+            <a
+              class="btn btn-secondary"
+              href={sprint.executive_report_permalink}
+              target="_blank"
+              rel="noopener noreferrer"
+            >Open report on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Layer 2 — Five Claims -->
+    <section class="pf-section pf-claims-section" id="claims" aria-labelledby="claims-heading">
+      <div class="container">
+        <header class="pf-section-header">
+          <h2 id="claims-heading">Five ways I help product teams move faster</h2>
+          <p class="pf-section-sub">
+            Skim the summary for your role, or open any proof drawer to inspect the exact files behind each claim.
+          </p>
+        </header>
+
+        <div class="pf-lens-bar" role="group" aria-label="Highlight claims by role">
+          <span class="pf-lens-label">Reading as:</span>
+          {lensOptions.map((lens, index) => (
+            <button
+              type="button"
+              class="pf-lens-btn"
+              data-lens-btn={lens.id}
+              aria-pressed={index === 0 ? "true" : "false"}
+            >{lens.label}</button>
+          ))}
+        </div>
+
+        <div class="pf-claims-list">
+          {claims.map((claim) => (
+            <article
+              class="pf-claim-card"
+              id={claim.id}
+              data-claim-lenses={claimLenses(claim.audience)}
+            >
+              <div class="pf-claim-body">
+                <div class="pf-claim-meta">
+                  <span class="pf-audience-tag">{claim.audience}</span>
+                  <span class="pf-proof-pill">{claim.evidence.length} linked proofs</span>
+                </div>
+                <h3>{claim.headline}</h3>
+                <div class="pf-claim-grid">
+                  <div>
+                    <p class="pf-claim-sublabel">The bottleneck</p>
+                    <p class="pf-claim-pain">{claim.employer_pain}</p>
+                  </div>
+                  <div>
+                    <p class="pf-claim-sublabel">How I work</p>
+                    <p class="pf-claim-narrative">{claim.narrative}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Layer 3 — Forensic Proof Drawer (collapsed by default) -->
+              <details class="pf-drawer">
+                <summary>
+                  <span>Open {claim.evidence.length} linked proofs</span>
+                  <span class="pf-drawer-chevron" aria-hidden="true">▾</span>
+                </summary>
+                <div class="pf-drawer-content">
+                  <p class="pf-req-bar">
+                    <strong>Verification bar:</strong> {claim.required_proof}
+                  </p>
+                  <ul class="pf-evidence-list">
+                    {claim.evidence.map((item) => (
+                      <li class="pf-evidence-item">
+                        <div class="pf-evidence-top">
+                          <span class="pf-artifact-badge">{formatArtifactType(item.artifact_type)}</span>
+                        </div>
+                        <p class="pf-evidence-summary">{item.summary}</p>
+                        <p class="pf-evidence-why">
+                          <strong>Audit note:</strong> {item.why_it_proves_claim}
+                        </p>
+                        <a
+                          class="pf-permalink-btn"
+                          href={item.permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>{formatRepoRef(item.repo_path, item.line_range)}</span>
+                          <span aria-hidden="true">↗</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing Hook & On-Page Contact Card -->
+    <section class="pf-closing" aria-labelledby="contact-heading">
+      <div class="container">
+        <div class="pf-closing-inner">
+          <p class="pf-closing-hook">{positioning.closing_hook}</p>
+          <p class="pf-closing-note">{positioning.primary_cta.closing_note}</p>
+          <div class="pf-contact-card" id="contact">
+            <div class="pf-contact-head">
+              <p class="pf-contact-kicker">Direct contact</p>
+              <h2 id="contact-heading" class="pf-contact-title">Hiring a Senior Product Engineer?</h2>
+              <p class="pf-contact-sub">
+                I'm currently looking for my next full-time role with a SaaS or scale-up team. Send a quick note or role link directly:
+              </p>
+            </div>
+            <div class="pf-contact-email-row">
+              <a class="btn btn-primary" href={mailtoHref}>
+                Email {positioning.primary_cta.email}
+              </a>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                id="copy-email-btn"
+                data-copy-email={positioning.primary_cta.email}
+              >Copy email</button>
+              <span class="pf-copy-status" id="copy-email-status" aria-live="polite"></span>
+            </div>
+            <div class="pf-contact-secondary">
+              {positioning.primary_cta.calendar_url && (
+                <a
+                  href={positioning.primary_cta.calendar_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Book a 15-minute intro <span aria-hidden="true">↗</span></a>
+              )}
+              {positioning.primary_cta.cv_file && (
+                <a href={route(positioning.primary_cta.cv_file)} download>Download CV</a>
+              )}
+              {positioning.primary_cta.linkedin && (
+                <a
+                  href={positioning.primary_cta.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >LinkedIn <span aria-hidden="true">↗</span></a>
+              )}
+              <a href={profileUrl} target="_blank" rel="noopener noreferrer">
+                GitHub profile <span aria-hidden="true">↗</span>
+              </a>
+              <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">
+                GitHub repository (everlast-lm) <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
+          <nav class="pf-archive-links" aria-label="Additional repository guides">
+            <span>More from this project:</span>
+            <a href={route("product/")}>Product Tour</a>
+            <a href={route("engineering/")}>Engineering Case Studies</a>
+            <a href={route("journal/")}>Engineering Journal</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pf-footer">
+    <div class="container">
+      <div class="pf-footer-row">
+        <span>
+          Audited commit:{" "}
+          <a href={commitUrl} target="_blank" rel="noopener noreferrer">{shortSha}</a>
+        </span>
+        <span>Audited at: {auditedDate}</span>
+        <span>
+          Release:{" "}
+          <a href={sprint.release_url} target="_blank" rel="noopener noreferrer">{sprint.release_tag}</a>
+        </span>
+        <span>
+          Review:{" "}
+          <a href={sprint.pr_url} target="_blank" rel="noopener noreferrer">#283</a>
+        </span>
       </div>
     </div>
-  </section>
-</Base>
+  </footer>
 
-<style>
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, .91fr) minmax(0, 1fr);
-    gap: clamp(1.75rem, 3.3vw, 4rem);
-    align-items: center;
-    padding-block: clamp(3rem, 7vw, 7.1rem) clamp(2.4rem, 4.65vw, 4.3rem);
-  }
-  .hero h1 { margin-block: .65rem 1.1rem; font-size: clamp(3.35rem, 6.7vw, 6.7rem); max-width: 10ch; text-wrap: initial; line-height: .96; }
-  .hero h1 em { color: var(--accent); font-style: normal; }
-  .hero .lede { max-width: 40ch; }
-  .ownership { max-width: 49ch; margin-top: 1rem; color: var(--text); }
-  .hero .button { margin-top: 1.2rem; }
-  .access { display: flex; align-items: center; gap: .6rem; margin-top: 1.25rem; font-size: .85rem; color: var(--muted); }
-  .access span { width: .43rem; height: .43rem; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 4px #8ab4f81a; background: var(--accent); }
-  .route-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-  .route-card {
-    display: flex;
-    flex-direction: column;
-    gap: .55rem;
-    padding: clamp(1rem, 2.45vw, 1.65rem);
-    min-height: 11.6rem;
-    border: 1px solid var(--line);
-    border-radius: .4rem;
-    background: var(--surface);
-    text-decoration: none;
-    transition: background .16s ease, border-color .16s ease;
-  }
-  .route-card:hover { border-color: var(--accent); background: #232934; }
-  .route-card h2 { font-size: clamp(1.5rem, 2.65vw, 2rem); }
-  .route-card p { color: var(--muted); font-size: .92rem; max-width: 38ch; }
-  .route-action { display: flex; justify-content: space-between; gap: .7rem; margin-top: auto; padding-top: .6rem; color: var(--accent); font-size: .88rem; font-weight: 650; }
-  .example { margin-top: clamp(2.75rem, 6vw, 6rem); }
-  .example-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 1.35rem 3rem; padding: clamp(1.4rem, 5vw, 4rem); border-radius: .4rem; background: var(--paper); color: var(--dark-text); }
-  .example-panel .text-link { color: #174ea6; }
-  .example-panel .text-link:hover { color: #0b3678; }
-  .example-panel .text-link:focus-visible { outline-color: #174ea6; }
-  .example-panel p { margin-bottom: .8rem; max-width: 56ch; }
+  {initialRequestHtml && (
+    <dialog class="pf-dialog" id="ceo-request-modal" aria-labelledby="request-modal-title">
+      <div class="pf-dialog-shell">
+        <header class="pf-dialog-header">
+          <h2 class="pf-dialog-title" id="request-modal-title">CEO's Initial Request ({sprint.release_tag})</h2>
+          <button type="button" class="pf-close-btn" id="close-request-modal" aria-label="Close CEO request preview">×</button>
+        </header>
+        <div class="pf-dialog-body" set:html={initialRequestHtml} />
+        <footer class="pf-dialog-footer">
+          <code class="pf-mono-path">{sprint.initial_request_path}</code>
+          <a
+            class="btn btn-secondary btn-sm"
+            href={sprint.initial_request_permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+          >View raw file on GitHub</a>
+        </footer>
+      </div>
+    </dialog>
+  )}
 
-  @media (min-width: 68rem) { .hero h1 em { display: block; } }
+  {executiveReportHtml && (
+    <dialog class="pf-dialog" id="executive-report-modal" aria-labelledby="report-modal-title">
+      <div class="pf-dialog-shell">
+        <header class="pf-dialog-header">
+          <h2 class="pf-dialog-title" id="report-modal-title">Finished Executive Report ({sprint.release_tag})</h2>
+          <button type="button" class="pf-close-btn" id="close-report-modal" aria-label="Close report preview">×</button>
+        </header>
+        <div class="pf-dialog-body" set:html={executiveReportHtml} />
+        <footer class="pf-dialog-footer">
+          <code class="pf-mono-path">{sprint.executive_report_path}</code>
+          <a
+            class="btn btn-secondary btn-sm"
+            href={sprint.executive_report_permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+          >View raw file on GitHub</a>
+        </footer>
+      </div>
+    </dialog>
+  )}
 
-  @media (max-width: 55rem) {
-    .hero { grid-template-columns: 1fr; }
-    .hero h1 { max-width: 15ch; }
-  }
-  @media (max-width: 40rem) {
-    .route-nav, .example-panel { grid-template-columns: 1fr; }
-    .route-card { min-height: 0; }
-  }
-</style>
+  <script>
+    import gsap from "gsap";
+    import { ScrollTrigger } from "gsap/ScrollTrigger";
+    import { wireCopyButton } from "../lib/copy-email";
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    const timeline = document.querySelector<HTMLElement>("[data-timeline]");
+    const spineFill = document.querySelector<HTMLElement>("[data-timeline-fill]");
+    const timelineItems = Array.from(document.querySelectorAll<HTMLElement>("[data-timeline-step]"));
+    const primaryItems = timelineItems.filter(
+      (item) => !item.classList.contains("pf-timeline-item--middle"),
+    );
+    const middleItems = timelineItems.filter((item) =>
+      item.classList.contains("pf-timeline-item--middle"),
+    );
+    const zoomToggle = document.getElementById("timeline-zoom-toggle");
+    const middleWrap = document.getElementById("timeline-middle-steps");
+    const toggleIcon = zoomToggle?.querySelector<HTMLElement>("[data-toggle-icon]");
+    const toggleLabel = zoomToggle?.querySelector<HTMLElement>("[data-toggle-label]");
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    let middleTriggersCreated = false;
+
+    if (timeline && spineFill && timelineItems.length > 0) {
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          spineFill,
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: timeline,
+              start: "top 72%",
+              end: "bottom 75%",
+              scrub: true,
+            },
+          },
+        );
+
+        for (const item of primaryItems) {
+          const card = item.querySelector<HTMLElement>("[data-timeline-card]");
+          if (card) {
+            gsap.from(card, {
+              y: 24,
+              opacity: 0,
+              duration: 0.55,
+              ease: "power2.out",
+              scrollTrigger: {
+                trigger: item,
+                start: "top 96%",
+                once: true,
+              },
+            });
+          }
+
+          ScrollTrigger.create({
+            trigger: item,
+            start: "top 70%",
+            toggleClass: { targets: item, className: "is-active" },
+          });
+        }
+      });
+
+      document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    }
+
+    if (timeline && zoomToggle && middleWrap) {
+      zoomToggle.addEventListener("click", () => {
+        const expanded = zoomToggle.getAttribute("aria-expanded") !== "true";
+        zoomToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+        timeline.dataset.expanded = expanded ? "true" : "false";
+        middleWrap.hidden = !expanded;
+
+        if (toggleIcon) toggleIcon.textContent = expanded ? "−" : "+";
+        if (toggleLabel) {
+          toggleLabel.textContent = expanded
+            ? `Hide the ${middleItems.length} engineering steps`
+            : `Inspect the ${middleItems.length} engineering steps I owned end to end`;
+        }
+
+        if (expanded && !prefersReducedMotion.matches) {
+          const middleCards = middleItems
+            .map((item) => item.querySelector<HTMLElement>("[data-timeline-card]"))
+            .filter((el): el is HTMLElement => el !== null);
+
+          gsap.fromTo(
+            middleCards,
+            { y: 18, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.4,
+              stagger: 0.06,
+              ease: "power2.out",
+              clearProps: "transform,opacity",
+            },
+          );
+
+          if (!middleTriggersCreated) {
+            middleTriggersCreated = true;
+            for (const item of middleItems) {
+              ScrollTrigger.create({
+                trigger: item,
+                start: "top 78%",
+                toggleClass: { targets: item, className: "is-active" },
+              });
+            }
+          }
+        }
+
+        ScrollTrigger.refresh();
+      });
+    }
+
+    for (const drawer of document.querySelectorAll<HTMLDetailsElement>("details.pf-drawer")) {
+      drawer.addEventListener("toggle", () => ScrollTrigger.refresh());
+    }
+
+    const lensButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-lens-btn]"));
+    const claimCards = Array.from(document.querySelectorAll<HTMLElement>("[data-claim-lenses]"));
+
+    for (const btn of lensButtons) {
+      btn.addEventListener("click", () => {
+        const lens = btn.dataset.lensBtn ?? "all";
+        for (const other of lensButtons) {
+          other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+        }
+        for (const card of claimCards) {
+          if (lens === "all") {
+            card.removeAttribute("data-lens-state");
+            continue;
+          }
+          const matches = (card.dataset.claimLenses ?? "").split(/\s+/).includes(lens);
+          card.setAttribute("data-lens-state", matches ? "match" : "dim");
+        }
+      });
+    }
+
+    function wireModal(modalId: string, openId: string, closeId: string) {
+      const dialog = document.getElementById(modalId) as HTMLDialogElement | null;
+      const openButton = document.getElementById(openId);
+      const closeButton = document.getElementById(closeId);
+      if (!dialog || !openButton || !closeButton) return;
+      openButton.addEventListener("click", () => dialog.showModal());
+      closeButton.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+
+    wireModal("ceo-request-modal", "open-request-modal", "close-request-modal");
+    wireModal("executive-report-modal", "open-report-modal", "close-report-modal");
+
+    async function copyText(text: string): Promise<boolean> {
+      try {
+        if (navigator.clipboard?.writeText) {
+          const result = await Promise.race([
+            navigator.clipboard.writeText(text).then(() => true),
+            new Promise<false>((resolve) => window.setTimeout(() => resolve(false), 250)),
+          ]);
+          if (result) return true;
+        }
+      } catch {
+        // Fall through to legacy selection copy
+      }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.append(textarea);
+      textarea.select();
+      try {
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    }
+
+    const copyBtn = document.getElementById("copy-email-btn");
+    if (copyBtn) wireCopyButton(copyBtn, document.getElementById("copy-email-status"), copyText);
+  </script>
+</PortfolioLayout>

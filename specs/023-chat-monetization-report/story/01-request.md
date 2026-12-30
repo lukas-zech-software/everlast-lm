@@ -1,4 +1,4 @@
-> **Fictional scenario.** The CEO, the company, the users and the promo are invented for a product engineering exercise.
+> **Fictional scenario.** The CEO, the company, the users and the promo are invented for a product engineering exercise. In the report, our own test usage stands in for the promo users.
 
 <!-- Step 1 of the feature story. The text below is the request as received. Do not edit it. -->
 

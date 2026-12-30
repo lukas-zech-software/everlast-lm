@@ -34,8 +34,11 @@ Hosting is mostly a fixed cost, so its part per answer falls as usage grows. We 
 
 All AI use in the six days cost €0.45. The report itself adds no fixed monthly cost.
 
+The results and costs above come from the [saved report data](../../../business-intelligence/examples/2026-12-23-pricing-dev/data.json).
+
 ## What these numbers cannot tell you
 
+- **Who is behind the numbers.** All six accounts belong to one person, with usage on three of the six days. Concentration, adoption and repeat use describe our testing, not user behaviour.
 - **Demand.** All usage comes from our own tests. It does not show how customers would use Chat or what they would pay.
 - **Limits for Free and Pro.** The usage per account only reflects how we tested.
 - **A reliable answer rate.** Four of the seven refusals were planned: we asked questions that the documents could not answer.
