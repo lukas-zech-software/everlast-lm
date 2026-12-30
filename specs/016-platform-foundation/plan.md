@@ -29,7 +29,7 @@ an auth port with local and Firebase adapters.
 **Primary Dependencies**: NestJS 12.6 (`@nestjs/common`, `core`, `platform-express`, `testing`), `reflect-metadata`, `rxjs`; Next.js 16.5 + React 19.3; Firebase Web SDK 13 (auth only); Zod 4 contracts (`packages/contracts`); Kysely 0.29 + `kysely-codegen` 0.20 (dev); `pg` 8. No ADK/`@google/genai` use in this package.
 **Storage**: Existing single Cloud SQL PostgreSQL schema (migrations `0001`–`0014` unchanged, `D1`); tables touched: `users`, `notebooks`, `notebook_create_requests`, `sources` (count only), `cleanup_operations`, `jobs`
 **Authentication & Residency**: Identity Platform ID tokens (generic OIDC/SAML or email/password, `D6`, `D22` admin-created accounts); local issuer only in dev/test; EU residency unchanged (no infrastructure change, `D3`) — region-map exception: None
-**Testing**: Vitest 5 (`unit`, `integration` with real PostgreSQL via `TEST_DATABASE_URL`, new `web` project with jsdom + Testing Library), `@nestjs/testing`, Playwright (journeys against separately started built backend and frontend), `node --test` (scripts), type proofs P0–P5 (`scripts/type-proofs.mjs`), generated-type drift check (`scripts/db-types.mjs --check`)
+**Testing**: Vitest 5 (`unit`, `integration` with real PostgreSQL via `TEST_DATABASE_URL`, new `web` project with jsdom + Testing Library), `@nestjs/testing`, Playwright (journeys against separately started built backend and frontend), `node --test` (scripts), type proofs P0–P12 (`scripts/type-proofs.mjs`), generated-type drift check (`scripts/db-types.mjs --check`)
 **Execution Model**: Deterministic request/response services only (no LLM, no pipelines, no `LlmAgent`); the existing worker consumes the `cleanup` job unchanged
 **Performance Goals**: create → workspace visible `<= 1.0 s` P95 over 10 warm local samples (WM-E06, `FR-WM-01`); local delete cascade `<= 2.0 s`; type-proof job `<= 5 min` wall clock in CI (`FR-PL-03`); layout collapse/expand `<= 200 ms` (`FR-UI-01`). All hobby-tier feasible (`D24`/`DEV-07`); `pnpm check:kpi-sanity` run in this phase.
 **Constraints**: 100 notebooks per user; sources per notebook default 50, configurable 50–300 (invalid stops startup); per-source limits reported as 200,000,000 bytes / 500,000 words; titles 1–100 Unicode code points after trimming; Owner-only access (`v1`–`v5`); C-01..C-03 frozen
@@ -105,7 +105,7 @@ The [runner](../../scripts/type-proofs.mjs) owns P0 and the 300-second limit. It
 sources using the existing development compiler dependency. The CI command, production imports, exports, runtime
 workflow owners and architecture exceptions are unchanged. The [regression tests](../../scripts/test/type-proofs.test.mjs)
 exercise separate consumer fixtures that still compile after losing a dependency, including both sides of P5 and P12. The final review
-matched all 14 consumer checks to the original P1–P12 targets. The architecture tests passed and the boundary and
+matched all 14 consumer checks to the original P1–P12 targets. The [comparison](../../scripts/type-proofs-comparison.md) records where the verdicts diverge. The architecture tests passed and the boundary and
 artifact checks reported zero findings (`FR-PL-03`, `FR-032`, `SC-006`).
 
 ## CC-09 Final-Diff Evidence (2026-12-10, T099)

@@ -26,6 +26,6 @@ The CLI `pnpm type-proofs` runs `pnpm typecheck --force` once. P0 must pass befo
 The CI job requires all consumers to pass within 300 seconds including P0. Each result names the proof ID,
 expected files, failed files and duration. Failures include the missing dependency.
 
-The Compiler API checks supersede the original mutation procedure for all v4.5 packages.
+The Compiler API checks supersede the original mutation procedure for all v4.5 packages. The [comparison](../../../scripts/type-proofs-comparison.md) documents the different guarantees and counterexamples for every proof.
 P1 verifies the generated row, P2 the shared title, P3 the numeric formatter, P4 the exhaustive sign-in switch and P5 both timestamp consumers.
 [Regression fixtures](../../../scripts/test/type-proofs.test.mjs) exercise disconnected consumers that still compile.
