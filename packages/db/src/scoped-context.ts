@@ -99,8 +99,7 @@ export async function retrieveScopedChunks(
 
   const rows = await withTransaction(pool, async (tx) => {
     await verifyScopeSnapshot(tx, snapshot);
-    await tx.query("SET LOCAL hnsw.iterative_scan = relaxed_order");
-    await tx.query("SET LOCAL hnsw.ef_search = 100");
+    // Exact on purpose (D35): the vector part ranks every chunk in scope, so a narrow source selection never loses a hit.
     const result = await tx.query<ChunkRow>(
       `WITH scope AS (
          SELECT * FROM unnest($2::uuid[], $3::int[]) AS s(source_id, revision)

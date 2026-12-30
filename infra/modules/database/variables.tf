@@ -16,7 +16,7 @@ variable "region" {
 variable "tier" {
   description = <<-EOT
     Cloud SQL machine tier. Architecture §4.1 requires starting on the smallest
-    dedicated-core tier (db-custom-1-3840) because shared-core tiers lack RAM for HNSW pgvector indexes.
+    dedicated-core tier (db-custom-1-3840) because shared-core tiers lack RAM and steady CPU for exact pgvector search (D35).
   EOT
   type        = string
   default     = "db-custom-1-3840"

@@ -66,7 +66,7 @@ variable "additional_web_origins" {
 }
 
 variable "db_tier" {
-  description = "Cloud SQL dedicated-core machine tier (D1, D4: db-custom-1-3840 minimum for HNSW pgvector index)."
+  description = "Cloud SQL dedicated-core machine tier (D1, D4: db-custom-1-3840 minimum for exact pgvector search, D35)."
   type        = string
   default     = "db-custom-1-3840"
 }

@@ -4,7 +4,7 @@ The PostgreSQL + `pgvector` persistence layer for Everlast LM (`D3`, `D31`, `CC-
 
 ## Purpose and responsibilities
 
-- **Schema and migrations:** Versioned SQL migrations under [`migrations/`](migrations/) (`0001_baseline.sql`, `0002_guest_access.sql`), runner (`src/migrate.ts`), and CLI (`src/cli/migrate.ts`, invoked via `pnpm db:migrate`).
+- **Schema and migrations:** Versioned SQL migrations under [`migrations/`](migrations/) (`0001_baseline.sql`, `0002_guest_access.sql`, `0003_drop_unused_vector_index.sql`), runner (`src/migrate.ts`), and CLI (`src/cli/migrate.ts`, invoked via `pnpm db:migrate`).
 - **Typed query layer:** Kysely instance wrapper (`src/kysely.ts`), generated table types (`src/generated/db.ts`, verified with `pnpm db:types:check`), and transaction utilities (`src/transaction.ts`).
 - **Strict SQL ownership (`D31`):** All production SQL literals and Kysely builders live exclusively in this package (enforced by the `no-sql-outside-db` architecture rule).
 - **Grounded retrieval & scoping (`C-02`):** Implements `scoped-context.ts`, `scoped-corpus.ts`, and `scope-guard.ts` so source reads combine PostgreSQL full-text search and `pgvector` similarity via reciprocal rank fusion strictly within the pinned `(source_id, revision)` scope.
@@ -24,7 +24,7 @@ The PostgreSQL + `pgvector` persistence layer for Everlast LM (`D3`, `D31`, `CC-
 
 | Path | Responsibility |
 | :--- | :--- |
-| [`migrations/`](migrations/) | SQL schema migrations (`0001_baseline.sql`, `0002_guest_access.sql`) |
+| [`migrations/`](migrations/) | SQL schema migrations (`0001_baseline.sql`, `0002_guest_access.sql`, `0003_drop_unused_vector_index.sql`) |
 | [`src/cli/`](src/cli/) | `migrate.ts` (`pnpm db:migrate`) and `ensure-database.ts` |
 | [`src/generated/db.ts`](src/generated/db.ts) | `kysely-codegen` generated schema types (`pnpm db:types` / `pnpm db:types:check`) |
 | [`src/workspace/`](src/workspace/), [`src/sources/`](src/sources/), [`src/chat/`](src/chat/), [`src/chat-control/`](src/chat-control/) | Repositories and mappers for users, notebooks, sources, chat history and chat control |
