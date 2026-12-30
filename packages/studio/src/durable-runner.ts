@@ -7,7 +7,6 @@ import {
   touchNotebookContentModified,
   verifyScopeSnapshot,
   type Pool,
-  type StudioArtifactRecord,
 } from "@everlast-lm/db";
 import { createStudioPluginRegistry, type StudioRegistryOptions } from "./registry.ts";
 import { StudioJobRunner } from "./runner.ts";
@@ -26,7 +25,7 @@ export interface DurableStudioRunnerOptions extends StudioRegistryOptions {
 export function createDurableStudioRunner(
   pool: Pool,
   options: DurableStudioRunnerOptions = {},
-): { run: (id: string) => Promise<StudioArtifactRecord> } {
+): Pick<StudioJobRunner, "run" | "failExhausted"> {
   const db = createDatabase(pool);
   const runner = new StudioJobRunner({
     repo: new PostgresStudioArtifactRepository(pool),
@@ -52,6 +51,7 @@ export function createDurableStudioRunner(
     guestQuota: options.guestQuota,
   });
   return {
+    failExhausted: (id) => runner.failExhausted(id),
     async run(id: string) {
       const row = await runner.run(id);
       await touchNotebookContentModified(db, row.notebook_id).catch(() => undefined);

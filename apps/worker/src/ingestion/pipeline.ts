@@ -415,6 +415,8 @@ function validateIngestSource(
   return null;
 }
 
+const MSG_PROCESSING_FAILED = "Processing failed";
+
 function classifyIngestError(name: string): { errorCode: string; failureMessage: string } {
   if (name === "OcrUnavailableError") {
     return { errorCode: "OcrUnavailable", failureMessage: "Scanned pages could not be processed" };
@@ -425,11 +427,11 @@ function classifyIngestError(name: string): { errorCode: string; failureMessage:
       failureMessage: "This source type is not available",
     };
   }
-  return { errorCode: "ProcessingError", failureMessage: "Processing failed" };
+  return { errorCode: "ProcessingError", failureMessage: MSG_PROCESSING_FAILED };
 }
 
 async function failIngestAttempt(
-  deps: IngestionDeps,
+  deps: Pick<IngestionDeps, "pool" | "storage">,
   source: SourceRecord,
   operation: ActiveOperation | undefined,
   code: string,
@@ -503,6 +505,33 @@ async function handleIngestFailure(
     });
   }
   return { status: "retry", errorCode };
+}
+
+/**
+ * Ends the source of a job that used all its attempts without reporting a result (FR-SI-01, FR-SI-05). Never reads
+ * the document, because that is what stopped the worker. A live lease is respected ("busy"). Safe to repeat: a
+ * source that already failed only has its remaining objects removed.
+ */
+export async function failExhaustedIngest(
+  deps: Pick<IngestionDeps, "pool" | "storage">,
+  payload: { source_id: string; attempt_id: string; operation_id?: string | undefined },
+): Promise<IngestOutcome> {
+  const source = await getSourceById(deps.pool, payload.source_id);
+  if (!source) return { status: "stale", reason: "source_deleted" };
+  if (source.attempt_id !== payload.attempt_id)
+    return { status: "stale", reason: "attempt_mismatch" };
+  if (source.status !== "Processing" && source.status !== "Failed")
+    return { status: "stale", reason: `status_${source.status}` };
+  setActiveNotebook(source.notebook_id);
+
+  let operation: ActiveOperation | undefined;
+  if (payload.operation_id) {
+    const claim = await claimSourceOperation(deps.pool, payload.operation_id, { leaseSeconds: 60 });
+    if (claim.status === "busy") return { status: "busy" };
+    if (claim.status === "claimed")
+      operation = { id: payload.operation_id, fencingToken: claim.fencingToken };
+  }
+  return failIngestAttempt(deps, source, operation, "ProcessingError", MSG_PROCESSING_FAILED);
 }
 
 export async function processIngestJob(
