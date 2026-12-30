@@ -18,14 +18,19 @@ import {
 } from "@everlast-lm/cloud";
 import type { GuestQuotaGate } from "@everlast-lm/contracts";
 import { createWorkerGuestQuotaGate } from "./guest-quota.ts";
-import { processIngestJob, type AdapterKey, type SourceAdapter } from "./ingestion/pipeline.ts";
+import {
+  failExhaustedIngest,
+  processIngestJob,
+  type AdapterKey,
+  type SourceAdapter,
+} from "./ingestion/pipeline.ts";
 import type { ContentScreener } from "./ingestion/screening.ts";
-import { processSyncJob } from "./ingestion/sync.ts";
+import { failExhaustedSync, processSyncJob } from "./ingestion/sync.ts";
 import { createV3IngestionFromEnv } from "./ingestion/v3-adapters.ts";
-import { drainJobs, type JobHandler } from "./jobs.ts";
+import { drainJobs, type GiveUpHandler, type GiveUpOutcome, type JobHandler } from "./jobs.ts";
 import { processNotebookCleanup } from "./notebook-cleanup.ts";
 import { createDurableStudioRunner, type StudioJobRunner } from "@everlast-lm/studio";
-import { createStudioOutboxHandler } from "./studio/handler.ts";
+import { createStudioGiveUpHandler, createStudioOutboxHandler } from "./studio/handler.ts";
 import type { JobKind } from "@everlast-lm/db";
 import { logFailure } from "@everlast-lm/cloud/log";
 import { writeLogEntry } from "@everlast-lm/telemetry";
@@ -51,7 +56,7 @@ export interface WorkerDeps {
   adapters?: Partial<Record<AdapterKey, SourceAdapter>> | undefined;
   screener?: ContentScreener | undefined;
   /** v3 durable Studio runner for mindmap/data_table outbox jobs (specs/011 T010). */
-  studioRunner?: Pick<StudioJobRunner, "run"> | undefined;
+  studioRunner?: Pick<StudioJobRunner, "run" | "failExhausted"> | undefined;
   /** Optional per-guest AI/source quota gate (FR-GA-05, CC-09). */
   guestQuota?: GuestQuotaGate | undefined;
   /** Optional GCS guest-gate metadata store for idle activity watermark updates (FR-GA-04). */
@@ -113,6 +118,29 @@ export function syncHandler(deps: WorkerDeps): JobHandler {
   };
 }
 
+const toGiveUpOutcome = (status: string): GiveUpOutcome =>
+  status === "busy" || status === "failed" ? status : "finished";
+
+/** Terminal step of ingest jobs without a result: Failed source, no objects ([024-job-retry-limit] FR-003). */
+export function ingestGiveUpHandler(deps: Pick<WorkerDeps, "pool" | "storage">): GiveUpHandler {
+  return async (job) => {
+    const { source_id, attempt_id, operation_id } = job.payload;
+    if (!source_id || !attempt_id) return "failed";
+    const outcome = await failExhaustedIngest(deps, { source_id, attempt_id, operation_id });
+    return toGiveUpOutcome(outcome.status);
+  };
+}
+
+/** Terminal step of re-sync jobs without a result: Failed operation, unchanged Ready revision. */
+export function syncGiveUpHandler(deps: Pick<WorkerDeps, "pool">): GiveUpHandler {
+  return async (job) => {
+    const operationId = job.payload.operation_id;
+    if (!operationId) return "failed";
+    const outcome = await failExhaustedSync(deps, { operation_id: operationId });
+    return toGiveUpOutcome(outcome.status);
+  };
+}
+
 export function cleanupHandler(deps: WorkerDeps): JobHandler {
   return async (job) => {
     const deletionId = job.payload.deletion_id;
@@ -147,21 +175,27 @@ export function createWorkerHandler(
     gateStorage:
       deps.gateStorage ?? (guestEnabled ? new GcsGuestGateStorage(deps.storage) : undefined),
   };
+  // Durable Studio jobs (specs/011 FR-017): without an injected runner the worker uses its own, so an
+  // interrupted mindmap/data_table attempt is always recovered from the outbox (PR #161 review).
+  const studioRunner =
+    effectiveDeps.studioRunner ??
+    createDurableStudioRunner(effectiveDeps.pool, { guestQuota: effectiveDeps.guestQuota });
   const handlers: Partial<Record<JobKind, JobHandler>> = {
     cleanup: cleanupHandler(effectiveDeps),
     ingest: ingestHandler(effectiveDeps),
     sync: syncHandler(effectiveDeps),
-    // Durable Studio jobs (specs/011 FR-017): without an injected runner the worker uses its own, so an
-    // interrupted mindmap/data_table attempt is always recovered from the outbox (PR #161 review).
-    studio: createStudioOutboxHandler(
-      effectiveDeps.studioRunner ??
-        createDurableStudioRunner(effectiveDeps.pool, { guestQuota: effectiveDeps.guestQuota }),
-    ),
+    studio: createStudioOutboxHandler(studioRunner),
     ...effectiveDeps.handlers,
+  };
+  // Cleanup has none: it is never given up (FR-WM-04).
+  const giveUp: Partial<Record<JobKind, GiveUpHandler>> = {
+    ingest: ingestGiveUpHandler(effectiveDeps),
+    sync: syncGiveUpHandler(effectiveDeps),
+    studio: createStudioGiveUpHandler(studioRunner),
   };
   let draining: Promise<unknown> | null = null;
   const drain = () => {
-    draining ??= drainJobs(effectiveDeps.pool, handlers)
+    draining ??= drainJobs(effectiveDeps.pool, handlers, { giveUp })
       .then(async (result) => {
         if (effectiveDeps.gateStorage && result.processed > 0) {
           await effectiveDeps.gateStorage.touchActivity().catch(() => undefined);
