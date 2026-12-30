@@ -14,13 +14,14 @@ Replaces `reserveAiCall`, `settleAiCall` and `releaseAiCall`. `getLimitsForUser`
 
 `packages/db` implements the port once (`createGuestQuotaGate`) for the API and the worker.
 
-`packages/cloud` exports `openGuestAttempt(gate, input)` with `run(fn)`, `denied` and `end({ counted })`, and `runUncounted(gate, input, fn)` for the app's own calls. AI adapters call `meterGuestCall(...)`, which does nothing outside a guest attempt. If a call is rejected, `run` throws `GuestQuotaExceeded` even if a library has replaced the original error. Its details then contain only `limit`; the interface loads the rest.
+`packages/cloud` exports `openGuestAttempt(gate, input)` with `run(fn)`, `denied` and `end({ counted })`, and `runUncounted(gate, input, fn)` for the app's own calls. AI adapters call `meterGuestCall(...)`, which does nothing outside a guest attempt. If a call is rejected, `run` throws `GuestQuotaExceeded` even if a library has replaced the original error. Its message is then `GUEST_CALL_TOO_LARGE_MESSAGE` and its details are `limit: "tokens"` and `limit_reached: false`; the interface loads the numbers.
 
 ## HTTP
 
 | Case | Response |
 | :--- | :--- |
-| Allowance used up, or a call does not fit | `429 GuestQuotaExceeded` with the existing details plus `limit`: `requests` or `tokens` |
+| Allowance used up | `429 GuestQuotaExceeded` with the existing details plus `limit`: `requests` or `tokens` |
+| A call does not fit into the tokens left | The same code with `limit: "tokens"`, `limit_reached: false` and the message "Your demo does not have enough AI capacity left for this. Smaller requests may still work." |
 | Guest adds a recording | per file: `GuestFileTypeUnavailable`, "Demo accounts need documents with text. Scans and recordings are not supported." |
 | Guest adds a PDF without text or a video without captions | source status `Failed` with the same code and message |
 | `GET /guest/session`, field `quota` | new fields `requests_left`, `tokens_low` (below 20%) and `exhausted_limit`: `requests`, `tokens` or `null` |

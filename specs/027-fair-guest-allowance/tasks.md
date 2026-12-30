@@ -102,7 +102,7 @@
 - [X] T030 Check the boundary table against the final diff with `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts` (`C-03`, `FR-GA-05`, `CC-09`) in `specs/027-fair-guest-allowance/plan.md`
 - [X] T031 Flow implementation findings back to the cards, the SRS and `D36`, and update the superseded text of `FR-020` to `FR-023` (`FR-GA-05`, `FR-GA-07`, `CC-01`) in `specs/022-guest-invitation-access/spec.md` and the listed documents
 - [X] T032 Add the measured change and the closed gaps, and leave "Results with guests" empty (`FR-GA-07`) in `specs/022-guest-invitation-access/story/16-report.md` and `build.md`
-- [ ] T033 Ask the owner how the pull request is reviewed, then open it with the evidence (`Gate v4.7`) in `specs/027-fair-guest-allowance/validation.md`
+- [X] T033 Ask the owner how the pull request is reviewed, then open it with the evidence (`Gate v4.7`) in `specs/027-fair-guest-allowance/validation.md`
 
 ## Dependencies & Execution Order
 
@@ -115,7 +115,7 @@
 | Requirement | Tests | Implementation |
 | :--- | :--- | :--- |
 | FR-001, FR-002, FR-003, FR-004 | T002, T011, T012, T013 | T014 to T017 |
-| FR-005, FR-006, FR-007, FR-008, FR-009 | T004, T005, T011, T012, T018 | T007 to T010, T014 to T017 |
+| FR-005, FR-006, FR-007, FR-008, FR-009 | T004, T005, T011, T012, T018, T037 to T039 | T007 to T010, T014 to T017, T037 to T039 |
 | FR-010 | T004, T018 | T008 |
 | FR-011 | T018 | T008, T010, T023 |
 | FR-012 | T019, T020 | T021, T022 |
@@ -133,3 +133,11 @@
 - [X] T034 Load the allowance again after every call that uses it, also quiz explanations, mind map questions, overview, follow-ups and grading, in `apps/web/src/lib/auth/session.tsx` per `FR-GA-07`, FR-013, SC-005 (partial)
 - [X] T035 Name the reached limit when the overview cannot be created in `apps/api/src/chat-control/overview.service.ts` per `FR-GA-07`, FR-014 (partial)
 - [X] T036 Test a guest's Drive import and repeated import without text recognition in `apps/worker/test/guest-worker.integration.test.ts` per `FR-GA-05`, FR-012, T019 (partial)
+
+## Phase 8: Review findings
+
+An AI agent reviewed the pull request (owner's decision, T033). Tests come first (`CC-02`).
+
+- [X] T037 Pass a refused call on unchanged instead of treating it as a rate limit of Google (`FR-GA-05`, FR-008) in `packages/cloud/src/structured-generation.ts`, test in `packages/cloud/test/guest-meter.test.ts`
+- [X] T038 Store no failure for a Source Guide that did not fit, so that it can be created later (`FR-GA-05`, `FR-SI-02`, FR-008) in `apps/api/src/source-guides/{guide-generator,source-guides.service}.ts` and `packages/db/src/guides/guide-repository.ts`, tests in `apps/api/test/source-guides/guide-generator.test.ts`, `apps/api/test/guest/guest-allowance.integration.test.ts` and `packages/db/test/guide-repository.integration.test.ts`
+- [X] T039 Report a call that is too large as such, and not as a reached limit (`FR-GA-07`, FR-008, FR-014) in `packages/cloud/src/ai-usage-context.ts`, `packages/contracts/src/guest.ts` and `apps/web/src/lib/auth/session.tsx`, tests in `packages/cloud/test/guest-meter.test.ts`, `packages/studio/test/runner-guest-quota.integration.test.ts` and `apps/web/test/guest-allowance.test.tsx`

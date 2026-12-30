@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import { createVertexStructuredGenerationFromEnv, type GenAiFactory } from "@everlast-lm/cloud";
+import { AppError } from "@everlast-lm/contracts";
 import type { SaveSourceGuideInput } from "@everlast-lm/db";
 import type { StructuredModel, StructuredSourceMaterial } from "../../src/cloud/tokens.ts";
 import {
@@ -42,6 +43,7 @@ function harness(
   options: { wordCount?: number; verify?: () => Promise<void> } = {},
 ) {
   const saved: SaveSourceGuideInput[] = [];
+  const dropped: string[] = [];
   const reads: Array<{ sourceId: string; revision: number }> = [];
   const reader: GuideReader = {
     read: (input) => {
@@ -57,7 +59,10 @@ function harness(
       {
         reader,
         model,
-        store: { save: (g) => Promise.resolve(void saved.push(g)) },
+        store: {
+          save: (g) => Promise.resolve(void saved.push(g)),
+          dropPending: (g) => Promise.resolve(void dropped.push(g.source_id)),
+        },
         sleep: (ms) => Promise.resolve(void sleeps.push(ms)),
       },
       {
@@ -69,7 +74,7 @@ function harness(
         readyAt: "2026-12-11T10:00:00.000Z",
       },
     );
-  return { run, saved, reads, sleeps, model };
+  return { run, saved, dropped, reads, sleeps, model };
 }
 
 const transient = () => Object.assign(new Error("429 upstream detail SECRET"), { transient: true });
@@ -108,6 +113,15 @@ describe("[018] T037 Source Guide pipeline (FR-SI-02, C-02, D13)", () => {
     const failed = h.saved.at(-1)!;
     expect(failed).toMatchObject({ status: "GuideFailed", failure_code: "GuideGenerationFailed" });
     expect(JSON.stringify(h.saved)).not.toContain("SECRET");
+  });
+
+  it("stores no failure when the call does not fit into a guest's tokens, so the guide can follow later (FR-GA-05)", async () => {
+    const refused = new AppError("GuestQuotaExceeded", 429, "does not fit");
+    const h = harness(() => Promise.reject(refused));
+    await expect(h.run()).rejects.toBe(refused);
+    expect(h.model.generateSourceGuide).toHaveBeenCalledTimes(1);
+    expect(h.saved.map((g) => g.status)).toEqual(["GuidePending"]);
+    expect(h.dropped).toEqual([SRC]);
   });
 
   it("does not retry non-transient errors", async () => {
@@ -177,7 +191,10 @@ describe("[018] T037 Source Guide pipeline (FR-SI-02, C-02, D13)", () => {
       {
         reader: { read: () => Promise.resolve(foreign), verify: () => Promise.resolve() },
         model: { generateSourceGuide: vi.fn() } as unknown as StructuredModel,
-        store: { save: (g) => Promise.resolve(void saved.push(g)) },
+        store: {
+          save: (g) => Promise.resolve(void saved.push(g)),
+          dropPending: () => Promise.resolve(),
+        },
       },
       { notebookId: NB, ownerId: OWNER, sourceId: SRC, revision: 1, outputLanguage: "en-US" },
     );
@@ -220,7 +237,10 @@ describe("[018] T037 Vertex adapter inside the pipeline (FR-SI-02, D23, NFR-SEC-
         {
           reader: { read: () => Promise.resolve(material()), verify: () => Promise.resolve() },
           model,
-          store: { save: (g) => Promise.resolve(void saved.push(g)) },
+          store: {
+            save: (g) => Promise.resolve(void saved.push(g)),
+            dropPending: () => Promise.resolve(),
+          },
           sleep: () => Promise.resolve(),
         },
         { notebookId: NB, ownerId: OWNER, sourceId: SRC, revision: 1, outputLanguage: "en-US" },

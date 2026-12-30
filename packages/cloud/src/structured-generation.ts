@@ -9,6 +9,7 @@ import {
 } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
 import {
+  AppError,
   FollowUpGenerationSchema,
   OverviewGenerationSchema,
   ReportSuggestionsOutputSchema,
@@ -19,7 +20,12 @@ import {
   type EnterpriseGeminiConfig,
   type GeminiModelRole,
 } from "./gemini-config.ts";
-import { capMaxOutputTokens, getGuestMaxOutputTokens, meterGuestCall } from "./ai-usage-context.ts";
+import {
+  capMaxOutputTokens,
+  getGuestMaxOutputTokens,
+  isGuestLimit,
+  meterGuestCall,
+} from "./ai-usage-context.ts";
 
 /**
  * FR-SI-02, FR-GC-04/05, NFR-SEC-01: enterprise structured generation.
@@ -492,6 +498,19 @@ export class VertexStructuredGenerationClient<
     };
   }
 
+  /** Logs and wraps a failure of Google. A guest's own limit is passed on unchanged: it is not a rate limit. */
+  private callFailure(error: unknown, usedCache: boolean): Error {
+    if (error instanceof AppError && isGuestLimit(error)) return error;
+    logUpstreamFailure(this.model, error, usedCache);
+    const transient = isTransient(error);
+    return new StructuredGenerationError(
+      transient ? "upstream_unavailable" : "upstream_rejected",
+      transient,
+      extractErrorStatus(error),
+      fullContentCause(error), // DEV-10 R17
+    );
+  }
+
   /** Serialize scoped data and validate the JSON output against the caller's schema. */
   async generateStructured<T>(
     input: StructuredGenerationInput<T, CallConfig<Options>>,
@@ -543,15 +562,7 @@ export class VertexStructuredGenerationClient<
       );
       text = response.text ?? "";
     } catch (error) {
-      logUpstreamFailure(this.model, error, Boolean(input.cachedContent));
-      const status = extractErrorStatus(error);
-      const transient = isTransient(error);
-      throw new StructuredGenerationError(
-        transient ? "upstream_unavailable" : "upstream_rejected",
-        transient,
-        status,
-        fullContentCause(error), // DEV-10 R17
-      );
+      throw this.callFailure(error, Boolean(input.cachedContent));
     }
     let parsed: unknown;
     try {

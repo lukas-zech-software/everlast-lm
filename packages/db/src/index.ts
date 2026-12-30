@@ -107,6 +107,7 @@ export {
 } from "./notes/note-repository.ts";
 export { toNoteDto, toNoteSummaryDto, type NoteRecord } from "./notes/note-mappers.ts";
 export {
+  deletePendingSourceGuide,
   deleteSourceGuides,
   getScopedSourceGuides,
   getDatabaseClock,
@@ -116,6 +117,7 @@ export {
   saveSourceGuide,
   sweepOrphanedSourceGuides,
   type SaveSourceGuideInput,
+  type SourceGuideIdentity,
 } from "./guides/guide-repository.ts";
 export { toSourceGuideDto, type SourceGuideRecord } from "./guides/guide-mappers.ts";
 // [018-curation-text-studio] T084: the in-memory Studio double is TEST-ONLY (`@everlast-lm/db/testing`).

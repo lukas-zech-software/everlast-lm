@@ -40,6 +40,7 @@
 - *State:* While less than 20% of the token limit is left, the interface shall warn that the demo's AI functions may end before all requests are used.
 - *Event:* When an attempt ends, the interface shall update the number without a page reload.
 - *Unwanted:* If the allowance is used up, then the system shall start no AI call for this guest, shall say which limit was reached, and shall keep existing content readable.
+- *Unwanted:* If a single AI call is too large for the tokens left while the token limit is not reached, then the system shall say that smaller requests may still work, and shall not show the allowance as used up.
 
 **User story:** As a guest, I want my allowance to be spent only on results I asked for, and to see what is left, so that I can plan what to try.
 

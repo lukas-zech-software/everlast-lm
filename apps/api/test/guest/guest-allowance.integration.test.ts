@@ -8,6 +8,7 @@ import {
   meterGuestCall,
   type StructuredGenerationInput,
 } from "@everlast-lm/cloud";
+import { GUEST_CALL_TOO_LARGE_MESSAGE } from "@everlast-lm/contracts";
 import {
   createTestDatabase,
   seedReadySource,
@@ -492,9 +493,40 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
       ...scope(guest),
     });
     expect(turn.text).toContain("GuestQuotaExceeded");
-    expect(turn.text).toContain('"limit":"tokens"');
+    expect(turn.text).toContain('"limit":"tokens","limit_reached":false');
+    expect(turn.text).toContain(GUEST_CALL_TOO_LARGE_MESSAGE);
     expect(calls).toMatchObject({ search: 1, answer: 0 });
     expect(await ledger(guest.userId)).toMatchObject({ requests: 0, held: 0, reserved: 0 });
+  });
+
+  it("creates a Source Guide later when its call did not fit at first (FR-GA-05, FR-SI-02)", async () => {
+    const guest = await account("guest", { maxTotalTokens: 1_000 });
+    // Another call holds 60 of the last 100 tokens; the guide needs 55.
+    await db.pool.query(
+      "UPDATE guest_quota_ledgers SET tokens_used = 900, tokens_reserved = 60 WHERE guest_user_id = $1",
+      [guest.userId],
+    );
+    const primary = `/sources/${guest.sourceId}/guide`;
+    for (const path of [primary, `${primary}?language=de-DE`]) {
+      expect((await api(guest, "GET", path)).text).toContain("GuidePending");
+      await guides.idle();
+      expect(calls.guide).toBe(0);
+    }
+    const { rows } = await db.pool.query("SELECT 1 FROM source_guides WHERE source_id = $1", [
+      guest.sourceId,
+    ]);
+    expect(rows).toHaveLength(0);
+
+    await db.pool.query(
+      "UPDATE guest_quota_ledgers SET tokens_used = 0, tokens_reserved = 0 WHERE guest_user_id = $1",
+      [guest.userId],
+    );
+    for (const path of [primary, `${primary}?language=de-DE`]) {
+      await api(guest, "GET", path);
+      await guides.idle();
+      expect((await api(guest, "GET", path)).text).toContain("GuideReady");
+    }
+    expect(calls.guide).toBe(2);
   });
 
   it("keeps everything readable and starts no AI call once a limit is reached (Gate v4.7 #3)", async () => {

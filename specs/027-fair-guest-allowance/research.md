@@ -65,6 +65,7 @@ Read from the code on 2026-12-30 (`8b8864b8`). SRS IDs: `FR-GA-05`, `FR-GA-07`.
 - **No context cache for guests**: Its size is not part of the request, so the byte bound would be wrong. Guests get no cache, and the adapter refuses one. Reports for guests therefore cost a little more per token, inside the limit.
 - **Search before a note action or Studio question**: Its embedding is a separate attempt without a request, because the question itself is admitted later.
 - **Displayed number**: A finished Studio item is counted right after it becomes visible. The interface therefore reads the number one poll later.
+- **A call that does not fit is not a reached limit** (review of the pull request): It has its own message and `limit_reached: false`, so the interface does not disable everything. AI adapters pass the refusal on unchanged, because otherwise it looks like a rate limit of Google and is tried again. A refused Source Guide stores nothing, so the next open tries again.
 
 ## R9 — Not covered
 

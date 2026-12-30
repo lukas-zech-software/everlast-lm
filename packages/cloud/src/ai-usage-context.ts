@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   AppError,
-  GUEST_LIMIT_MESSAGE,
+  GUEST_CALL_TOO_LARGE_MESSAGE,
   type GuestAttempt,
   type GuestQuotaGate,
 } from "@everlast-lm/contracts";
@@ -138,9 +138,10 @@ function rejectedByProvider(err: unknown): boolean {
   return typeof status === "number" && status >= 400;
 }
 
+/** Only this call does not fit. Smaller ones may, so the limit is not reported as reached (FR-GA-07). */
 function deny(state: AttemptState): never {
-  state.denied ??= new AppError("GuestQuotaExceeded", 429, GUEST_LIMIT_MESSAGE, {
-    details: { limit: "tokens" },
+  state.denied ??= new AppError("GuestQuotaExceeded", 429, GUEST_CALL_TOO_LARGE_MESSAGE, {
+    details: { limit: "tokens", limit_reached: false },
   });
   throw state.denied;
 }

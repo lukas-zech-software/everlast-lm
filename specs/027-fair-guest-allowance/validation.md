@@ -20,13 +20,13 @@ Before the change, the 14th question was rejected with status 429, so the test f
 
 The token numbers per call come from stand-ins that use the averages of research R7. They are not a measurement of real use.
 
-## All checks (T028 to T030, 2026-12-30)
+## All checks (T028 to T030, repeated after T037 to T039, 2026-12-30)
 
 | Check | Result |
 | :--- | :--- |
 | `pnpm lint` with `ARCHITECTURE_BASE_REF=origin/main` (includes `test:architecture`, `check:architecture`, `check:architecture-artifacts`, formatting) | Pass, 0 architecture findings, 0 exceptions |
 | `pnpm typecheck` | Pass |
-| `pnpm test` | 1,898 passed, 4 skipped |
+| `pnpm test` | 1,903 passed, 4 skipped |
 | `pnpm eval:deterministic` (`NFR-EVAL-02`, `NFR-EVAL-04`) | 108 passed |
 | `pnpm test:scripts` | 354 passed |
 | `pnpm test:e2e` | 73 passed, including the guest flow with "14 of 15 requests left" after the first answer |
@@ -54,3 +54,4 @@ The 4 skipped tests are not part of this package, which does not change their fi
 - **Found by comparing the code with the specification (`/speckit-converge`, T034 to T036)**: the number was not loaded again after a quiz explanation or a mind map question, the overview did not name the limit, and Drive and repeated imports had no test. All three are done.
 - **Unstable browser test**: after the overview fix, the page can notice a used-up allowance before the test sends its next question. The test now waits for the page to finish. It then passed 8 of 8 runs.
 - **Found by the automatic security review**: a stopped call counted only its input. It now counts the whole output limit too, with a test that failed first.
+- **Found by the review of the pull request (T037 to T039)**: an AI agent reviewed it and found three errors at the token limit. A call that did not fit was treated as a rate limit of Google and tried again, a Source Guide that did not fit was stored as failed for good, and a call that was only too large was reported as a reached limit. All three are fixed. Their tests fail without the fixes and pass with them.

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { GoogleGenAI } from "@google/genai";
-import { AppError, type GuestQuotaGate } from "@everlast-lm/contracts";
+import {
+  AppError,
+  GUEST_CALL_TOO_LARGE_MESSAGE,
+  type GuestQuotaGate,
+} from "@everlast-lm/contracts";
+import { captureLogLines } from "@everlast-lm/testkit/telemetry";
 import {
   createVertexStructuredGenerationFromEnv,
   getGuestMaxOutputTokens,
@@ -65,7 +70,9 @@ const open = (gate: GuestQuotaGate | undefined) =>
 const quotaError: unknown = expect.objectContaining({
   code: "GuestQuotaExceeded",
   status: 429,
-  details: expect.objectContaining({ limit: "tokens" }) as unknown,
+  message: GUEST_CALL_TOO_LARGE_MESSAGE,
+  // The call did not fit; smaller ones may, so the limit is not reported as reached (FR-008, FR-014).
+  details: { limit: "tokens", limit_reached: false },
 });
 
 describe("Metering of guest AI calls (FR-GA-05)", () => {
@@ -289,6 +296,36 @@ describe("AI adapters inside a guest attempt (FR-GA-05)", () => {
       config: { systemInstruction: expect.any(String) as unknown },
     });
     expect(state.used).toBe(2_010);
+  });
+
+  it("passes on a refused call without treating it as a failure of Google (FR-GA-05)", async () => {
+    const { gate } = fakeGate(1_000);
+    let sent = 0;
+    const client = createVertexStructuredGenerationFromEnv({ VERTEX_PROJECT: "p" }, () => ({
+      models: {
+        generateContent: () => {
+          sent += 1;
+          return Promise.resolve({ text: "{}" });
+        },
+      },
+    }))!;
+    const attempt = await open(gate);
+    let inner: unknown;
+    const log = captureLogLines();
+    try {
+      await attempt.run(() =>
+        client
+          .generateFollowUps({ answer: "a", sources: [], output_language: "en" })
+          .catch((err: unknown) => {
+            inner = err;
+          }),
+      );
+    } finally {
+      log.restore();
+    }
+    expect(inner).toEqual(quotaError);
+    expect(log.lines().join("\n")).not.toContain("generation failed");
+    expect(sent).toBe(0);
   });
 
   it("refuses a cached context, because its size is not part of the request", async () => {

@@ -157,6 +157,10 @@ export const GUEST_FILE_TYPE_MESSAGE =
 export const GUEST_LIMIT_MESSAGE =
   "Demo AI usage limit reached. You can continue reading your notebooks and history.";
 
+/** One call needs more tokens than are left, although the limit is not reached (FR-GA-05). */
+export const GUEST_CALL_TOO_LARGE_MESSAGE =
+  "Your demo does not have enough AI capacity left for this. Smaller requests may still work.";
+
 /** One question, Studio item, import or own call of the app. It can contain any number of AI calls. */
 export interface GuestAttempt {
   readonly attemptId: string;

@@ -485,11 +485,14 @@ export function SessionProvider({
       getToken: () => Promise.resolve(guestToken),
       onGuestSessionExpired: (email) => markGuestExpired(email),
       onGuestQuotaExceeded: (details) => {
-        markGuestQuotaExhausted({
-          contactEmail:
-            typeof details?.contact_email === "string" ? details.contact_email : undefined,
-          limit: GuestLimitKindSchema.safeParse(details?.limit).data,
-        });
+        // False: only this call was too large, smaller ones may still work (FR-GA-05).
+        if (details?.limit_reached !== false) {
+          markGuestQuotaExhausted({
+            contactEmail:
+              typeof details?.contact_email === "string" ? details.contact_email : undefined,
+            limit: GuestLimitKindSchema.safeParse(details?.limit).data,
+          });
+        }
         void refresh();
       },
       onDisclaimerRequired: () => {

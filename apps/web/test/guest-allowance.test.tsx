@@ -220,6 +220,23 @@ describe("What is left of the guest allowance, from the server (FR-GA-07, SC-005
     expect(session.guest?.quota).toMatchObject({ exhausted: true, exhausted_limit: "tokens" });
   });
 
+  it("does not call the allowance used up when only one call was too large (FR-008, FR-014)", async () => {
+    open();
+    await shown("30 of 30 requests left");
+    sessionAnswer = () => Promise.reject(new TypeError("offline"));
+    const { error, request_id } = limitError("tokens");
+    turn = () =>
+      sse("error", {
+        error: { ...error, details: { limit: "tokens", limit_reached: false } },
+        request_id,
+      });
+    await act(async () => {
+      await ask();
+    });
+    if (session.status !== "signed-in") throw new Error("not signed in");
+    expect(session.guest?.quota).toMatchObject({ exhausted: false, exhausted_limit: null });
+  });
+
   it("does not replace a newer number with a slower, older answer", async () => {
     open();
     await shown("30 of 30 requests left");

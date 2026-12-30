@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GUEST_CALL_TOO_LARGE_MESSAGE } from "@everlast-lm/contracts";
 import { getGuestMaxOutputTokens, meterGuestCall } from "@everlast-lm/cloud";
 import {
   createDatabase,
@@ -167,11 +168,14 @@ describe("StudioJobRunner and the guest allowance (FR-GA-05, FR-GA-07, C-03)", (
     expect(await ledger(guest.userId)).toMatchObject({ requests: 0, held: 0, reserved: 0 });
   });
 
-  it("names the token limit when a call inside the item does not fit any more", async () => {
+  it("says that the item is too large when a call inside it does not fit any more", async () => {
     const guest = await guestStudio({ maxTotalTokens: 1_000 });
     const { model, caps } = meteredModel({ request: "x".repeat(750) });
     const item = await runnerWith(model).run((await guest.queue()).id);
-    expect(item).toMatchObject({ status: "Failed", failure: { code: "GuestQuotaExceeded" } });
+    expect(item).toMatchObject({
+      status: "Failed",
+      failure: { code: "GuestQuotaExceeded", message: GUEST_CALL_TOO_LARGE_MESSAGE },
+    });
     expect(caps).toHaveLength(1);
     expect(await ledger(guest.userId)).toEqual({ requests: 0, held: 0, tokens: 200, reserved: 0 });
   });

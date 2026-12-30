@@ -10,6 +10,7 @@ import { logFailure } from "@everlast-lm/cloud/log";
 import {
   admitOnDemandGuide,
   claimPrimaryGuideLanguage,
+  deletePendingSourceGuide,
   finishOnDemandGuide,
   findNotebookOwner,
   getGuideSourceMetadata,
@@ -185,11 +186,7 @@ export class SourceGuidesService {
         language,
       );
       if (existing && existing.status !== "GuidePending") return;
-      try {
-        await this.generate(owner, event, language);
-      } catch (err) {
-        if (!isGuestLimit(err)) throw err;
-      }
+      await this.generate(owner, event, language);
     });
   }
 
@@ -234,25 +231,35 @@ export class SourceGuidesService {
     });
   }
 
-  /** The app's own call: its tokens count, but it uses no request of a guest (FR-GA-07). */
+  /**
+   * The app's own call: its tokens count, but it uses no request of a guest (FR-GA-07). At a guest limit it is skipped
+   * quietly and stores nothing, so that the next open can try again.
+   */
   private async generate(owner: string, event: ReadySourceEvent, language: string): Promise<void> {
-    await runUncounted(this.guestQuota, { userId: owner, feature: "source_guide" }, () =>
-      runGuidePipeline(
-        {
-          reader: this.reader,
-          model: this.model,
-          store: { save: (guide) => saveSourceGuide(this.database, guide) },
-        },
-        {
-          notebookId: event.notebookId,
-          ownerId: owner,
-          sourceId: event.sourceId,
-          revision: event.revision,
-          outputLanguage: language,
-          readyAt: event.readyAt,
-        },
-      ),
-    );
+    try {
+      await runUncounted(this.guestQuota, { userId: owner, feature: "source_guide" }, () =>
+        runGuidePipeline(
+          {
+            reader: this.reader,
+            model: this.model,
+            store: {
+              save: (guide) => saveSourceGuide(this.database, guide),
+              dropPending: (guide) => deletePendingSourceGuide(this.database, guide),
+            },
+          },
+          {
+            notebookId: event.notebookId,
+            ownerId: owner,
+            sourceId: event.sourceId,
+            revision: event.revision,
+            outputLanguage: language,
+            readyAt: event.readyAt,
+          },
+        ),
+      );
+    } catch (err) {
+      if (!isGuestLimit(err)) throw err;
+    }
   }
 
   /** Same identity in flight → join it; failures are logged (sanitized), never thrown to the trigger. */
