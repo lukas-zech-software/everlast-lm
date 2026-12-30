@@ -12,7 +12,7 @@ const profile = "https://github.com/lukas-zech-software";
 export const stations: Station[] = [
   {
     role: "Head of IT",
-    place: "Energy company",
+    place: "Holding company of a corporate group in the German B2B energy market",
     summary:
       "Mapped the business processes and turned them into a versioned knowledge base that people can query with AI. Set the data protection and compliance rules for business data.",
   },
