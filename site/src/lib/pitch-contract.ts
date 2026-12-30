@@ -8,7 +8,6 @@ export interface AuditMetadata {
   commit_sha: string;
   repo_url: string;
   audited_at: string;
-  working_tree_clean: boolean;
 }
 
 export interface Positioning {
@@ -25,11 +24,13 @@ export interface Positioning {
   primary_cta: {
     label: string;
     nav_label: string;
-    closing_label: string;
     closing_note: string;
     target: string;
     email: string;
     linkedin?: string;
+    calendar_url?: string;
+    /** File in `site/public/`. */
+    cv_file?: string;
   };
 }
 
@@ -44,6 +45,11 @@ export interface ExecutiveVerdict {
   kpis: VerdictKpi[];
 }
 
+export interface StepProof {
+  label: string;
+  permalink: string;
+}
+
 export interface SprintStep {
   id: string;
   label: string;
@@ -53,6 +59,7 @@ export interface SprintStep {
   repo_path: string;
   line_range: string | null;
   permalink: string;
+  second_proof?: StepProof;
 }
 
 export interface CommercialSprint {
@@ -148,6 +155,37 @@ function assertGitHubUrl(url: string, repoUrl: string, label: string): string {
   return url;
 }
 
+function optionalHttpsUrl(value: unknown, label: string): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  const url = assertString(value, label).trim();
+  if (!url.startsWith("https://")) {
+    throw new Error(`pitch_contract.yml: ${label} must start with https://: ${url}`);
+  }
+  return url;
+}
+
+function optionalPublicFile(value: unknown, label: string): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  const file = assertString(value, label).trim();
+  if (!existsSync(resolve(siteRoot, "public", file))) {
+    throw new Error(`pitch_contract.yml: ${label} is not in site/public: ${file}`);
+  }
+  return file;
+}
+
+function parseSecondProof(value: unknown, repoUrl: string, label: string): StepProof | undefined {
+  if (value === null || value === undefined) return undefined;
+  const obj = assertObject(value, label);
+  return {
+    label: assertString(obj.label, `${label}.label`),
+    permalink: assertGitHubUrl(
+      assertString(obj.permalink, `${label}.permalink`),
+      repoUrl,
+      `${label}.permalink`,
+    ),
+  };
+}
+
 function hasRepoContext(): boolean {
   return existsSync(resolve(repoRoot, ".git")) || existsSync(resolve(repoRoot, "package.json"));
 }
@@ -167,7 +205,6 @@ export function loadPitchContract(): PitchContract {
     commit_sha: assertString(metaObj.commit_sha, "audit_metadata.commit_sha"),
     repo_url: repoUrl,
     audited_at: assertString(metaObj.audited_at, "audit_metadata.audited_at"),
-    working_tree_clean: Boolean(metaObj.working_tree_clean),
   };
 
   const posObj = assertObject(parsed.positioning, "positioning");
@@ -179,10 +216,9 @@ export function loadPitchContract(): PitchContract {
     );
   }
 
-  const linkedinRaw =
-    typeof ctaObj.linkedin === "string" && ctaObj.linkedin.trim().length > 0
-      ? ctaObj.linkedin.trim()
-      : undefined;
+  const linkedin = optionalHttpsUrl(ctaObj.linkedin, "positioning.primary_cta.linkedin");
+  const calendarUrl = optionalHttpsUrl(ctaObj.calendar_url, "positioning.primary_cta.calendar_url");
+  const cvFile = optionalPublicFile(ctaObj.cv_file, "positioning.primary_cta.cv_file");
 
   const positioning: Positioning = {
     angle: assertString(posObj.angle, "positioning.angle"),
@@ -203,11 +239,12 @@ export function loadPitchContract(): PitchContract {
     primary_cta: {
       label: assertString(ctaObj.label, "positioning.primary_cta.label"),
       nav_label: assertString(ctaObj.nav_label, "positioning.primary_cta.nav_label"),
-      closing_label: assertString(ctaObj.closing_label, "positioning.primary_cta.closing_label"),
       closing_note: assertString(ctaObj.closing_note, "positioning.primary_cta.closing_note"),
       target: ctaTarget,
       email: assertString(ctaObj.email, "positioning.primary_cta.email"),
-      ...(linkedinRaw ? { linkedin: linkedinRaw } : {}),
+      ...(linkedin ? { linkedin } : {}),
+      ...(calendarUrl ? { calendar_url: calendarUrl } : {}),
+      ...(cvFile ? { cv_file: cvFile } : {}),
     },
   };
 
@@ -242,7 +279,13 @@ export function loadPitchContract(): PitchContract {
           `pitch_contract.yml: missing commercial_sprint.steps[${i}].repo_path on disk: ${repo_path}`,
         );
       }
+      const second_proof = parseSecondProof(
+        obj.second_proof,
+        repoUrl,
+        `commercial_sprint.steps[${i}].second_proof`,
+      );
       return {
+        ...(second_proof ? { second_proof } : {}),
         id: assertString(obj.id, `commercial_sprint.steps[${i}].id`),
         label: assertString(obj.label, `commercial_sprint.steps[${i}].label`),
         headline: assertString(obj.headline, `commercial_sprint.steps[${i}].headline`),
