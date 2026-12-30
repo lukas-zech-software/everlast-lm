@@ -164,6 +164,7 @@ export function createAdapters(command = spawnSync) {
     "check-kpi": ["node", ["scripts/check-kpi-sanity.mjs"]],
     lint: ["pnpm", ["lint"]],
     typecheck: ["pnpm", ["typecheck"]],
+    "type-proofs": ["pnpm", ["type-proofs"]],
     build: ["pnpm", ["build"]],
     unit: ["pnpm", ["test:unit"]],
     "unit-full": ["pnpm", ["test:unit-full"]],

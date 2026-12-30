@@ -5,7 +5,7 @@
 
 This journal documents architectural errors, governance gaps, and engineering lessons discovered while scaling a multi-package codebase with autonomous coding agents under the Spec Kit workflow. Its purpose is to preserve the *why* behind our validations before distilling future skills or rules.
 
-[Jump to the v4.5 rebuild](#the-v45-rebuild)
+[Jump to the v4.5 rebuild](#the-v45-rebuild) · [Compiler API guardrails](#entry-2026-12-30--checking-the-dependency-that-matters-with-the-typescript-compiler-api)
 
 ---
 
@@ -218,12 +218,12 @@ There was a cost. The rebuild replaced both applications and squashed the migrat
 
 ### Specify where a change should break
 
-A green TypeScript build is weak evidence for a claim like “a contract change reaches the UI.” The [type proofs](scripts/type-proofs.mjs) start with a clean build in a disposable worktree and introduce one incompatible change at a time.
+A green TypeScript build is weak evidence for a claim like “a contract change reaches the UI.” The v4.5 proofs started with a clean build in a disposable worktree and introduced one incompatible change at a time. The [current proofs](scripts/type-proofs.md) trace these dependencies with the TypeScript Compiler API.
 
 | Deliberate change | Where the compiler must report the problem |
 | --- | --- |
-| [Rename a database column](scripts/type-proofs/P1-column-rename.patch) | [Notebook mapper](packages/db/src/workspace/notebook-mappers.ts) |
-| [Rename the response field `title` to `name`](scripts/type-proofs/P2-contract-field-rename.patch) | [Notebook card](apps/web/src/features/home/notebook-card.tsx) |
+| [Rename a database column](https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/type-proofs/P1-column-rename.patch) | [Notebook mapper](packages/db/src/workspace/notebook-mappers.ts) |
+| [Rename the response field `title` to `name`](https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/type-proofs/P2-contract-field-rename.patch) | [Notebook card](apps/web/src/features/home/notebook-card.tsx) |
 
 The expected file matters. If only a backend test fails, I still have no evidence that the React component would catch the change. I now ask for the expected failure location when defining verification criteria for an agent.
 
@@ -240,3 +240,19 @@ I took two review questions from this. **Can the check see the fault we introduc
 ### Close the loop on the original audit
 
 The original audit counted 293 boundary violations. Incremental cleanup reduced the inventory, and replacing the old API and web application retired the last nine cross-application records under [D26](docs/solution-architecture.md#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10). The [exception inventory](scripts/architecture-policy.json) is empty in v4.5. That establishes a baseline for dependency checks. Reviewing who owns authorization, cancellation and transactions still requires reading the workflow.
+
+---
+
+## Entry 2026-12-30 — Checking the dependency that matters with the TypeScript Compiler API
+
+The OAuth ticket repository had two reasons to care about `ticket_hash`. It wrote the hash when creating a ticket and used the hash to find the ticket during consumption. The original P10 proof renamed the generated column and expected TypeScript to report an error in the repository.
+
+During the [comparison](scripts/type-proofs-comparison.md), changing the lookup to `user_id` left P10 green. The insert still broke on the rename. Its diagnostic was enough to satisfy the entire proof, even though the lookup had lost the dependency we wanted to protect.
+
+**A file is too large a unit of evidence when it contains two independent obligations.** The [new P10 check](scripts/type-proofs/database.mjs) follows the typed Kysely builders for each operation. Both must target the generated ticket table and use `ticket_hash`. Constructing a second, unused query cannot rescue the lookup.
+
+The same distinction matters for fields. A handwritten `title: string` can satisfy the notebook mapper just as well as a generated string. P1 asks the compiler which declaration supplied the property and checks that the mapper returns it. The [regression tests](scripts/test/type-proofs.test.mjs) deliberately include examples that compile cleanly while losing the intended dependency. They also cover an early fallback that would let a future status bypass an exhaustive switch.
+
+The [runner](scripts/type-proofs.mjs) now checks the workspace once and inspects all 14 consumer targets directly. Local edits are visible immediately. CI and release verification use the same `pnpm type-proofs` command, with no temporary checkout, second dependency install or patch files to maintain.
+
+There is a trade-off. Moving a formatter argument into a local variable can require updating a proof even when the code is correct. The useful review question is **which dependency should survive this refactor, and can a compiling example demonstrate that the check catches its loss?** The [proof catalogue](scripts/type-proofs.md) records that intent for each check under `FR-PL-03`.

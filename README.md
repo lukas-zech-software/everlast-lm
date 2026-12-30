@@ -17,7 +17,7 @@ The [public portfolio](https://lukas-zech-software.github.io/everlast-lm/) inclu
 - **Spec-driven development with coding agents.** [Feature packages](specs/) trace requirements from acceptance scenarios through implementation plans, tests and verification results.
 - **Source isolation.** [Retrieval](packages/db/src/scoped-context.ts) and [chat history](apps/api/test/chat-context-scope.test.ts) exclude deselected sources and stale revisions.
 - **Answer evaluation.** The [evaluation suite](packages/evals/) checks whether a citation points to a real passage and whether that passage supports the claim. The [v1 report](docs/gate-v1-live-evaluation.md#summary) also measures refusals.
-- **End-to-end type safety.** [Type proofs](scripts/type-proofs.mjs) deliberately break shared contracts and check that TypeScript catches the change in the expected consumers, including React components.
+- **End-to-end type safety.** [Type proofs](scripts/type-proofs.md) use the TypeScript compiler to trace fields from generated database types and shared contracts to their consumers, including React components.
 - **Job recovery.** The [worker](apps/worker/src/jobs.ts) can reclaim interrupted jobs. The [Studio runner](packages/studio/src/durable-runner.ts) rechecks source revisions before publishing results.
 - **Telemetry validation.** [Weaver tests](specs/021-observability-telemetry/validation.md) check raw OpenTelemetry spans against the [registry](telemetry/registry/everlast.yaml) so privacy filters cannot hide unexpected attributes.
 
@@ -154,7 +154,7 @@ before application tests, as in [CI](.github/workflows/ci.yml).
 | Formatting, ESLint, TypeScript and architecture | `pnpm lint` |
 | Boundary rules and feature evidence | `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` |
 | Application logic and UI components (Vitest) | `pnpm test:unit`, `pnpm test:unit-full`, `pnpm test:web` |
-| Shared contracts | `pnpm test:contract`, `pnpm typecheck`, `pnpm type-proofs` (tests committed `HEAD`) |
+| Shared contracts | `pnpm test:contract`, `pnpm typecheck`, `pnpm type-proofs` (checks the current workspace) |
 | Database workflows and deterministic evaluations | Run `pnpm db:test:up`, execute the printed `export TEST_DATABASE_URL=…`, then run `pnpm test:integration` and `pnpm eval:deterministic`. |
 | Browser journeys | Follow the [CI setup](.github/workflows/ci.yml) for PostgreSQL, Chromium and both app builds, then run `pnpm test:e2e`. |
 

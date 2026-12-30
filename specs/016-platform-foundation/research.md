@@ -120,6 +120,8 @@ introspected all 33 tables (pgvector columns become `string`, which no 4.5.1 rep
 
 ## R8. Type-safety proofs P0–P5 (`FR-PL-03`)
 
+**Historical decision.** The [Compiler API contract](contracts/type-proofs.md) supersedes this worktree procedure. The [comparison](../../scripts/type-proofs-comparison.md) records the observed differences.
+
 - **Decision**: `scripts/type-proofs.mjs` creates one throwaway `git worktree` at `HEAD` in the OS temp directory,
   runs `pnpm install --frozen-lockfile --offline` there (store is warm after the job's install), runs the real
   `pnpm typecheck` unmutated (P0 must pass, else the job stops), then for each committed patch

@@ -29,7 +29,7 @@ No cloud access is needed; everything runs against the local PostgreSQL containe
 | :- | :- |
 | `pnpm test:integration` | ported API-01..10, 13, 16, 17 against real PostgreSQL; DB-01..25 and cascade tests pass |
 | `pnpm db:types:check` | committed `packages/db/src/generated/db.ts` equals a fresh generation |
-| `pnpm type-proofs` | P0 pass; P1–P5 fail in the expected files; total `<= 300 s` |
+| `pnpm type-proofs` | P0 and all compiler proofs pass within `<= 300 s` |
 
 ## Separate services and journeys
 

@@ -685,6 +685,7 @@ test("T24: every local adapter uses fixed argv and propagates a failing exit", (
     "check-kpi": ["node", "scripts/check-kpi-sanity.mjs"],
     lint: ["pnpm", "lint"],
     typecheck: ["pnpm", "typecheck"],
+    "type-proofs": ["pnpm", "type-proofs"],
     build: ["pnpm", "build"],
     unit: ["pnpm", "test:unit"],
     "unit-full": ["pnpm", "test:unit-full"],
@@ -694,6 +695,7 @@ test("T24: every local adapter uses fixed argv and propagates a failing exit", (
     "api-build": ["pnpm", "--filter", "@everlast-lm/api", "build"],
     "telemetry-registry": ["pnpm", "telemetry:check"],
   };
+  assert.ok(registry["type-proofs"], "FR-PL-03 requires the local type-proofs adapter");
   for (const [id, adapter] of Object.entries(registry)) {
     if (adapter.manual) {
       assert.equal(adapter.run, undefined);
