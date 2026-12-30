@@ -10,8 +10,8 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm that constitution 3.2.0 is on `main`, merge `main` into the branch, and check that `Gate v4.6` has recorded evidence (`Gate v4.7`, `CC-06`) in `.specify/memory/constitution.md`
-- [ ] T002 Write the acceptance test for one real upload with default limits, 3,900 and 1,300 tokens per answer, and record the baseline on the unchanged code (expected: 13 answers) (`FR-GA-07`, `Gate v4.7` #1) in `apps/api/test/guest/guest-allowance.acceptance.integration.test.ts` and `specs/027-fair-guest-allowance/validation.md`
+- [X] T001 Confirm that constitution 3.2.0 is on `main`, merge `main` into the branch, and check that `Gate v4.6` has recorded evidence (`Gate v4.7`, `CC-06`) in `.specify/memory/constitution.md`
+- [X] T002 Write the acceptance test for one real upload with default limits, 3,900 and 1,300 tokens per answer, and record the baseline on the unchanged code (expected: 13 answers) (`FR-GA-07`, `Gate v4.7` #1) in `apps/api/test/guest/guest-allowance.acceptance.integration.test.ts` and `specs/027-fair-guest-allowance/validation.md`
 
 ---
 
