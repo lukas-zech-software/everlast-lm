@@ -26,14 +26,14 @@ The token numbers per call come from stand-ins that use the averages of research
 | :--- | :--- |
 | `pnpm lint` with `ARCHITECTURE_BASE_REF=origin/main` (includes `test:architecture`, `check:architecture`, `check:architecture-artifacts`, formatting) | Pass, 0 architecture findings, 0 exceptions |
 | `pnpm typecheck` | Pass |
-| `pnpm test` | 1,891 passed, 4 skipped |
+| `pnpm test` | 1,898 passed, 4 skipped |
 | `pnpm eval:deterministic` (`NFR-EVAL-02`, `NFR-EVAL-04`) | 108 passed |
 | `pnpm test:scripts` | 354 passed |
 | `pnpm test:e2e` | 73 passed, including the guest flow with "14 of 15 requests left" after the first answer |
 | `pnpm db:types:check`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` | Pass |
 | Look at the display, 1360 and 390 pixels wide | Welcome screen, upload window, warning and notice are readable |
 
-The 4 skipped tests are not part of this package. They were skipped before it as well.
+The 4 skipped tests are not part of this package, which does not change their files.
 
 | `Gate v4.7` | Evidence |
 | :--- | :--- |
@@ -51,4 +51,6 @@ The 4 skipped tests are not part of this package. They were skipped before it as
 
 - **Seen failing first (`CC-02`)**: the acceptance test, the tests of contracts, database and metering, and the interface tests. The detailed API, Studio and worker tests were written after the code they cover. That deviates from the order in `tasks.md`.
 - **Found by a detailed test**: the search for new documents runs on a timer and changed the sums of other tests in a slow run. The test now starts it itself, and also proves that it starts nothing for a guest whose allowance is used up.
+- **Found by comparing the code with the specification (`/speckit-converge`, T034 to T036)**: the number was not loaded again after a quiz explanation or a mind map question, the overview did not name the limit, and Drive and repeated imports had no test. All three are done.
+- **Unstable browser test**: after the overview fix, the page can notice a used-up allowance before the test sends its next question. The test now waits for the page to finish. It then passed 8 of 8 runs.
 - **Found by the automatic security review**: a stopped call counted only its input. It now counts the whole output limit too, with a test that failed first.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 import { API_PORT, API_URL } from "./ports.ts";
 
 /**
@@ -96,11 +96,23 @@ test.describe("Guest Invitation & Time-Limited Demo Access (FR-GA-01..06)", () =
     // [027-fair-guest-allowance] T025: upload, guide and overview used no request; the answer uses one (FR-GA-07).
     const requestsLeft = page.getByTestId("guest-requests-left");
     await expect(requestsLeft).toHaveText("15 of 15 requests left");
+    // The follow-up suggestions load the allowance once more. Only after that does the page stop asking on its own.
+    let followUpsLoaded = false;
+    let lastRefresh: Request | undefined;
+    let settled = false;
+    page.on("request", (r) => {
+      if (followUpsLoaded && r.url().endsWith("/guest/session")) lastRefresh ??= r;
+    });
+    page.on("requestfinished", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/follow-ups")) followUpsLoaded = true;
+      if (r === lastRefresh) settled = true;
+    });
     await page.getByTestId("chat-input").fill("What does Everlast LM guest demo use?");
     await page.getByTestId("send").click();
     await expect(page.getByTestId("message-assistant")).toBeVisible({ timeout: 20_000 });
 
     await expect(requestsLeft).toHaveText("14 of 15 requests left");
+    await expect.poll(() => settled, { timeout: 15_000 }).toBe(true);
 
     // 6. Exhaust guest AI quota in PostgreSQL, then send 2nd chat turn -> hits real 429 GuestQuotaExceeded ->
     //    banner with owner mailto & disabled Send, while existing chat history stays readable!
