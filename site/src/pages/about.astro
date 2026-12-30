@@ -1,0 +1,85 @@
+---
+import PortfolioHeader from "../components/PortfolioHeader.astro";
+import { facts, stations } from "../data/career";
+import PortfolioLayout from "../layouts/PortfolioLayout.astro";
+import { loadPitchContract } from "../lib/pitch-contract";
+import { route } from "../lib/site";
+
+const { audit_metadata: meta, positioning } = loadPitchContract();
+const profileUrl = meta.repo_url.slice(0, meta.repo_url.lastIndexOf("/"));
+---
+<PortfolioLayout
+  title="About Lukas Zech — Senior Product Engineer"
+  description="Startup co-founder, engineering lead and freelancer: the short version of Lukas Zech's 16+ years in software."
+>
+  <PortfolioHeader />
+
+  <main id="main" tabindex="-1">
+    <section class="pf-hero" aria-labelledby="about-headline">
+      <div class="container">
+        <div class="pf-hero-inner">
+          <h1 id="about-headline">Founder, engineering lead, freelancer. Always hands-on.</h1>
+          <p class="pf-lead">
+            I've been building software professionally for 16+ years. For me, full stack means the whole journey: understanding the business problem, running the software and learning from the people who use it. I also like making development easier for the team around me.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="pf-section" aria-labelledby="stations-heading">
+      <div class="container">
+        <header class="pf-section-header pf-section-header--compact">
+          <h2 id="stations-heading">Selected stations</h2>
+          <p class="pf-section-sub">The short version, most recent first.</p>
+        </header>
+        <ol class="pf-stations">
+          {stations.map((station) => (
+            <li class="pf-station">
+              <div>
+                <h3>{station.role}</h3>
+                <p class="pf-station-place">{station.place}</p>
+              </div>
+              <div>
+                <p class="pf-station-summary">{station.summary}</p>
+                {station.link && (
+                  <a
+                    class="pf-timeline-link"
+                    href={station.link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >{station.link.label} <span aria-hidden="true">↗</span></a>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section class="pf-section pf-claims-section" aria-labelledby="facts-heading">
+      <div class="container">
+        <header class="pf-section-header pf-section-header--compact">
+          <h2 id="facts-heading">What I work with</h2>
+        </header>
+        <dl class="pf-facts">
+          {facts.map((fact) => (
+            <div>
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div class="pf-hero-actions">
+          <a class="btn btn-primary" href={route("#contact")}>{positioning.primary_cta.label}</a>
+          <a class="btn btn-secondary" href={route("#workflow")}>See how I work</a>
+          <a
+            class="pf-timeline-link pf-inline-link"
+            href={profileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >More on my GitHub profile <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+</PortfolioLayout>

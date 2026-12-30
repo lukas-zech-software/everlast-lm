@@ -158,7 +158,8 @@ a:focus-visible {
   transition: color 150ms ease;
 }
 
-.pf-nav-links a:hover {
+.pf-nav-links a:hover,
+.pf-nav-links a[aria-current="page"] {
   color: var(--ink);
 }
 
@@ -1306,6 +1307,78 @@ a:focus-visible {
 
 .pf-footer a:hover {
   color: var(--cobalt);
+}
+
+/* About page — selected stations and working facts */
+.pf-inline-link {
+  margin-top: 0;
+}
+
+.pf-section-header--compact {
+  margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.pf-stations,
+.pf-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 940px;
+}
+
+.pf-station,
+.pf-facts > div {
+  display: grid;
+  gap: 0.5rem 2.5rem;
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.pf-facts > div {
+  gap: 0.2rem 2.5rem;
+  padding-block: 0.9rem;
+  border-top-color: var(--line);
+}
+
+.pf-station h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.pf-station-place {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.pf-station-summary {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-soft);
+}
+
+.pf-station .pf-timeline-link {
+  margin-top: 0.6rem;
+}
+
+.pf-facts dt {
+  font-weight: 600;
+}
+
+.pf-facts dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (min-width: 768px) {
+  .pf-station,
+  .pf-facts > div {
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  }
 }
 
 /* Native Dialog — Executive Report Preview */

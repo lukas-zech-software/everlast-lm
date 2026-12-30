@@ -6,6 +6,7 @@ It owns the visual Product tour, Engineering case studies, and personal Journal.
 
 ## Purpose and responsibilities
 
+- **About (`/about/`):** Short career summary from [`src/data/career.ts`](src/data/career.ts): selected stations, no dates, no private contact details. Company names appear only where the owner's public GitHub profile names them.
 - **Product tour (`/product/`):** Walks through an example notebook (Harbour Library pilot) from imported PDFs to cited answers, source inspection, deselection scoping, mind map, and quiz, with a captioned walkthrough video and full static fallback without JavaScript.
 - **Engineering case studies (`/engineering/`):** Covers architecture, grounded AI, evaluation, agentic development, and observability, linking directly to code, specs, ADRs, reports, and tests in this repository.
 - **Journal (`/journal/`):** Build-time Markdown content collection (`glob()`) with draft filtering (`draft: true` by default). Unpublished drafts leave no route or excerpt in the generated output.
@@ -25,7 +26,7 @@ It owns the visual Product tour, Engineering case studies, and personal Journal.
 | Path | Responsibility |
 | :--- | :--- |
 | [`astro.config.mjs`](astro.config.mjs) | Static output, canonical site URL, `/everlast-lm` base path, directory build format |
-| [`src/pages/`](src/pages/) | Routes: `/`, `/product/`, `/engineering/*`, `/journal/`, `/journal/[slug]/`, and `/404` |
+| [`src/pages/`](src/pages/) | Routes: `/`, `/about/`, `/product/`, `/engineering/*`, `/journal/`, `/journal/[slug]/`, and `/404` |
 | [`src/layouts/`](src/layouts/) | `Base.astro` shell (header, footer, skip link, metadata) and `CaseStudy.astro` |
 | [`src/components/`](src/components/) | Navigation, footer, runtime diagram, walkthrough player, tour figures and evidence lists |
 | [`src/content.config.ts`](src/content.config.ts) & [`src/content/journal/`](src/content/journal/) | Journal Markdown collection schema and entries |
