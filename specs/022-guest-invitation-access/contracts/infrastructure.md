@@ -29,7 +29,7 @@ All changes stay inside `infra/` as OpenTofu IaC. **Zero new Google Cloud APIs**
 ## 3. Secret Manager (`infra/modules/storage_secrets/main.tf`)
 
 - Add secret `everlast-<env>-guest-session-secret` (regional replication in `europe-west4`, `D3`) holding the HMAC-SHA256 signing key for `everlast_gst_v1.*` tokens, granted `roles/secretmanager.secretAccessor` exclusively to `everlast-<env>-api-sa` (never to `web`, `worker`, or `render`).
-- Mounted onto `everlast-api` as `GUEST_SESSION_SECRET` when `guest_access_enabled = true` and `mount_secrets = true`.
+- Mounted onto `everlast-api` only, as `GUEST_SESSION_SECRET`, when `guest_access_enabled = true` and `mount_secrets = true`.
 
 ---
 

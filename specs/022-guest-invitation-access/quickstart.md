@@ -46,6 +46,8 @@ Run these suites once implemented (each corresponds to the spec's `SC-001`–`SC
 
 ## 3. Manual Owner Smoke Check on `dev` (After Owner `tofu apply`)
 
+> The [v4.7 deployment runbook](../../docs/deploy-v4.7-guest-access.md) replaces these steps with the complete sequence, including the secret, the migrations and the way back.
+
 1. Provision a 1-hour test guest via CLI:
    `node scripts/guest-admin.mjs create --label "smoke-test" --hours 1 --max-requests 5 --web-origin "https://<dev-web-origin>"`
 2. Pause Cloud SQL via `node scripts/infra-ops.mjs pause dev`.

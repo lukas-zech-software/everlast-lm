@@ -87,9 +87,12 @@ export function GuestDisclaimerScreen({
           </li>
           <li>
             <strong>Technical tracking &amp; no personal data:</strong> All prompts, uploaded
-            sources, notes, and interactions entered during this demo session may be logged and
+            sources, notes, and interactions entered during this demo session will be logged and
             tracked for technical evaluation and debugging.{" "}
-            <strong>Do not enter any personal information, confidential data, or secrets.</strong>
+            <strong>
+              Do not enter any personal information, confidential data, or secrets. Do not upload
+              any sensitive data!
+            </strong>
           </li>
           <li>
             <strong>No warranty or liability:</strong> This demo is provided &ldquo;as is&rdquo; for
@@ -105,9 +108,9 @@ export function GuestDisclaimerScreen({
             onChange={(event) => setChecked(event.target.checked)}
           />
           <span>
-            I understand this is a time-limited demo, that my demo data may be tracked for technical
-            reasons, that I must not enter personal information, and that the demo is provided
-            without liability.
+            I understand this is a time-limited demo, that my demo data will be logged and tracked
+            for technical reasons, that I must not enter personal information, and that the demo is
+            provided without liability.
           </span>
         </label>
         {error ? (

@@ -18,6 +18,7 @@ import {
   type NoteAssistantFinalEvent,
   type NoteAssistantStatusEvent,
 } from "@everlast-lm/contracts";
+import { isSameAccount } from "../auth/token-account.ts";
 import { ApiError, ApiUnavailableError } from "./errors.ts";
 
 /**
@@ -34,6 +35,11 @@ export interface ApiClientOptions {
   onGuestQuotaExceeded?: (details?: Record<string, unknown>) => void;
   onDisclaimerRequired?: () => void;
   onEnvironmentPaused?: () => void;
+  /**
+   * Starts a paused environment (FR-019). `true` sends the refused request once more. That is safe: the API refuses
+   * it before it does anything.
+   */
+  wakeEnvironment?: () => Promise<boolean>;
 }
 
 type ParamsArg<N extends EndpointName> = [keyof EndpointParams<N>] extends [never]
@@ -111,6 +117,13 @@ type FailureCallbackOptions = Pick<
   | "onEnvironmentPaused"
 >;
 
+function isPaused(status: number, details: Record<string, unknown> | undefined): boolean {
+  return (
+    status === 503 &&
+    (details?.environment_state === "paused" || details?.environment_state === "starting")
+  );
+}
+
 function notifyFailureCallbacks(
   status: number,
   code: string,
@@ -134,12 +147,7 @@ function notifyFailureCallbacks(
     options.onDisclaimerRequired?.();
     return;
   }
-  if (
-    status === 503 &&
-    (details?.environment_state === "paused" || details?.environment_state === "starting")
-  ) {
-    options.onEnvironmentPaused?.();
-  }
+  if (isPaused(status, details)) options.onEnvironmentPaused?.();
 }
 
 function throwFromFailureResponse(
@@ -234,6 +242,32 @@ async function readSseStream<S, F>(
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const base = options.baseUrl.replace(/\/+$/, "");
 
+  async function sendAs(token: string | null, path: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+    try {
+      return await fetch(`${base}${path}`, { ...init, headers });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      throw new ApiUnavailableError();
+    }
+  }
+
+  /**
+   * Sends an authorized request, and once more if it was refused because the environment was paused. Never under
+   * another account: somebody else may have signed in while the environment started (NFR-SEC-02).
+   */
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    const token = await options.getToken();
+    const response = await sendAs(token, path, init);
+    if (response.status !== 503 || !options.wakeEnvironment) return response;
+    const envelope = ErrorEnvelopeSchema.safeParse(await readJson(response.clone()));
+    const paused = envelope.success && isPaused(503, envelope.data.error.details);
+    if (!paused || !(await options.wakeEnvironment())) return response;
+    const current = await options.getToken();
+    return isSameAccount(token, current) ? sendAs(current, path, init) : response;
+  }
+
   /** Posts JSON and reads an SSE answer; errors before the stream arrive as a JSON envelope. */
   async function postSse<S, F>(
     path: string,
@@ -241,22 +275,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     schemas: SseSchemas<S, F>,
     callbacks: StreamCallbacks<S>,
   ): Promise<F> {
-    const headers = new Headers({ "Content-Type": "application/json" });
-    const token = await options.getToken();
-    if (token !== null) headers.set("Authorization", `Bearer ${token}`);
-
-    let response: Response;
-    try {
-      response = await fetch(`${base}${path}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-        ...(callbacks.signal ? { signal: callbacks.signal } : {}),
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") throw err;
-      throw new ApiUnavailableError();
-    }
+    const response = await send(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      ...(callbacks.signal ? { signal: callbacks.signal } : {}),
+    });
 
     if (!response.ok) {
       const json = await readJson(response);
@@ -271,23 +295,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     async call(name, callOptions) {
       const endpoint = ENDPOINTS[name];
       const headers = new Headers(callOptions.headers);
-      const token = await options.getToken();
-      if (token !== null) headers.set("Authorization", `Bearer ${token}`);
       const body = callOptions.body === undefined ? undefined : JSON.stringify(callOptions.body);
       if (body !== undefined) headers.set("Content-Type", "application/json");
       const params = callOptions.params as Readonly<Record<string, string>> | undefined;
       const query = callOptions.query as Readonly<Record<string, unknown>> | undefined;
 
-      let response: Response;
-      try {
-        response = await fetch(`${base}${buildPath(endpoint.path, params, query)}`, {
-          method: endpoint.method,
-          headers,
-          ...(body === undefined ? {} : { body }),
-        });
-      } catch {
-        throw new ApiUnavailableError();
-      }
+      const response = await send(buildPath(endpoint.path, params, query), {
+        method: endpoint.method,
+        headers,
+        ...(body === undefined ? {} : { body }),
+      });
       const json = await readJson(response);
       if (!response.ok) {
         throwFromFailureResponse(response.status, json, options);
@@ -298,19 +315,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     async fetchBlob(path, body) {
       // Only API paths: the bearer token never goes to another origin.
       if (!path.startsWith("/api/")) throw new ApiUnavailableError();
-      const headers = new Headers();
-      const token = await options.getToken();
-      if (token !== null) headers.set("Authorization", `Bearer ${token}`);
-      if (body !== undefined) headers.set("Content-Type", "application/json");
-      let response: Response;
-      try {
-        response = await fetch(`${base}${path}`, {
-          headers,
-          ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
-        });
-      } catch {
-        throw new ApiUnavailableError();
-      }
+      const response = await send(
+        path,
+        body === undefined
+          ? {}
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            },
+      );
       if (!response.ok) {
         throwFromFailureResponse(response.status, await readJson(response), options);
       }

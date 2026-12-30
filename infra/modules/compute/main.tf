@@ -159,19 +159,6 @@ resource "google_cloud_run_v2_service" "worker" {
       }
 
       dynamic "env" {
-        for_each = local.guest_session_secret_env
-        content {
-          name = env.key
-          value_source {
-            secret_key_ref {
-              secret  = env.value
-              version = "latest"
-            }
-          }
-        }
-      }
-
-      dynamic "env" {
         for_each = var.mount_secrets ? var.secret_ids : {}
         content {
           name = upper(env.key)

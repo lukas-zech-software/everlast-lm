@@ -23,6 +23,7 @@ import { createApiClient, type ApiClient } from "../api/client.ts";
 import { ApiError } from "../api/errors.ts";
 import type { AuthClient, SessionUser } from "./auth-client.ts";
 import { createAuthClient as defaultCreateAuthClient } from "./create-auth-client.ts";
+import { isSameAccount } from "./token-account.ts";
 
 /**
  * Session state (FR-024, FR-020, FR-GA-01..06):
@@ -188,6 +189,9 @@ export function SessionProvider({
   const [attempt, setAttempt] = useState(0);
   const [contactEmail, setContactEmail] = useState(initialContactEmail);
   const [guestState, setGuestState] = useState<GuestState>({ kind: "none" });
+  /** Set while the environment starts for the owner; with a message when that failed. */
+  const [ownerWake, setOwnerWake] = useState<{ message?: string } | null>(null);
+  const ownerWakeRun = useRef<Promise<boolean> | null>(null);
   const wakeAbortRef = useRef(0);
   /** Number of the last started and of the last shown load of the guest session. */
   const refreshes = useRef({ started: 0, shown: 0 });
@@ -216,7 +220,7 @@ export function SessionProvider({
 
   const pollUntilReady = useCallback(
     async (
-      input: { code?: string; token?: string },
+      input: { code?: string; token?: string; onStarting?: () => void },
       runId: number,
     ): Promise<"ready" | "aborted"> => {
       const deadline = Date.now() + WAKE_TIMEOUT_MS;
@@ -231,6 +235,7 @@ export function SessionProvider({
         });
         if (wakeAbortRef.current !== runId) return "aborted";
         if (res.state === "ready") return "ready";
+        input.onStarting?.();
         if (Date.now() >= deadline) {
           throw new Error("The demo environment took too long to start. Please try again.");
         }
@@ -396,7 +401,10 @@ export function SessionProvider({
         const { method } = await publicApi.call("authConfig", {});
         const authClient = createAuthClient(method, publicApi);
         unsubscribe = authClient.subscribe((next) => {
-          if (!run.cancelled) setUser(next);
+          if (run.cancelled) return;
+          setUser(next);
+          // A failed start must not greet the next person who signs in.
+          setOwnerWake(null);
         });
         const restored = await authClient.init();
         if (run.cancelled) return;
@@ -445,6 +453,50 @@ export function SessionProvider({
     });
   }, []);
 
+  /**
+   * Starts the environment for the owner (FR-019). Requests refused at the same time share one start. The workspace
+   * stays on screen unless the database has to start first.
+   */
+  const wakeForOwner = useCallback(
+    (authClient: AuthClient): Promise<boolean> => {
+      const run = async (): Promise<boolean> => {
+        let token: string | null = null;
+        try {
+          token = await authClient.getToken();
+          if (token === null) return false;
+          const woke = await pollUntilReady(
+            {
+              token,
+              onStarting: () => {
+                setOwnerWake({});
+              },
+            },
+            wakeAbortRef.current,
+          );
+          setOwnerWake(null);
+          return woke === "ready";
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) {
+            setOwnerWake(null);
+            // Only the account that was refused: another one may have signed in meanwhile.
+            if (isSameAccount(token, await authClient.getToken())) await authClient.signOut();
+            return false;
+          }
+          setOwnerWake({
+            message:
+              err instanceof Error ? err.message : "Could not start the environment. Please retry.",
+          });
+          return false;
+        } finally {
+          ownerWakeRun.current = null;
+        }
+      };
+      ownerWakeRun.current ??= run();
+      return ownerWakeRun.current;
+    },
+    [pollUntilReady],
+  );
+
   const ownerApi = useMemo(
     () =>
       ready === null
@@ -455,8 +507,9 @@ export function SessionProvider({
             onUnauthenticated: () => {
               void ready.authClient.signOut();
             },
+            wakeEnvironment: () => wakeForOwner(ready.authClient),
           }),
-    [apiBaseUrl, ready],
+    [apiBaseUrl, ready, wakeForOwner],
   );
 
   const guestToken =
@@ -620,6 +673,17 @@ export function SessionProvider({
     if (failed) return { status: "unavailable", retry };
     if (ready === null || ownerApi === null) return { status: "loading" };
     if (user === null) return { status: "signed-out", ...ready };
+    if (ownerWake !== null) {
+      return {
+        status: "guest-waking",
+        message: ownerWake.message,
+        contactEmail,
+        retry: () => {
+          setOwnerWake({});
+          void wakeForOwner(ready.authClient);
+        },
+      };
+    }
     return {
       status: "signed-in",
       accountKind: "owner",
@@ -641,6 +705,8 @@ export function SessionProvider({
     retry,
     ready,
     ownerApi,
+    ownerWake,
+    wakeForOwner,
     user,
   ]);
 
