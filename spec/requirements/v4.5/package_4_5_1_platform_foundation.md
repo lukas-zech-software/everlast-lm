@@ -23,7 +23,7 @@
 **Implementation notes** (builder, 2026-12-10, [`specs/016-platform-foundation/plan.md`](../../../specs/016-platform-foundation/plan.md#implementation-decisions-2026-12-10-speckit-implement) I1–I8; v4.0 behaviour kept, no new `DEV-xx`)
 - `Idempotency-Key` stays a UUID; the local development sign-in token stays in `localStorage` (second tab signed in, `WM-E04`).
 - The frontend reads only `API_BASE_URL` and `NODE_ENV`; the CSP `frame-src` is the default auth domain `https://*.firebaseapp.com`.
-- The type proofs run `pnpm typecheck --force`; all six take about 90 s locally.
+- The type proofs run `pnpm typecheck --force` once, then inspect the current workspace with the Compiler API.
 - The root image is worker-only from this package on; the cut-over in [4.5.5](package_4_5_5_active_learning_cutover.md#package-duties) moves the `api` Cloud Run service to the `apps/api` image. CI's judged job returns with the ported live runner there.
 
 **Package duties** (design: [`docs/v4.5-platform-rebuild-design.md`](../../../docs/v4.5-platform-rebuild-design.md) §6, §7.1, §10)
@@ -211,7 +211,7 @@ Scenario: Frontend service account cannot read the database or bucket
 - *Ubiquitous:* Backend controllers and the frontend API client shall take their request and response types from the same contracts.
 - *Ubiquitous:* Views shall display contract fields through typed formatters or typed display components and switch over unions exhaustively with `assertNever`.
 - *Event:* When CI migrates a fresh database and the regenerated table types differ from the committed ones, the build shall fail.
-- *Event:* When a mutation patch changes a type incompatibly, type-checking shall fail in the expected mapper or view.
+- *Event:* When a consumer loses its dependency on the generated or shared type, its proof shall fail and identify the consumer.
 
 **User story:** As the owner, I want a schema or contract change to break the build wherever it is not followed through, so that the API and the UI cannot silently drift apart.
 
@@ -221,49 +221,44 @@ Scenario: Frontend service account cannot read the database or bucket
 
 | Input | Format | Constraint | Default |
 | :- | :- | :- | :- |
-| Mutation patches | Git patches in the repository | One per proof P1–P5 below | — |
-| Proof job | CI job | Runs in a throwaway Git worktree with the real type-check commands; no separate overlay `tsconfig` | — |
+| Proofs | [Compiler checks](../../../scripts/type-proofs.md) | P0–P12 on the current workspace | — |
+| Proof job | CI job | Forced baseline followed by direct compiler checks under the consumer project settings | — |
 
 **Outputs & state**
-- Visible: CI job result naming each proof and the file where type-checking failed.
+- Visible: CI job result naming each proof, its expected files and any missing dependency.
 - Persisted: committed generated table types.
 
 **Acceptance criteria (Gherkin)**
 
 ```gherkin
-Scenario: P1 column rename fails in a repository mapper
-  Given a mutation that renames a notebook table column in the generated types
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the notebook repository mapper
+Scenario: P1 generated notebook column
+  Given the input row of toNotebookDto
+  Then its title must originate from the generated Notebooks table or its Kysely selection
 
-Scenario: P2 contract field rename fails in a React view
-  Given a mutation that renames a notebook contract field
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the view that displays that field
+Scenario: P2 notebook title in a React view
+  Given the notebook card
+  Then the title read must resolve to the core notebook contract field
 
-Scenario: P3 contract scalar change fails in a view
-  Given a mutation that changes a displayed contract field from number to string
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the view through its typed formatter
+Scenario: P3 typed notebook count
+  Given the notebook counter
+  Then its numeric formatter must consume the shared notebooks_used field
 
-Scenario: P4 new union variant fails at assertNever
-  Given a mutation that adds a variant to a contract union
-  When the proof job type-checks the mutated copy
-  Then type-checking fails at the assertNever branch of the view that switches over it
+Scenario: P4 exhaustive sign-in methods
+  Given the shared sign-in method union
+  Then the sign-in screen must narrow the switched method to never at assertNever
 
-Scenario: P5 contract field type change fails in mapper and view
-  Given a mutation that changes the type of a contract field filled by a mapper and shown in a view
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in both the mapper and the view
+Scenario: P5 timestamp in mapper and view
+  Given the core notebook updated_at field
+  Then the mapper must produce a string for it and the card must pass it to the string date formatter
 ```
 
 **Edge & error cases**
-- P0: the unmutated copy passes type-checking; otherwise the job fails before any mutation runs.
-- A mutation that fails in an unexpected file only → the proof fails (the chain is not where the card says).
+- P0 requires a successful full type-check before checking the consumers.
+- A missing consumer, unresolved type or disconnected field fails the relevant proof even if other consumers pass.
 - Generated types missing or stale in a pull request → the build fails with the diff.
 
 **Measurable criteria**
-- Proofs P0–P5 pass, each failing (or, for P0, passing) in the expected files.
+- P0–P12 pass, including both consumers of P5 and P12.
 - The whole proof job takes `<= 5 min` wall clock in CI.
 
 **Deviations from reference:** None.

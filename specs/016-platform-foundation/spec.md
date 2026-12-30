@@ -285,7 +285,7 @@ Scenario: Concurrent uploads reserve the final slot atomically
 **SRS IDs**: `FR-PL-03`, `Gate v4.5` #4 (prepared)
 **Actors**: Owner (as developer)
 
-A change to the database schema or to a shared contract fails type-checking in exactly the mapper or view that does not follow it, so the API and the UI cannot drift apart silently. CI proves this with mutation patches on a throwaway copy of the repository.
+A change to the database schema or to a shared contract fails type-checking in exactly the mapper or view that does not follow it, so the API and the UI cannot drift apart silently. CI checks the current workspace and verifies each dependency directly with the TypeScript Compiler API.
 
 **Why this priority**: `FR-PL-03` is the owner's core brief for v4.5, and every later package extends its proof set.
 
@@ -294,34 +294,29 @@ A change to the database schema or to a shared contract fails type-checking in e
 **Acceptance Scenarios**:
 
 ```gherkin
-Scenario: P1 column rename fails in a repository mapper
-  Given a mutation that renames a notebook table column in the generated types
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the notebook repository mapper
+Scenario: P1 generated notebook column
+  Given the input row of toNotebookDto
+  Then its title must originate from the generated Notebooks table or its Kysely selection
 
-Scenario: P2 contract field rename fails in a React view
-  Given a mutation that renames a notebook contract field
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the view that displays that field
+Scenario: P2 notebook title in a React view
+  Given the notebook card
+  Then the title read must resolve to the core notebook contract field
 
-Scenario: P3 contract scalar change fails in a view
-  Given a mutation that changes a displayed contract field from number to string
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in the view through its typed formatter
+Scenario: P3 typed notebook count
+  Given the notebook counter
+  Then its numeric formatter must consume the shared notebooks_used field
 
-Scenario: P4 new union variant fails at assertNever
-  Given a mutation that adds a variant to a contract union
-  When the proof job type-checks the mutated copy
-  Then type-checking fails at the assertNever branch of the view that switches over it
+Scenario: P4 exhaustive sign-in methods
+  Given the shared sign-in method union
+  Then the sign-in screen must narrow the switched method to never at assertNever
 
-Scenario: P5 contract field type change fails in mapper and view
-  Given a mutation that changes the type of a contract field filled by a mapper and shown in a view
-  When the proof job type-checks the mutated copy
-  Then type-checking fails in both the mapper and the view
+Scenario: P5 timestamp in mapper and view
+  Given the core notebook updated_at field
+  Then the mapper must produce a string for it and the card must pass it to the string date formatter
 ```
 
-1. **Given** the unmutated copy (P0), **When** the proof job starts, **Then** type-checking passes; otherwise the job fails before any mutation runs. (`FR-PL-03`)
-2. **Given** a mutation that fails only in an unexpected file, **When** the proof job evaluates it, **Then** that proof fails. (`FR-PL-03`)
+1. **Given** a failed baseline (P0), **Then** the job stops before inspecting consumers. (`FR-PL-03`)
+2. **Given** a missing dependency at any required consumer, **Then** the proof fails and identifies the affected file. (`FR-PL-03`)
 3. **Given** a pull request whose committed table types are missing or differ from the types regenerated from a freshly migrated database, **When** CI runs, **Then** the build fails and shows the difference. (`FR-PL-03`)
 
 ---
@@ -428,7 +423,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-029 (`FR-PL-03`)**: *(Ubiquitous)* Backend controllers and the frontend API client MUST take their request and response types from the same contracts.
 - **FR-030 (`FR-PL-03`)**: *(Ubiquitous)* Views MUST display contract fields through typed formatters or typed display components and switch over unions exhaustively with `assertNever`.
 - **FR-031 (`FR-PL-03`)**: *(Event)* When CI migrates a fresh database and the regenerated table types differ from the committed ones (or are missing), the build MUST fail and show the difference.
-- **FR-032 (`FR-PL-03`)**: *(Event)* When a mutation patch changes a type incompatibly, type-checking MUST fail in the expected mapper or view. The proof job applies one committed patch per proof P1–P5 in a throwaway Git worktree with the real type-check commands (no overlay `tsconfig`), requires P0 (unmutated) to pass before any mutation runs, fails a proof whose failure appears only in an unexpected file, reports each proof with the file where type-checking failed, and takes `<= 5 min` wall clock in CI.
+- **FR-032 (`FR-PL-03`)**: The proof job MUST run `pnpm typecheck --force` once as P0 and stop on failure. P1–P12 MUST inspect the current sources with the TypeScript Compiler API, require every named consumer to preserve its dependency, report each verdict and affected path, and complete within 300 seconds including P0. See the [proof catalogue](../../scripts/type-proofs.md).
 
 **Notebook CRUD (`FR-WM-01`)**
 
@@ -473,7 +468,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **Notebook deletion** (`FR-WM-01`): The accepted deletion of one notebook, with an ID and a status readable by the original owner only; it carries no notebook title or content.
 - **Quota snapshot** (`FR-WM-07`): Server-authoritative notebooks used/limit, sources used/limit and per-source byte and word maxima.
 - **Error envelope** (`FR-PL-01`): `{ error: { code, message, details? }, request_id }`, with `code` from the one error-code enum in the shared contracts.
-- **Generated table types and mutation proofs** (`FR-PL-03`): The committed types generated from the migrated schema, and the committed patches P1–P5 with their expected failing files.
+- **Generated table types and compiler proofs** (`FR-PL-03`): The generated tables and the dependency checks for the named consumer files.
 - **Workspace layout preference** (`FR-UI-01`): Per-browser collapsed/expanded state of each side panel (FR-048); nothing is stored on the frontend server.
 
 ## Success Criteria *(mandatory)*
@@ -485,7 +480,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **SC-003 (`FR-WM-04`)**: 0 notebook records or notebook content returned to a non-owner across the API suite; 0 foreign-notebook requests reach validation or storage.
 - **SC-004 (`FR-PL-01`)**: The architecture check reports 0 production imports of `@everlast-lm/api` outside `apps/api`; every backend module has at least one `@nestjs/testing` test; the envelope is asserted for validation, `401`, `403`, `404` and `500`.
 - **SC-005 (`FR-PL-02`)**: The browser-safe and contracts-only architecture rules report 0 violations for `apps/web`; browser journeys run against a separately started frontend and backend; opening a notebook from home loads 0 new documents; one frontend image started with two backend URLs reaches the two backends.
-- **SC-006 (`FR-PL-03`, `Gate v4.5` #4 prepared)**: Proofs P0–P5 pass, each failing (P0: passing) in the expected files; the proof job takes `<= 5 min` wall clock in CI; stale or missing generated types fail the build.
+- **SC-006 (`FR-PL-03`, `Gate v4.5` #4 prepared)**: Proofs P0–P12 pass with evidence for every required consumer within `<= 5 min` wall clock in CI. Stale or missing generated types fail the build.
 - **SC-007 (`FR-PL-01`, `Gate v4.5` #3 prepared)**: The built backend image contains no frontend build output and answers no HTML page; the nine `D21` cross-app records are gone and the architecture checks pass with no added or widened record.
 - **SC-008 (`NFR-PERF-01`, `D27`)**: No private-benchmark code, script, contract schema or package export remains outside `infra/`.
 - **SC-009 (`CC-02`, `D26`)**: On `release/v4.5`, lint, type-check, unit, integration, browser-journey, spec-integrity and architecture checks run in CI and pass; checks without a runner yet are reported `UNAVAILABLE`, never as passed.

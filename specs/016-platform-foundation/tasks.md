@@ -179,9 +179,9 @@ after creation (`FR-WM-01`, `FR-WM-04`).
 
 ## Phase 6: User Story 6 - Types break the build when not followed through (Priority: P1)
 
-**Goal**: generated table types checked in CI and proofs P0–P5 failing in the expected files (`FR-PL-03`).
+**Goal**: generated table types checked in CI and proofs P0–P12 checking the required consumers (`FR-PL-03`).
 
-**Independent Test**: `pnpm type-proofs` prints P0 PASS and P1–P5 PASS with the expected files in `<= 300 s`;
+**Independent Test**: `pnpm type-proofs` prints P0 PASS and P1–P12 PASS with the expected files in `<= 300 s`;
 `pnpm db:types:check` passes and fails after a schema edit.
 
 ### Tests for User Story 6 (MANDATORY, test-first — `CC-02`) ⚠️
@@ -197,6 +197,12 @@ after creation (`FR-WM-01`, `FR-WM-04`).
 - [X] T077 [US6] Add CI: `pnpm db:types:check` step in the integration job and a `type-proofs` job (`timeout-minutes: 10`) on pull requests (`FR-031`, `FR-032`, `SC-009`) in `.github/workflows/ci.yml`
 
 **Checkpoint**: proofs and drift check green locally.
+
+### Compiler API migration (supersedes the patch mechanism in T072, T074 and T075)
+
+- [X] T107 [US6] Exercise baseline failure, the time budget and disconnected consumers for P1–P12 in `scripts/test/type-proofs.test.mjs` (`FR-PL-03`, `FR-032`, `SC-006`, `CC-02`).
+- [X] T108 [US6] Replace patch execution with direct compiler proofs in `scripts/type-proofs.mjs` and `scripts/type-proofs/`, preserving the CI command and expected files (`FR-PL-03`, `FR-032`, `SC-006`).
+- [X] T109 [US6] Verify the real suite, regression fixtures, documentation links and harness boundaries on the final diff (`FR-PL-03`, `CC-09`).
 
 ---
 

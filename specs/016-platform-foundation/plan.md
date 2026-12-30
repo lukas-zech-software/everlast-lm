@@ -64,7 +64,7 @@ an auth port with local and Firebase adapters.
 | `FR-PL-01` | `apps/api/src/health/` | transport | `GET /healthz`, `GET /readyz` | `lifecycle` readiness state | `health.module.ts` | `lifecycle.test.ts` (`/healthz`, `/readyz` states) |
 | `FR-PL-01` (test-only) | `apps/api/src/testing/` (`index.ts`, `test-only.module.ts`) | harness entry | `createTestApp(options)`, `TestApp` | harnesses only (`apps/api/test`, later evals/E2E); never imported by `main.ts` | `testing/index.ts` | `test-only-routes.test.ts`; `check:architecture` no-production-harness-import = 0 |
 | `FR-PL-02`, `FR-WM-01`, `FR-UI-01` | `apps/web/src/` (`proxy.ts`, `app/`, `lib/api/`, `lib/auth/`, `lib/format/`, `features/{sign-in,home,workspace}/`, `components/`) | frontend transport client, views | `src/lib/api/client.ts` (`createApiClient`), `AuthClient` port | production workspace dependency `@everlast-lm/contracts` only (`browser-safe`); `fetch` only in `src/lib/api/**` (ESLint) | `app/layout.tsx` + `app/providers.tsx` | `apps/web/test/*.test.tsx` (web project), `apps/web/test/e2e/*.spec.ts` (WM-E01..E04, E06; UI-E01..E03 shell), P2–P5 proofs, `check:architecture` browser-safe = 0 |
-| `FR-PL-03` | `scripts/db-types.mjs`, `scripts/type-proofs.mjs`, `scripts/type-proofs/P1..P5-*.patch` | build/CI tooling | CLI only | dev tooling; reads repo, temp worktree | `.github/workflows/ci.yml` (`integration-tests`, `type-proofs`) | `scripts/test/type-proofs.test.mjs`, `scripts/test/db-types.test.mjs` |
+| `FR-PL-03` | `scripts/db-types.mjs`, `scripts/type-proofs.mjs`, `scripts/type-proofs/*.mjs` | build/CI tooling | CLI only | dev tooling reads the workspace and runs the TypeScript compiler | `.github/workflows/ci.yml` (`integration-tests`, `type-proofs`) | `scripts/test/type-proofs.test.mjs`, `scripts/test/db-types.test.mjs` |
 
 - **Workflow ownership**:
   - *Authorization*: `AuthGuard` (global, every non-`@Public()` route) verifies the token and provisions the user;
@@ -98,6 +98,15 @@ an auth port with local and Firebase adapters.
   task `specs/004` `T035`) are deleted with the old code; `T035` is closed as resolved by `D26`.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts`
   exist and are run per phase; manual review evidence (the inventory above) is recorded separately in convergence.
+
+## CC-09 review of the Compiler API proofs (T107–T109)
+
+The [runner](../../scripts/type-proofs.mjs) owns P0 and the 300-second limit. Its helpers read database, API and web
+sources using the existing development compiler dependency. The CI command, production imports, exports, runtime
+workflow owners and architecture exceptions are unchanged. The [regression tests](../../scripts/test/type-proofs.test.mjs)
+exercise separate consumer fixtures that still compile after losing a dependency, including both sides of P5 and P12. The final review
+matched all 14 consumer checks to the original P1–P12 targets. The architecture tests passed and the boundary and
+artifact checks reported zero findings (`FR-PL-03`, `FR-032`, `SC-006`).
 
 ## CC-09 Final-Diff Evidence (2026-12-10, T099)
 
@@ -213,9 +222,7 @@ Recorded under the same authorisation and limits as the analyze decisions above.
   cannot know a configured auth domain before the page asks `GET /auth/config`. `frame-src` is fixed to
   `'self' https://*.firebaseapp.com`, which covers the backend default `<project>.firebaseapp.com`; a custom
   `IDENTITY_PLATFORM_AUTH_DOMAIN` (none is configured in `infra/`) would need this list extended.
-- **I4 — the proofs re-check every project** (`FR-032`, `SC-006`): `tsc -b` skips a project whose outputs look up to
-  date by time stamp, which missed P2–P5 edits made in another project; the proof job runs `pnpm typecheck --force`
-  (recorded in [contracts/type-proofs.md](contracts/type-proofs.md)). All six proofs take about 90 s locally.
+- **I4 — compiler proofs** (`FR-032`, `SC-006`, `CC-09`): Force a full baseline once, then inspect the database, web and API consumers under their own compiler settings. Compare field origins, formatter types, exhaustive branches and typed query arguments in the [proof catalogue](../../scripts/type-proofs.md). Only the development harness loads the compiler. CI runs positive and negative fixtures and the real suite.
 - **I5 — endpoint type tests per application** (`FR-028`, `CC-09`): `apps/api/test/endpoint-types.test.ts` checks the
   controllers' `EndpointResponse<N>` return types and `apps/web/test/endpoint-types.test.ts` the client; one shared
   test would import across applications (`no-cross-app`).
@@ -283,7 +290,7 @@ apps/
 ├── worker/              # unchanged code; tests repointed where they call the moved notebook repository
 └── render/              # unchanged
 
-scripts/                 # + db-types.mjs, type-proofs.mjs, type-proofs/*.patch; ~ dev.mjs, start.mjs, architecture/utils.mjs,
+scripts/                 # + db-types.mjs, type-proofs.mjs, type-proofs/*.mjs; ~ dev.mjs, start.mjs, architecture/utils.mjs,
                          #   architecture-policy.json (−9 records); − build-web.mjs, private-benchmark.mjs, eval-v3-context.mjs,
                          #   eval-v3-mindmap-viewer.mjs
 .github/workflows/ci.yml # ~ e2e (two servers), deterministic-evals (remaining suites), + type-proofs job, − judged job

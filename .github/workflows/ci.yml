@@ -230,7 +230,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Proofs P0-P12 in a throwaway worktree (<= 300 s)
+      - name: Workspace type-check and Compiler API proofs P0-P12 (<= 300 s)
         run: pnpm type-proofs
 
   deterministic-evals:

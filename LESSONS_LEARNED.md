@@ -218,12 +218,12 @@ There was a cost. The rebuild replaced both applications and squashed the migrat
 
 ### Specify where a change should break
 
-A green TypeScript build is weak evidence for a claim like “a contract change reaches the UI.” The [type proofs](scripts/type-proofs.mjs) start with a clean build in a disposable worktree and introduce one incompatible change at a time.
+A green TypeScript build is weak evidence for a claim like “a contract change reaches the UI.” The v4.5 proofs started with a clean build in a disposable worktree and introduced one incompatible change at a time. The [current proofs](scripts/type-proofs.md) trace these dependencies with the TypeScript Compiler API.
 
 | Deliberate change | Where the compiler must report the problem |
 | --- | --- |
-| [Rename a database column](scripts/type-proofs/P1-column-rename.patch) | [Notebook mapper](packages/db/src/workspace/notebook-mappers.ts) |
-| [Rename the response field `title` to `name`](scripts/type-proofs/P2-contract-field-rename.patch) | [Notebook card](apps/web/src/features/home/notebook-card.tsx) |
+| [Rename a database column](https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/type-proofs/P1-column-rename.patch) | [Notebook mapper](packages/db/src/workspace/notebook-mappers.ts) |
+| [Rename the response field `title` to `name`](https://github.com/lukas-zech-software/everlast-lm/blob/3a9a356d2d77d481a299ae618faf28d344df2b40/scripts/type-proofs/P2-contract-field-rename.patch) | [Notebook card](apps/web/src/features/home/notebook-card.tsx) |
 
 The expected file matters. If only a backend test fails, I still have no evidence that the React component would catch the change. I now ask for the expected failure location when defining verification criteria for an agent.
 
