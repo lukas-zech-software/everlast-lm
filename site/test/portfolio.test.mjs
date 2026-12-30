@@ -31,7 +31,7 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     const expected = normalize(escapeHtml(contract.positioning[key]));
     assert(normalizedHtml.includes(expected), `Missing frozen positioning.${key}`);
   }
-  for (const ctaKey of ["label", "nav_label", "closing_label", "closing_note"]) {
+  for (const ctaKey of ["label", "nav_label", "closing_note"]) {
     assert(
       normalizedHtml.includes(escapeHtml(contract.positioning.primary_cta[ctaKey])),
       `Missing primary_cta.${ctaKey}`,
@@ -39,7 +39,6 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
   }
   assert.equal(contract.positioning.primary_cta.label, "Discuss an open role");
   assert.equal(contract.positioning.primary_cta.nav_label, "Discuss a role");
-  assert.equal(contract.positioning.primary_cta.closing_label, "Discuss a role on your team");
   assert.equal(contract.positioning.primary_cta.email, "product-engineer@lukas-zech-software.de");
   assert(
     html.includes('href="#contact"'),
@@ -51,6 +50,21 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
   );
   assert(html.includes('id="copy-email-btn"'), "Copy email button missing in dist/index.html");
   assert(!html.includes("[Your calendar link"), "Placeholder CTA leaked into rendered HTML");
+  assert(html.includes('href="https://github.com/lukas-zech-software"'), "Missing profile link");
+
+  // Authorship and environment are stated on the page itself, not only in a proof drawer
+  const visibleHtml = normalizedHtml.replace(/<details\b[\s\S]*?<\/details>/g, "");
+  assert(
+    visibleHtml.includes("Agents wrote the code and tests."),
+    "Missing authorship in the hero",
+  );
+  assert(
+    visibleHtml.includes("Coding agents write the code and tests."),
+    "Missing authorship in the workflow introduction",
+  );
+  assert(visibleHtml.includes("run in a private dev environment"), "Missing environment statement");
+  assert(!/peer-reviewed/i.test(html), "An agent review is not a peer review");
+  assert(!/\d (?:verified )?proofs\)|verified proofs/i.test(html), "Self-awarded 'verified' label");
 
   // Vertical workflow timeline (no KPI strip, no technical jargon in workflow section)
   assert(normalizedHtml.includes(escapeHtml(contract.commercial_sprint.title)));
@@ -104,6 +118,9 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
       `Missing timeline summary for ${step.id}`,
     );
     assert(html.includes(`href="${step.permalink}"`), `Missing timeline permalink for ${step.id}`);
+    if (step.second_proof) {
+      assert(html.includes(`href="${step.second_proof.permalink}"`), `Missing proof ${step.id}`);
+    }
   }
 
   // Step 7 Executive Verdict Preview Card
@@ -116,7 +133,12 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
       workflowHtml.includes(escapeHtml(kpi.value)),
       `Missing verdict KPI value ${kpi.value} in #workflow`,
     );
+    assert(
+      normalize(workflowHtml).includes(escapeHtml(kpi.label)),
+      `Missing verdict KPI label ${kpi.label} in #workflow`,
+    );
   }
+  assert(workflowHtml.includes("€65 including hosting"), "Cost with hosting must stay visible");
   assert(
     !workflowHtml.includes("Business input: The CEO"),
     "Redundant 'Business input:' prefix should be removed from Step 1 headline",

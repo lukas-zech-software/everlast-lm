@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { parse, stringify } from "yaml";
 
 const site = fileURLToPath(new URL("../", import.meta.url));
 
@@ -18,17 +19,21 @@ function build(cwd) {
   });
 }
 
-test("D30: a fixture build renders approved media and published entries and excludes all drafts", async () => {
-  const root = await mkdtemp(join(tmpdir(), "everlast-portfolio-"));
-  await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
-  };
+async function siteCopy(root) {
   await Promise.all(
     ["src", "public", "spec", "astro.config.mjs", "tsconfig.json", "package.json"].map((path) =>
       cp(join(site, path), join(root, path), { recursive: true }),
     ),
   );
   await symlink(join(site, "node_modules"), join(root, "node_modules"), "dir");
+}
+
+test("D30: a fixture build renders approved media and published entries and excludes all drafts", async () => {
+  const root = await mkdtemp(join(tmpdir(), "everlast-portfolio-"));
+  await using _cleanup = {
+    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+  };
+  await siteCopy(root);
   const journal = join(root, "src/content/journal");
   const tour = join(root, "src/assets/tour");
   await Promise.all([journal, tour].map((path) => rm(path, { recursive: true, force: true })));
@@ -81,4 +86,49 @@ export const media = {
   assert.match(product, /Enlarge fixture capture/);
   assert.match(product, /<img[^>]+alt="Solid green test image/);
   assert.match(product, /srcset="[^"]+\.webp/);
+});
+
+test("D30: the contact card shows optional contact fields only when they are set", async () => {
+  const root = await mkdtemp(join(tmpdir(), "everlast-portfolio-"));
+  await using _cleanup = {
+    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+  };
+  await siteCopy(root);
+  const contractPath = join(root, "spec/pitch_contract.yml");
+  const contract = parse(await readFile(contractPath, "utf8"));
+  const cta = contract.positioning.primary_cta;
+  const render = async (fields) => {
+    contract.positioning.primary_cta = { ...cta, ...fields };
+    await writeFile(contractPath, stringify(contract));
+    const result = build(root);
+    const output = result.stderr + result.stdout;
+    return {
+      status: result.status,
+      output,
+      html: await readFile(join(root, "dist/index.html"), "utf8").catch(() => ""),
+    };
+  };
+  const none = { calendar_url: undefined, cv_file: undefined, linkedin: undefined };
+
+  const missing = await render({ ...none, cv_file: "fixture-cv.pdf" });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.output, /cv_file is not in site\/public: fixture-cv\.pdf/);
+
+  await writeFile(join(root, "public/fixture-cv.pdf"), "fixture");
+  const full = await render({
+    calendar_url: "https://calendar.example.com/intro",
+    cv_file: "fixture-cv.pdf",
+    linkedin: "https://www.linkedin.com/in/example",
+  });
+  assert.equal(full.status, 0, full.output);
+  assert.match(
+    full.html,
+    /href="https:\/\/calendar\.example\.com\/intro"[^>]*>\s*Book a 15-minute intro/,
+  );
+  assert.match(full.html, /href="\/everlast-lm\/fixture-cv\.pdf"[^>]*>\s*Download CV/);
+  assert.match(full.html, /href="https:\/\/www\.linkedin\.com\/in\/example"/);
+
+  const empty = await render(none);
+  assert.equal(empty.status, 0, empty.output);
+  assert.doesNotMatch(empty.html, /Book a 15-minute intro|Download CV|LinkedIn/);
 });

@@ -137,26 +137,6 @@ a:focus-visible {
   white-space: nowrap;
 }
 
-.pf-release-link {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--muted);
-  text-decoration: none;
-  padding: 0.18rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  white-space: nowrap;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease;
-}
-
-.pf-release-link:hover {
-  color: var(--cobalt);
-  border-color: var(--cobalt-border);
-}
-
 .pf-nav {
   display: flex;
   align-items: center;
@@ -185,12 +165,6 @@ a:focus-visible {
 @media (min-width: 820px) {
   .pf-nav-links {
     display: flex;
-  }
-}
-
-@media (max-width: 480px) {
-  .pf-release-link {
-    display: none;
   }
 }
 
@@ -948,7 +922,7 @@ a:focus-visible {
   color: var(--ink-soft);
 }
 
-.pf-verified-pill {
+.pf-proof-pill {
   display: inline-flex;
   align-items: center;
   padding: 0.24rem 0.7rem;
@@ -1191,23 +1165,8 @@ a:focus-visible {
   margin: 0 0 1.8rem;
 }
 
-.pf-closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.pf-closing-cta-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.55rem;
-  margin-bottom: 1.5rem;
-}
-
 .pf-closing-note {
-  margin: 0;
+  margin: 0 0 1.5rem;
   font-size: 0.85rem;
   line-height: 1.5;
   color: var(--muted);
@@ -1337,7 +1296,6 @@ a:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.3rem;
-  margin-bottom: 0.45rem;
 }
 
 .pf-footer a {
@@ -1348,13 +1306,6 @@ a:focus-visible {
 
 .pf-footer a:hover {
   color: var(--cobalt);
-}
-
-.pf-footer-note {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  color: var(--subtle);
 }
 
 /* Native Dialog — Executive Report Preview */

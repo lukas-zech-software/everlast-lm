@@ -17,6 +17,7 @@ const middleSteps = sprint.steps.slice(1, -1);
 const lastStep = sprint.steps[sprint.steps.length - 1];
 
 const shortSha = meta.commit_sha.slice(0, 7);
+const profileUrl = meta.repo_url.slice(0, meta.repo_url.lastIndexOf("/"));
 const commitUrl = `${meta.repo_url}/commit/${meta.commit_sha}`;
 const auditedDate = meta.audited_at.slice(0, 10);
 const mailtoSubject = encodeURIComponent("Senior Product Engineer — everlast-lm Work Sample");
@@ -57,13 +58,6 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
     <div class="container pf-header-inner">
       <div class="pf-brand">
         <a class="pf-brand-link" href={route()}>Lukas Zech</a>
-        <a
-          class="pf-release-link"
-          href={sprint.release_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`View Release ${sprint.release_tag} on GitHub`}
-        >Release {sprint.release_tag}</a>
       </div>
       <nav class="pf-nav" aria-label="Primary navigation">
         <div class="pf-nav-links">
@@ -112,7 +106,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         <header class="pf-section-header pf-section-header--center">
           <h2 id="workflow-heading">{sprint.title}</h2>
           <p class="pf-section-sub">
-            The CEO brings a business question and gets a decision-ready answer. Every step in between—normally split across product, backend, DevOps, and analytics—is executed by me in one Product Engineer role.
+            The CEO brings a business question and gets a decision-ready answer. I own every step in between, normally split across product, backend, DevOps and analytics. Coding agents write the code and tests. I set the goals, architecture and acceptance criteria, and decide what ships.
           </p>
         </header>
 
@@ -156,7 +150,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
                   Inspect the {middleSteps.length} engineering steps I owned end to end
                 </span>
                 <span class="pf-timeline-toggle-sub">
-                  Spec, design &amp; cost check, build &amp; review, safe release, and live verification — one owner, zero handoffs
+                  Steps 2 to 6: spec, design &amp; cost check, build &amp; review, release, and verification against recorded usage — one owner, zero handoffs
                 </span>
               </span>
             </button>
@@ -174,12 +168,22 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
                   <article class="pf-timeline-card" data-timeline-card>
                     <h3>{step.headline}</h3>
                     <p>{step.summary}</p>
-                    <a
-                      class="pf-timeline-link"
-                      href={step.permalink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >{step.proof_label} <span aria-hidden="true">↗</span></a>
+                    <div class="pf-timeline-card-actions">
+                      <a
+                        class="pf-timeline-link"
+                        href={step.permalink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >{step.proof_label} <span aria-hidden="true">↗</span></a>
+                      {step.second_proof && (
+                        <a
+                          class="pf-timeline-link"
+                          href={step.second_proof.permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >{step.second_proof.label} <span aria-hidden="true">↗</span></a>
+                      )}
+                    </div>
                   </article>
                 </li>
               ))}
@@ -237,7 +241,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       </div>
     </section>
 
-    <!-- Layer 2 — Five Verified Claims -->
+    <!-- Layer 2 — Five Claims -->
     <section class="pf-section pf-claims-section" id="claims" aria-labelledby="claims-heading">
       <div class="container">
         <header class="pf-section-header">
@@ -269,9 +273,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <div class="pf-claim-body">
                 <div class="pf-claim-meta">
                   <span class="pf-audience-tag">{claim.audience}</span>
-                  <span class="pf-verified-pill">
-                    {claim.verification_status === "VERIFIED" ? "Verified" : claim.verification_status} ({claim.evidence.length} proofs)
-                  </span>
+                  <span class="pf-proof-pill">{claim.evidence.length} linked proofs</span>
                 </div>
                 <h3>{claim.headline}</h3>
                 <div class="pf-claim-grid">
@@ -289,7 +291,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <!-- Layer 3 — Forensic Proof Drawer (collapsed by default) -->
               <details class="pf-drawer">
                 <summary>
-                  <span>Open {claim.evidence.length} verified proofs</span>
+                  <span>Open {claim.evidence.length} linked proofs</span>
                   <span class="pf-drawer-chevron" aria-hidden="true">▾</span>
                 </summary>
                 <div class="pf-drawer-content">
@@ -331,10 +333,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       <div class="container">
         <div class="pf-closing-inner">
           <p class="pf-closing-hook">{positioning.closing_hook}</p>
-          <div class="pf-closing-cta-wrap">
-            <a class="btn btn-primary" href="#contact">{positioning.primary_cta.closing_label}</a>
-            <p class="pf-closing-note">{positioning.primary_cta.closing_note}</p>
-          </div>
+          <p class="pf-closing-note">{positioning.primary_cta.closing_note}</p>
           <div class="pf-contact-card" id="contact">
             <div class="pf-contact-head">
               <p class="pf-contact-kicker">Direct contact</p>
@@ -356,6 +355,16 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-copy-status" id="copy-email-status" aria-live="polite"></span>
             </div>
             <div class="pf-contact-secondary">
+              {positioning.primary_cta.calendar_url && (
+                <a
+                  href={positioning.primary_cta.calendar_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Book a 15-minute intro <span aria-hidden="true">↗</span></a>
+              )}
+              {positioning.primary_cta.cv_file && (
+                <a href={route(positioning.primary_cta.cv_file)} download>Download CV</a>
+              )}
               {positioning.primary_cta.linkedin && (
                 <a
                   href={positioning.primary_cta.linkedin}
@@ -363,6 +372,9 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
                   rel="noopener noreferrer"
                 >LinkedIn <span aria-hidden="true">↗</span></a>
               )}
+              <a href={profileUrl} target="_blank" rel="noopener noreferrer">
+                GitHub profile <span aria-hidden="true">↗</span>
+              </a>
               <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">
                 GitHub repository (everlast-lm) <span aria-hidden="true">↗</span>
               </a>
@@ -396,9 +408,6 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
           <a href={sprint.pr_url} target="_blank" rel="noopener noreferrer">#283</a>
         </span>
       </div>
-      <p class="pf-footer-note">
-        Compiled directly from <code>site/spec/pitch_contract.yml</code> with commit-pinned GitHub permalinks.
-      </p>
     </div>
   </footer>
 
@@ -447,6 +456,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
   <script>
     import gsap from "gsap";
     import { ScrollTrigger } from "gsap/ScrollTrigger";
+    import { wireCopyButton } from "../lib/copy-email";
 
     gsap.registerPlugin(ScrollTrigger);
 
@@ -600,10 +610,6 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
     wireModal("ceo-request-modal", "open-request-modal", "close-request-modal");
     wireModal("executive-report-modal", "open-report-modal", "close-report-modal");
 
-    const copyBtn = document.getElementById("copy-email-btn") as HTMLButtonElement | null;
-    const copyStatus = document.getElementById("copy-email-status");
-    let copyResetTimer: number | undefined;
-
     async function copyText(text: string): Promise<boolean> {
       try {
         if (navigator.clipboard?.writeText) {
@@ -632,26 +638,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
       }
     }
 
-    if (copyBtn) {
-      copyBtn.addEventListener("click", async () => {
-        const email = copyBtn.dataset.copyEmail ?? "";
-        if (!email) return;
-        const ok = await copyText(email);
-        if (ok) {
-          copyBtn.textContent = "Copied";
-          copyBtn.dataset.copied = "true";
-          if (copyStatus) copyStatus.textContent = "Email address copied to clipboard.";
-        } else {
-          copyBtn.textContent = "Select email to copy";
-          if (copyStatus) copyStatus.textContent = email;
-        }
-        window.clearTimeout(copyResetTimer);
-        copyResetTimer = window.setTimeout(() => {
-          copyBtn.textContent = "Copy email";
-          delete copyBtn.dataset.copied;
-          if (copyStatus) copyStatus.textContent = "";
-        }, 2400);
-      });
-    }
+    const copyBtn = document.getElementById("copy-email-btn");
+    if (copyBtn) wireCopyButton(copyBtn, document.getElementById("copy-email-status"), copyText);
   </script>
 </PortfolioLayout>
