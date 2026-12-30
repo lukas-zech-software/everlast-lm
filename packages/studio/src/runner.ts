@@ -4,6 +4,7 @@ import type { ScopedCorpusManifest } from "@everlast-lm/contracts";
 import {
   AppError,
   InvalidScopeError,
+  isTerminalStudioStatus,
   requiredReportSections,
   SourceSnapshotInvalidError,
   type GuestAiReservation,
@@ -333,6 +334,16 @@ function validateStreamingCoverage(
   return null;
 }
 
+function unexpectedFailure(pluginType: StudioPluginType): StudioFailure {
+  return {
+    code: "GenerationError",
+    message:
+      pluginType === "report"
+        ? "Report generation failed unexpectedly."
+        : "Studio generation failed unexpectedly.",
+  };
+}
+
 function classifyRunError(err: unknown, pluginType: StudioPluginType): StudioFailure {
   if (err instanceof AppError && err.code === "GuestQuotaExceeded") {
     return { code: "GuestQuotaExceeded", message: err.message };
@@ -343,13 +354,7 @@ function classifyRunError(err: unknown, pluginType: StudioPluginType): StudioFai
   if (err instanceof InvalidScopeError) {
     return { code: "Unauthorized", message: "Access to the selected sources was revoked." };
   }
-  return {
-    code: "GenerationError",
-    message:
-      pluginType === "report"
-        ? "Report generation failed unexpectedly."
-        : "Studio generation failed unexpectedly.",
-  };
+  return unexpectedFailure(pluginType);
 }
 
 export class StudioJobRunner {
@@ -438,6 +443,19 @@ export class StudioJobRunner {
       return failed;
     }
     return current;
+  }
+
+  /**
+   * Fails an artifact whose job used all its attempts without a result (FR-ST-10, C-03). Takes over an expired lease
+   * only: the returned artifact is still `Running` while another worker holds it. Null when the artifact is gone.
+   */
+  async failExhausted(id: string): Promise<StudioArtifactRecord | null> {
+    const initial = await this.deps.repo.getById(id);
+    if (!initial || isTerminalStudioStatus(initial.status)) return initial;
+    const claimed = await this.claimOrStart(initial);
+    if (!claimed) return this.deps.repo.getById(id);
+    const failure = unexpectedFailure(initial.plugin_type);
+    return this.failAttempt(id, failure, claimed.leaseToken);
   }
 
   async run(id: string): Promise<StudioArtifactRecord> {

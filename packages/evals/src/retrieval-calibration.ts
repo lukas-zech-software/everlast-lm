@@ -1,10 +1,10 @@
 import {
   toVectorLiteral,
-  retrieveScopedChunks,
   type Pool,
   type ScopeSnapshot,
   type RetrievedChunk,
 } from "@everlast-lm/db";
+import { explainScopedRetrieval, type PlanNode } from "@everlast-lm/db/testing";
 
 export interface CalibrationResult {
   retrievedChunks: RetrievedChunk[];
@@ -12,7 +12,8 @@ export interface CalibrationResult {
   exactTopChunkIds: string[];
   needleRecalled: boolean;
   recallVsExact: number;
-  queryPlan: string;
+  /** Plan of the statement that the application really sends (D35). */
+  queryPlan: PlanNode;
   scopePreserved: boolean;
 }
 
@@ -30,7 +31,7 @@ export async function calibrateScopedRetrieval(
   const limit = options.limit ?? 12;
   const candidates = options.candidates ?? 40;
 
-  const retrieved = await retrieveScopedChunks(pool, snapshot, {
+  const { chunks: retrieved, plan: queryPlan } = await explainScopedRetrieval(pool, snapshot, {
     queryText: options.queryText,
     queryEmbedding: options.queryEmbedding,
     limit,
@@ -52,18 +53,6 @@ export async function calibrateScopedRetrieval(
     [snapshot.notebook_id, sourceIds, revisions, vectorLiteral, limit],
   );
 
-  const planRes = await pool.query<{ ["QUERY PLAN"]: string }>(
-    `EXPLAIN
-     SELECT c.chunk_id
-     FROM chunks c
-     JOIN unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
-       ON s.source_id = c.source_id AND s.revision = c.revision
-     WHERE c.notebook_id = $1
-     ORDER BY c.embedding <=> $4::vector, c.chunk_id
-     LIMIT $5`,
-    [snapshot.notebook_id, sourceIds, revisions, vectorLiteral, candidates],
-  );
-
   const retrievedIds = retrieved.map((c) => c.chunk_id);
   const exactIds = exactRes.rows.map((r: { chunk_id: string }) => r.chunk_id);
 
@@ -83,7 +72,7 @@ export async function calibrateScopedRetrieval(
     exactTopChunkIds: exactIds,
     needleRecalled,
     recallVsExact,
-    queryPlan: planRes.rows.map((r: { ["QUERY PLAN"]: string }) => r["QUERY PLAN"]).join("\n"),
+    queryPlan,
     scopePreserved,
   };
 }

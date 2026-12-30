@@ -212,3 +212,19 @@ accounts belong to one person.
 | Boundary rules, by hand | PASS. Only `google-api.mjs` changed, with no new import or export |
 
 **Checked again on 2026-12-26**, three days after the period: hosting €7.59 and €0.0652 per answer, a difference of €0.000001 in the total. All other values are the same.
+
+## Report data saved in the repository (`FR-BI-03`, `NFR-SEC-01`, SC-008)
+
+2026-12-30. The published numbers could not be checked from the repository, because reports are ignored by Git and Google deletes the telemetry after 30 days. The
+owner approved saving the final run in [`business-intelligence/examples/2026-12-23-pricing-dev/`](../../business-intelligence/examples/2026-12-23-pricing-dev/data.json).
+
+| Check | Result |
+| :-- | :-- |
+| New test before the files | FAIL: 5 of 5, files not found |
+| Final run | PASS. Created on 2026-12-26 at 23:10 UTC: "Simulated usage", 58 attempts, 16 active notebooks, €0.0652 per answer with hosting |
+| Results and costs in the [answer to the CEO](story/16-report.md) | PASS, no difference |
+| Internal IDs, email addresses, names, project and billing table names | PASS. None in either file |
+| Changes to the files | Both files were only formatted with Prettier, like the example from 22 December. Their content is the same |
+
+**Correction:** the brief and the ledger said that simulated users created the usage. The usage comes from the owner's own tests and the pilot, as recorded above on
+2026-12-24. Both files now say so, and the answer to the CEO states that all six accounts belong to one person.

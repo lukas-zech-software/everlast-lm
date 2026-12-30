@@ -46,7 +46,7 @@ interface SyncToken {
 }
 
 async function failSyncOperation(
-  deps: IngestionDeps,
+  deps: Pick<IngestionDeps, "pool">,
   token: SyncToken,
   code: string,
   message: string,
@@ -148,6 +148,19 @@ async function executeSyncRevision(
     return { status: "stale", reason: outcome.reason };
   }
   return { status: "synced", revision: outcome.revision, changed: true };
+}
+
+/** Ends a re-sync that used all its attempts without reporting a result; the Ready revision stays (FR-SI-05). */
+export async function failExhaustedSync(
+  deps: Pick<IngestionDeps, "pool">,
+  payload: { operation_id: string },
+): Promise<SyncOutcome> {
+  const claim = await claimSourceOperation(deps.pool, payload.operation_id, { leaseSeconds: 60 });
+  if (claim.status === "busy") return { status: "busy" };
+  if (claim.status !== "claimed") return { status: "stale", reason: `operation_${claim.status}` };
+  setActiveNotebook(claim.operation.notebook_id);
+  const token = { operationId: claim.operation.id, fencingToken: claim.fencingToken };
+  return failSyncOperation(deps, token, "SyncFailed", SYNC_FAILED_MESSAGE);
 }
 
 export async function processSyncJob(

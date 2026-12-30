@@ -1,0 +1,554 @@
+{
+  "schemaVersion": 1,
+  "label": "Simulated usage",
+  "createdAt": "2026-12-26T23:10:16.748Z",
+  "period": {
+    "from": "2026-12-18",
+    "toExclusive": "2026-12-24",
+    "days": 6
+  },
+  "sample": {
+    "activeAccounts": 6,
+    "activeNotebooks": 16,
+    "attempts": {
+      "total": 58,
+      "answered": 51,
+      "refused": 7,
+      "failed": 0
+    },
+    "directional": true
+  },
+  "selection": {
+    "limited": false,
+    "otherActiveAccounts": 0,
+    "inactiveListedAccounts": 0
+  },
+  "rating": {
+    "overall": "watchlist",
+    "reasons": ["usableAnswerRate", "top10AccountShare", "chatShareOfAiCost", "sample"]
+  },
+  "kpis": {
+    "medianPerAccount": {
+      "status": "available",
+      "value": "10.5",
+      "display": "10.5",
+      "sample": {
+        "count": 4,
+        "of": "chatAccounts"
+      }
+    },
+    "top10AveragePerAccount": {
+      "status": "available",
+      "value": "33",
+      "display": "33",
+      "sample": {
+        "count": 4,
+        "of": "chatAccounts",
+        "groupSize": 1
+      }
+    },
+    "medianPerNotebook": {
+      "status": "available",
+      "value": "2",
+      "display": "2",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      }
+    },
+    "top10AveragePerNotebook": {
+      "status": "available",
+      "value": "12.5",
+      "display": "12.5",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks",
+        "groupSize": 2
+      }
+    },
+    "top10AccountShare": {
+      "status": "available",
+      "value": "0.568965517241",
+      "display": "56.9%",
+      "sample": {
+        "count": 4,
+        "of": "chatAccounts",
+        "groupSize": 1
+      },
+      "rating": "watchlist",
+      "readyAt": "at most 50%"
+    },
+    "top10NotebookShare": {
+      "status": "available",
+      "value": "0.431034482759",
+      "display": "43.1%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks",
+        "groupSize": 2
+      }
+    },
+    "chatAdoption": {
+      "status": "available",
+      "value": "0.8125",
+      "display": "81.3%",
+      "sample": {
+        "count": 16,
+        "of": "activeNotebooks"
+      },
+      "rating": "ready",
+      "readyAt": "at least 50%"
+    },
+    "oneAttempt": {
+      "status": "available",
+      "value": "0.153846153846",
+      "display": "15.4%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      }
+    },
+    "twoToFourAttempts": {
+      "status": "available",
+      "value": "0.538461538462",
+      "display": "53.8%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      }
+    },
+    "fiveOrMoreAttempts": {
+      "status": "available",
+      "value": "0.307692307692",
+      "display": "30.8%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      }
+    },
+    "twoOrMoreAttempts": {
+      "status": "available",
+      "value": "0.846153846154",
+      "display": "84.6%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      },
+      "rating": "ready",
+      "readyAt": "at least 60%"
+    },
+    "twoOrMoreDays": {
+      "status": "available",
+      "value": "0",
+      "display": "0.0%",
+      "sample": {
+        "count": 13,
+        "of": "chatNotebooks"
+      }
+    },
+    "usableAnswerRate": {
+      "status": "available",
+      "value": "0.879310344828",
+      "display": "87.9%",
+      "sample": {
+        "count": 58,
+        "of": "attempts"
+      },
+      "rating": "watchlist",
+      "readyAt": "at least 90%"
+    },
+    "aiCostPerAnswer": {
+      "status": "available",
+      "value": "0.003684882471",
+      "display": "€0.0037",
+      "sample": {
+        "count": 51,
+        "of": "answers"
+      }
+    },
+    "aiCostPerAnswerLater": {
+      "status": "available",
+      "value": "0.006944674039",
+      "display": "€0.0069",
+      "sample": {
+        "count": 51,
+        "of": "answers"
+      },
+      "validFrom": "2027-01-01"
+    },
+    "unpaidCostShare": {
+      "status": "available",
+      "value": "0.084753159393",
+      "display": "8.5%",
+      "sample": {
+        "count": 58,
+        "of": "attempts"
+      },
+      "rating": "ready",
+      "readyAt": "at most 10%"
+    },
+    "fullCostPerAnswer": {
+      "status": "available",
+      "value": "0.0651888378",
+      "display": "€0.0652",
+      "sample": {
+        "count": 51,
+        "of": "answers"
+      }
+    },
+    "chatShareOfAiCost": {
+      "status": "available",
+      "value": "0.413261585834",
+      "display": "41.3%",
+      "sample": {
+        "count": 355,
+        "of": "aiCalls"
+      },
+      "rating": "watchlist",
+      "readyAt": "at least 60%"
+    },
+    "documentsShare": {
+      "status": "available",
+      "value": "0.082545520819",
+      "display": "8.3%",
+      "sample": {
+        "count": 355,
+        "of": "aiCalls"
+      }
+    },
+    "studioShare": {
+      "status": "available",
+      "value": "0.487668156716",
+      "display": "48.8%",
+      "sample": {
+        "count": 355,
+        "of": "aiCalls"
+      }
+    },
+    "otherShare": {
+      "status": "available",
+      "value": "0.016524736631",
+      "display": "1.7%",
+      "sample": {
+        "count": 355,
+        "of": "aiCalls"
+      }
+    },
+    "lowChatNotebooks": {
+      "status": "available",
+      "value": "3",
+      "display": "3",
+      "sample": {
+        "count": 16,
+        "of": "activeNotebooks"
+      }
+    },
+    "lowChatCostShare": {
+      "status": "available",
+      "value": "0.009575554467",
+      "display": "1.0%",
+      "sample": {
+        "count": 3,
+        "of": "lowChatNotebooks"
+      }
+    }
+  },
+  "costs": {
+    "currency": "EUR",
+    "total": "0.454745886",
+    "groups": {
+      "chat": {
+        "cost": "0.187929006",
+        "features": {
+          "chat": "0.166348922",
+          "follow_ups": "0.021580084"
+        }
+      },
+      "documents": {
+        "cost": "0.037537236",
+        "features": {
+          "source_guide": "0.035303164",
+          "ingestion": "0.002234072"
+        }
+      },
+      "studio": {
+        "cost": "0.221765088",
+        "features": {
+          "mindmap": "0.0442237",
+          "learning_overview": "0.01496422",
+          "data_table": "0.007082101",
+          "slide_deck": "0.008896165",
+          "report": "0.113156039",
+          "quiz": "0.017953112",
+          "flashcards": "0.010383384",
+          "infographic": "0.005106367"
+        }
+      },
+      "other": {
+        "cost": "0.007514556",
+        "features": {
+          "topic_emoji": "0.000284056",
+          "overview": "0.0072305"
+        }
+      }
+    },
+    "attempts": {
+      "answered": "0.172001429",
+      "refused": "0.015927577",
+      "failed": "0"
+    },
+    "cancelled": "0",
+    "notAssigned": "0",
+    "unknownAccount": "0",
+    "failedCalls": 9,
+    "pricesValidUntil": "2026-12-31",
+    "hosting": {
+      "status": "available",
+      "cost": "7.590112"
+    },
+    "documentRecognition": {
+      "calls": 0,
+      "pagesPerCall": 15,
+      "cost": "0",
+      "upperEstimate": true
+    },
+    "otherServices": ["Artifact Registry", "Cloud DNS", "Cloud Monitoring"]
+  },
+  "prices": [
+    {
+      "model": "gemini-3.8-flash",
+      "currency": "EUR",
+      "input": "0.751",
+      "cachedInput": "0.075",
+      "output": "3.756",
+      "source": "Google Cloud Billing Catalog, 1C52-4B3A-E3E7, 59CA-8986-F33C, 8C46-0EC8-54F9, read on 2026-12-24, minus the promotion of 50% until 2026-12-31, which the bill shows as a credit. The bill shows the same price since 2026-12-18",
+      "validFrom": "2026-12-18"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "currency": "EUR",
+      "input": "0.3",
+      "cachedInput": "0.03",
+      "output": "2.504",
+      "source": "Google Cloud Billing Catalog, A078-09CB-E461, 61D9-8ED5-A8CB, A841-F27B-EE62, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+      "validFrom": "2026-12-18"
+    },
+    {
+      "model": "gemini-embedding-001",
+      "currency": "EUR",
+      "input": "0.136",
+      "source": "Google Cloud Billing Catalog, E4FB-7AE2-9CAE, read on 2026-12-24. The bill shows the same price since 2026-12-18",
+      "validFrom": "2026-12-18"
+    }
+  ],
+  "accounts": [
+    {
+      "label": "Account 1",
+      "attempts": {
+        "answered": 31,
+        "refused": 2,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Account 2",
+      "attempts": {
+        "answered": 12,
+        "refused": 2,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Account 3",
+      "attempts": {
+        "answered": 5,
+        "refused": 2,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Account 4",
+      "attempts": {
+        "answered": 3,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Account 5",
+      "attempts": {
+        "answered": 0,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 0
+    },
+    {
+      "label": "Account 6",
+      "attempts": {
+        "answered": 0,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 0
+    }
+  ],
+  "notebooks": [
+    {
+      "label": "Notebook 1",
+      "attempts": {
+        "answered": 12,
+        "refused": 2,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 2",
+      "attempts": {
+        "answered": 11,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 3",
+      "attempts": {
+        "answered": 6,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 4",
+      "attempts": {
+        "answered": 6,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 5",
+      "attempts": {
+        "answered": 3,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 6",
+      "attempts": {
+        "answered": 2,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 7",
+      "attempts": {
+        "answered": 2,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 8",
+      "attempts": {
+        "answered": 2,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 9",
+      "attempts": {
+        "answered": 2,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 10",
+      "attempts": {
+        "answered": 2,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 11",
+      "attempts": {
+        "answered": 1,
+        "refused": 1,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 12",
+      "attempts": {
+        "answered": 1,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 13",
+      "attempts": {
+        "answered": 1,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 1
+    },
+    {
+      "label": "Notebook 14",
+      "attempts": {
+        "answered": 0,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 0
+    },
+    {
+      "label": "Notebook 15",
+      "attempts": {
+        "answered": 0,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 0
+    },
+    {
+      "label": "Notebook 16",
+      "attempts": {
+        "answered": 0,
+        "refused": 0,
+        "failed": 0
+      },
+      "days": 0
+    }
+  ],
+  "limits": [
+    "No customers are behind this data. It comes from our own tests of the application, so adoption, concentration and repeat use say nothing about demand. Answer rate and cost were measured, but only for the questions we asked.",
+    "The period covers 6 days. It proves nothing about monthly behaviour or whether anyone is willing to pay.",
+    "AI cost uses list prices. It excludes taxes, discounts, staff, support and speech services.",
+    "Chat sometimes replies with a question of its own. Such a reply counts as an answer.",
+    "Hosting is an estimate for the whole environment. Chat carries the same share of it as of AI cost. Final amounts are only available for periods that ended at least 3 days ago.",
+    "Document recognition is an upper estimate for the whole environment: 0 calls with 15 pages each, the most one call can send."
+  ]
+}

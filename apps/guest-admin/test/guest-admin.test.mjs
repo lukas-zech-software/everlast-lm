@@ -173,7 +173,9 @@ describe("guest-admin standalone process with PostgreSQL and local object storag
 
     it("refuses every command on an empty database and creates no tables", async () => {
       await pendingDb.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
-      assertRefused(/pending migrations: 0001_baseline\.sql, 0002_guest_access\.sql/);
+      assertRefused(
+        /pending migrations: 0001_baseline\.sql, 0002_guest_access\.sql, 0003_drop_unused_vector_index\.sql\./,
+      );
       const { rows } = await pendingDb.pool.query(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
       );

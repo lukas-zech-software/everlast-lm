@@ -69,7 +69,7 @@ variable "additional_web_origins" {
 }
 
 variable "db_tier" {
-  description = "Cloud SQL dedicated-core machine tier (D1, D4: db-custom-1-3840 minimum for HNSW pgvector index)."
+  description = "Cloud SQL dedicated-core machine tier (D1, D4: db-custom-1-3840 minimum for exact pgvector search, D35)."
   type        = string
   default     = "db-custom-1-3840"
 }
@@ -111,9 +111,9 @@ variable "api_min_instances" {
 }
 
 variable "api_max_instances" {
-  description = "Maximum instances for everlast-api."
+  description = "Maximum instances for everlast-api. Must be 1 (D16): running chat generations are cancelled in process, the ready-source watcher polls in process, and the restart sweeps assume one instance."
   type        = number
-  default     = 10
+  default     = 1
 }
 
 variable "worker_max_instances" {

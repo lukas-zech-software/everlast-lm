@@ -1,5 +1,5 @@
 import type { JobRecord } from "@everlast-lm/db";
-import type { JobHandler, JobResult } from "../jobs.ts";
+import type { GiveUpHandler, JobHandler, JobResult } from "../jobs.ts";
 import type { StudioJobRunner } from "@everlast-lm/studio";
 
 /**
@@ -28,6 +28,18 @@ export function createStudioOutboxHandler(runner: Pick<StudioJobRunner, "run">):
     }
     // Still Running under another active worker lease: defer so lease expiration can recover if needed
     return { kind: "defer", seconds: 5 };
+  };
+}
+
+/** Terminal step of Studio jobs without a result: Failed artifact, so Retry applies ([024-job-retry-limit] FR-003). */
+export function createStudioGiveUpHandler(
+  runner: Pick<StudioJobRunner, "failExhausted">,
+): GiveUpHandler {
+  return async (job) => {
+    if (!job.payload.artifact_id) return "failed";
+    const record = await runner.failExhausted(job.payload.artifact_id);
+    if (record?.status === "Failed") return "failed";
+    return record?.status === "Running" || record?.status === "Queued" ? "busy" : "finished";
   };
 }
 
