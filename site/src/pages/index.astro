@@ -91,7 +91,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         <header class="pf-section-header pf-section-header--center">
           <h2 id="workflow-heading">{sprint.title}</h2>
           <p class="pf-section-sub">
-            The CEO brings a business question and gets a decision-ready answer. I own every step in between, normally split across product, backend, DevOps and analytics. Coding agents write the code and tests. I set the goals, architecture and acceptance criteria, and decide what ships.
+            The CEO brings a business question and gets a decision-ready answer. Working software is only a step on the way: the use case is solved when the business benefits. I run the whole process, normally split across product, backend, DevOps and analytics, with agentic development. I set the goals, architecture and acceptance criteria, direct the coding agents and decide what ships.
           </p>
         </header>
 
@@ -213,15 +213,10 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         </ol>
 
         <div class="pf-workflow-footer">
+          <p class="pf-honesty-note">
+            One owner and zero handoffs describe the development process, not the team. Sharing knowledge and working closely with other disciplines are part of the role, and several product engineers can share the work and the expertise.
+          </p>
           <p class="pf-honesty-note">{sprint.honesty_note}</p>
-          <div class="pf-workflow-actions">
-            <a
-              class="btn btn-secondary"
-              href={sprint.executive_report_permalink}
-              target="_blank"
-              rel="noopener noreferrer"
-            >Open report on GitHub</a>
-          </div>
         </div>
       </div>
     </section>
@@ -331,6 +326,14 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <a class="btn btn-primary" href={mailtoHref}>
                 Email {positioning.primary_cta.email}
               </a>
+              {positioning.primary_cta.calendar_url && (
+                <a
+                  class="btn btn-secondary"
+                  href={positioning.primary_cta.calendar_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Book a 15-minute intro <span aria-hidden="true">↗</span></a>
+              )}
               <button
                 type="button"
                 class="btn btn-secondary"
@@ -341,13 +344,6 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
             </div>
             <div class="pf-contact-secondary">
               <a href={route("about/")}>About me</a>
-              {positioning.primary_cta.calendar_url && (
-                <a
-                  href={positioning.primary_cta.calendar_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >Book a 15-minute intro <span aria-hidden="true">↗</span></a>
-              )}
               {positioning.primary_cta.cv_file && (
                 <a href={route(positioning.primary_cta.cv_file)} download>Download CV</a>
               )}
@@ -366,36 +362,26 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               </a>
             </div>
           </div>
-          <nav class="pf-archive-links" aria-label="Additional repository guides">
-            <span>More from this project:</span>
-            <a href={route("product/")}>Product Tour</a>
-            <a href={route("engineering/")}>Engineering Case Studies</a>
-            <a href={route("journal/")}>Engineering Journal</a>
-          </nav>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="pf-footer">
-    <div class="container">
-      <div class="pf-footer-row">
-        <span>
-          Audited commit:{" "}
-          <a href={commitUrl} target="_blank" rel="noopener noreferrer">{shortSha}</a>
-        </span>
-        <span>Audited at: {auditedDate}</span>
-        <span>
-          Release:{" "}
-          <a href={sprint.release_url} target="_blank" rel="noopener noreferrer">{sprint.release_tag}</a>
-        </span>
-        <span>
-          Review:{" "}
-          <a href={sprint.pr_url} target="_blank" rel="noopener noreferrer">#283</a>
-        </span>
-      </div>
-    </div>
-  </footer>
+  <div class="pf-footer-row" slot="footer">
+    <span>
+      Audited commit:{" "}
+      <a href={commitUrl} target="_blank" rel="noopener noreferrer">{shortSha}</a>
+    </span>
+    <span>Audited at: {auditedDate}</span>
+    <span>
+      Release:{" "}
+      <a href={sprint.release_url} target="_blank" rel="noopener noreferrer">{sprint.release_tag}</a>
+    </span>
+    <span>
+      Review:{" "}
+      <a href={sprint.pr_url} target="_blank" rel="noopener noreferrer">#283</a>
+    </span>
+  </div>
 
   {initialRequestHtml && (
     <dialog class="pf-dialog" id="ceo-request-modal" aria-labelledby="request-modal-title">
