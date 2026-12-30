@@ -8,7 +8,7 @@ import styles from "./guest.module.css";
  * (FR-GA-04, FR-GA-06).
  */
 const DEFAULT_WAKE_MESSAGE =
-  "The demo database wakes up on demand to avoid idle cloud costs. This usually takes 30–90 seconds.";
+  "The demo database wakes up on demand to avoid idle cloud costs. This usually takes about 4 minutes.";
 
 export function GuestWakeScreen({
   message = DEFAULT_WAKE_MESSAGE,

@@ -64,3 +64,14 @@
 - **Owner's sign-in (`T054`, FR-019, `FR-GA-04`)**: The API already accepted an owner token on `POST /guest/wake`, but the web app never sent one. Six of seven new web tests failed before the fix. They cover the start screen, a restart of the API without losing a draft, one start for several requests, a failed start with retry, an expired sign-in and a single repetition. A security review of the pushed commit then found that the repeated request could run under another account that had signed in meanwhile. The client now compares the account in the token first, and three more tests cover that. The API test for the owner's token passed from the start, because that part was not broken.
 - **CC-09 manual review**: The API client detects the refusal and repeats the request. The session provider owns the start, as it does for guests. No new export, dependency, route or SQL.
 - **Live check on `dev`**: `UNAVAILABLE`. It is step 10 of the [v4.7 deployment runbook](../../docs/deploy-v4.7-guest-access.md#7-smoke-check).
+
+## Smoke check on `dev` (2026-12-30, images of `635d8247`)
+
+The project owner did the browser steps. A coding agent checked the database, the request log and the guest list. The steps are in the [v4.7 deployment runbook](../../docs/deploy-v4.7-guest-access.md#7-smoke-check).
+
+- **Passed**: step 1 (invalid link refused with `403`, no database start), step 3 (notice, also after a reload, after going back and after opening the link again), step 4 (upload ready after about 18 seconds), steps 5 and 6 (two answers, then the limit; 2 of 2 requests and 19,328 of 200,000 tokens).
+- **Failed**: step 2. `POST /guest/wake` answered `200 ready` four seconds after the start command, and `POST /guest/redeem` failed twice with `500`. The third try succeeded 3 minutes 44 seconds after the first.
+- **Cause (`T055`, FR-018, `FR-GA-04`)**: Cloud SQL reports `RUNNABLE` + `ALWAYS` long before PostgreSQL accepts connections. The database log shows the first start after 2 minutes 49 seconds and one restart 8 seconds later. Two earlier starts restarted after 15 and 18 seconds.
+- **Fix**: the new API tests failed before it (`/guest/wake` answered `500` instead of `202` after a real pause) and pass now. They use a relay that refuses connections, cut an existing connection and check that polling schedules only one idle check. The web test for the waiting time failed before the text was corrected.
+- **CC-09 manual review**: the SQL and the classification of connection errors are in `packages/db`, the decision is in the API's database lifecycle, and the route is unchanged. No new dependency or exception.
+- **Still open**: the fix is not deployed. Steps 2 and 8 have to be repeated with it.

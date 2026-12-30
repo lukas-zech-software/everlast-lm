@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppGate } from "../src/components/app-gate.tsx";
+import { GuestWakeScreen } from "../src/features/guest/guest-wake-screen.tsx";
 import { SessionProvider, useGuestActions } from "../src/lib/auth/session.tsx";
 
 /**
@@ -27,6 +28,13 @@ describe("US2: Guest wake screen & polling (FR-GA-04, SC-004)", () => {
       </button>
     );
   }
+
+  it("names a waiting time that matches the measured starts (T055, FR-018)", () => {
+    render(<GuestWakeScreen />);
+    expect(screen.getByTestId("guest-wake-screen").textContent).toContain(
+      "This usually takes about 4 minutes.",
+    );
+  });
 
   it("shows GuestWakeScreen while polling 202 starting and transitions to disclaimer once 200 ready + redeem", async () => {
     let wakeCalls = 0;

@@ -42,7 +42,7 @@ Existing `ServiceUnavailable` (`503`) is returned on standard workspace routes w
   - OR `Authorization: Bearer <owner_id_token>` (verifies Identity Platform RS256 token via Google public certs).
 - **Responses**:
   - `200 OK`: `{ "state": "ready" }` — DB is already awake, migrated, and swept.
-  - `202 Accepted`: `{ "state": "starting", "poll_after_seconds": 4 }` — startup triggered (or joined existing in-flight startup).
+  - `202 Accepted`: `{ "state": "starting", "poll_after_seconds": 4 }` — startup triggered (or joined existing in-flight startup), or Cloud SQL already reports a running instance but the database cannot be used yet (`T055`). A start took 3 to 4 minutes on `dev`.
   - `401 GuestSessionExpired`: invalid/expired/revoked guest token (0 Cloud SQL calls).
   - `403 GuestInvitationInvalid`: unknown/expired/used/malformed code (0 Cloud SQL calls).
   - `429 GuestRateLimited`: IP rate limit exceeded (0 Cloud SQL calls).

@@ -75,6 +75,56 @@ export async function probeDatabase(pool: Pool): Promise<boolean> {
   }
 }
 
+/** Socket errors and SQLSTATEs of a server that is stopped, starting or shutting down. */
+const UNAVAILABLE_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOENT",
+  "EPIPE",
+  "ETIMEDOUT",
+  "57P01", // admin_shutdown
+  "57P02", // crash_shutdown
+  "57P03", // cannot_connect_now
+]);
+/** `pg` reports a closed or timed-out connection without a code. */
+const UNAVAILABLE_MESSAGE = /^(Connection terminated|timeout expired|timeout exceeded when trying)/;
+
+/** True if the server cannot be reached right now, as opposed to a wrong configuration or query (FR-GA-04). */
+export function isDatabaseUnavailable(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: unknown }).code;
+  return (
+    (typeof code === "string" && (UNAVAILABLE_CODES.has(code) || code.startsWith("08"))) ||
+    UNAVAILABLE_MESSAGE.test(err.message)
+  );
+}
+
+/**
+ * True if a new connection works and the server has been up for `minUptimeSeconds` (FR-GA-04). Never uses a pooled
+ * connection, because that says nothing about the next one.
+ */
+export async function isDatabaseSettled(
+  config: PoolConfig,
+  minUptimeSeconds: number,
+): Promise<boolean> {
+  const client = new pg.Client({ ...config, connectionTimeoutMillis: 5_000, query_timeout: 5_000 });
+  // Without a listener, a connection that breaks between two calls would end the process.
+  client.on("error", () => undefined);
+  try {
+    await client.connect();
+    const { rows } = await client.query<{ settled: boolean }>(
+      "SELECT now() - pg_postmaster_start_time() >= make_interval(secs => $1) AS settled",
+      [minUptimeSeconds],
+    );
+    return rows[0]?.settled === true;
+  } catch (err) {
+    if (isDatabaseUnavailable(err)) return false;
+    throw err;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 const RETRYABLE_SQLSTATES = new Set(["40001", "40P01"]); // serialization_failure, deadlock_detected
 
 export class RetryableFailureError extends AppError {

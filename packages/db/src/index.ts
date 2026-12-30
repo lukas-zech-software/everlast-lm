@@ -57,7 +57,7 @@ export * from "./notebooks.ts";
 export * from "./quota.ts";
 export * from "./scope-guard.ts";
 export * from "./cleanup.ts";
-export type { Pool, PoolClient } from "pg";
+export type { Pool, PoolClient, PoolConfig } from "pg";
 export * from "./ingestion.ts";
 export * from "./scoped-context.ts";
 // Release v3 package 3.1 (specs/009): linked imports, durable re-sync operations, rename/removal.
