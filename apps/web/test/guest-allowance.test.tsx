@@ -1,6 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GUEST_FILE_TYPE_MESSAGE, type GuestQuotaSummary } from "@everlast-lm/contracts";
+import {
+  GUEST_FILE_TYPE_MESSAGE,
+  type EndpointName,
+  type GuestQuotaSummary,
+} from "@everlast-lm/contracts";
 import { AppGate } from "../src/components/app-gate.tsx";
 import { ToastProvider } from "../src/components/toast.tsx";
 import { GuestQuotaBanner } from "../src/features/guest/guest-quota-banner.tsx";
@@ -151,6 +155,12 @@ describe("What is left of the guest allowance, from the server (FR-GA-07, SC-005
       })
       .catch(() => undefined);
 
+  /** The answer does not matter here; the number is loaded after failures too. */
+  const other = (name: EndpointName) => () =>
+    api()
+      .call(name, { params: {}, body: {} } as never)
+      .catch(() => undefined);
+
   const shown = (text: string) =>
     waitFor(() => {
       expect(screen.getByTestId("guest-requests-left").textContent).toBe(text);
@@ -168,6 +178,13 @@ describe("What is left of the guest allowance, from the server (FR-GA-07, SC-005
   it.each<[string, () => Promise<unknown>]>([
     ["a chat answer", ask],
     ["a note action", noteAction],
+    // T034: explanations and mind map questions use a request; the app's own calls change the warning.
+    ["a quiz explanation", other("explainLearningItem")],
+    ["a mind map question", other("mindmapDrilldown")],
+    ["the overview", other("getNotebookOverview")],
+    ["follow-up suggestions", other("getMessageFollowUps")],
+    ["a graded quiz answer", other("gradeQuizAnswer")],
+    ["report suggestions", other("getReportSuggestions")],
   ])("shows the new number after %s without a reload", async (_name, run) => {
     open();
     await shown("30 of 30 requests left");

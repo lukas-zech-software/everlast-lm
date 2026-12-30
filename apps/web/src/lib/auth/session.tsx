@@ -13,6 +13,7 @@ import {
 import {
   GUEST_DEFAULT_LIMITS,
   GuestLimitKindSchema,
+  type EndpointName,
   type GuestLimitKind,
   type GuestQuotaSummary,
   type GuestSessionResponse,
@@ -31,6 +32,16 @@ import { createAuthClient as defaultCreateAuthClient } from "./create-auth-clien
 
 const GUEST_TOKEN_KEY = "everlast.guest.token";
 const WAKE_TIMEOUT_MS = 300_000;
+
+/** Calls besides chat and note actions that can use a guest's requests or tokens (FR-GA-07). */
+const USES_ALLOWANCE: ReadonlySet<EndpointName> = new Set<EndpointName>([
+  "explainLearningItem",
+  "mindmapDrilldown",
+  "getNotebookOverview",
+  "getMessageFollowUps",
+  "getReportSuggestions",
+  "gradeQuizAnswer",
+]);
 
 export interface GuestSessionContext {
   readonly serverNow: string;
@@ -497,7 +508,6 @@ export function SessionProvider({
         void restoreGuestToken(guestToken, runId);
       },
     });
-    /** Answers and note actions use the allowance, refusals only its tokens (FR-GA-07). */
     const thenRefresh = async <T,>(turn: Promise<T>): Promise<T> => {
       try {
         return await turn;
@@ -509,6 +519,10 @@ export function SessionProvider({
       refresh,
       api: {
         ...client,
+        call: (name, options) => {
+          const result = client.call(name, options);
+          return USES_ALLOWANCE.has(name) ? thenRefresh(result) : result;
+        },
         streamChatTurn: (...args) => thenRefresh(client.streamChatTurn(...args)),
         streamNoteAssistant: (...args) => thenRefresh(client.streamNoteAssistant(...args)),
       } satisfies ApiClient,

@@ -182,7 +182,7 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
         origin_citations: input.origin_citations,
       });
       let outcome;
-      let limit: unknown;
+      let limit: AppError | undefined;
       try {
         outcome = await runUncounted(
           options.guestQuota,
@@ -194,7 +194,7 @@ export function createPostgresNoteSources(options: PostgresNoteSourcesOptions): 
             ),
         );
       } catch (err) {
-        if (isGuestLimit(err)) limit = err;
+        if (err instanceof AppError && isGuestLimit(err)) limit = err;
         else
           logFailure(
             "note_source.ingest",

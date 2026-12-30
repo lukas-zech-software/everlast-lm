@@ -43,7 +43,7 @@ export class GuestQuotaService implements GuestQuotaGate, OnApplicationBootstrap
     return endOrphanedGuestAttempts(pool, { process: "api", now: this.guestNow?.() });
   }
 
-  async getLimitsForUser(userId: string) {
+  async getLimitsForUser(userId: string): ReturnType<GuestQuotaGate["getLimitsForUser"]> {
     return this.config.guestAccessEnabled ? this.gate.getLimitsForUser(userId) : null;
   }
 
@@ -51,7 +51,9 @@ export class GuestQuotaService implements GuestQuotaGate, OnApplicationBootstrap
     if (this.config.guestAccessEnabled) await this.gate.assertAvailable(input);
   }
 
-  async beginAttempt(input: { userId: string; feature: string; holdsRequest: boolean }) {
+  async beginAttempt(
+    input: Parameters<GuestQuotaGate["beginAttempt"]>[0],
+  ): ReturnType<GuestQuotaGate["beginAttempt"]> {
     return this.config.guestAccessEnabled ? this.gate.beginAttempt(input) : null;
   }
 

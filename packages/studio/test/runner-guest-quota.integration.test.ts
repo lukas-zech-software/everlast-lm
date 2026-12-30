@@ -161,7 +161,7 @@ describe("StudioJobRunner and the guest allowance (FR-GA-05, FR-GA-07, C-03)", (
     });
     expect(await runnerWith(removing.model).run((await guest.queue()).id)).toMatchObject({
       status: "Failed",
-      failure: { code: expect.stringMatching(/^(SourceChanged|Unauthorized)$/) },
+      failure: { code: expect.stringMatching(/^(SourceChanged|Unauthorized)$/) as unknown },
     });
     expect(removing.caps).toHaveLength(2);
     expect(await ledger(guest.userId)).toMatchObject({ requests: 0, held: 0, reserved: 0 });

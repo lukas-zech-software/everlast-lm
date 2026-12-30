@@ -11,6 +11,7 @@ import {
   createGuestQuotaGate,
   createNotebook,
   getSourceById,
+  requestSourceSync,
   reserveSources,
   type Pool,
 } from "@everlast-lm/db";
@@ -19,9 +20,18 @@ import {
   seedTestGuestInvitation,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
+import { DOCX_MEDIA_TYPE } from "@everlast-lm/contracts";
+import { roadmapHtml } from "@everlast-lm/testkit/multimodal-fixtures";
 import { buildPdf } from "@everlast-lm/testkit/pdf-builder";
 import { createAudioAdapter, createVideoAdapter } from "../src/ingestion/media.ts";
-import { normalizeSource, type IngestionDeps } from "../src/ingestion/pipeline.ts";
+import { extractPdf } from "../src/ingestion/extract.ts";
+import {
+  normalizeSource,
+  processIngestJob,
+  type IngestionDeps,
+  type SourceAdapter,
+} from "../src/ingestion/pipeline.ts";
+import { processSyncJob } from "../src/ingestion/sync.ts";
 import { createWebAdapter, type Transport } from "../src/ingestion/web.ts";
 import { createWorkerHandler } from "../src/server.ts";
 
@@ -219,10 +229,21 @@ describe("Worker guest quotas & activity watermark (FR-GA-04, FR-GA-05)", () => 
         transport,
         policy: { privateNetworks: [], allowedPrivateHosts: [] },
       };
+      const renderedScan: SourceAdapter = async (ctx) => ({
+        doc: await extractPdf(scannedPdf, ctx.deps.ocr),
+        viewerKind: "pages",
+        byteSize: scannedPdf.length,
+        screen: true,
+      });
       const deps: IngestionDeps = {
         pool,
         storage,
-        embedder: { model: "unused", embed: () => Promise.resolve([]) },
+        embedder: {
+          model: "test-embedder",
+          embed: (texts) =>
+            Promise.resolve(texts.map(() => Array.from({ length: 768 }, () => 0.01))),
+        },
+        screener: { name: "clean", screen: () => Promise.resolve({ verdict: "clean" as const }) },
         ocr: {
           name: "test-ocr",
           recognize: (_bytes, scanned) => {
@@ -234,6 +255,9 @@ describe("Worker guest quotas & activity watermark (FR-GA-04, FR-GA-05)", () => 
           audio: createAudioAdapter({ transcriber }),
           video: createVideoAdapter({ transcriber, storage, web }),
           web: createWebAdapter(web),
+          // Office files and Drive documents are rendered to PDF, then read with the engine they are given.
+          drive: renderedScan,
+          office: renderedScan,
         },
         guestQuota: createGuestQuotaGate(pool, { process: "worker" }),
       };
@@ -267,20 +291,59 @@ describe("Worker guest quotas & activity watermark (FR-GA-04, FR-GA-05)", () => 
           });
           return textOf(sourceId);
         },
-        async link(kind: "web" | "video", url: string) {
+        async link(linkKind: "web" | "video", url: string) {
           const admitted = await admitLinkedImport(pool, userId, notebook.id, {
             attempt_id: randomUUID(),
-            kind,
+            kind: linkKind,
             url,
           });
           return textOf(admitted.source.id);
+        },
+        /** Imports a web page, then imports it again after `change`. */
+        async sync(url: string, change: () => void) {
+          const { source, operation } = await admitLinkedImport(pool, userId, notebook.id, {
+            attempt_id: randomUUID(),
+            kind: "web",
+            url,
+          });
+          await processIngestJob(deps, {
+            source_id: source.id,
+            attempt_id: source.attempt_id,
+            operation_id: operation.operation_id,
+          });
+          expect(await getSourceById(pool, source.id)).toMatchObject({
+            status: "Ready",
+            failure_code: null,
+          });
+          change();
+          const again = await requestSourceSync(pool, userId, notebook.id, source.id, {
+            attemptId: randomUUID(),
+            trigger: "manual",
+          });
+          return processSyncJob(deps, { operation_id: again.operation.operation_id });
+        },
+        async imported(format: "drive" | "office") {
+          const { source } = await admitLinkedImport(pool, userId, notebook.id, {
+            attempt_id: randomUUID(),
+            kind: "web",
+            url: PAGE,
+          });
+          const record = (await getSourceById(pool, source.id))!;
+          const { doc } = await normalizeSource(
+            deps,
+            format === "drive"
+              ? { ...record, link_kind: "drive" }
+              : { ...record, link_kind: null, media_type: DOCX_MEDIA_TYPE },
+            () => Promise.resolve(),
+          );
+          return doc.pages.map((p) => p.text).join(" ");
         },
       };
     }
 
     it("starts neither for a guest and names the reason", async () => {
       const guest = await account("guest");
-      const unavailable = expect.objectContaining({ code: "GuestFileTypeUnavailable" });
+      const unavailable: unknown = expect.objectContaining({ code: "GuestFileTypeUnavailable" });
       await expect(guest.upload("application/pdf", scannedPdf)).rejects.toEqual(unavailable);
       await expect(guest.upload("audio/mpeg", Buffer.from("sound"))).rejects.toEqual(unavailable);
       await expect(guest.link("video", PAGE)).rejects.toEqual(unavailable);
@@ -302,6 +365,30 @@ describe("Worker guest quotas & activity watermark (FR-GA-04, FR-GA-05)", () => 
       await expect(guest.link("video", captions)).rejects.toMatchObject({
         code: "GuestQuotaExceeded",
       });
+    });
+
+    /** [027-fair-guest-allowance] T036 */
+    it("reads no scans in Drive and Office documents or when a source is imported again", async () => {
+      const unavailable: unknown = expect.objectContaining({ code: "GuestFileTypeUnavailable" });
+      const page = "https://media.example.test/page";
+      const text = { type: "text/html", body: roadmapHtml("May") };
+      const scan = { type: "application/pdf", body: scannedPdf };
+      const guest = await account("guest");
+      await expect(guest.imported("drive")).rejects.toEqual(unavailable);
+      await expect(guest.imported("office")).rejects.toEqual(unavailable);
+      pages[page] = text;
+      expect(await guest.sync(page, () => (pages[page] = scan))).toMatchObject({
+        status: "failed",
+        code: "GuestFileTypeUnavailable",
+      });
+      expect(guest.paid).toEqual({ ocr: 0, transcriptions: 0 });
+
+      const owner = await account("owner");
+      expect(await owner.imported("drive")).toBe(SCAN);
+      expect(await owner.imported("office")).toBe(SCAN);
+      pages[page] = text;
+      await owner.sync(page, () => (pages[page] = scan));
+      expect(owner.paid.ocr).toBe(3);
     });
 
     it("keeps both for owner accounts", async () => {

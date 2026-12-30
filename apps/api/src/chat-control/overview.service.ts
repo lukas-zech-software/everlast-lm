@@ -1,4 +1,4 @@
-import { runUncounted } from "@everlast-lm/cloud";
+import { isGuestLimit, runUncounted } from "@everlast-lm/cloud";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -81,6 +81,7 @@ export class OverviewService {
           ),
       );
     } catch (err) {
+      if (isGuestLimit(err)) throw err;
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }
     const prompts = [...new Set(generated.starter_prompts.map((p) => p.trim()))].filter(

@@ -62,10 +62,10 @@ function fakeGate(limit = 200_000) {
 const open = (gate: GuestQuotaGate | undefined) =>
   openGuestAttempt(gate, { userId: "guest", feature: "chat", holdsRequest: true });
 
-const quotaError = expect.objectContaining({
+const quotaError: unknown = expect.objectContaining({
   code: "GuestQuotaExceeded",
   status: 429,
-  details: expect.objectContaining({ limit: "tokens" }),
+  details: expect.objectContaining({ limit: "tokens" }) as unknown,
 });
 
 describe("Metering of guest AI calls (FR-GA-05)", () => {
@@ -285,7 +285,9 @@ describe("AI adapters inside a guest attempt (FR-GA-05)", () => {
       )
       .catch(() => undefined);
     expect(counted).toHaveLength(1);
-    expect(counted[0]).toMatchObject({ config: { systemInstruction: expect.any(String) } });
+    expect(counted[0]).toMatchObject({
+      config: { systemInstruction: expect.any(String) as unknown },
+    });
     expect(state.used).toBe(2_010);
   });
 

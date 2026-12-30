@@ -41,16 +41,15 @@ describe("Studio report model in content mode full (R13, R17)", () => {
   it("logs the full error of a failed attempt and keeps it as the cause", async () => {
     const m = VertexReportModel.fromFactory(
       "p",
-      () =>
-        ({
-          models: {
-            generateContent: () =>
-              Promise.reject(
-                Object.assign(new Error(`Resource exhausted for ${BLUEBIRD}`), { status: 429 }),
-              ),
-            countTokens: () => Promise.resolve({ totalTokens: 10 }),
-          },
-        }) as never,
+      () => ({
+        models: {
+          generateContent: () =>
+            Promise.reject(
+              Object.assign(new Error(`Resource exhausted for ${BLUEBIRD}`), { status: 429 }),
+            ),
+          countTokens: () => Promise.resolve({ totalTokens: 10 }),
+        },
+      }),
       { retryDelaysMs: [] },
     );
     const error = await m.extract(request).catch((e: unknown) => e);

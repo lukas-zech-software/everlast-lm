@@ -39,7 +39,7 @@
 ### Tests for User Story 1 (mandatory, first)
 
 - [X] T011 [US1] Write failing API tests: answer counts one; refusal, error, cancellation and replay count none; a closed connection after publication counts one; guide, emoji, overview, report suggestions, follow-ups and quiz grading count none; tokens of all of them are counted, including the search embeddings of note actions and Studio questions (`FR-GA-07`, `FR-GA-05`, `FR-GC-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
-- [X] T012 [P] [US1] Write failing Studio tests: several calls count one; refused, failed citation check, cancelled and unpublished items count none; (`FR-GA-07`, `C-03`) in `packages/studio/test/runner-guest-quota.integration.test.ts`
+- [X] T012 [P] [US1] Write failing Studio tests: several calls count one; refused, failed citation check, cancelled and unpublished items count none (`FR-GA-07`, `C-03`) in `packages/studio/test/runner-guest-quota.integration.test.ts`
 - [X] T013 [P] [US1] Write failing worker test: an import counts tokens and no request (`FR-GA-07`, `FR-SI-01`) in `apps/worker/test/guest-worker.integration.test.ts`
 
 ### Implementation for User Story 1
@@ -97,11 +97,11 @@
 
 ## Phase 6: Evidence and completion
 
-- [ ] T028 Run all checks of `quickstart.md` and record commands, numbers and missing checks (`Gate v4.7` #1 to #4) in `specs/027-fair-guest-allowance/validation.md`
-- [ ] T029 [P] Run the deterministic citation and leakage suites, because chat orchestration changed (`NFR-EVAL-02`, `NFR-EVAL-04`) in `packages/evals/`
-- [ ] T030 Check the boundary table against the final diff with `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts` (`C-03`, `FR-GA-05`, `CC-09`) in `specs/027-fair-guest-allowance/plan.md`
-- [ ] T031 Flow implementation findings back to the cards, the SRS and `D36`, and update the superseded text of `FR-020` to `FR-023` (`FR-GA-05`, `FR-GA-07`, `CC-01`) in `specs/022-guest-invitation-access/spec.md` and the listed documents
-- [ ] T032 Add the measured change and the closed gaps, and leave "Results with guests" empty (`FR-GA-07`) in `specs/022-guest-invitation-access/story/16-report.md` and `build.md`
+- [X] T028 Run all checks of `quickstart.md` and record commands, numbers and missing checks (`Gate v4.7` #1 to #4) in `specs/027-fair-guest-allowance/validation.md`
+- [X] T029 [P] Run the deterministic citation and leakage suites, because chat orchestration changed (`NFR-EVAL-02`, `NFR-EVAL-04`) in `packages/evals/`
+- [X] T030 Check the boundary table against the final diff with `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts` (`C-03`, `FR-GA-05`, `CC-09`) in `specs/027-fair-guest-allowance/plan.md`
+- [X] T031 Flow implementation findings back to the cards, the SRS and `D36`, and update the superseded text of `FR-020` to `FR-023` (`FR-GA-05`, `FR-GA-07`, `CC-01`) in `specs/022-guest-invitation-access/spec.md` and the listed documents
+- [X] T032 Add the measured change and the closed gaps, and leave "Results with guests" empty (`FR-GA-07`) in `specs/022-guest-invitation-access/story/16-report.md` and `build.md`
 - [ ] T033 Ask the owner how the pull request is reviewed, then open it with the evidence (`Gate v4.7`) in `specs/027-fair-guest-allowance/validation.md`
 
 ## Dependencies & Execution Order
@@ -127,3 +127,9 @@
 - T002, T004, T011 and T012 record today's behaviour or its replacement before callers change (`FR-GA-05`, `C-03`).
 - T006 is the only change of a public port. All its consumers change in T009, T010 and T014 to T017.
 - T030 checks dependency directions, exports and workflow ownership on the final diff. A missing check is reported as `UNAVAILABLE`.
+
+## Phase 7: Convergence
+
+- [X] T034 Load the allowance again after every call that uses it, also quiz explanations, mind map questions, overview, follow-ups and grading, in `apps/web/src/lib/auth/session.tsx` per `FR-GA-07`, FR-013, SC-005 (partial)
+- [X] T035 Name the reached limit when the overview cannot be created in `apps/api/src/chat-control/overview.service.ts` per `FR-GA-07`, FR-014 (partial)
+- [X] T036 Test a guest's Drive import and repeated import without text recognition in `apps/worker/test/guest-worker.integration.test.ts` per `FR-GA-05`, FR-012, T019 (partial)

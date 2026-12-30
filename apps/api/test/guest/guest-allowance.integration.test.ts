@@ -144,8 +144,8 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
         learningModels: {
           quizModel: {
             id: quiz.id,
-            extract: (request) => metered("quiz", () => quiz.extract(request)),
-            compose: (request) => metered("quiz", () => quiz.compose(request)),
+            extract: (input) => metered("quiz", () => quiz.extract(input)),
+            compose: (input) => metered("quiz", () => quiz.compose(input)),
           },
         },
         quizGrader: {
@@ -304,7 +304,7 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
       artifact: {
         id: string;
         status: string;
-        payload_json: { questions: { id: string; type: string }[] } | null;
+        payload_json: { questions: Array<{ id: string; type: string }> } | null;
       };
     }
     let current: Quiz["artifact"] | undefined;
@@ -409,7 +409,7 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
     const question = quizItem.payload_json!.questions.find((q) => q.type === "short_answer")!;
     const noteId = await createNote(guest);
 
-    const own: [Kind, () => Promise<{ status: number }>][] = [
+    const own: Array<[Kind, () => Promise<{ status: number }>]> = [
       ["overview", () => api(guest, "POST", "/overview", scope(guest))],
       [
         "followUps",
@@ -540,7 +540,10 @@ describe("What a guest's allowance is used for (FR-GA-05, FR-GA-07)", () => {
           error: { code: "GuestQuotaExceeded", details: { limit } },
         });
       }
-      await api(guest, "POST", "/overview", scope(guest));
+      // T035: the overview names the limit as well.
+      const overview = await api(guest, "POST", "/overview", scope(guest));
+      expect(overview.status).toBe(429);
+      expect(overview.json()).toMatchObject({ error: { details: { limit } } });
       await api(guest, "POST", `/chat/messages/${answer!.id}/follow-ups`, scope(guest));
       await api(guest, "GET", `/sources/${guest.sourceId}/guide`);
       await api(guest, "POST", "/studio/report-suggestions", scope(guest));

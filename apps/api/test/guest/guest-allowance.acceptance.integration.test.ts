@@ -260,7 +260,7 @@ describe("Guest allowance with default limits (FR-GA-07, Gate v4.7 #1)", () => {
     await expect
       .poll(
         async () => {
-          const { rows } = await db.pool.query<{ features: string[] }>(
+          const { rows } = await db.pool.query<{ features: string[] | null }>(
             `SELECT array_agg(DISTINCT feature) AS features FROM guest_quota_reservations
              WHERE guest_user_id = $1 AND status <> 'reserved'`,
             [guest.guestUserId],
@@ -292,7 +292,9 @@ describe("Guest allowance with default limits (FR-GA-07, Gate v4.7 #1)", () => {
       const final = text
         .split("\n")
         .filter((line) => line.startsWith("data:") && line.includes('"messages"'))
-        .map((line) => JSON.parse(line.slice(5)) as { messages: { id: string; kind: string }[] })
+        .map(
+          (line) => JSON.parse(line.slice(5)) as { messages: Array<{ id: string; kind: string }> },
+        )
         .at(-1);
       const answer = final?.messages.at(-1);
       expect(answer?.kind).toBe("answer");

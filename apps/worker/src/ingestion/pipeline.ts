@@ -159,7 +159,7 @@ export function contentHashOf(doc: CanonicalDocument): string {
 }
 
 /** Demo accounts import text only: scans and recordings are billed outside of their token limit (FR-GA-05). */
-export const guestFileTypeUnavailable = () =>
+export const guestFileTypeUnavailable = (): IngestionFailure =>
   new IngestionFailure("GuestFileTypeUnavailable", GUEST_FILE_TYPE_MESSAGE);
 
 /** Turns a used-up allowance into a failure that the guest can read; other errors stay as they are. */
@@ -186,21 +186,21 @@ export async function normalizeSource(
     await deps.guestQuota?.assertAvailable({ userId: ownerId, holdsRequest: false });
   });
   if (isAudioMediaType(source.media_type)) throw guestFileTypeUnavailable();
-  let scanned = false;
+  const pages = { scanned: false };
   const ocr: OcrEngine = {
     name: "disabled-for-guests",
     recognize: () => {
-      scanned = true;
+      pages.scanned = true;
       return Promise.resolve(new Map<number, string>());
     },
   };
   const normalized = await normalizeWith({ ...deps, ocr }, source, progress, true).catch(
     (err: unknown) => {
       const noText = err instanceof IngestionFailure && err.code === "NoExtractableText";
-      throw scanned && noText ? guestFileTypeUnavailable() : err;
+      throw pages.scanned && noText ? guestFileTypeUnavailable() : err;
     },
   );
-  if (scanned && normalized.doc.pages.length === 0) throw guestFileTypeUnavailable();
+  if (pages.scanned && normalized.doc.pages.length === 0) throw guestFileTypeUnavailable();
   return normalized;
 }
 

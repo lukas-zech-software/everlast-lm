@@ -172,7 +172,7 @@ export async function meterGuestCall<T>(call: MeteredCall<T>, send: () => Promis
   const bytes = Buffer.byteLength(
     typeof call.request === "string" ? call.request : JSON.stringify(call.request),
   );
-  const { tokens: reserved, exactInput } = await reserve(state, call as MeteredCall<never>, bytes);
+  const { tokens: reserved, exactInput } = await reserve(state, call, bytes);
   const finish = async (used: TokenUsage | undefined) => {
     const inputTokens = count(used?.inputTokens);
     const outputTokens = count(used?.outputTokens);

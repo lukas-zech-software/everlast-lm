@@ -305,7 +305,10 @@ describe("Guest allowance ledger (FR-GA-05, FR-GA-07)", () => {
       status: "owner",
     });
     const { userId } = await guest();
-    await db.pool.query("UPDATE users SET guest_status = 'locked', guest_locked_at = now() WHERE id = $1", [userId]);
+    await db.pool.query(
+      "UPDATE users SET guest_status = 'locked', guest_locked_at = now() WHERE id = $1",
+      [userId],
+    );
     expect(await beginGuestAttempt(db.pool, { ...input, userId })).toEqual({ status: "locked" });
   });
 });
