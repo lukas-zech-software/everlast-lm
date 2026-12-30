@@ -25,12 +25,14 @@ export function GuestDisclaimerScreen({
   sessionDurationHours,
   serverNow,
   expiresAt,
+  requestsLeft,
   contactEmail,
   onAccept,
 }: {
   sessionDurationHours: number;
   serverNow?: string | undefined;
   expiresAt?: string | undefined;
+  requestsLeft: number;
   contactEmail: string;
   onAccept: () => Promise<void>;
 }): ReactNode {
@@ -77,8 +79,11 @@ export function GuestDisclaimerScreen({
         <ul className={styles.list}>
           <li>
             <strong>Time-limited demo:</strong> Your session expires automatically after{" "}
-            {sessionDurationHours} hours and cannot be reopened with the same link. AI requests and
-            workspace resources are strictly capped.
+            {sessionDurationHours} hours and cannot be reopened with the same link.
+          </li>
+          <li>
+            <strong>Limited AI use:</strong>{" "}
+            {`You have ${String(requestsLeft)} AI requests. Each answer, Studio item or note action uses one. Refused questions and errors use none.`}
           </li>
           <li>
             <strong>Technical tracking &amp; no personal data:</strong> All prompts, uploaded

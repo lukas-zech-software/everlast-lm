@@ -4,6 +4,7 @@ import { HashingTestEmbedder } from "@everlast-lm/cloud";
 import {
   createDatabase,
   createNotebook,
+  deletePendingSourceGuide,
   deleteSourceGuides,
   getSourceGuide,
   saveSourceGuide,
@@ -157,6 +158,20 @@ describe("[018] T041 Source Guide repository (FR-SI-02, FR-UI-02)", () => {
     );
     expect(await sweepOrphanedSourceGuides(db)).toBeGreaterThanOrEqual(1);
     expect(await getSourceGuide(db, notebook, sourceId, 1, "de-DE")).toBeNull();
+    expect(await getSourceGuide(db, notebook, sourceId, 1, "en-US")).not.toBeNull();
+  });
+
+  it("[027-fair-guest-allowance] drops exactly one pending guide and never a finished one (FR-GA-05)", async () => {
+    const { notebook, sourceId, chunkId } = await readySource();
+    const identity = { notebook_id: notebook, source_id: sourceId, revision: 1 };
+    await saveSourceGuide(db, ready(notebook, sourceId, chunkId, "en-US"));
+    for (const output_language of ["de-DE", "fr-FR"]) {
+      await saveSourceGuide(db, { ...identity, output_language, status: "GuidePending" });
+    }
+    await deletePendingSourceGuide(db, { ...identity, output_language: "de-DE" });
+    await deletePendingSourceGuide(db, { ...identity, output_language: "en-US" });
+    expect(await getSourceGuide(db, notebook, sourceId, 1, "de-DE")).toBeNull();
+    expect(await getSourceGuide(db, notebook, sourceId, 1, "fr-FR")).not.toBeNull();
     expect(await getSourceGuide(db, notebook, sourceId, 1, "en-US")).not.toBeNull();
   });
 });

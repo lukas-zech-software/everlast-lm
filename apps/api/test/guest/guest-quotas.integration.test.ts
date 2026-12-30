@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { LocalObjectStorage, reportTokenUsage } from "@everlast-lm/cloud";
+import { getGuestMaxOutputTokens, LocalObjectStorage } from "@everlast-lm/cloud";
 import {
   createTestDatabase,
   seedReadySource,
@@ -36,8 +36,7 @@ describe("US3: Strict per-guest LLM & workspace quotas (FR-GA-05, SC-005)", () =
     id: "test-grounded-model",
     generate(input) {
       modelCalls += 1;
-      observedMaxOutputTokens.push(input.maxOutputTokens);
-      reportTokenUsage({ inputTokens: 150, outputTokens: 100 });
+      observedMaxOutputTokens.push(getGuestMaxOutputTokens());
       const firstChunk = input.chunks[0]?.chunk_id;
       return Promise.resolve({
         status: "answered",

@@ -199,7 +199,9 @@ export function StudioPanel(props: StudioPanelProps): ReactElement {
 
   return (
     <section className={styles.panel} aria-label="Studio" data-testid="studio-panel">
-      {guestExhausted ? <GuestQuotaBanner contactEmail={guest.contactEmail} /> : null}
+      {guestExhausted ? (
+        <GuestQuotaBanner contactEmail={guest.contactEmail} limit={guest.quota.exhausted_limit} />
+      ) : null}
       {hint ? <p className={styles.hint}>{hint}</p> : null}
       <div className={styles.tiles} role="group" aria-label="Reports">
         {REPORT_TEMPLATES.map((t) => (

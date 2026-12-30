@@ -193,7 +193,7 @@ function parseSseBlock<S, F>(
   if (eventName === "error") {
     const err = ChatTurnErrorEventSchema.parse(raw);
     if (failureCallbacks) {
-      notifyFailureCallbacks(500, err.error.code, undefined, failureCallbacks);
+      notifyFailureCallbacks(500, err.error.code, err.error.details, failureCallbacks);
     }
     throw new ApiError(500, err.error.code, err.error.message, err.request_id);
   }

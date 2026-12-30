@@ -97,12 +97,8 @@ export function ChatPanel({
   scrollRef,
 }: ChatPanelProps): ReactElement {
   const session = useSession();
-  const guestExhausted =
-    session.status === "signed-in" &&
-    session.accountKind === "guest" &&
-    session.guest?.quota.exhausted === true;
-  const guestContactEmail =
-    session.status === "signed-in" && session.guest ? session.guest.contactEmail : "";
+  const guest = session.status === "signed-in" ? session.guest : undefined;
+  const guestExhausted = guest?.quota.exhausted === true;
   const sendDisabled =
     guestExhausted ||
     !readyToSend ||
@@ -162,7 +158,9 @@ export function ChatPanel({
         </div>
       ) : null}
 
-      {guestExhausted ? <GuestQuotaBanner contactEmail={guestContactEmail} /> : null}
+      {guestExhausted ? (
+        <GuestQuotaBanner contactEmail={guest.contactEmail} limit={guest.quota.exhausted_limit} />
+      ) : null}
 
       {streamError ? (
         <div className={styles.errorBanner} role="alert">

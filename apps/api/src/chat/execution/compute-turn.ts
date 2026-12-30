@@ -7,7 +7,7 @@ import {
   type Pool,
   type ScopeSnapshot,
 } from "@everlast-lm/db";
-import { runWithGuestAiContext, type GuestAiUsage, type ObjectStorage } from "@everlast-lm/cloud";
+import type { GuestAttemptScope, ObjectStorage } from "@everlast-lm/cloud";
 import type { UnifiedDocumentChunk } from "@everlast-lm/contracts";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import type { CodeCorrectionInput, GroundedModel } from "../../cloud/tokens.ts";
@@ -80,24 +80,17 @@ function abandonReasonForError(
 function correctWithTelemetry(
   model: GroundedModel,
   thread: ChatThreadRecord,
-  maxOutputTokens?: number,
-  usageAcc?: GuestAiUsage,
+  attempt: GuestAttemptScope,
 ): ((input: CodeCorrectionInput) => Promise<string>) | undefined {
   const correct = model.correctCode?.bind(model);
   if (!correct) return undefined;
-  return async (input) => {
-    const ran = await runWithGuestAiContext({ maxOutputTokens }, () =>
+  return (input) =>
+    attempt.run(() =>
       runWithTelemetryContext(
         { feature: "code_execution", notebookId: thread.notebook_id, userId: thread.user_id },
         () => correct(input),
       ),
     );
-    if (usageAcc) {
-      usageAcc.inputTokens += ran.usage.inputTokens;
-      usageAcc.outputTokens += ran.usage.outputTokens;
-    }
-    return ran.result;
-  };
 }
 
 export interface ComputeTurnInput {
@@ -111,8 +104,8 @@ export interface ComputeTurnInput {
   manifest: InputManifest;
   chunks: UnifiedDocumentChunk[];
   signal: AbortSignal;
-  maxOutputTokens?: number | undefined;
-  usageAcc?: GuestAiUsage | undefined;
+  /** The guest attempt of this turn; without a limit for owner accounts (FR-GA-05). */
+  attempt: GuestAttemptScope;
 }
 
 /** Streams truthful progress while the controller runs and resolves with its result. */
@@ -136,12 +129,7 @@ async function* runController(
       code: input.compute.computation.code,
       manifest: input.manifest,
       messageId,
-      correct: correctWithTelemetry(
-        input.model,
-        input.thread,
-        input.maxOutputTokens,
-        input.usageAcc,
-      ),
+      correct: correctWithTelemetry(input.model, input.thread, input.attempt),
       signal: input.signal,
       onStatus: (status) => {
         queue.push(status);

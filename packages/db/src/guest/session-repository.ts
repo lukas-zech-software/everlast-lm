@@ -52,7 +52,6 @@ export async function getGuestSessionState(
     max_sources_per_notebook: number;
     max_source_bytes: string | number;
     max_source_words: number;
-    active_reservations: number;
   }>(
     `SELECT s.id AS session_id, u.id AS guest_user_id, u.issuer, u.subject, u.guest_status,
             COALESCE(u.guest_expires_at, s.expires_at) AS expires_at, s.revoked_at,
@@ -60,7 +59,7 @@ export async function getGuestSessionState(
             u.disclaimer_accepted, u.disclaimer_accepted_at, u.disclaimer_version,
             q.requests_used, q.max_ai_requests, q.tokens_used, q.max_total_tokens,
             q.max_output_tokens_per_call, q.max_prompt_chars, q.max_notebooks,
-            q.max_sources_per_notebook, q.max_source_bytes, q.max_source_words, q.active_reservations
+            q.max_sources_per_notebook, q.max_source_bytes, q.max_source_words
      FROM guest_sessions s
      JOIN users u ON u.id = s.guest_user_id
      JOIN guest_invitations i ON i.id = s.invitation_id

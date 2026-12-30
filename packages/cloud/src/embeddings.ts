@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { geminiEmbeddingUsage, withGenAiSpan } from "@everlast-lm/telemetry";
 import { GoogleGenAI } from "@google/genai";
-import { reportTokenUsage } from "./ai-usage-context.ts";
+import { isGuestLimit, meterGuestCall } from "./ai-usage-context.ts";
 
 /**
  * Embedding boundary (D1, NFR-SEC-01). Production uses the Gemini embedding model on Vertex AI
@@ -95,30 +95,31 @@ export class VertexEmbedder implements Embedder {
   ): Promise<number[][]> {
     options?.signal?.throwIfAborted();
     try {
-      const response = await withGenAiSpan(
-        // DEV-10 R3: the embedded texts are recorded in the development content mode only (D29).
-        { operation: "embed_content", model: this.model, input: { task, contents: texts } },
-        () =>
-          this.client.models.embedContent({
-            model: this.model,
-            contents: texts,
-            config: {
-              taskType: task,
-              outputDimensionality: EMBEDDING_DIMENSIONS,
-              // Documents are chunked within the input limit and must never be truncated silently; a query up to the
-              // 10,000-code-point chat limit may exceed it, and lexical retrieval still sees the full question.
-              autoTruncate: task === "RETRIEVAL_QUERY",
-              ...(options
-                ? {
-                    httpOptions: { retryOptions: { attempts: 1 } },
-                    ...(options.signal ? { abortSignal: options.signal } : {}),
-                  }
-                : {}),
-            },
-          }),
-        geminiEmbeddingUsage,
-      );
-      reportTokenUsage(geminiEmbeddingUsage(response));
+      const send = () =>
+        withGenAiSpan(
+          // DEV-10 R3: the embedded texts are recorded in the development content mode only (D29).
+          { operation: "embed_content", model: this.model, input: { task, contents: texts } },
+          () =>
+            this.client.models.embedContent({
+              model: this.model,
+              contents: texts,
+              config: {
+                taskType: task,
+                outputDimensionality: EMBEDDING_DIMENSIONS,
+                // Documents are chunked within the input limit and must never be truncated silently; a query up to the
+                // 10,000-code-point chat limit may exceed it, and lexical retrieval still sees the full question.
+                autoTruncate: task === "RETRIEVAL_QUERY",
+                ...(options
+                  ? {
+                      httpOptions: { retryOptions: { attempts: 1 } },
+                      ...(options.signal ? { abortSignal: options.signal } : {}),
+                    }
+                  : {}),
+              },
+            }),
+          geminiEmbeddingUsage,
+        );
+      const response = await meterGuestCall({ request: texts, usage: geminiEmbeddingUsage }, send);
       const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
       if (
         vectors.length !== texts.length ||
@@ -128,6 +129,7 @@ export class VertexEmbedder implements Embedder {
       }
       return vectors.map(normalize);
     } catch (err) {
+      if (isGuestLimit(err)) throw err; // our own limit, not a rate limit of the provider
       const status = (err as { status?: number }).status;
       if (
         !options?.signal?.aborted &&

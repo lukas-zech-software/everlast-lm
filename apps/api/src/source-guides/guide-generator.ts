@@ -4,6 +4,7 @@ import {
   countCodePoints,
   type SourceGuideStatus,
 } from "@everlast-lm/contracts";
+import { isGuestLimit } from "@everlast-lm/cloud";
 import { logFailure } from "@everlast-lm/cloud/log";
 import {
   captureScopeSnapshot,
@@ -12,6 +13,7 @@ import {
   verifyScopeSnapshot,
   type Pool,
   type SaveSourceGuideInput,
+  type SourceGuideIdentity,
 } from "@everlast-lm/db";
 import type { StructuredModel, StructuredSourceMaterial } from "../cloud/tokens.ts";
 import { countSentences } from "./guide-sentences.ts";
@@ -24,7 +26,7 @@ export { countSentences } from "./guide-sentences.ts";
  * C-02 singleton read of `(source_id, revision)` → `GuidePending` → model call (3 attempts, `100 ms` then `200 ms`,
  * transient errors only) → D13 chunk-ID and limit validation (reject, never truncate) → snapshot re-check →
  * `GuideReady`. After authorization every failure stores `GuideFailed` with a fixed code; upstream text never reaches
- * stored state, responses or logs.
+ * stored state, responses or logs. A call that does not fit into a guest's tokens stores nothing (FR-GA-05).
  */
 
 export const GUIDE_MAX_WORDS = 350;
@@ -52,6 +54,8 @@ export interface GuideReader {
 
 export interface GuideStore {
   save: (guide: SaveSourceGuideInput) => Promise<void>;
+  /** Removes the `GuidePending` row of a run that never started (FR-GA-05). */
+  dropPending: (guide: SourceGuideIdentity) => Promise<void>;
 }
 
 export interface GuidePipelineDeps {
@@ -176,6 +180,11 @@ export async function runGuidePipeline(
     });
     return { status: "GuideReady" };
   } catch (err) {
+    if (isGuestLimit(err)) {
+      // Nothing failed: the call did not fit into a guest's tokens. The next open or Ready dispatch tries again.
+      await deps.store.dropPending(identity);
+      throw err;
+    }
     // NFR-SEC-01: names and stack frames only; model and source text never reach the log.
     logFailure(
       "source_guide.generate",

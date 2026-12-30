@@ -194,7 +194,6 @@ export class StudioService implements BeforeApplicationShutdown {
 
   private async enforceGuestCreateLimits(
     userId: string,
-    pluginType: string,
     params: Record<string, unknown>,
   ): Promise<void> {
     if (!this.guestQuota) return;
@@ -215,14 +214,7 @@ export class StudioService implements BeforeApplicationShutdown {
       );
     }
     // Fail fast on exhausted guest quota before enqueueing a doomed artifact.
-    const probe = await this.guestQuota.reserveAiCall({
-      userId,
-      feature: pluginType,
-      mode: "interactive",
-    });
-    if (probe && probe !== "exhausted") {
-      await this.guestQuota.releaseAiCall(probe.reservationId).catch(() => undefined);
-    }
+    await this.guestQuota.assertAvailable({ userId, holdsRequest: true });
   }
 
   async create(
@@ -236,7 +228,7 @@ export class StudioService implements BeforeApplicationShutdown {
     );
     if (prior) return this.visibleArtifact(caller, prior);
     const { params, field } = jobParams(body);
-    await this.enforceGuestCreateLimits(caller.userId, body.plugin_type, params);
+    await this.enforceGuestCreateLimits(caller.userId, params);
     const snapshot = (
       await captureScopeSnapshot(
         this.pool,

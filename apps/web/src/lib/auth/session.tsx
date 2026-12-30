@@ -12,6 +12,9 @@ import {
 } from "react";
 import {
   GUEST_DEFAULT_LIMITS,
+  GuestLimitKindSchema,
+  type EndpointName,
+  type GuestLimitKind,
   type GuestQuotaSummary,
   type GuestSessionResponse,
   type SignInMethod,
@@ -30,15 +33,31 @@ import { createAuthClient as defaultCreateAuthClient } from "./create-auth-clien
 const GUEST_TOKEN_KEY = "everlast.guest.token";
 const WAKE_TIMEOUT_MS = 300_000;
 
+/** Calls besides chat and note actions that can use a guest's requests or tokens (FR-GA-07). */
+const USES_ALLOWANCE: ReadonlySet<EndpointName> = new Set<EndpointName>([
+  "explainLearningItem",
+  "mindmapDrilldown",
+  "getNotebookOverview",
+  "getMessageFollowUps",
+  "getReportSuggestions",
+  "gradeQuizAnswer",
+]);
+
 export interface GuestSessionContext {
   readonly serverNow: string;
   readonly expiresAt: string;
   readonly sessionDurationHours: number;
   readonly contactEmail: string;
   readonly quota: GuestQuotaSummary;
-  readonly markQuotaExhausted: (details?: { contactEmail?: string | undefined }) => void;
+  readonly markQuotaExhausted: (details?: GuestLimitDetails) => void;
   readonly markExpired: () => void;
+  /** Loads what is left of the allowance (FR-GA-07). Never fails; without an answer the last state stays. */
   readonly refreshSession: () => Promise<void>;
+}
+
+interface GuestLimitDetails {
+  contactEmail?: string | undefined;
+  limit?: GuestLimitKind | undefined;
 }
 
 export type Session =
@@ -66,6 +85,7 @@ export type Session =
       expiresAt: string;
       serverNow: string;
       disclaimerVersion: string;
+      requestsLeft: number;
       contactEmail: string;
       acceptDisclaimer: () => Promise<void>;
     }
@@ -169,6 +189,8 @@ export function SessionProvider({
   const [contactEmail, setContactEmail] = useState(initialContactEmail);
   const [guestState, setGuestState] = useState<GuestState>({ kind: "none" });
   const wakeAbortRef = useRef(0);
+  /** Number of the last started and of the last shown load of the guest session. */
+  const refreshes = useRef({ started: 0, shown: 0 });
 
   const publicApi = useMemo(
     () =>
@@ -404,7 +426,7 @@ export function SessionProvider({
     [contactEmail],
   );
 
-  const markGuestQuotaExhausted = useCallback((details?: { contactEmail?: string | undefined }) => {
+  const markGuestQuotaExhausted = useCallback((details?: GuestLimitDetails) => {
     if (details?.contactEmail) setContactEmail(details.contactEmail);
     setGuestState((current) => {
       if (current.kind !== "active") return current;
@@ -413,7 +435,11 @@ export function SessionProvider({
         info: {
           ...current.info,
           contact_email: details?.contactEmail ?? current.info.contact_email,
-          quota: { ...current.info.quota, exhausted: true },
+          quota: {
+            ...current.info.quota,
+            exhausted: true,
+            exhausted_limit: details?.limit ?? current.info.quota.exhausted_limit,
+          },
         },
       };
     });
@@ -436,41 +462,86 @@ export function SessionProvider({
   const guestToken =
     guestState.kind === "active" || guestState.kind === "disclaimer" ? guestState.token : null;
 
-  const guestApi = useMemo(
-    () =>
-      guestToken === null
-        ? null
-        : createApiClient({
-            baseUrl: apiBaseUrl,
-            getToken: () => Promise.resolve(guestToken),
-            onGuestSessionExpired: (email) => markGuestExpired(email),
-            onGuestQuotaExceeded: (details) =>
-              markGuestQuotaExhausted({
-                contactEmail:
-                  typeof details?.contact_email === "string" ? details.contact_email : undefined,
-              }),
-            onDisclaimerRequired: () => {
-              setGuestState((current) =>
-                current.kind === "active"
-                  ? {
-                      kind: "disclaimer",
-                      token: current.token,
-                      info: { ...current.info, disclaimer_accepted: false },
-                    }
-                  : current,
-              );
-            },
-            onEnvironmentPaused: () => {
-              const runId = ++wakeAbortRef.current;
-              void restoreGuestToken(guestToken, runId);
-            },
-          }),
-    [apiBaseUrl, guestToken, markGuestExpired, markGuestQuotaExhausted, restoreGuestToken],
-  );
+  const refreshGuestSession = useCallback(async (client: ApiClient, token: string) => {
+    const load = ++refreshes.current.started;
+    try {
+      const info = await client.call("guestSession", {});
+      // Answers can overtake each other; an older one must not replace a newer number.
+      if (load <= refreshes.current.shown) return;
+      refreshes.current.shown = load;
+      setGuestState((current) =>
+        current.kind === "active" && current.token === token ? { ...current, info } : current,
+      );
+    } catch {
+      // The API client has already reported an ended session or a paused environment.
+    }
+  }, []);
+
+  const guestApi = useMemo(() => {
+    if (guestToken === null) return null;
+    const refresh = () => refreshGuestSession(client, guestToken);
+    const client = createApiClient({
+      baseUrl: apiBaseUrl,
+      getToken: () => Promise.resolve(guestToken),
+      onGuestSessionExpired: (email) => markGuestExpired(email),
+      onGuestQuotaExceeded: (details) => {
+        // False: only this call was too large, smaller ones may still work (FR-GA-05).
+        if (details?.limit_reached !== false) {
+          markGuestQuotaExhausted({
+            contactEmail:
+              typeof details?.contact_email === "string" ? details.contact_email : undefined,
+            limit: GuestLimitKindSchema.safeParse(details?.limit).data,
+          });
+        }
+        void refresh();
+      },
+      onDisclaimerRequired: () => {
+        setGuestState((current) =>
+          current.kind === "active"
+            ? {
+                kind: "disclaimer",
+                token: current.token,
+                info: { ...current.info, disclaimer_accepted: false },
+              }
+            : current,
+        );
+      },
+      onEnvironmentPaused: () => {
+        const runId = ++wakeAbortRef.current;
+        void restoreGuestToken(guestToken, runId);
+      },
+    });
+    const thenRefresh = async <T,>(turn: Promise<T>): Promise<T> => {
+      try {
+        return await turn;
+      } finally {
+        void refresh();
+      }
+    };
+    return {
+      refresh,
+      api: {
+        ...client,
+        call: (name, options) => {
+          const result = client.call(name, options);
+          return USES_ALLOWANCE.has(name) ? thenRefresh(result) : result;
+        },
+        streamChatTurn: (...args) => thenRefresh(client.streamChatTurn(...args)),
+        streamNoteAssistant: (...args) => thenRefresh(client.streamNoteAssistant(...args)),
+      } satisfies ApiClient,
+    };
+  }, [
+    apiBaseUrl,
+    guestToken,
+    markGuestExpired,
+    markGuestQuotaExhausted,
+    refreshGuestSession,
+    restoreGuestToken,
+  ]);
 
   const acceptDisclaimer = useCallback(async () => {
     if (guestState.kind !== "disclaimer" || !guestApi) return;
-    const res = await guestApi.call("acceptGuestDisclaimer", {
+    const res = await guestApi.api.call("acceptGuestDisclaimer", {
       body: {
         acknowledged: true,
         disclaimer_version:
@@ -487,12 +558,6 @@ export function SessionProvider({
         disclaimer_version: res.disclaimer_version,
       },
     });
-  }, [guestState, guestApi]);
-
-  const refreshGuestSession = useCallback(async () => {
-    if (guestState.kind !== "active" || !guestApi) return;
-    const info = await guestApi.call("guestSession", {});
-    setGuestState({ kind: "active", token: guestState.token, info });
   }, [guestState, guestApi]);
 
   const session = useMemo<Session>(() => {
@@ -517,6 +582,7 @@ export function SessionProvider({
         expiresAt: guestState.info.expires_at,
         serverNow: guestState.info.server_now,
         disclaimerVersion: guestState.info.disclaimer_version,
+        requestsLeft: guestState.info.quota.requests_left,
         contactEmail: guestState.info.contact_email || contactEmail,
         acceptDisclaimer,
       };
@@ -536,7 +602,7 @@ export function SessionProvider({
         status: "signed-in",
         accountKind: "guest",
         user: { email: null, displayName: null },
-        api: guestApi,
+        api: guestApi.api,
         authClient: NOOP_GUEST_AUTH_CLIENT,
         signOut: () => Promise.resolve(),
         guest: {
@@ -547,7 +613,7 @@ export function SessionProvider({
           quota: guestState.info.quota,
           markQuotaExhausted: markGuestQuotaExhausted,
           markExpired: () => markGuestExpired(guestState.info.contact_email || contactEmail),
-          refreshSession: refreshGuestSession,
+          refreshSession: guestApi.refresh,
         },
       };
     }
@@ -571,7 +637,6 @@ export function SessionProvider({
     guestApi,
     markGuestQuotaExhausted,
     markGuestExpired,
-    refreshGuestSession,
     failed,
     retry,
     ready,

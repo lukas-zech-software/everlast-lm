@@ -11,7 +11,7 @@ import { fakeApi } from "./support.tsx";
  */
 describe("US3: Guest quota exhaustion UI (FR-GA-05, FR-GA-06)", () => {
   it("renders GuestQuotaBanner with owner mailto contact link", () => {
-    render(<GuestQuotaBanner contactEmail="owner@example.com" />);
+    render(<GuestQuotaBanner contactEmail="owner@example.com" limit={null} />);
     const banner = screen.getByTestId("guest-quota-banner");
     expect(banner.textContent).toMatch(/usage limit/i);
     const link = screen.getByRole("link", { name: "owner@example.com" });
@@ -51,6 +51,9 @@ describe("US3: Guest quota exhaustion UI (FR-GA-05, FR-GA-06)", () => {
           max_source_bytes: 10_000_000,
           max_source_words: 50_000,
           exhausted: true,
+          requests_left: 0,
+          tokens_low: true,
+          exhausted_limit: "requests",
         },
         markQuotaExhausted: vi.fn(),
         markExpired: vi.fn(),

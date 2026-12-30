@@ -4,7 +4,7 @@
 
 **Written:** 2026-12-30 from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
 
-**Status: built, tested and merged on 2026-12-22. Not deployed, and not yet used by any guest.**
+**Status: built, tested and merged on 2026-12-22. The fairer allowance was built and tested on 2026-12-30. Not deployed, and not yet used by any guest.**
 
 ## What changed in the product
 
@@ -14,7 +14,7 @@
 | :-- | :-- |
 | What a guest sees | Invitation, start, welcome, time left, limit reached and expired screens |
 | Server | One-time links, sessions that end, and a check of the limit before AI calls |
-| Background work | The same check for documents and generated study material, with [one gap](16-report.md#two-gaps-in-the-limit) |
+| Background work | The same check for documents and generated study material, with [one gap](16-report.md#two-gaps-in-the-limit) that is closed now |
 | Database | Four new tables and additional account fields |
 | Cloud setup | A narrow role that the app uses to start and pause the database, and one new secret. No new service |
 | Owner's tool | Create, list and revoke invitations from the command line |
@@ -25,7 +25,7 @@
 1. **Check the link before starting anything.** The link is checked against a small file, not the database. An invalid link therefore does not start the
    database. A separate gateway service was rejected, because it would be one more thing to run.
 2. **Reserve a request before the AI call, settle it afterwards.** Several requests at the same moment cannot slip past the limit of 30 requests. The
-   token limit is [less strict](16-report.md#two-gaps-in-the-limit). Counting in memory was rejected, because the count would be lost at every restart.
+   token limit was [less strict](16-report.md#two-gaps-in-the-limit) at first. Counting in memory was rejected, because the count would be lost at every restart.
 
 ## What was caught
 
@@ -35,7 +35,23 @@
 - **Before the merge:** the automatic security scan found an email check that a crafted input could slow down. It was replaced.
 - **After the merge:** the owner's tool updated the database structure before every command, even when it only listed guests.
   [Pull request 279](https://github.com/lukas-zech-software/everlast-lm/pull/279) made it stop and report instead.
-- **While this story was written:** [two gaps in the limit](16-report.md#two-gaps-in-the-limit). Both are still open.
+- **While this story was written:** [two gaps in the limit](16-report.md#two-gaps-in-the-limit). Both are closed by the change below.
+
+## The fairer allowance (release v4.7)
+
+The owner decided four things before the work started: only finished results use a request, uploads and quiz grading use none, scans and recordings are off
+for guests, and guests see the requests left with a warning near the token limit.
+
+| Choice | Not chosen, and why |
+| :-- | :-- |
+| Count a request only when the result is published | A higher limit of requests: refusals would still use them up |
+| Reserve the largest possible use before each AI call | Checking after the call: this was the gap |
+| Turn scans and recordings off for guests | 50 scanned pages per guest: turning both off is simpler and adds no cost |
+
+- **Before the change**, a test with the default limits counted 13 answers. After it, the same test counts 30.
+- **While building**, the automatic security review found that a stopped AI call counted too little. It was fixed, with a test.
+- **Details:** [specification](../../027-fair-guest-allowance/spec.md), [validation record](../../027-fair-guest-allowance/validation.md) and decision
+  [D36](../../../docs/solution-architecture.md).
 
 ## How it was checked
 

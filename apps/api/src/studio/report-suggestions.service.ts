@@ -1,4 +1,4 @@
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { runUncounted } from "@everlast-lm/cloud";
 import { getTelemetryContext, runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import type {
@@ -45,38 +45,12 @@ export class ReportSuggestionsService {
       guides,
       model: baseModel
         ? {
-            suggest: async (input) => {
+            suggest: (input) => {
               const userId = getTelemetryContext()?.userId;
-              const reserved =
-                userId && this.guestQuota
-                  ? await this.guestQuota.reserveAiCall({
-                      userId,
-                      feature: "report_suggestions",
-                      mode: "interactive",
-                    })
-                  : null;
-              const reservation = reserved && reserved !== "exhausted" ? reserved : null;
-              try {
-                const ran = await runWithGuestAiContext(
-                  { maxOutputTokens: reservation?.maxOutputTokens },
-                  () => baseModel.suggest(input),
-                );
-                if (reservation && this.guestQuota) {
-                  await this.guestQuota.settleAiCall({
-                    reservationId: reservation.reservationId,
-                    inputTokens: ran.usage.inputTokens,
-                    outputTokens: ran.usage.outputTokens,
-                  });
-                }
-                return ran.result;
-              } catch (err) {
-                if (reservation && this.guestQuota) {
-                  await this.guestQuota
-                    .releaseAiCall(reservation.reservationId)
-                    .catch(() => undefined);
-                }
-                throw err;
-              }
+              if (!userId) return baseModel.suggest(input);
+              return runUncounted(this.guestQuota, { userId, feature: "report_suggestions" }, () =>
+                baseModel.suggest(input),
+              );
             },
           }
         : undefined,

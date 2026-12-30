@@ -9,12 +9,16 @@ import {
 } from "@google/adk";
 import {
   capMaxOutputTokens,
-  reportTokenUsage,
+  meterGuestCall,
   resolveEnterpriseGeminiConfig,
-  runWithGuestAiContext,
   type EnterpriseGeminiConfig,
 } from "@everlast-lm/cloud";
-import { geminiUsage, getTelemetryContext, runWithTelemetryContext } from "@everlast-lm/telemetry";
+import {
+  geminiUsage,
+  getTelemetryContext,
+  runWithTelemetryContext,
+  withGenAiSpan,
+} from "@everlast-lm/telemetry";
 import {
   UnverifiableDraftError,
   type CodeCorrectionInput,
@@ -114,16 +118,36 @@ class SingleAttemptGemini extends Gemini {
       capped === undefined
         ? llmRequest
         : { ...llmRequest, config: { ...llmRequest.config, maxOutputTokens: capped } };
-    for await (const response of super.generateContentAsync(
-      effectiveRequest,
-      stream,
-      abortSignal,
-    )) {
-      if (response.usageMetadata) {
-        reportTokenUsage(geminiUsage(response));
-      }
-      yield response;
-    }
+    // Answers are buffered anyway (D13), so the whole call can be metered at once (FR-GA-05).
+    const responses = super.generateContentAsync(effectiveRequest, stream, abortSignal);
+    yield* await meterGuestCall(
+      {
+        request: { contents: effectiveRequest.contents, config: effectiveRequest.config },
+        maxOutputTokens: capped,
+        countInput: () => this.countInput(effectiveRequest),
+        usage: (all) => geminiUsage([...all].reverse().find((r) => r.usageMetadata) ?? {}),
+      },
+      async () => {
+        const all: LlmResponse[] = [];
+        for await (const response of responses) all.push(response);
+        return all;
+      },
+    );
+  }
+
+  /** Google counts instructions and contents; the answer schema is added in bytes. */
+  private async countInput({ contents, config }: LlmRequest): Promise<number> {
+    const { totalTokens } = await withGenAiSpan(
+      { operation: "count_tokens", model: this.model },
+      () =>
+        this.apiClient.models.countTokens({
+          model: this.model,
+          contents,
+          config: config?.systemInstruction ? { systemInstruction: config.systemInstruction } : {},
+        }),
+    );
+    if (totalTokens === undefined) throw new Error("Qualified token count unavailable");
+    return totalTokens + Buffer.byteLength(JSON.stringify(config?.responseSchema ?? {}));
   }
 }
 
@@ -201,16 +225,7 @@ export class AdkGroundedModel implements GroundedModel {
    * `code_execution` feature (FR-004, FR-014); notebook and user come from the caller's telemetry context.
    */
   correctCode(input: CodeCorrectionInput): Promise<string> {
-    return runWithTelemetryContext({ feature: "code_execution" }, async () => {
-      if (input.maxOutputTokens !== undefined) {
-        return (
-          await runWithGuestAiContext({ maxOutputTokens: input.maxOutputTokens }, () =>
-            this.runCorrection(input),
-          )
-        ).result;
-      }
-      return this.runCorrection(input);
-    });
+    return runWithTelemetryContext({ feature: "code_execution" }, () => this.runCorrection(input));
   }
 
   private async runCorrection(input: CodeCorrectionInput): Promise<string> {
@@ -288,18 +303,8 @@ export class AdkGroundedModel implements GroundedModel {
 
   /** One grounded draft (FR-GC-01); spans carry this call site and the caller's feature, `chat` by default (FR-004). */
   generate(input: GroundedModelInput): Promise<GroundedDraft> {
-    return runWithTelemetryContext(
-      { feature: getTelemetryContext()?.feature ?? "chat" },
-      async () => {
-        if (input.maxOutputTokens !== undefined) {
-          return (
-            await runWithGuestAiContext({ maxOutputTokens: input.maxOutputTokens }, () =>
-              this.runGeneration(input),
-            )
-          ).result;
-        }
-        return this.runGeneration(input);
-      },
+    return runWithTelemetryContext({ feature: getTelemetryContext()?.feature ?? "chat" }, () =>
+      this.runGeneration(input),
     );
   }
 

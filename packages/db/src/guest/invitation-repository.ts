@@ -8,6 +8,7 @@ import {
   type GuestStatus,
 } from "@everlast-lm/contracts";
 import { withTransaction } from "../transaction.ts";
+import { reachedLimit, tokensLow } from "./allowance.ts";
 
 /**
  * Guest invitation & account provisioning/redemption/lockout persistence (FR-GA-01..03, D31).
@@ -102,18 +103,21 @@ interface QuotaLedgerRow {
   max_sources_per_notebook: number;
   max_source_bytes: string | number;
   max_source_words: number;
-  active_reservations: number;
 }
 
 export function toQuotaSummary(row: QuotaLedgerRow): GuestQuotaSummary {
-  const tokensUsed = Number(row.tokens_used);
-  const exhausted =
-    row.requests_used + row.active_reservations >= row.max_ai_requests ||
-    tokensUsed >= row.max_total_tokens;
+  const numbers = {
+    requestsUsed: row.requests_used,
+    maxRequests: row.max_ai_requests,
+    tokensUsed: Number(row.tokens_used),
+    maxTokens: row.max_total_tokens,
+    maxOutputTokensPerCall: row.max_output_tokens_per_call,
+  };
+  const limit = reachedLimit(numbers);
   return {
     requests_used: row.requests_used,
     max_requests: row.max_ai_requests,
-    tokens_used: tokensUsed,
+    tokens_used: numbers.tokensUsed,
     max_tokens: row.max_total_tokens,
     max_output_tokens_per_call: row.max_output_tokens_per_call,
     max_prompt_chars: row.max_prompt_chars,
@@ -121,7 +125,10 @@ export function toQuotaSummary(row: QuotaLedgerRow): GuestQuotaSummary {
     max_sources_per_notebook: row.max_sources_per_notebook,
     max_source_bytes: Number(row.max_source_bytes),
     max_source_words: row.max_source_words,
-    exhausted,
+    exhausted: limit !== null,
+    requests_left: Math.max(0, row.max_ai_requests - row.requests_used),
+    tokens_low: tokensLow(numbers),
+    exhausted_limit: limit,
   };
 }
 
@@ -203,7 +210,7 @@ export async function redeemGuestInvitation(
     const quotaRes = await tx.query<QuotaLedgerRow>(
       `SELECT requests_used, max_ai_requests, tokens_used, max_total_tokens,
               max_output_tokens_per_call, max_prompt_chars, max_notebooks,
-              max_sources_per_notebook, max_source_bytes, max_source_words, active_reservations
+              max_sources_per_notebook, max_source_bytes, max_source_words
        FROM guest_quota_ledgers WHERE guest_user_id = $1`,
       [row.guest_user_id],
     );

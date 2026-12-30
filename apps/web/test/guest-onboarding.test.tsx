@@ -39,6 +39,7 @@ describe("US1: Guest onboarding UI (FR-GA-01, FR-GA-03, FR-GA-06)", () => {
         sessionDurationHours={24}
         serverNow="2026-12-21T10:00:00.000Z"
         expiresAt="2026-12-22T07:30:00.000Z"
+        requestsLeft={30}
         contactEmail="owner@example.com"
         onAccept={onAccept}
       />,

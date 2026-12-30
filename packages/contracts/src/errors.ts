@@ -74,6 +74,8 @@ export const AppErrorCodeSchema = z.enum([
   "GuestPromptTooLong",
   "GuestAccountRestricted",
   "GuestRateLimited",
+  // Release v4.7 package 4.7.1 (FR-GA-05; specs/027 contracts/guest-allowance.md)
+  "GuestFileTypeUnavailable",
 ]);
 
 export type AppErrorCode = z.infer<typeof AppErrorCodeSchema>;
