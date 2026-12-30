@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Workspace typecheck wrapper (FR-PL-03): emits `@everlast-lm/api/testing` declarations first so
- * `packages/evals` can resolve `./dist/testing/index.d.ts` even in a fresh worktree (`scripts/type-proofs.mjs`),
+ * `packages/evals` can resolve `./dist/testing/index.d.ts` even in a fresh checkout,
  * then runs `tsc -b --pretty` across all workspaces without short-circuiting on backend errors.
  */
 import { spawnSync } from "node:child_process";

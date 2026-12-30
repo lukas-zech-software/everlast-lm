@@ -23,9 +23,10 @@ Prettier, and compares with the committed file. Missing or different → exit 1 
 
 The [proof catalogue](../../../scripts/type-proofs.md) defines P0–P12, their source declarations and the required consumers.
 The CLI `pnpm type-proofs` runs `pnpm typecheck --force` once. P0 must pass before any compiler check runs.
+The `type-proofs` job in [CI](../../../.github/workflows/ci.yml) runs on every configured CI event. Judged release evaluations depend on its success. Use the `type-proofs` adapter for local release verification. All paths invoke the same CLI.
 The CI job requires all consumers to pass within 300 seconds including P0. Each result names the proof ID,
 expected files, failed files and duration. Failures include the missing dependency.
 
-The Compiler API checks supersede the original mutation procedure for all v4.5 packages. The [comparison](../../../scripts/type-proofs-comparison.md) documents the different guarantees and counterexamples for every proof.
+The Compiler API checks supersede the original mutation procedure for all v4.5 packages. The [historical comparison](../../../scripts/type-proofs-comparison.md) documents the counterexamples that informed the current rules.
 P1 verifies the generated row, P2 the shared title, P3 the numeric formatter, P4 the exhaustive sign-in switch and P5 both timestamp consumers.
 [Regression fixtures](../../../scripts/test/type-proofs.test.mjs) exercise disconnected consumers that still compile.

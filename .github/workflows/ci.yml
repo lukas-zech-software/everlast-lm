@@ -212,7 +212,6 @@ jobs:
 
   type-proofs:
     name: Type-chain proofs P0-P12 (FR-032)
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

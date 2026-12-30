@@ -258,7 +258,7 @@ Scenario: P5 timestamp in mapper and view
 - Generated types missing or stale in a pull request → the build fails with the diff.
 
 **Measurable criteria**
-- P0–P12 pass, including both consumers of P5 and P12.
+- P0–P12 pass, including both consumers of P5 and P12. The same command checks local work, CI runs and release candidates. The gate rejects fallback declarations that duplicate generated fields and input filters that bypass exhaustive handling.
 - The whole proof job takes `<= 5 min` wall clock in CI.
 
 **Deviations from reference:** None.

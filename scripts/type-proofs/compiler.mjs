@@ -112,6 +112,18 @@ export function nodes(scope, predicate) {
   return matches;
 }
 
+export function conditions(scope) {
+  return nodes(
+    scope,
+    (node) =>
+      ts.isIfStatement(node) ||
+      ts.isConditionalExpression(node) ||
+      (ts.isBinaryExpression(node) &&
+        (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+          node.operatorToken.kind === ts.SyntaxKind.BarBarToken)),
+  ).map((node) => node.condition ?? node.expression ?? node.left);
+}
+
 export function propertyOrigins(checker, type, field) {
   const property = type?.getProperty(field);
   return property ? checker.getRootSymbols(property) : [];

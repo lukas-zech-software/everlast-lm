@@ -2,7 +2,7 @@
 // union. Check its declaration as well as control-flow narrowing to never.
 import assert from "node:assert/strict";
 import ts from "typescript-compiler";
-import { declaredFunction, nodes, unalias } from "./compiler.mjs";
+import { conditions, declaredFunction, nodes, unalias } from "./compiler.mjs";
 import { schemaOutput } from "./contracts.mjs";
 
 function annotation(checker, variable, parameter) {
@@ -62,6 +62,15 @@ export function exhaustiveUnion(consumer, module, name, discriminant) {
       if (!variable || checker.getTypeAtLocation(value) !== output) {
         return false;
       }
+      // A hard-coded allowlist before the switch can swallow new variants.
+      const filtered = conditions(handler.body).some(
+        (condition) =>
+          condition.pos < statement.pos &&
+          nodes(condition, ts.isIdentifier).some(
+            (use) => checker.getSymbolAtLocation(use) === variable,
+          ),
+      );
+      assert.ok(!filtered, `Switch on ${name} before filtering its variants`);
       const ref = annotation(checker, variable, handler.parameters[0]);
       return (
         ref &&

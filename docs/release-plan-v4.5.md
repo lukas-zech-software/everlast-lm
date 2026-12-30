@@ -54,7 +54,7 @@ Run and verify all checks on the exact candidate SHA (matching [ci.yml](../.gith
 | PostgreSQL integration & DB types | `pnpm db:test:up`, `pnpm test:integration`, `pnpm db:types:check` | All integration tests pass; generated Kysely types current |
 | Deterministic evals (`NFR-EVAL-02/04`) | `pnpm eval:deterministic` | Citation precision `= 1.0`, unselected leakage `= 0` |
 | E2E Playwright (`FR-PL-01/02`) | `pnpm --filter @everlast-lm/web build`, `node --test scripts/test/web-standalone.test.mjs`, `E2E_SKIP_BUILD=1 pnpm test:e2e` | All Chromium journeys pass on separate API + web servers |
-| **Gate v4.5 #4** (`FR-PL-03`) | `pnpm type-proofs` (and CI `type-proofs` job on the release PR) | All proofs `P0`–`P7` pass within `<= 300 s` |
+| **Gate v4.5 #4** (`FR-PL-03`) | `pnpm type-proofs` via the local `type-proofs` adapter and the CI `type-proofs` job | [P0–P12](../scripts/type-proofs.md) pass within `<= 300 s` on the candidate |
 | **Gate v4.5 #5a** (`NFR-OBS-05`) | `pnpm telemetry:check`, `pnpm telemetry:generate` (zero git drift), `pnpm telemetry:diff origin/release/v4.5`, `pnpm telemetry:live-check`, `pnpm telemetry:collector-validate` | Weaver registry/diff/live-check pass; `otelcol-google validate` passes for both variants |
 | Infrastructure offline validation | `pnpm infra:fmt:check`, `pnpm infra:init:local`, `pnpm infra:validate`, plus `tofu -chdir=infra/<dir> test` for `modules/{compute,storage_secrets,iam_identity,code_execution,project_services,observability}` and `environments/dev` | Formatting, `dev`/`staging`/`prod` validation, and all mocked `tftest` suites pass |
 
@@ -267,7 +267,7 @@ Update [validation.md](../specs/020-active-learning-cutover/validation.md) with:
    - [ ] **#1** Local automated suites of Gates v1.0–v4.0 pass on the new stack with unchanged thresholds.
    - [ ] **#2** Live `dev` evaluation (`gate,latency,judged`), `NFR-EVAL-01 < 10%`, `NFR-EVAL-03 >= 90%`, `N >= 5` warm P95 latency spot checks, and deployed browser smoke test pass.
    - [ ] **#3** `FR-PL-01`/`FR-PL-02` architecture checks pass and `dev` runs `api` and `web` as separate Cloud Run services.
-   - [ ] **#4** `FR-PL-03` type-propagation proofs (`P0`–`P7`) pass in CI on the release PR.
+   - [ ] **#4** `FR-PL-03` type-propagation proofs (`P0`–`P12`) pass in CI on the release PR and before the judged release job.
    - [ ] **#5** Observability (`NFR-OBS-01..05`): Weaver & collector checks pass in CI (#5a); live trace waterfall + correlated logs (#5b) and Cloud Monitoring metrics + exemplar + EU residency (#5c) verified and recorded.
 2. **Release PR (`release/v4.5` -> `main`):**
    - Confirm all required CI checks (`Lint & Typecheck`, `Unit & Contract Tests`, `Integration Tests`, `Telemetry governance`, `Type-chain proofs P0-P12`, `Deterministic Evals`, `E2E Tests`, `Links, anchors and FR card coverage`, `OpenTofu Validate`) are green on the exact final SHA.

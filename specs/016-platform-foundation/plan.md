@@ -99,7 +99,11 @@ an auth port with local and Firebase adapters.
 - **Check availability**: `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts`
   exist and are run per phase; manual review evidence (the inventory above) is recorded separately in convergence.
 
-## CC-09 review of the Compiler API proofs (T107–T109)
+## CC-09 review of the Compiler API proofs (T107–T112)
+
+T111–T112 cover the same `FR-PL-03` development boundary. The release adapter in `scripts/release-orchestrator/project.mjs` delegates to the existing CLI with fixed arguments, the normal workspace lock and bounded runtime. The CI job runs for each CI event and remains a dependency of the judged release job. Check actual row reads, direct formatter and switch inputs, precise progress defaults and generated query targets against compiling negative fixtures. Keep deployable applications, database generation, release authorization and approved exceptions unchanged.
+
+Manual review of T111–T112 confirmed the CLI and CI job ID are unchanged. The local adapter ran the same command successfully. The checked workflow requires its result before judged evaluation. All 14 consumer targets are retained. The strengthened rules rejected all 28 comparison variants, including pre-switch filters. No production changes or exceptions were needed.
 
 For T110, verify the component's own input and require the default clause to guard the switched value directly. Regression fixtures must reject unused nested consumers and partial switches hidden by a fallback (`FR-030`, `FR-032`).
 
@@ -107,7 +111,7 @@ The [runner](../../scripts/type-proofs.mjs) owns P0 and the 300-second limit. It
 sources using the existing development compiler dependency. The CI command, production imports, exports, runtime
 workflow owners and architecture exceptions are unchanged. The [regression tests](../../scripts/test/type-proofs.test.mjs)
 exercise separate consumer fixtures that still compile after losing a dependency, including both sides of P5 and P12. The final review
-matched all 14 consumer checks to the original P1–P12 targets. The [comparison](../../scripts/type-proofs-comparison.md) records where the verdicts diverge. The architecture tests passed and the boundary and
+matched all 14 consumer checks to the original P1–P12 targets. The [comparison](../../scripts/type-proofs-comparison.md) records where earlier verdicts diverged. The architecture tests passed and the boundary and
 artifact checks reported zero findings (`FR-PL-03`, `FR-032`, `SC-006`).
 
 ## CC-09 Final-Diff Evidence (2026-12-10, T099)
@@ -251,7 +255,7 @@ No decision changes behaviour against v4.0 or a binding rule; no new `DEV-xx` or
 - [data-model.md](data-model.md) — entities, generated-type mapping, state transitions, transactions.
 - [contracts/http-api.md](contracts/http-api.md) — endpoints, envelope, error codes, headers, guards.
 - [contracts/web-ui.md](contracts/web-ui.md) — routes, test IDs, layout contract, auth port, CSP.
-- [contracts/type-proofs.md](contracts/type-proofs.md) — P0–P5 carriers and the generated-type check.
+- [contracts/type-proofs.md](contracts/type-proofs.md) — P0–P12 checks and the generated-type check.
 - [quickstart.md](quickstart.md) — local validation run.
 
 ## Project Structure
@@ -295,7 +299,7 @@ apps/
 scripts/                 # + db-types.mjs, type-proofs.mjs, type-proofs/*.mjs; ~ dev.mjs, start.mjs, architecture/utils.mjs,
                          #   architecture-policy.json (−9 records); − build-web.mjs, private-benchmark.mjs, eval-v3-context.mjs,
                          #   eval-v3-mindmap-viewer.mjs
-.github/workflows/ci.yml # ~ e2e (two servers), deterministic-evals (remaining suites), + type-proofs job, − judged job
+.github/workflows/ci.yml # type-proofs on all CI events, required by the judged release job
 Dockerfile               # worker-only image
 ```
 

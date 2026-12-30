@@ -1,10 +1,12 @@
-# Do the Compiler API proofs have the same verdicts as the patches?
+# Historical comparison of the type proofs
 
-**No.** Both suites passed P0–P12 on the same clean sources. P0 uses the same exit-code rule on different snapshots. For each of P1–P12 the two suites disagreed in both directions on type-correct variants. Matching all 14 consumer paths preserves the targets, but changes the evidence for `FR-PL-03`, `FR-032` and `SC-006`.
+**Scope.** The table compares the patch runner at `3eebcaa4` with the [first reviewed compiler implementation](https://github.com/lukas-zech-software/everlast-lm/blob/7df5e617d1c168a67fcffd154968263b659e769e/scripts/type-proofs.mjs) at `7df5e617`. The current gate enforces the [architectural rules](type-proofs.md). The [regression tests](test/type-proofs.test.mjs) now reject the fallback patterns from the right column for P1–P12, as well as a detached query and a mapper that ignores its column. The comparison remains a record of what motivated those changes.
+
+Both suites passed P0–P12 on the same clean sources. P0 uses the same exit-code rule on different snapshots. For each of P1–P12 the two suites disagreed in both directions on type-correct variants. Matching all 14 consumer paths preserves the targets, but changes the evidence for `FR-PL-03`, `FR-032` and `SC-006`.
 
 The [original runner](https://github.com/lukas-zech-software/everlast-lm/blob/3eebcaa410bf0b507a4e2e2b5aaa9273e41e1e5f/scripts/type-proofs.mjs) required each specific patch to apply, a failed forced build and a diagnostic somewhere in **every** expected file. It accepted unrelated diagnostics in those files. The [current runner](type-proofs.mjs) checks the [listed operations](type-proofs.md) against the types and code shapes it sees today.
 
-## Observed counterexamples
+## Observed counterexamples at `7df5e617`
 
 Each cell describes the change from the clean baseline that produced the verdict **at the top of its column**. “Pass” in the old suite means the intentional mutation was detected. Neither column describes a change shipped in the application.
 
@@ -42,13 +44,17 @@ type WithFallback = Compatible<Row>;
 
 The same pattern supplied P6 and P8. P10 used `"ticket_hash" extends keyof T ? T : Omit<T, "token_hash"> & { ticket_hash: string }` as the table projection. The right column initially used a conditional fallback inside each default clause. Review of `783112cb` showed that even missing current cases could be hidden there. The revised checks require an immediate `return assertNever(...)` in the default clause and tie reads to the consumer's own input. The [regression fixtures](test/type-proofs.test.mjs) cover these cases.
 
-The separate switch experiment preserved the direct guard and added an early return **before** the switch, as in this P11 example. This produces the right-column verdict even after the review fixes.
+The separate switch experiment preserved the direct guard and added an early return **before** the switch, as in this P11 example. This produced the right-column verdict at `7df5e617`. The current guard rejects this filter.
 
 ```ts
 if (format !== "svg" && format !== "png") return "fallback";
 ```
 
-All three groups were checked again with the revised Compiler API code. It rejected the four in-clause fallbacks and passed all four pre-switch filters. The table uses the pre-switch experiment for the four union rows. The revised runner passed P0–P12 on the clean application in 29.2 s.
+All three groups were checked again with the revised Compiler API code. It rejected the four in-clause fallbacks and passed all four pre-switch filters. The table uses the pre-switch experiment for the four union rows. The `7df5e617` runner passed P0–P12 on the clean application in 29.2 s.
+
+## Verification of the stronger gate
+
+The current checks rejected all 28 previously compiled variants when replayed in memory. Twelve were the left-column edits, twelve were the fallback edits with conditional defaults, and four were pre-switch filters. All 13 proofs passed on the actual application. These results establish coverage of the specific cases in this comparison. Some rejected cases are valid TypeScript refactors, such as storing a formatter argument in a local variable.
 
 ## Interpretation
 

@@ -1,7 +1,7 @@
 // FR-PL-03 / FR-032. Resolve Zod output fields, including fields inherited through .extend().
 import assert from "node:assert/strict";
 import ts from "typescript-compiler";
-import { declaredFunction, nodes, propertyOrigins, unalias } from "./compiler.mjs";
+import { conditions, declaredFunction, nodes, propertyOrigins, unalias } from "./compiler.mjs";
 
 export function schemaOutput({ checker, exported }, module, name) {
   const schema = exported(`packages/contracts/src/${module}.ts`, `${name}Schema`);
@@ -31,11 +31,36 @@ function reads({ checker, unit }, consumer, key, origin) {
     ts.isObjectBindingPattern(props) &&
     props.elements.find((entry) => (entry.propertyName ?? entry.name).text === keyName);
   assert.ok(binding, `Missing ${keyName} prop on ${consumer}`);
+  // Type or presence tests can make an incompatible shared field disappear
+  // from the render path while the formatter still receives a valid value.
+  const fromProp = (expression) =>
+    checker.getSymbolAtLocation(expression)?.valueDeclaration === binding;
+  const guarded = conditions(component.body).some(
+    (condition) =>
+      nodes(condition, ts.isTypeOfExpression).some(
+        ({ expression }) =>
+          ts.isPropertyAccessExpression(expression) &&
+          expression.name.text === key &&
+          fromProp(expression.expression),
+      ) ||
+      nodes(condition, ts.isBinaryExpression).some(
+        (test) =>
+          test.operatorToken.kind === ts.SyntaxKind.InKeyword &&
+          ts.isStringLiteral(test.left) &&
+          test.left.text === key &&
+          fromProp(test.right),
+      ),
+  );
+  assert.ok(
+    !guarded,
+    `${consumer} must rely on the contract for ${key} without a type or presence guard`,
+  );
   return nodes(component.body, ts.isPropertyAccessExpression).filter(
     (node) =>
       node.name.text === key &&
       ts.findAncestor(node, ts.isFunctionLike) === component &&
-      checker.getSymbolAtLocation(node.expression)?.valueDeclaration === binding &&
+      ts.findAncestor(node, ts.isReturnStatement) &&
+      fromProp(node.expression) &&
       hasOrigin(checker, checker.getTypeAtLocation(node.expression), key, origin),
   );
 }
@@ -152,6 +177,12 @@ export function progressResponse(context) {
         (entry) => ts.isPropertyAssignment(entry) && entry.name.text === "item_states_json",
       ),
     "The default progress response must supply item_states_json",
+  );
+  const contract = checker.getTypeOfSymbol(progress);
+  const fields = checker.getTypeAtLocation(value.right).getProperties();
+  assert.ok(
+    fields.every((field) => contract.getProperty(field.name)),
+    "The default progress response must contain only shared fields",
   );
 }
 

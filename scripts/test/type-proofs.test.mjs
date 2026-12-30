@@ -51,6 +51,81 @@ test("FR-032 covers the consumers documented in the proof catalogue", () => {
 
 // These are separate modules, so even the controls leave production sources intact.
 const fixtures = {
+  "packages/db/compatibility.ts": `
+    import type { Kysely, Insertable, Selectable } from "kysely";
+    import type { DB, Notebooks, Sources, Notes, OauthStartTickets } from "./src/generated/db.ts";
+    type WithTitle<T> = "title" extends keyof T ? T : T & { title: string };
+    type WithContent<T> = "content_md" extends keyof T ? T : T & { content_md: string };
+    type Row = Pick<WithTitle<Selectable<Notebooks>>, "title">;
+    export function toNotebookDto(row: Row) { return { title: row.title }; }
+    export function toSourceDto(row: WithTitle<Selectable<Sources>>) { return { title: row.title }; }
+    export function toNoteRecord(row: WithContent<Selectable<Notes>>) { return { content_md: row.content_md }; }
+
+    type Compat<T> = "ticket_hash" extends keyof T ? T : Omit<T, "token_hash"> & { ticket_hash: string };
+    type Local = Omit<DB, "oauth_start_tickets"> & { oauth_start_tickets: Compat<OauthStartTickets> };
+    export function createOAuthStartTicket(db: Kysely<Local>, row: Insertable<OauthStartTickets>) {
+      return db.insertInto("oauth_start_tickets").values({ ...row, ticket_hash: "test" });
+    }
+    export function consumeOAuthStartTicket(db: Kysely<Local>) {
+      return db.updateTable("oauth_start_tickets").where("ticket_hash", "=", "test");
+    }
+  `,
+  "packages/db/unused-column.ts": `
+    import type { NotebookRow } from "./src/workspace/notebook-mappers.ts";
+    export function toNotebookDto(row: NotebookRow) {
+      function audit() { return { title: row.title }; }
+      void audit;
+      return { title: "default" };
+    }
+  `,
+  "apps/web/compatibility.ts": `
+    import { assertNever, type NotebookDto, type NotebookListResponse, type SignInMethod,
+      type SourceStatus, type StudioJobStatus, type MindmapExportFormat } from "@everlast-lm/contracts";
+    import { formatCount, formatDateTime } from "./src/lib/format/format.ts";
+    export function NotebookCard({ notebook }: { notebook: NotebookDto }) {
+      const title = "title" in notebook && typeof notebook.title === "string" ? notebook.title : "";
+      return title + (typeof notebook.updated_at === "string" ? formatDateTime(notebook.updated_at) : "");
+    }
+    export function NotebookCounter({ list }: { list: NotebookListResponse }) {
+      if (typeof list.notebooks_used !== "number") return null;
+      return formatCount(list.notebooks_used);
+    }
+    export function SignInScreen({ method }: { method: SignInMethod }) {
+      if (method.kind !== "local" && method.kind !== "password" && method.kind !== "saml" && method.kind !== "oidc") return "fallback";
+      switch (method.kind) {
+        case "local": case "password": case "saml": case "oidc": return method.kind;
+        default: return assertNever(method);
+      }
+    }
+    export function formatSourceStatus(status: SourceStatus) {
+      if (status !== "Ready" && status !== "Uploading" && status !== "Processing" && status !== "Failed") return "fallback";
+      switch (status) {
+        case "Ready": case "Uploading": case "Processing": case "Failed": return status;
+        default: return assertNever(status);
+      }
+    }
+    export function statusLabel(status: StudioJobStatus) {
+      if (status !== "Queued" && status !== "Running" && status !== "Completed" && status !== "Failed" && status !== "Cancelled") return "fallback";
+      switch (status) {
+        case "Queued": case "Running": case "Completed": case "Failed": case "Cancelled": return status;
+        default: return assertNever(status);
+      }
+    }
+    export function exportLabel(format: MindmapExportFormat) {
+      if (format !== "svg" && format !== "png") return "fallback";
+      switch (format) { case "png": case "svg": return format; default: return assertNever(format); }
+    }
+  `,
+  "apps/api/compatibility.ts": `
+    import type { LearningProgressDto } from "@everlast-lm/contracts";
+    export class LearningService {
+      async getProgress(stored?: LearningProgressDto): Promise<{ progress: LearningProgressDto }> {
+        const progress = stored ?? { user_id: "", artifact_id: "", notebook_id: "", updated_at: "",
+          item_states_json: {}, item_states: {} };
+        return { progress };
+      }
+    }
+  `,
   "packages/db/independent.ts": `
     import type { Selectable } from "kysely";
     import type { Sources, Notes } from "./src/generated/db.ts";
@@ -93,6 +168,8 @@ const fixtures = {
       return db.insertInto("oauth_start_tickets").values({ ...row, ticket_hash: "test" });
     }
     export function consumeOAuthStartTicket(db: Kysely<DB>) {
+      const unused = db.updateTable("oauth_start_tickets").where("ticket_hash", "=", "test");
+      void unused;
       return db.updateTable("oauth_start_tickets").where("user_id", "=", "test");
     }
   `,
@@ -136,6 +213,16 @@ const fixtures = {
       const [states, setStates] = useState<object>({});
       setStates(progress.item_states_json);
       return { states };
+    }
+  `,
+  "apps/web/direct.ts": `
+    import { assertNever, type NotebookDto, type MindmapExportFormat } from "@everlast-lm/contracts";
+    export function NotebookCard({ notebook }: { notebook: NotebookDto }) {
+      return "title" in notebook ? String(notebook.title) : "";
+    }
+    export function exportLabel(format: MindmapExportFormat) {
+      const display = String(format);
+      switch (format) { case "svg": case "png": return display; default: return assertNever(format); }
     }
   `,
   "apps/web/decoys.ts": `
@@ -200,6 +287,25 @@ const reasons = {
   P12: [/getProgress must return/, /learning hook/],
 };
 
+// FR-PL-03 / FR-032. Each fixture still type-checks against the real generated or shared type.
+for (const proof of PROOFS.slice(1)) {
+  test(`FR-PL-03 ${proof.id} rejects a fallback that masks a contract change`, () => {
+    const target = proof.id === "P5" ? proof.checks[1] : proof.checks[0];
+    const project = target.file.split("/").slice(0, 2).join("/");
+    const fixture = load(`${project}/compatibility.ts`);
+    assert.throws(
+      () => target.verify(fixture),
+      /fallback|filter|guard|ticket insert|default progress/i,
+    );
+  });
+}
+
+test("FR-PL-03 P1 requires the generated column in the mapper's returned field", () => {
+  const fixture = load("packages/db/unused-column.ts");
+  const proof = PROOFS.find(({ id }) => id === "P1");
+  assert.throws(() => proof.checks[0].verify(fixture), /row\.title/);
+});
+
 for (const id of ["P2", "P3", "P5", "P7"]) {
   test(`FR-PL-03 ${id} rejects a nested read or a fallback before the guard`, () => {
     const proof = PROOFS.find((entry) => entry.id === id);
@@ -222,10 +328,23 @@ test("P12 only checks updates to the state returned by the hook", () => {
   verify(load("apps/web/secondary-state.ts"));
 });
 
+test("FR-PL-03 P2 rejects an optional presence check for a required field", () => {
+  const fixture = load("apps/web/direct.ts");
+  const proof = PROOFS.find(({ id }) => id === "P2");
+  assert.throws(() => proof.checks[0].verify(fixture), /guard/);
+});
+
+test("FR-PL-03 P11 allows a read that does not filter the switch input", () => {
+  const fixture = load("apps/web/direct.ts");
+  const proof = PROOFS.find(({ id }) => id === "P11");
+  proof.checks[0].verify(fixture);
+});
+
 test("P10 requires a typed lookup even if the ticket insert is correct", () => {
   const proof = PROOFS.find(({ id }) => id === "P10");
   const fixture = load("packages/db/other-lookup.ts");
   const result = evaluateProof(proof, () => fixture);
+  assert.equal(result.pass, false);
   assert.match(result.errors[0].message, /ticket lookup/);
 });
 

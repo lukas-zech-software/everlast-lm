@@ -423,7 +423,7 @@ Scenario: Changing API_BASE_URL needs no rebuild
 - **FR-029 (`FR-PL-03`)**: *(Ubiquitous)* Backend controllers and the frontend API client MUST take their request and response types from the same contracts.
 - **FR-030 (`FR-PL-03`)**: *(Ubiquitous)* Views MUST display contract fields through typed formatters or typed display components and switch over unions exhaustively with `assertNever`.
 - **FR-031 (`FR-PL-03`)**: *(Event)* When CI migrates a fresh database and the regenerated table types differ from the committed ones (or are missing), the build MUST fail and show the difference.
-- **FR-032 (`FR-PL-03`)**: The proof job MUST run `pnpm typecheck --force` once as P0 and stop on failure. P1–P12 MUST inspect the current sources with the TypeScript Compiler API, require every named consumer to preserve its dependency, report each verdict and affected path, and complete within 300 seconds including P0. See the [proof catalogue](../../scripts/type-proofs.md).
+- **FR-032 (`FR-PL-03`)**: The proof job MUST run `pnpm typecheck --force` once as P0 and stop on failure. P1–P12 MUST inspect the current sources with the TypeScript Compiler API, require every named consumer to preserve its dependency, report each verdict and affected path, and complete within 300 seconds including P0. The CLI, local release adapter and CI job MUST use the same runner. The judged release job depends on the proof job. See the [proof catalogue](../../scripts/type-proofs.md).
 
 **Notebook CRUD (`FR-WM-01`)**
 
