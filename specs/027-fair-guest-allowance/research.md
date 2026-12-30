@@ -26,14 +26,16 @@ Read from the code on 2026-12-30 (`8b8864b8`). SRS IDs: `FR-GA-05`, `FR-GA-07`.
 - **Decision**: Input bound = number of UTF-8 bytes of the full request (instructions, contents, schema), because a token covers at least one byte. Output bound = the output limit of the call. If this sum does not fit into the tokens left, the adapter asks Vertex AI for the exact input count (`countTokens` with instructions and generation settings) and reserves that plus the output limit. If counting fails, the call is not sent.
 - **Rationale**: The byte bound needs no extra request and is about four times too high. This only matters near the limit, where the exact count is used. `countTokens` generates nothing.
 - **Thinking**: Google's guide states that a model stops when it reaches the output limit while it is still reasoning. The limit therefore covers thinking tokens. The adapters already count them as output.
+- **Calls without a reported use**: A stopped or timed-out call may still be billed. It counts its input and its whole output limit. A security review found that the first version counted only the input. A call that Google rejects with an error status counts nothing: the [billing page](https://ai.google.dev/gemini-api/docs/billing) says that failed requests are not charged.
 - **Embeddings**: They have no output, so only the input is reserved, one call per text section.
 - **Remaining risk**: The exact count comes from Google. If the reported use is ever higher than the reservation, the reported number is counted and the difference is logged without content.
 - **Alternatives considered**: Characters divided by four: not an upper bound. Always counting exactly: one more request for every call.
 
 ## R3 — When the token limit counts as reached
 
-- **Decision**: The allowance is used up when no request is left, or when fewer tokens are left than four times the output limit per call (8,192 with the defaults). New attempts then do not start. A larger call that does not fit is rejected, but the guest can still ask a smaller question.
+- **Decision**: The allowance is used up when no request is left, or when fewer tokens are left than four times the output limit per call (8,192 with the defaults), but at most 5% of the token limit. New attempts then do not start. A larger call that does not fit is rejected, but the guest can still ask a smaller question.
 - **Rationale**: With strict reservations the used tokens rarely reach the limit exactly. Without a threshold, the interface would offer functions that always fail.
+- **Found while building**: Without the 5% cap, an invitation with a small token limit would be used up from the start.
 - **Alternatives considered**: Locking after the first rejected call: one large report would then also block small questions.
 
 ## R4 — When an attempt counts
@@ -43,7 +45,7 @@ Read from the code on 2026-12-30 (`8b8864b8`). SRS IDs: `FR-GA-05`, `FR-GA-07`.
 
 ## R5 — Restart
 
-- **Decision**: Each attempt stores the process that started it (`api` or `worker`). The API start ends only API attempts: requests are released, reserved tokens become used tokens. Worker attempts hold no request, and their open tokens stay reserved, which has the same effect.
+- **Decision**: Each attempt stores the process that started it (`api` or `worker`). The API start ends only API attempts: requests are released, reserved tokens become used tokens. Worker attempts stay open. An attempt that is older than 60 minutes belongs to a stopped process, because no Cloud Run request runs longer. It ends when the guest starts the next attempt.
 - **Rationale**: The API runs as one instance (`D16`). A sent call may have been billed, so its tokens are never given back.
 
 ## R6 — Text recognition and recordings
@@ -57,7 +59,14 @@ Read from the code on 2026-12-30 (`8b8864b8`). SRS IDs: `FR-GA-05`, `FR-GA-07`.
 - **Decision**: The defaults stay. The acceptance test uses 3,900 and 1,300 tokens per answer, so that it also proves the fit.
 - **Limit of the evidence**: Six days of our own tests. Longer documents or many Studio items use more. The warning at 20% covers this.
 
-## R8 — Not covered
+## R8 — Decisions made while building
+
+- **One implementation of the port**: API and worker use the same `createGuestQuotaGate` in `packages/db`. The plan had one per process. Two copies of the same rules could drift apart.
+- **No context cache for guests**: Its size is not part of the request, so the byte bound would be wrong. Guests get no cache, and the adapter refuses one. Reports for guests therefore cost a little more per token, inside the limit.
+- **Search before a note action or Studio question**: Its embedding is a separate attempt without a request, because the question itself is admitted later.
+- **Displayed number**: A finished Studio item is counted right after it becomes visible. The interface therefore reads the number one poll later.
+
+## R9 — Not covered
 
 - Model Armor screens imported links and is billed by its own token price. It is not an AI answer and is left unchanged. The source limits bound it per import.
 - The code sandbox uses computing time, not tokens.

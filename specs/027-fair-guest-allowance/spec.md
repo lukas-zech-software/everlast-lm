@@ -94,7 +94,8 @@ The welcome screen states how many requests the guest has and what uses one. In 
 
 - **Same request sent twice (`FR-GC-01`, `C-03`)**: It is counted once, and the published result is returned.
 - **Process stops during an attempt (`FR-GA-05`)**: After the restart the held request is free. Tokens held for calls that may have been sent stay counted.
-- **Provider reports no usage (`FR-GA-05`)**: The input is counted by the system's own estimate.
+- **Provider reports no usage (`FR-GA-05`)**: The input and the whole output limit of the call are counted, because a stopped call may still be billed.
+- **Google rejects a call with an error (`FR-GA-05`)**: It counts 0 tokens, because Google does not charge for such calls.
 - **Answer finished, connection lost (`FR-GA-07`)**: The answer is stored and counts. The guest finds it in the chat history.
 - **Only refused questions (`FR-GA-05`)**: The token limit ends this.
 - **Token limit reached first (`FR-GA-07`)**: The notice says so, although requests are left.
@@ -116,8 +117,8 @@ The welcome screen states how many requests the guest has and what uses one. In 
 - **FR-005 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST count the tokens of every AI call for a guest, including refused, failed, cancelled and own calls and the embedding of questions and sources.
 - **FR-006 (`FR-GA-05`)**: *(Event-driven)* Before an AI call starts, the system MUST atomically reserve the largest number of tokens it can use, and afterwards replace it with the reported number.
 - **FR-007 (`FR-GA-05`)**: *(Ubiquitous)* Tokens used plus tokens reserved MUST never exceed the token limit, also with simultaneous calls from the API and the worker.
-- **FR-008 (`FR-GA-05`)**: *(Unwanted)* If the largest possible use of a call does not fit into the tokens left, then the system MUST NOT start it. If fewer tokens are left than four times the output limit per call (8,192 with the defaults), the token limit MUST count as reached.
-- **FR-009 (`FR-GA-05`)**: *(Unwanted)* If a call was sent and no usage is reported, then the system MUST count its input by its own estimate.
+- **FR-008 (`FR-GA-05`)**: *(Unwanted)* If the largest possible use of a call does not fit into the tokens left, then the system MUST NOT start it. If fewer tokens are left than four times the output limit per call (8,192 with the defaults), but at most 5% of the token limit, the token limit MUST count as reached.
+- **FR-009 (`FR-GA-05`)**: *(Unwanted)* If a call was sent and no usage is reported, then the system MUST count its input (exact if known, otherwise estimated) and its whole output limit. If the provider rejected the call with an error status, it MUST count nothing.
 - **FR-010 (`FR-GA-07`)**: *(State-driven)* While an attempt that can become a counted request is running, the system MUST hold one request for it, and requests used plus held MUST never exceed the request limit.
 - **FR-011 (`FR-GA-05`)**: *(Unwanted)* If either limit is reached, then the system MUST start no AI call for this guest and MUST keep existing content readable.
 - **FR-012 (`FR-GA-05`)**: *(Ubiquitous)* The system MUST NOT start text recognition or transcription for a guest, on any import path. It MUST reject recordings before storing them, and MUST tell the guest that demo accounts need documents with text.

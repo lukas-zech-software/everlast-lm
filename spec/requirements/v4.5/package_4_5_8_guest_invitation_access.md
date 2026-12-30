@@ -338,8 +338,8 @@ Scenario: Startup failure shows clear recovery and contact email
 - *Event:* Before an AI call starts for a guest, the system shall reserve the largest number of tokens this call can use, and shall replace it with the reported number afterwards.
 - *Ubiquitous:* The tokens used plus the tokens reserved shall never exceed a guest's token budget, also with simultaneous calls from the API and the worker.
 - *Unwanted:* If the largest possible use of a call does not fit into the tokens left, then the system shall not start the call.
-- *Unwanted:* If fewer tokens are left than four times the output limit per call (8,192 with the defaults), then the token budget shall count as used up.
-- *Unwanted:* If a call was sent and the provider reports no usage, then the system shall count its input by the system's own estimate.
+- *Unwanted:* If fewer tokens are left than four times the output limit per call (8,192 with the defaults), but at most 5% of the token budget, then the token budget shall count as used up.
+- *Unwanted:* If a call was sent and the provider reports no usage, then the system shall count its input and its whole output limit. If the provider rejected the call with an error status, the system shall count nothing.
 - *Ubiquitous:* The system shall start neither text recognition nor transcription for a guest. They are billed by page and by minute, so the token budget does not cover them. This limits the full feature set granted on 2026-12-21.
 - *Unwanted:* If a guest adds a recording, a PDF without text or a video without captions, then the system shall reject it and say that demo accounts need documents with text.
 

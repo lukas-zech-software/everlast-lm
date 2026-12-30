@@ -33,7 +33,7 @@ Counting is split into two levels ([research](research.md)). An **attempt** hold
 | `CC-06` | **V. Release & Package Order** | PASS for planning | PASS for planning | Implementation waits until the constitution contains `v4.7` |
 | `CC-07` | **VI. Security, RBAC & Residency** | PASS | PASS | Limits are enforced on the server in one locked transaction; logs contain numbers and function names only |
 | `CC-08` | **Platform & Cost** | PASS | PASS | No new service, dependency or fixed cost; lowers the possible cost per guest |
-| `CC-09` | **IV. Architectural Boundaries & Evidence** | PASS | PASS (design) | Inventory below; automated checks run on the final diff |
+| `CC-09` | **IV. Architectural Boundaries & Evidence** | PASS | PASS (final diff) | Inventory below; results in [validation.md](validation.md) |
 
 ## Architecture Boundary Evidence (mandatory; CC-09)
 
@@ -42,20 +42,20 @@ The project owner owns every row.
 | SRS / contract | Module path and owner | Responsibility | Public exports / ports | Allowed consumers / dependencies | Composition root | Regression evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `FR-GA-05`, `FR-GA-07` | `packages/contracts/src/{guest,errors,studio}.ts` | Contract: port, session fields, error code | `GuestQuotaGate`, `GuestQuotaSummarySchema` | All packages and apps; depends on `zod` | — | `packages/contracts/test/guest.test.ts` |
-| `FR-GA-05`, `FR-GA-07`, `D16` | `packages/db/migrations/0004_fair_guest_allowance.sql`, `packages/db/src/guest/{quota,invitation,session}-repository.ts` | Adapter: all SQL and transactions of the allowance | Functions exported from `@everlast-lm/db` | `apps/{api,worker,guest-admin}` | — | `packages/db/test/guest-allowance.integration.test.ts` |
-| `FR-GA-05` | `packages/cloud/src/{ai-usage-context,structured-generation,embeddings,topic-emoji}.ts` | Adapter: reserve and count tokens around each AI call | `openGuestAttempt`, `meterGuestCall` | `apps/{api,worker}`, `packages/{studio,notes}`; depends on the port in contracts | — | `packages/cloud/test/guest-meter.test.ts` |
-| `FR-GA-05`, `FR-GA-07`, `C-03` | `packages/studio/src/{runner,durable-runner}.ts`, `packages/studio/src/reports/vertex-model.ts` | Workflow: one attempt per item, counted after publication; cache creation metered | Existing runner options | `apps/{api,worker}` | `apps/api/src/studio/studio-runtime.ts` | `packages/studio/test/runner-guest-quota.integration.test.ts` |
+| `FR-GA-05`, `FR-GA-07`, `D16` | `packages/db/migrations/0004_fair_guest_allowance.sql`, `packages/db/src/guest/{allowance,quota-gate}.ts`, `packages/db/src/guest/{quota,invitation,session}-repository.ts` | Adapter: all SQL and transactions of the allowance; the one implementation of the port | `createGuestQuotaGate` and functions exported from `@everlast-lm/db` | `apps/{api,worker,guest-admin}` | — | `packages/db/test/guest-allowance.integration.test.ts` |
+| `FR-GA-05` | `packages/cloud/src/{ai-usage-context,structured-generation,embeddings,topic-emoji}.ts` | Adapter: reserve and count tokens around each AI call | `openGuestAttempt`, `runUncounted`, `isGuestLimit`, `meterGuestCall` | `apps/{api,worker}`, `packages/{studio,notes}`; depends on the port in contracts | — | `packages/cloud/test/guest-meter.test.ts` |
+| `FR-GA-05`, `FR-GA-07`, `C-03` | `packages/studio/src/runner.ts` | Workflow: one attempt per item, counted after publication; no context cache for guests | Existing runner options | `apps/{api,worker}` | `apps/api/src/studio/studio-runtime.ts` | `packages/studio/test/runner-guest-quota.integration.test.ts` |
 | `FR-GA-07`, `FR-GC-01` | `apps/api/src/chat/{chat.service,model}.ts`, `apps/api/src/chat/execution/compute-turn.ts`, `apps/api/src/notes/notes-assistant.service.ts`, `apps/api/src/studio/{grounded-turn,studio,learning,report-suggestions}.service.ts` | Workflow: attempt per question or note action; decides whether the result counts | None new | Port from contracts, helper from cloud | Existing Nest modules | `apps/api/test/guest/guest-allowance.integration.test.ts` |
 | `FR-GA-07` | `apps/api/src/{chat-control,source-guides}/*.service.ts`, `packages/notes/src/note-sources.ts` | Workflow: the app's own calls, never counted | None new | as above | Existing Nest modules | same test |
-| `FR-GA-05` | `apps/api/src/guest/guest-quota.service.ts`, `apps/worker/src/guest-quota.ts` | Implement the port for each process | `GUEST_QUOTA_GATE` (API) | `@everlast-lm/{contracts,db}` | `apps/api/src/guest/guest.module.ts`, `apps/worker/src/server.ts` | both integration suites |
-| `FR-GA-05`, `FR-SI-01` | `apps/worker/src/ingestion/{pipeline,sync,media,drive,office,web}.ts`, `apps/api/src/sources/sources.service.ts` | Workflow: no text recognition or transcription for guests | None new | as today | `apps/worker/src/server.ts` | `apps/worker/test/guest-worker.integration.test.ts` |
+| `FR-GA-05` | `apps/api/src/guest/guest-quota.service.ts`, `apps/worker/src/guest-quota.ts` | Create the shared port implementation for each process | `GUEST_QUOTA_GATE` (API) | `@everlast-lm/{contracts,db}` | `apps/api/src/guest/guest.module.ts`, `apps/worker/src/server.ts` | both integration suites |
+| `FR-GA-05`, `FR-SI-01` | `apps/worker/src/ingestion/{pipeline,media}.ts` (sync, Drive, Office and web imports pass through `normalizeSource`), `apps/api/src/sources/sources.service.ts` | Workflow: no text recognition or transcription for guests | None new | as today | `apps/worker/src/server.ts` | `apps/worker/test/guest-worker.integration.test.ts` |
 | `FR-GA-07`, `FR-GA-06` | `apps/web/src/features/guest/*`, `apps/web/src/lib/auth/session.tsx`, `apps/web/src/features/{workspace,home,chat,studio,sources}/*` | Browser: display, refresh, warning, notice | None | `@everlast-lm/contracts` only | — | `apps/web/test/guest-allowance.test.tsx` |
 
 - **Workflow ownership**: Services decide whether a result counts. `packages/db` owns the transactions. Cancellation, publication fencing and access checks stay where they are. `D16`: the API start ends only API attempts.
 - **Simple CRUD rationale**: None.
-- **Dependency review**: No new package edges. `packages/cloud` already depends on `packages/contracts`. To be checked again on the final diff.
+- **Dependency review**: No new package edges. `packages/cloud` already depends on `packages/contracts`. Checked on the final diff: no `package.json` changed.
 - **Legacy exceptions**: None.
-- **Check availability**: `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts` are available. They have not run on an implementation yet.
+- **Check availability**: `pnpm test:architecture`, `pnpm check:architecture` and `pnpm check:architecture-artifacts` are available. They ran on the final diff; results are in [validation.md](validation.md).
 
 ## Project Structure
 
@@ -77,7 +77,8 @@ The table above lists every path. No new workspace package.
 ## Flow-Back (`CC-01`)
 
 - `FR-GA-05` card: the threshold at which the token limit counts as reached (research R3).
-- `D36`: two levels of counting, byte bound with exact count near the limit, restart rule.
+- `D36`: two levels of counting, byte bound with exact count near the limit, restart rule, no context cache for guests.
+- `FR-GA-05` card, SRS and spec: calls without a reported use count their output limit, rejected calls count nothing.
 
 ## Complexity Tracking
 

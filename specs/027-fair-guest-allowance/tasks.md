@@ -17,14 +17,14 @@
 
 ## Phase 2: Foundation (blocks all stories)
 
-- [ ] T003 Write failing contract tests for the new session fields and the error code (`FR-GA-07`, `FR-GA-05`) in `packages/contracts/test/guest.test.ts`
-- [ ] T004 Write failing database tests: start, reserve, finish and end; the threshold of four times the output limit; the invariant with 20 simultaneous callers on two pools; a second end; API start next to a running worker attempt; owner accounts (`FR-GA-05`, `FR-GA-07`, `D16`, `Gate v4.7` #2) in `packages/db/test/guest-allowance.integration.test.ts`
-- [ ] T005 Write failing adapter tests: every text, structured, emoji and embedding call reserves before it is sent, including each retry; byte bound, exact count near the limit, failed count; missing usage; rejection survives a library error; nothing happens outside an attempt (`FR-GA-05`) in `packages/cloud/test/guest-meter.test.ts`
-- [ ] T006 Replace the port methods and extend the session schema and error codes (`FR-GA-05`, `FR-GA-07`) in `packages/contracts/src/guest.ts`, `packages/contracts/src/errors.ts` and `packages/contracts/src/studio.ts`
-- [ ] T007 Add the migration and regenerate the types (`FR-GA-05`, `FR-GA-07`) in `packages/db/migrations/0004_fair_guest_allowance.sql` and `packages/db/src/generated/db.ts`
-- [ ] T008 Implement the transactions of the data model (`FR-GA-05`, `FR-GA-07`, `D16`) in `packages/db/src/guest/quota-repository.ts`, `invitation-repository.ts` and `session-repository.ts`
-- [ ] T009 Implement `openGuestAttempt` and `meterGuestCall` and use them in the adapters (`FR-GA-05`) in `packages/cloud/src/ai-usage-context.ts`, `structured-generation.ts`, `embeddings.ts` and `topic-emoji.ts`
-- [ ] T010 Implement the port for both processes (`FR-GA-05`) in `apps/api/src/guest/guest-quota.service.ts` and `apps/worker/src/guest-quota.ts`
+- [X] T003 Write failing contract tests for the new session fields and the error code (`FR-GA-07`, `FR-GA-05`) in `packages/contracts/test/guest.test.ts`
+- [X] T004 Write failing database tests: start, reserve, finish and end; the threshold of four times the output limit; the invariant with 20 simultaneous callers on two pools; a second end; API start next to a running worker attempt; owner accounts (`FR-GA-05`, `FR-GA-07`, `D16`, `Gate v4.7` #2) in `packages/db/test/guest-allowance.integration.test.ts`
+- [X] T005 Write failing adapter tests: every text, structured, emoji and embedding call reserves before it is sent, including each retry; byte bound, exact count near the limit, failed count; missing usage; rejection survives a library error; nothing happens outside an attempt (`FR-GA-05`) in `packages/cloud/test/guest-meter.test.ts`
+- [X] T006 Replace the port methods and extend the session schema and error codes (`FR-GA-05`, `FR-GA-07`) in `packages/contracts/src/guest.ts`, `packages/contracts/src/errors.ts` and `packages/contracts/src/studio.ts`
+- [X] T007 Add the migration and regenerate the types (`FR-GA-05`, `FR-GA-07`) in `packages/db/migrations/0004_fair_guest_allowance.sql` and `packages/db/src/generated/db.ts`
+- [X] T008 Implement the transactions of the data model (`FR-GA-05`, `FR-GA-07`, `D16`) in `packages/db/src/guest/quota-repository.ts`, `invitation-repository.ts` and `session-repository.ts`
+- [X] T009 Implement `openGuestAttempt` and `meterGuestCall` and use them in the adapters (`FR-GA-05`) in `packages/cloud/src/ai-usage-context.ts`, `structured-generation.ts`, `embeddings.ts` and `topic-emoji.ts`
+- [X] T010 Implement the port for both processes (`FR-GA-05`) in `apps/api/src/guest/guest-quota.service.ts` and `apps/worker/src/guest-quota.ts`
 
 **Checkpoint**: T003 to T005 pass.
 
@@ -38,16 +38,16 @@
 
 ### Tests for User Story 1 (mandatory, first)
 
-- [ ] T011 [US1] Write failing API tests: answer counts one; refusal, error, cancellation and replay count none; a closed connection after publication counts one; guide, emoji, overview, report suggestions, follow-ups and quiz grading count none; tokens of all of them are counted, including the search embeddings of note actions and Studio questions (`FR-GA-07`, `FR-GA-05`, `FR-GC-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
-- [ ] T012 [P] [US1] Write failing Studio tests: several calls count one; refused, failed citation check, cancelled and unpublished items count none; cache creation is counted in tokens (`FR-GA-07`, `C-03`) in `packages/studio/test/runner-guest-quota.integration.test.ts`
-- [ ] T013 [P] [US1] Write failing worker test: an import counts tokens and no request (`FR-GA-07`, `FR-SI-01`) in `apps/worker/test/guest-worker.integration.test.ts`
+- [X] T011 [US1] Write failing API tests: answer counts one; refusal, error, cancellation and replay count none; a closed connection after publication counts one; guide, emoji, overview, report suggestions, follow-ups and quiz grading count none; tokens of all of them are counted, including the search embeddings of note actions and Studio questions (`FR-GA-07`, `FR-GA-05`, `FR-GC-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
+- [X] T012 [P] [US1] Write failing Studio tests: several calls count one; refused, failed citation check, cancelled and unpublished items count none; (`FR-GA-07`, `C-03`) in `packages/studio/test/runner-guest-quota.integration.test.ts`
+- [X] T013 [P] [US1] Write failing worker test: an import counts tokens and no request (`FR-GA-07`, `FR-SI-01`) in `apps/worker/test/guest-worker.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T014 [US1] Use one attempt per question and note action, load the search results inside it, and end it in `finally` (`FR-GA-07`, `FR-GC-01`) in `apps/api/src/chat/chat.service.ts`, `chat/model.ts`, `chat/execution/compute-turn.ts`, `notes/notes-assistant.service.ts` and `studio/grounded-turn.service.ts`
-- [ ] T015 [US1] Make the app's own calls uncounted attempts (`FR-GA-07`) in `apps/api/src/chat-control/{overview,follow-ups}.service.ts`, `apps/api/src/source-guides/{source-guides,topic-icon}.service.ts` and `apps/api/src/studio/{report-suggestions,learning}.service.ts`
-- [ ] T016 [US1] Count a Studio item after publication, open the cache session inside the attempt, and meter cache creation (`FR-GA-07`, `C-03`) in `packages/studio/src/runner.ts`, `packages/studio/src/reports/vertex-model.ts` and `apps/api/src/studio/studio.service.ts`
-- [ ] T017 [US1] Make imports and note conversion uncounted attempts (`FR-GA-07`, `FR-SI-01`) in `apps/worker/src/ingestion/pipeline.ts` and `packages/notes/src/note-sources.ts`
+- [X] T014 [US1] Use one attempt per question and note action, load the search results inside it, and end it in `finally` (`FR-GA-07`, `FR-GC-01`) in `apps/api/src/chat/chat.service.ts`, `chat/model.ts`, `chat/execution/compute-turn.ts`, `notes/notes-assistant.service.ts` and `studio/grounded-turn.service.ts`
+- [X] T015 [US1] Make the app's own calls uncounted attempts (`FR-GA-07`) in `apps/api/src/chat-control/{overview,follow-ups}.service.ts`, `apps/api/src/source-guides/{source-guides,topic-icon}.service.ts` and `apps/api/src/studio/{report-suggestions,learning}.service.ts`
+- [X] T016 [US1] Count a Studio item after publication, and use no context cache for guests (research R8) (`FR-GA-07`, `C-03`) in `packages/studio/src/runner.ts` and `apps/api/src/studio/studio.service.ts`
+- [X] T017 [US1] Make imports and note conversion uncounted attempts (`FR-GA-07`, `FR-SI-01`) in `apps/worker/src/ingestion/pipeline.ts` and `packages/notes/src/note-sources.ts`
 
 **Checkpoint**: T002 gives 30 answers; T011 to T013 pass.
 
@@ -61,15 +61,15 @@
 
 ### Tests for User Story 2 (mandatory, first)
 
-- [ ] T018 [US2] Write failing tests across API and worker: simultaneous attempts near both limits; a report with parallel calls; an allowance that runs out during an attempt; 0 calls and readable content when it is used up; unchanged owner accounts (`FR-GA-05`, `NFR-SEC-02`, `Gate v4.7` #2, #3) in `apps/api/test/guest/guest-allowance.integration.test.ts`
-- [ ] T019 [P] [US2] Write failing tests: a guest's scanned, mixed and text PDF, also inside Drive, Office and web imports; audio file; video with and without captions; sync; the same files for an owner (`FR-GA-05`, `FR-SI-01`, `Gate v4.7` #3) in `apps/worker/test/guest-worker.integration.test.ts`
-- [ ] T020 [US2] Write failing test: a recording is rejected before a source slot is reserved (`FR-GA-05`, `FR-SI-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
+- [X] T018 [US2] Write failing tests across API and worker: simultaneous attempts near both limits; a report with parallel calls; an allowance that runs out during an attempt; 0 calls and readable content when it is used up; unchanged owner accounts (`FR-GA-05`, `NFR-SEC-02`, `Gate v4.7` #2, #3) in `apps/api/test/guest/guest-allowance.integration.test.ts`
+- [X] T019 [P] [US2] Write failing tests: a guest's scanned, mixed and text PDF, also inside Drive, Office and web imports; audio file; video with and without captions; sync; the same files for an owner (`FR-GA-05`, `FR-SI-01`, `Gate v4.7` #3) in `apps/worker/test/guest-worker.integration.test.ts`
+- [X] T020 [US2] Write failing test: a recording is rejected before a source slot is reserved (`FR-GA-05`, `FR-SI-01`) in `apps/api/test/guest/guest-allowance.integration.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T021 [US2] Turn text recognition and transcription off for guests on every import path, including sync (`FR-GA-05`) in `apps/worker/src/ingestion/{pipeline,sync,media,drive,office,web}.ts`
-- [ ] T022 [US2] Reject recordings for guests (`FR-GA-05`, `FR-SI-01`) in `apps/api/src/sources/sources.service.ts`
-- [ ] T023 [US2] Return which limit was reached and close the cases that T018 finds (`FR-GA-05`) in `apps/api/src/guest/guest-quota.service.ts`
+- [X] T021 [US2] Turn text recognition and transcription off for guests on every import path, including sync (`FR-GA-05`) in `apps/worker/src/ingestion/{pipeline,media}.ts`
+- [X] T022 [US2] Reject recordings for guests (`FR-GA-05`, `FR-SI-01`) in `apps/api/src/sources/sources.service.ts`
+- [X] T023 [US2] Return which limit was reached and close the cases that T018 finds (`FR-GA-05`) in `apps/api/src/guest/guest-quota.service.ts`
 
 **Checkpoint**: T018 to T020 pass.
 
@@ -83,13 +83,13 @@
 
 ### Tests for User Story 3 (mandatory, first)
 
-- [ ] T024 [P] [US3] Write failing component tests: welcome text, number, refresh after answer, note action, Studio item and rejection, warning below 20%, notice per limit, upload hint, nothing for owners (`FR-GA-07`, `FR-GA-06`) in `apps/web/test/guest-allowance.test.tsx`
-- [ ] T025 [P] [US3] Extend the browser test from the welcome screen to "29 of 30 requests left" (`FR-GA-07`) in `apps/web/test/e2e/guest-invitation.spec.ts`
+- [X] T024 [P] [US3] Write failing component tests: welcome text, number, refresh after answer, note action, Studio item and rejection, warning below 20%, notice per limit, upload hint, nothing for owners (`FR-GA-07`, `FR-GA-06`) in `apps/web/test/guest-allowance.test.tsx`
+- [X] T025 [P] [US3] Extend the browser test from the welcome screen to "29 of 30 requests left" (`FR-GA-07`) in `apps/web/test/e2e/guest-invitation.spec.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] Refresh the allowance after each attempt without losing newer state (`FR-GA-07`) in `apps/web/src/lib/auth/session.tsx`, `apps/web/src/lib/api/client.ts` and the chat, notes and Studio hooks
-- [ ] T027 [US3] Show number, warning and notice (`FR-GA-07`, `FR-GA-06`) in `apps/web/src/features/guest/`, `workspace/workspace-header.tsx`, `home/home-page.tsx`, `chat/chat-panel.tsx`, `studio/studio-panel.tsx` and `sources/add-sources-dialog.tsx`
+- [X] T026 [US3] Refresh the allowance after each attempt without losing newer state (`FR-GA-07`) in `apps/web/src/lib/auth/session.tsx`, `apps/web/src/lib/api/client.ts` and the chat, notes and Studio hooks
+- [X] T027 [US3] Show number, warning and notice (`FR-GA-07`, `FR-GA-06`) in `apps/web/src/features/guest/`, `workspace/workspace-header.tsx`, `home/home-page.tsx`, `chat/chat-panel.tsx`, `studio/studio-panel.tsx` and `sources/add-sources-dialog.tsx`
 
 **Checkpoint**: T024 and T025 pass.
 

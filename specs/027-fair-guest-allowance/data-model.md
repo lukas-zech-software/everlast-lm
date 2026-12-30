@@ -25,9 +25,9 @@ Migration `packages/db/migrations/0004_fair_guest_allowance.sql` (`FR-GA-05`, `F
 
 Every change locks the guest's ledger row first (`SELECT … FOR UPDATE`), then the attempt.
 
-1. **Start attempt**: rejected if `requests_used + active_reservations >= max_ai_requests` or if `max_total_tokens - tokens_used - tokens_reserved < 4 × max_output_tokens_per_call`. The first rule also applies to attempts that hold no request, but then only with `requests_used`, so that a running question does not block its own suggestions.
+1. **Start attempt**: rejected if `requests_used + active_reservations >= max_ai_requests` or if `max_total_tokens - tokens_used < min(4 × max_output_tokens_per_call, 5% of max_total_tokens)`. Running reservations do not count here, so that parallel calls do not close the allowance early; rule 2 still protects the limit. The first rule also applies to attempts that hold no request, but then only with `requests_used`, so that a running question does not block its own suggestions.
 2. **Reserve call**: only if `tokens_used + tokens_reserved + n <= max_total_tokens`.
-3. **Finish call**: `tokens_reserved - n`, `tokens_used + reported`. Without a report: the input estimate.
+3. **Finish call**: `tokens_reserved - n`, `tokens_used + reported`. Without a report: the input plus the output limit of the call. Rejected by the provider: 0.
 4. **End attempt**: `active_reservations - 1` if it held a request; `requests_used + 1` if it counts. A second end changes nothing.
-5. **API start**: open API attempts end uncounted, and their reserved tokens become used tokens.
+5. **API start**: open API attempts end uncounted, and their reserved tokens become used tokens. Attempts of any process that are older than 60 minutes end the same way when the guest starts the next attempt.
 6. **Invariant**: `requests_used + active_reservations <= max_ai_requests` and `tokens_used + tokens_reserved <= max_total_tokens` after every transaction.
