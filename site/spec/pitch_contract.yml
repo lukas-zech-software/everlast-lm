@@ -5,8 +5,8 @@ audit_metadata:
 
 positioning:
   angle: "The Zero-Handoff Product Builder (Founder-Backed)"
-  availability_status: "Open to Senior Product Engineer roles (Remote) · Work Sample"
-  eyebrow: "Open to Senior Product Engineer roles (Remote) · Work Sample"
+  availability_status: "Open to Senior Product Engineer roles · Available immediately · Remote, based in Germany"
+  eyebrow: "Open to Senior Product Engineer roles · Available immediately · Remote, based in Germany"
   target_roles:
     - "Senior Product Engineer"
     - "Senior Backend Engineer (End-to-End Ownership)"
@@ -34,6 +34,8 @@ positioning:
     closing_note: "Currently interviewing for full-time SaaS & scale-up roles · Direct email"
     target: "mailto:product-engineer@lukas-zech-software.de"
     email: "product-engineer@lukas-zech-software.de"
+    linkedin: "https://www.linkedin.com/in/lukas-z-046a9b150/"
+    calendar_url: "https://calendar.app.google/9jt3q8wy5rUj99Ja8"
 
 commercial_sprint:
   title: "From a CEO's business requirement to a decision-ready answer"
