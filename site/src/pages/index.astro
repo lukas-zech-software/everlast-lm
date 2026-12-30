@@ -1,4 +1,5 @@
 ---
+import PortfolioHeader from "../components/PortfolioHeader.astro";
 import PortfolioLayout from "../layouts/PortfolioLayout.astro";
 import {
   formatArtifactType,
@@ -54,24 +55,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
   title="Lukas Zech — Senior Product Engineer | Proof-of-Craft Portfolio"
   description={positioning.hero_subline.replace(/\s+/g, " ").trim()}
 >
-  <header class="pf-header">
-    <div class="container pf-header-inner">
-      <div class="pf-brand">
-        <a class="pf-brand-link" href={route()}>Lukas Zech</a>
-      </div>
-      <nav class="pf-nav" aria-label="Primary navigation">
-        <div class="pf-nav-links">
-          <a href="#workflow">How I work</a>
-          <a href="#claims">Five claims</a>
-          <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">GitHub</a>
-        </div>
-        <a
-          class="btn btn-primary btn-sm"
-          href="#contact"
-        >{positioning.primary_cta.nav_label}</a>
-      </nav>
-    </div>
-  </header>
+  <PortfolioHeader />
 
   <main id="main" tabindex="-1">
     <!-- Layer 1 — Cold-Outreach Hero -->
@@ -90,6 +74,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               href="#contact"
             >{positioning.primary_cta.label}</a>
             <a class="btn btn-secondary" href="#workflow">See how a feature gets built</a>
+            <a class="pf-timeline-link pf-inline-link" href={route("about/")}>About me</a>
           </div>
           <aside class="pf-origin-callout" aria-label="Why I built this project in public">
             <p class="pf-origin-label">Why I built this project in public</p>
@@ -355,6 +340,7 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
               <span class="pf-copy-status" id="copy-email-status" aria-live="polite"></span>
             </div>
             <div class="pf-contact-secondary">
+              <a href={route("about/")}>About me</a>
               {positioning.primary_cta.calendar_url && (
                 <a
                   href={positioning.primary_cta.calendar_url}
