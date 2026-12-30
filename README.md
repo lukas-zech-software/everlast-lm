@@ -131,7 +131,7 @@ Follow [FR-SI-03](spec/requirements/v1/package_1_2_text_pdf_ingestion_inspector.
 
 ## Local commands
 
-Run from the worktree root with Node.js 26 and pnpm 12.0.0. Docker runs PostgreSQL 16 with pgvector.
+Run from the worktree root with Node.js 26 and pnpm 12.31.0. Docker runs PostgreSQL 16 with pgvector.
 For offline use, leave `VERTEX_PROJECT`, `GCP_PROJECT_ID` and `GOOGLE_CLOUD_PROJECT` unset.
 
 ```sh

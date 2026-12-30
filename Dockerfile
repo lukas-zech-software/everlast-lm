@@ -3,7 +3,7 @@
 FROM node:26-slim AS build
 WORKDIR /app
 ENV CI=true
-RUN npm install --global pnpm@12.0.0
+RUN npm install --global pnpm@12.31.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/worker ./apps/worker
