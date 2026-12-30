@@ -50,6 +50,9 @@ describe("US1: Guest onboarding UI (FR-GA-01, FR-GA-03, FR-GA-06)", () => {
     expect(document.body.textContent).toContain("24 hours");
     expect(document.body.textContent).toContain("21h 30m");
     expect(document.body.textContent).toMatch(/personal information/i);
+    // Wording set by the project owner on 2026-12-30: dev records complete content (FR-011, FR-GA-03, DEV-10).
+    expect(document.body.textContent).toContain("will be logged and tracked");
+    expect(document.body.textContent).toContain("secrets. Do not upload any sensitive data!");
     expect(document.body.textContent).toMatch(/tracked/i);
 
     const checkbox = screen.getByTestId("guest-disclaimer-checkbox");

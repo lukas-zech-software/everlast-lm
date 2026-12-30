@@ -18,20 +18,17 @@ Both are fixed together with this runbook, each with a test that failed before. 
 | The worker got the guest secret, but had no right to read it | Cloud Run was expected to refuse the new worker, so `tofu apply` would have failed |
 | Only a guest could start a paused database, not the owner's sign-in | After every start of the API, the owner would only have got errors until a guest opened the app |
 
-## Decide before you start
+## Decisions
 
-**1. What is recorded about guests.** `dev` runs with `telemetry_content_mode = "full"`, which records complete questions and answers.
+**1. Complete questions and answers are recorded, also for guests.** The project owner decided this on 2026-12-30.
 
-- **Recommendation: `redacted`.** Questions, answers and document text are then not recorded in logs and traces.
-- **The pricing report still works.** It only reads token counts, outcomes and internal IDs.
-  [A test](../scripts/test/pricing-redacted.test.mjs) runs the real recording code in this mode and reads the result with the report.
-  It has not been tried with data from the cloud.
-- **The price:** errors are recorded without their message, so finding a cause takes longer. The setting applies to your own use too.
-- `full` is allowed for guests on `dev`, because they accept a notice first (`DEV-10`).
+- `dev` keeps `telemetry_content_mode = "full"`. That is the default, so nothing has to be changed.
+- Logs and traces then contain complete questions, answers and error details. This is allowed on `dev`, because guests accept a notice first (`DEV-10`).
+- To stop recording content later, set `"redacted"` and deploy again. [A test](../scripts/test/pricing-redacted.test.mjs) shows that the pricing report
+  still works then. It has not been tried with data from the cloud.
 
-**2. The privacy notice.** Check it before you invite anyone. This is a decision for you, and this document gives no legal advice. The current text is in
-[the welcome screen](../apps/web/src/features/guest/guest-disclaimer-screen.tsx). It says that questions, documents and notes *may be logged*. Check
-whether that still fits the mode you choose.
+**2. The notice says so.** [The welcome screen](../apps/web/src/features/guest/guest-disclaimer-screen.tsx) tells guests that everything they enter *will be*
+logged, and ends that point with "Do not upload any sensitive data!". The project owner set this wording on 2026-12-30.
 
 **3. The contact address.** Every guest sees it. It is stored in your private variables file, not in the repository.
 
@@ -68,7 +65,6 @@ cp "$VARS" "$VARS.before-v4.7.bak"
 | `guest_access_enabled` | `true` |
 | `guest_contact_email` | Your contact address |
 | `guest_idle_pause_minutes` | `30` |
-| `telemetry_content_mode` | `"redacted"`, or `"full"` if you decide so |
 | `db_activation_policy` | `"NEVER"`. This no longer stops or starts the database. It switches off the alert that would report every pause as a failure |
 
 Keep `mount_secrets = true`. Without it, the API does not get the guest secret, and guests lose their session whenever the API restarts.
@@ -147,7 +143,7 @@ Read the plan before you apply it.
 | :-- | :-- |
 | New images for `api`, `web`, `worker` and `render` | The database or the storage bucket being replaced or destroyed |
 | `GUEST_ACCESS_ENABLED = "true"` for `api`, `worker` and `web` | `GUEST_SESSION_SECRET` for `worker` |
-| `EVERLAST_TELEMETRY_CONTENT` with the mode you chose | Older images, or secrets being removed |
+| `EVERLAST_TELEMETRY_CONTENT` unchanged, with the value `full` | Older images, or secrets being removed |
 | The role `everlast_dev_sql_lifecycle` with exactly two rights, for the API only | New rights for `web` |
 
 It can also show alert rules and dashboards that were merged after 2026-12-19. To leave out the alert rules, set `alerting_enabled = false`.
