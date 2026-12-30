@@ -24,6 +24,8 @@ describe("Guest allowance ledger (FR-GA-05, FR-GA-07)", () => {
   beforeAll(async () => {
     db = await createTestDatabase();
     second = new Pool({ connectionString: db.url, max: 10 });
+    // Dropping the database can end a connection of this pool that is still closing.
+    second.on("error", () => undefined);
   });
 
   afterAll(async () => {
