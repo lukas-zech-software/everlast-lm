@@ -224,7 +224,15 @@ async function fetchJson(url, options = {}) {
     } catch {
       body = null;
     }
-    return { ok: response.ok, status: response.status, headers: response.headers, body, rawText, ttfbMs, totalMs };
+    return {
+      ok: response.ok,
+      status: response.status,
+      headers: response.headers,
+      body,
+      rawText,
+      ttfbMs,
+      totalMs,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -239,6 +247,56 @@ function pickHeaders(headers, names) {
     }
   }
   return selected;
+}
+
+function parseSyntheticProbeResponse(res, endpoint) {
+  const headers = pickHeaders(res.headers, [
+    "date",
+    "retry-after",
+    "x-goog-request-id",
+    "x-cloud-trace-context",
+    "server-timing",
+    "server",
+  ]);
+  const serverTimingMs = parseServerTimingMs(headers["server-timing"]);
+  if (!res.ok) {
+    return {
+      skipped: false,
+      ok: false,
+      endpoint,
+      httpStatus: res.status,
+      ttfbMs: res.ttfbMs,
+      totalMs: res.totalMs,
+      serverTimingMs,
+      headers,
+      error: res.body?.error ?? { message: res.rawText.slice(0, 400) },
+    };
+  }
+  const candidate = res.body?.candidates?.[0];
+  const text = (candidate?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  let validJson;
+  try {
+    const parsed = JSON.parse(text);
+    validJson = Boolean(
+      parsed && typeof parsed.status === "string" && Array.isArray(parsed.sentences),
+    );
+  } catch {
+    validJson = false;
+  }
+  return {
+    skipped: false,
+    ok: true,
+    endpoint,
+    httpStatus: res.status,
+    ttfbMs: res.ttfbMs,
+    totalMs: res.totalMs,
+    serverTimingMs,
+    headers,
+    modelVersion: res.body?.modelVersion ?? null,
+    finishReason: candidate?.finishReason ?? null,
+    validJson,
+    usageMetadata: res.body?.usageMetadata ?? null,
+  };
 }
 
 async function runSyntheticProbe({ project, location, model, thinking, timeoutMs, token }) {
@@ -268,55 +326,7 @@ async function runSyntheticProbe({ project, location, model, thinking, timeoutMs
       },
       body: JSON.stringify(payload),
     });
-
-    const headers = pickHeaders(res.headers, [
-      "date",
-      "retry-after",
-      "x-goog-request-id",
-      "x-cloud-trace-context",
-      "server-timing",
-      "server",
-    ]);
-    const serverTimingMs = parseServerTimingMs(headers["server-timing"]);
-
-    if (!res.ok) {
-      return {
-        skipped: false,
-        ok: false,
-        endpoint,
-        httpStatus: res.status,
-        ttfbMs: res.ttfbMs,
-        totalMs: res.totalMs,
-        serverTimingMs,
-        headers,
-        error: res.body?.error ?? { message: res.rawText.slice(0, 400) },
-      };
-    }
-
-    const candidate = res.body?.candidates?.[0];
-    const text = (candidate?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-    let validJson = false;
-    try {
-      const parsed = JSON.parse(text);
-      validJson = Boolean(parsed && typeof parsed.status === "string" && Array.isArray(parsed.sentences));
-    } catch {
-      validJson = false;
-    }
-
-    return {
-      skipped: false,
-      ok: true,
-      endpoint,
-      httpStatus: res.status,
-      ttfbMs: res.ttfbMs,
-      totalMs: res.totalMs,
-      serverTimingMs,
-      headers,
-      modelVersion: res.body?.modelVersion ?? null,
-      finishReason: candidate?.finishReason ?? null,
-      validJson,
-      usageMetadata: res.body?.usageMetadata ?? null,
-    };
+    return parseSyntheticProbeResponse(res, endpoint);
   } catch (err) {
     const isAbort = err instanceof Error && err.name === "AbortError";
     return {
@@ -545,7 +555,10 @@ async function checkServiceHealth({ project, token }) {
       };
       if (event.state === "ACTIVE") {
         activeAiEvents.push(summary);
-      } else if (isRecentIso(event.startTime, cutoffMs) || isRecentIso(event.updateTime, cutoffMs)) {
+      } else if (
+        isRecentIso(event.startTime, cutoffMs) ||
+        isRecentIso(event.updateTime, cutoffMs)
+      ) {
         recentAiEvents.push(summary);
       }
     }
@@ -655,7 +668,9 @@ function evaluateProbeSignals(probe, state) {
   const latencyMs = probe.serverTimingMs ?? probe.totalMs;
   if (latencyMs >= 15_000) {
     state.level = upgradeLevel(state.level, "HIGH_LOAD_HINT");
-    state.hints.push(`Synthetic probe server latency is high (${Math.round(latencyMs)} ms >= 15 s).`);
+    state.hints.push(
+      `Synthetic probe server latency is high (${Math.round(latencyMs)} ms >= 15 s).`,
+    );
   } else if (latencyMs >= 6_000) {
     state.level = upgradeLevel(state.level, "ELEVATED");
     state.hints.push(`Synthetic probe latency is elevated (${Math.round(latencyMs)} ms >= 6 s).`);
@@ -765,7 +780,9 @@ function printProbeSection(probe) {
     return;
   }
   const usage = probe.usageMetadata ?? {};
-  console.log(` Status:        \x1b[32mHTTP ${probe.httpStatus}\x1b[0m (valid JSON: ${probe.validJson})`);
+  console.log(
+    ` Status:        \x1b[32mHTTP ${probe.httpStatus}\x1b[0m (valid JSON: ${probe.validJson})`,
+  );
   console.log(
     ` Latency:       total ${formatMs(probe.totalMs)}, TTFB ${formatMs(probe.ttfbMs)}, server-timing ${formatMs(probe.serverTimingMs)}`,
   );
@@ -777,37 +794,41 @@ function printProbeSection(probe) {
   );
 }
 
+function printInvocations(invocations) {
+  if (!invocations.ok) {
+    console.log(` Invocations:   unavailable (${invocations.error})`);
+    return;
+  }
+  if (invocations.groups.length === 0) {
+    console.log(" Invocations:   none recorded in window.");
+    return;
+  }
+  console.log(" Invocations (model | location | pool | status -> count):");
+  for (const g of invocations.groups) {
+    const pool = g.sharedRequestType ? `${g.requestType}/${g.sharedRequestType}` : g.requestType;
+    console.log(`   ${g.model} | ${g.location} | ${pool} | HTTP ${g.responseCode} -> ${g.count}`);
+  }
+}
+
+function printLatencies(latencies) {
+  if (!latencies.ok) {
+    console.log(` Latencies:     unavailable (${latencies.error})`);
+    return;
+  }
+  if (latencies.groups.length === 0) {
+    console.log(" Latencies:     none recorded in window.");
+    return;
+  }
+  console.log(" Total latency means (model | location -> mean, samples):");
+  for (const g of latencies.groups) {
+    console.log(`   ${g.model} | ${g.location} -> ${formatMs(g.meanMs)} (${g.samples} samples)`);
+  }
+}
+
 function printMonitoringSection(monitoring, windowMinutes) {
   console.log(`\n--- 2. Cloud Monitoring (last ${windowMinutes} min) ---`);
-  if (monitoring.invocations.ok) {
-    if (monitoring.invocations.groups.length === 0) {
-      console.log(" Invocations:   none recorded in window.");
-    } else {
-      console.log(" Invocations (model | location | pool | status -> count):");
-      for (const g of monitoring.invocations.groups) {
-        const pool = g.sharedRequestType ? `${g.requestType}/${g.sharedRequestType}` : g.requestType;
-        console.log(
-          `   ${g.model} | ${g.location} | ${pool} | HTTP ${g.responseCode} -> ${g.count}`,
-        );
-      }
-    }
-  } else {
-    console.log(` Invocations:   unavailable (${monitoring.invocations.error})`);
-  }
-
-  if (monitoring.latencies.ok) {
-    if (monitoring.latencies.groups.length === 0) {
-      console.log(" Latencies:     none recorded in window.");
-    } else {
-      console.log(" Total latency means (model | location -> mean, samples):");
-      for (const g of monitoring.latencies.groups) {
-        console.log(`   ${g.model} | ${g.location} -> ${formatMs(g.meanMs)} (${g.samples} samples)`);
-      }
-    }
-  } else {
-    console.log(` Latencies:     unavailable (${monitoring.latencies.error})`);
-  }
-
+  printInvocations(monitoring.invocations);
+  printLatencies(monitoring.latencies);
   if (monitoring.quotaExceeded.ok) {
     console.log(
       ` Static Quotas: ${monitoring.quotaExceeded.count} exceeded event(s) (${monitoring.quotaExceeded.seriesCount} series)`,
@@ -839,11 +860,10 @@ function printHealthSection(serviceHealth, publicStatus) {
     console.log(
       ` Public Status JSON:  ${publicStatus.activeAiIncidents.length} active AI incident(s), ${publicStatus.recentAiIncidents.length} recent (${latest})`,
     );
-    for (const incident of [
-      ...publicStatus.activeAiIncidents,
-      ...publicStatus.recentAiIncidents,
-    ]) {
-      console.log(`   [${incident.severity}] ${incident.begin} — ${incident.service}: ${incident.description}`);
+    for (const incident of [...publicStatus.activeAiIncidents, ...publicStatus.recentAiIncidents]) {
+      console.log(
+        `   [${incident.severity}] ${incident.begin} — ${incident.service}: ${incident.description}`,
+      );
     }
   } else {
     console.log(` Public Status JSON:  unavailable (${publicStatus.error})`);
