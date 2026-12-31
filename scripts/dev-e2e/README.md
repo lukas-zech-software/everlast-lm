@@ -1,6 +1,6 @@
 # Dev guest browser E2E
 
-This opt-in Playwright test exercises the deployed dev web app and real backend (FR-GA-01/03/04, FR-WM-01, FR-SI-01/03, FR-GC-01/02/06).
+This on-demand Playwright test exercises the deployed dev web app and real backend (FR-GA-01/03/04, FR-WM-01, FR-SI-01/03, FR-GC-01/02/06). Run it manually through `pnpm test:e2e:dev` only. It must remain outside CI, release gates, scheduled jobs and all automatic test suites. Its dedicated configuration rejects execution when `CI` is set.
 
 From the repository root, install the locked dependencies and the Chromium browser if needed:
 

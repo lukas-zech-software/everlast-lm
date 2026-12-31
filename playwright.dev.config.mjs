@@ -1,5 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Live invitations consume real dev resources and are intended only for on-demand testing.
+if (process.env.CI) {
+  throw new Error("Dev guest E2E is on-demand only and cannot run in CI.");
+}
+
 // Deliberately separate from the local two-server/deterministic-model E2E suite.
 export default defineConfig({
   testDir: "./scripts/dev-e2e",
