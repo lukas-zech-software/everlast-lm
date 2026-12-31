@@ -45,6 +45,7 @@
     "test:contract": "vitest run packages/contracts",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test --project=chromium",
+    "test:e2e:dev": "playwright test --config=playwright.dev.config.mjs",
     "eval:deterministic": "vitest run packages/evals/test",
     "eval:judged": "pnpm --filter @everlast-lm/api build && env -u GEMINI_API_KEY -u GOOGLE_API_KEY -u GOOGLE_GENAI_API_KEY node packages/evals/src/cli.ts release",
     "test:cloud:dev": "node scripts/test-cloud-dev.mjs",
