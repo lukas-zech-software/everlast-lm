@@ -52,7 +52,8 @@ test("the story has five steps, all visible, each with its proof", () => {
 
 test("the story says that the CEO is fictional and shows its measures", () => {
   assert(section.includes(escapeHtml(normalize(story.honesty_note))));
-  assert.match(story.honesty_note, /fictional/);
+  assert.match(story.honesty_note, /guests are fictional\. Automated tests play the guests/);
+  assert(!/real (?:guest|visitor|user)/i.test(section), "The guests are not real people");
   for (const { value, label } of story.result.kpis) {
     assert(section.includes(escapeHtml(value)), `Missing ${value}`);
     assert(section.includes(escapeHtml(label)), `Missing ${label}`);

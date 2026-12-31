@@ -126,8 +126,8 @@ guest_story:
   title: "The next request: let people try the product without an open bill"
   intro: >
     The CEO wants to invite guests, but every answer costs money. This story follows one request from the
-    need to the measured result. It is not finished: there are no results from guests yet.
-  honesty_note: "The CEO, the company and the request are fictional. The decisions, the code and the checks are real."
+    need to the measured result. It is not finished: the cost of a guest is still being measured.
+  honesty_note: "The CEO, the company, the request and the guests are fictional. Automated tests play the guests in the private dev environment. The decisions, the code and the measurements are real."
   steps:
     - id: "guest-01-need"
       label: "Need"
@@ -166,7 +166,7 @@ guest_story:
     - id: "guest-04-live-check"
       label: "Live check"
       headline: "Tried in the cloud, one problem found"
-      summary: "In the private dev environment, an invalid link starts nothing, the limit holds, and the database pauses by itself. The check also finds an error at the start of the database. It is fixed. Four steps still have to be repeated."
+      summary: "In the private dev environment, an invalid link starts nothing, the limit holds, and the database pauses by itself. The check also finds an error at the start of the database. It is fixed. Some steps still have to be repeated."
       proof_label: "See every step and its result"
       repo_path: "docs/deploy-v4.7-guest-access.md"
       line_range: "L233-L261"
@@ -182,7 +182,7 @@ guest_story:
   result:
     status: "open"
     badge: "Not measured yet"
-    footnote: "These are targets, not results. There is no public access: guests need a personal invitation."
+    footnote: "These are targets, not results. The guests are automated tests, and there is no public access."
     kpis:
       - value: "At least 3 of 5"
         label: "Target: guests who ask a question"

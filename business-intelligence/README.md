@@ -249,6 +249,8 @@ All options and exit codes are in the [command contract](../specs/023-chat-monet
 
 ### Report on invited guests
 
+The guests are fictional. Automated tests on `dev` play them, and every report says so.
+
 What we measure and the targets are in the [agreed measures](../specs/022-guest-invitation-access/story/03-measures.md).
 
 1. **Save the guest list** while the database runs. The connection is described in the [deployment guide](../docs/deploy-v4.7-guest-access.md). Keep the file outside the repository, because it contains account IDs and your notes.
@@ -261,7 +263,7 @@ What we measure and the targets are in the [agreed measures](../specs/022-guest-
 3. **Read the cost of one guest.** Divide the total AI cost by the number of active accounts. If the total is above €1.50, run the report once per guest with a shortened list, because the target applies to each guest.
 4. **Publish counts only**, never the report itself. It lists the activity of each account.
 
-The command refuses other files, such as a plain list of account IDs. It leaves out every invitation with a note that starts with `smoke-test`, so use that note for your own tests and never for a real guest.
+The command refuses other files, such as a plain list of account IDs. It leaves out every invitation with a note that starts with `smoke-test`, so use that note only for visits that must not count.
 
 ### Price List
 

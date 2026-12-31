@@ -1,14 +1,15 @@
 # Answer to the CEO: can we invite guests?
 
-> **Fictional scenario.** The CEO, the company and the request are invented. The numbers are real measurements. Most come from a local copy of the
-> application, with a stand-in for the AI model. The check in the cloud used the private `dev` environment and the real AI model.
+> **Fictional scenario.** The CEO, the company, the request and the guests are invented. Automated tests play the guests. The numbers are real measurements,
+> either from a local copy of the application with a stand-in for the AI model, or from the private `dev` environment with the real AI model.
 
 **To:** CEO / Head of Product · **Date:** 2026-12-30, updated on 2026-12-31 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
 
 **Yes. The new version runs in our private `dev` environment, the two gaps in the cost limit are closed, and a guest now gets 30 answers instead of 13.
-The first five invitations were sent on 31 December. We do not know yet what a guest really costs, or whether the allowance is enough.**
+On 31 December, 15 guests used it. 14 of them asked a question, but 5 of 20 questions failed because of a technical error. What a guest costs is still being
+measured.**
 
-This is an interim answer. The results with guests follow.
+This is an interim answer. The costs follow.
 
 ## What the check in the cloud showed
 
@@ -19,8 +20,8 @@ One test guest went through the app on `dev` on 30 December, with a limit of 2 r
 - **The database paused by itself** 30 minutes after the last request.
 - **One problem was found and fixed.** The app said "ready" while the database was still starting, so the guest saw an error twice. A start takes 3 to 4
   minutes.
-- **Four steps are still open** with the corrected version: the start from a paused database with an invitation, for a returning guest and for the owner, and
-  the lockout of a guest whose access was taken back. The owner put them off until the other work is finished.
+- **Three steps are still open** with the corrected version: the start from a paused database for a returning guest and for the owner, and the lockout of a
+  guest whose access was taken back. The start with an invitation worked on 31 December and took 3 minutes 44 seconds. The owner put them off until the other work is finished.
 
 ## What changed after the first check
 
@@ -86,17 +87,30 @@ deployed at that time.
 
 - **What a guest costs.** We only know the most it can be: €1.50 for AI, and about $2 for the database if a guest is active for 24 hours
   ([calculation](../../../docs/deploy-v4.7-guest-access.md#what-it-costs)).
-- **Whether guests like it.** Nobody outside the project has used it.
+- **Whether guests like it.** The guests are automated tests. Nobody outside the project has used it.
 
 ## What comes next
 
-1. **Wait for the first five guests.** The last link expires on 7 January.
-2. **Measure.** We run the pricing report on their use, separately from our own tests, and compare it with the [targets](03-measures.md).
-3. **Repeat the four open steps** of the check in the cloud.
+1. **Measure the cost** of the guests with the pricing report, and compare it with the [targets](03-measures.md).
+2. **Deploy the longer time limit for answers** ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)) and check that questions no longer fail.
+3. **Repeat the three open steps** of the check in the cloud.
 
 **Your decision after that:** do we invite more people?
 
 ## Results with guests
 
-Not measured yet. This section stays empty until the first guests have used the app. The [measures and targets](03-measures.md) were agreed
-before the first invitation.
+On 31 December, 15 guests visited in three runs. The [targets](03-measures.md) were agreed for the first five. The other ten are shown too, because they
+include the failures.
+
+| # | Measure | Target | First 5 guests | All 15 guests |
+| :-- | :-- | :-- | :-- | :-- |
+| 1 | Opened the link, accepted the notice and asked a question | At least 3 of 5 | 4 of 5. **Met** | 14 of 15 |
+| 2 | Reached the limit of 30 requests or 200,000 tokens | At most 1 of 5 | Not measured yet | Not measured yet |
+| 3 | Cost of one guest | At most €1.50 for AI, €3.50 with the database | Not measured yet | Not measured yet |
+| 4 | Questions refused, because the documents had no answer | None, only counted | 0 of 4 | 0 of 20 |
+| 5 | Questions that failed because of a technical error | 0 | 0 of 4. **Met** | **5 of 20. Missed** |
+| 6 | Starts of the database caused by an invalid link | 0 | 0. **Met** | 0 |
+
+- **The five failures** all happened in the second run. The requests to the AI model took too long or were turned down by Google. In the third run, all 10 questions
+  were answered. The app was not changed in between, so we cannot say that the problem is solved.
+- **One guest of the first five** opened the link, but did not go on.

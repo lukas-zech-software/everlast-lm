@@ -77,3 +77,21 @@ The project owner did the browser steps. A coding agent checked the database, th
 - **CC-09 manual review**: the SQL and the classification of connection errors are in `packages/db`, the decision is in the API's database lifecycle, and the route is unchanged. No new dependency or exception.
 - **With the fix on `dev`** (images of `3ea325c8`, deployed 2026-12-30 23:49 UTC): a returning guest started the paused database at 00:02:08. `POST /guest/wake` answered `202` for three minutes, 43 times and without an error, while the old version had failed after four seconds. The session of the guest ended at 00:05:12, so the next answer was `401`, and step 8 is **not completed**. The owner's sign-in at 00:09:44 opened the notebooks after one start request, but the database was already running by then.
 - **`UNAVAILABLE`**: a complete start from a paused database for an invitation (step 2), a returning guest (step 8) and the owner (step 10), and the lockout at the next click (step 9). The project owner decided on 2026-12-31 to repeat them after the remaining work instead of holding it up. Automated tests cover the three starts and the lockout after a session has ended.
+
+## Guests of the story on `dev` (2026-12-31, `FR-GA-01`, `FR-GA-03..05`)
+
+The guests are fictional. The owner ran automated tests against `dev`. Each guest used its own invitation. Counted from the usage events and request logs of `dev`,
+without reading any content.
+
+| Run (UTC) | Links opened | Notice accepted | Questions answered | Questions failed |
+| :-- | --: | --: | --: | --: |
+| 02:12 to 02:29 | 5 | 4 | 4 | 0 |
+| 14:28 to 14:38 | 5 | 5 | 1 | 5 |
+| 22:06 to 22:08 | 5 | 5 | 10 | 0 |
+
+- **Refused questions:** 0. **Invalid requests to start:** 2, both answered with `403`. No start of the database followed them.
+- **Start from a paused database with an invitation** (step 2 of the smoke check): **passed**. The start began at 02:08:40, `/guest/wake` answered `202` without an error,
+  and the link was accepted at 02:12:24.
+- **Cause of the failures:** four requests to the AI model hit the limit of 60 seconds, and Google turned one down with `429`
+  ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)). That change was not deployed during any of these runs.
+- **`UNAVAILABLE`:** cost, tokens and limits per guest. The pricing report covers full days only.

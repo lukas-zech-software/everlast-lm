@@ -1,11 +1,11 @@
 # What was built and how it was checked
 
-> **Fictional scenario.** The CEO, the company and the request are invented. Everything on this page is real.
+> **Fictional scenario.** The CEO, the company and the request are invented. The guests are invented too: automated tests play them. Everything else on this page is real.
 
 **Written:** 2026-12-30, updated on 2026-12-31, from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
 
-**Status: built, tested and merged on 2026-12-22. The fairer allowance was built, tested and deployed to the private `dev` environment on 2026-12-30. The first five
-invitations were sent on 2026-12-31. There are no results from guests yet.**
+**Status: built, tested and merged on 2026-12-22. The fairer allowance was built, tested and deployed to the private `dev` environment on 2026-12-30. Fictional guests, played by
+automated tests, used it on 2026-12-31.**
 
 ## What changed in the product
 
@@ -64,7 +64,7 @@ the tests of the cloud setup were not repeated.
 
 On the same day, the version from 19 December on `dev` was replaced and checked with one test guest. The [deployment guide](../../../docs/deploy-v4.7-guest-access.md#7-smoke-check)
 lists every step with its result, including the one that failed. The cause was fixed on the same day
-([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Four steps with the corrected version are still open.
+([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Three steps with the corrected version are still open.
 
 ## Who did what
 
@@ -77,4 +77,4 @@ This project has one person, Lukas Zech, who is its owner.
   history cannot show which of them an agent carried out.
 - **No second person reviews pull requests,** because there is none. Pull request 275 shows automatic tests and a security scan.
 - **The cloud:** the owner approved the deployment and took the browser steps of the check. The commands were run by an agent.
-- **The invitations** were sent by the owner.
+- **The guests** are automated tests that the owner ran.

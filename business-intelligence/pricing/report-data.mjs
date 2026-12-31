@@ -105,7 +105,7 @@ const SOURCE_LIMITS = {
   simulated:
     "No customers are behind this data. It comes from our own tests of the application, so adoption, concentration and repeat use say nothing about demand. Answer rate and cost were measured, but only for the questions we asked.",
   guests:
-    "This usage comes from people we invited. They used the application for free, for a short time and within fixed limits, so it says nothing about paying customers.",
+    "The guests are fictional. Automated tests played them with invitations, fixed documents and fixed questions. Cost and answers were measured, but the use says nothing about real visitors or demand.",
 };
 
 function documentLimit({ kind, costs }) {
