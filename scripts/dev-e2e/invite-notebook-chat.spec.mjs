@@ -1,10 +1,18 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-const DEV_ORIGIN = "https://everlast-dev-web-865450204790.europe-west4.run.app";
 const SOURCE_FILES = ["lantern-field-station.pdf", "lantern-supplies.pdf"];
 
 function invitationUrl() {
+  const originValue = process.env.EVERLAST_DEV_WEB_ORIGIN;
+  if (!originValue || !URL.canParse(originValue)) {
+    throw new Error("Set EVERLAST_DEV_WEB_ORIGIN to the dev web origin.");
+  }
+  const webOrigin = new URL(originValue);
+  if (webOrigin.protocol !== "https:" || webOrigin.href !== `${webOrigin.origin}/`) {
+    throw new Error("EVERLAST_DEV_WEB_ORIGIN must be an HTTPS origin without a path.");
+  }
+
   const value = process.env.EVERLAST_DEV_INVITE_URL;
   if (!value) {
     throw new Error("Set EVERLAST_DEV_INVITE_URL to a fresh dev guest invitation URL.");
@@ -14,7 +22,7 @@ function invitationUrl() {
   }
   const url = new URL(value);
   if (
-    url.origin !== DEV_ORIGIN ||
+    url.origin !== webOrigin.origin ||
     !/^\/invite\/[A-Za-z0-9_-]+$/.test(url.pathname) ||
     url.search ||
     url.hash ||

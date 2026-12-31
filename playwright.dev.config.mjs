@@ -16,6 +16,8 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     ...devices["Desktop Chrome"],
+    // Playwright's full Chrome for Testing browser, including in headless mode.
+    channel: "chromium",
     viewport: { width: 1440, height: 900 },
     // The invite URL and guest session credentials must stay out of artifacts.
     trace: "off",
