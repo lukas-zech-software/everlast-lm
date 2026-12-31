@@ -58,6 +58,7 @@
     "infra:init:local": "tofu -chdir=infra/environments/dev init -backend=false && tofu -chdir=infra/environments/staging init -backend=false && tofu -chdir=infra/environments/prod init -backend=false",
     "infra:validate": "tofu -chdir=infra/environments/dev validate && tofu -chdir=infra/environments/staging validate && tofu -chdir=infra/environments/prod validate",
     "infra:status": "node scripts/infra-status.mjs",
+    "infra:ai:status": "node scripts/infra-ai-status.mjs",
     "infra:pause": "node scripts/infra-ops.mjs pause",
     "infra:start": "node scripts/infra-ops.mjs start",
     "infra:resume": "node scripts/infra-ops.mjs start",
