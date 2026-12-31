@@ -193,6 +193,7 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
     try {
       vi.stubEnv("GCE_METADATA_HOST", `127.0.0.1:${(metadata.address() as AddressInfo).port}`);
       vi.stubEnv("METADATA_SERVER_DETECTION", "assume-present");
+      vi.stubEnv("GOOGLE_CLOUD_PROJECT", "sdk-project");
       vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", undefined);
       vi.stubEnv("CLOUDSDK_CONFIG", "/nonexistent-everlast-adc-fixture");
 
@@ -255,8 +256,8 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
       model: "gemini-3.8-flash",
       timeoutMs: 30,
     });
-    // eslint-disable-next-line require-yield -- waits for abort before emitting anything
     vi.spyOn(model.llm, "generateContentAsync").mockImplementation(
+      // eslint-disable-next-line require-yield -- waits for abort before emitting anything
       async function* (_req, _stream, abortSignal) {
         await new Promise((_resolve, reject) => {
           const rejectReason = () => {
@@ -285,8 +286,8 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
       timeoutMs: 5_000,
     });
     const controller = new AbortController();
-    // eslint-disable-next-line require-yield -- waits for caller abort
     vi.spyOn(model.llm, "generateContentAsync").mockImplementation(
+      // eslint-disable-next-line require-yield -- waits for caller abort
       async function* (_req, _stream, abortSignal) {
         await new Promise((_resolve, reject) => {
           abortSignal?.addEventListener("abort", () => reject(new Error("inner abort")), {
@@ -328,6 +329,7 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
     try {
       vi.stubEnv("GCE_METADATA_HOST", `127.0.0.1:${(metadata.address() as AddressInfo).port}`);
       vi.stubEnv("METADATA_SERVER_DETECTION", "assume-present");
+      vi.stubEnv("GOOGLE_CLOUD_PROJECT", "sdk-project");
       vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", undefined);
       vi.stubEnv("CLOUDSDK_CONFIG", "/nonexistent-everlast-adc-fixture");
 
