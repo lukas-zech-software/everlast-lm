@@ -84,7 +84,31 @@ function materializeCaseFixtures(worktreePath, caseDef, mode) {
   return seededFiles;
 }
 
-function commitBaselineSetup(worktreePath, caseId, mode) {
+const SEED_AUTHOR_EMAIL = "eval-harness@everlast.local";
+
+function seedSubjectPrefix(caseId) {
+  return `chore(eval): seed ${caseId} (`;
+}
+
+/** Finds the harness seed commit in a preserved worktree, and the codebase commit it was put on. */
+export function findEvalBaseline(worktreePath, caseId) {
+  const evalBaseSha = runGit(worktreePath, [
+    "log",
+    "-1",
+    "--format=%H",
+    "--fixed-strings",
+    `--author=${SEED_AUTHOR_EMAIL}`,
+    `--grep=${seedSubjectPrefix(caseId)}`,
+  ]);
+  if (!evalBaseSha) {
+    throw new Error(
+      `No eval seed commit for case "${caseId}" in ${worktreePath}. Is it a preserved eval worktree?`,
+    );
+  }
+  return { evalBaseSha, resolvedBaseSha: resolveCommitSha(worktreePath, `${evalBaseSha}^`) };
+}
+
+export function commitBaselineSetup(worktreePath, caseId, mode) {
   runGit(worktreePath, ["add", "-A"]);
   const status = runGit(worktreePath, ["status", "--porcelain"]);
   if (!status) {
@@ -94,11 +118,11 @@ function commitBaselineSetup(worktreePath, caseId, mode) {
     "-c",
     "user.name=Everlast Eval Harness",
     "-c",
-    "user.email=eval-harness@everlast.local",
+    `user.email=${SEED_AUTHOR_EMAIL}`,
     "commit",
     "--no-verify",
     "-m",
-    `chore(eval): seed ${caseId} (${mode}) baseline`,
+    `${seedSubjectPrefix(caseId)}${mode}) baseline`,
   ]);
   return runGit(worktreePath, ["rev-parse", "HEAD"]);
 }
@@ -117,7 +141,6 @@ export function provisionEvalWorktree(options) {
   const {
     repoRoot,
     caseDef,
-    mode,
     baseSha = caseDef.defaultBaseSha ?? "HEAD",
     overlayHarness = true,
     runId,
@@ -131,6 +154,20 @@ export function provisionEvalWorktree(options) {
 
   mkdirSync(worktreeBaseDir, { recursive: true });
   runGit(repoRoot, ["worktree", "add", "-b", branchName, rawWorktreePath, resolvedBaseSha]);
+  try {
+    return prepareWorktree({ ...options, overlayHarness, installDeps }, rawWorktreePath, {
+      branchName,
+      resolvedBaseSha,
+    });
+  } catch (error) {
+    // No agent work exists yet, so a half-provisioned worktree has nothing worth keeping.
+    cleanupEvalWorktree({ repoRoot, worktreePath: rawWorktreePath, branchName });
+    throw error;
+  }
+}
+
+function prepareWorktree(options, rawWorktreePath, { branchName, resolvedBaseSha }) {
+  const { repoRoot, caseDef, mode, overlayHarness, installDeps } = options;
   const worktreePath = realpathSync(rawWorktreePath);
 
   // Remove any historical `.specify/workflows/runs` inherited from `baseSha` so run discovery is unambiguous.
@@ -138,16 +175,17 @@ export function provisionEvalWorktree(options) {
 
   const overlaidPaths = overlayHarness ? applyGuidanceOverlay(repoRoot, worktreePath) : [];
   const seededFiles = materializeCaseFixtures(worktreePath, caseDef, mode);
-  const evalBaseSha = commitBaselineSetup(worktreePath, caseDef.id, mode);
-
-  pinSpecifyFeature(worktreePath, caseDef.featureDirectory);
-
   if (installDeps) {
     execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], {
       cwd: worktreePath,
       stdio: "inherit",
     });
   }
+
+  // Seeded after the install because pnpm may rewrite the lockfile, which is not the agent's work.
+  const evalBaseSha = commitBaselineSetup(worktreePath, caseDef.id, mode);
+
+  pinSpecifyFeature(worktreePath, caseDef.featureDirectory);
 
   return {
     worktreePath,

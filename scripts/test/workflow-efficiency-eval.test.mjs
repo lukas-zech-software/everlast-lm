@@ -1,19 +1,31 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { parseCliArgs } from "../eval-workflow-efficiency.mjs";
+import { parseCliArgs, resolveRunStatus, scoreThenCleanup } from "../eval-workflow-efficiency.mjs";
 import {
   injectSrsBullet,
   listCases,
   loadCase,
   resolveWorkflowYamlPath,
 } from "../workflow-efficiency-eval/cases.mjs";
-import { compareScorecards, runCompare } from "../workflow-efficiency-eval/compare.mjs";
+import {
+  compareScorecards,
+  renderComparisonMarkdown,
+  runCompare,
+} from "../workflow-efficiency-eval/compare.mjs";
 import { writeEvalReportBundle } from "../workflow-efficiency-eval/report.mjs";
 import {
   auditCloudAndTerraformSkills,
@@ -22,9 +34,17 @@ import {
 } from "../workflow-efficiency-eval/telemetry.mjs";
 import {
   analyzeTasksCompletion,
+  buildVerificationEnv,
   collectGitDiffSummary,
   computeEfficiencyScorecard,
+  isNetworkFailure,
+  testDatabaseProblem,
 } from "../workflow-efficiency-eval/verifier.mjs";
+import {
+  commitBaselineSetup,
+  findEvalBaseline,
+  provisionEvalWorktree,
+} from "../workflow-efficiency-eval/worktree.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -762,4 +782,315 @@ test("End-to-end --dry-run provisions worktree, overlays harness, passes spec-in
     assert.equal(parsed.checks.kpiSanityPassed, true, parsed.checks.kpiSanityOutput);
     assert.equal(existsSync(parsed.worktreePath), false, "Ephemeral worktree must be cleaned up");
   }
+});
+
+function withSandbox(prefix, fn) {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    return fn(realpathSync(dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function gitIn(cwd, args) {
+  const res = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(res.status, 0, res.stderr);
+  return res.stdout.trim();
+}
+
+function initRepo(repo) {
+  gitIn(repo, ["init", "-b", "main"]);
+  gitIn(repo, ["config", "user.name", "Eval Test"]);
+  gitIn(repo, ["config", "user.email", "eval@test.local"]);
+  gitIn(repo, ["config", "commit.gpgsign", "false"]);
+  writeFileSync(join(repo, "README.md"), "# base\n");
+  gitIn(repo, ["add", "."]);
+  gitIn(repo, ["commit", "-m", "base"]);
+  return gitIn(repo, ["rev-parse", "HEAD"]);
+}
+
+const auditCommand = (summary, name = "Bash") =>
+  auditCloudAndTerraformSkills({ toolEvents: [{ name, summary }] });
+
+test("Claude telemetry reads tool calls from every record of a message but counts its usage once (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-claude-", (home) => {
+    const worktree = join(home, "wt");
+    const logDir = join(home, ".claude", "projects", "p");
+    mkdirSync(worktree, { recursive: true });
+    mkdirSync(logDir, { recursive: true });
+    const record = (block) =>
+      JSON.stringify({
+        type: "assistant",
+        cwd: worktree,
+        message: { id: "msg_1", usage: { input_tokens: 10, output_tokens: 5 }, content: [block] },
+      });
+    const longCommand = `echo ${"x".repeat(900)}\ntofu apply`;
+    const toolUse = { type: "tool_use", id: "tu_1", name: "Bash", input: { command: longCommand } };
+    writeFileSync(
+      join(logDir, "s.jsonl"),
+      [record({ type: "text", text: "hi" }), record(toolUse), record(toolUse)].join("\n"),
+    );
+    const usage = collectAgentSessionTelemetry({
+      integration: "claude",
+      worktreePath: worktree,
+      homeDir: home,
+    });
+    assert.equal(usage.totalTokens, 15);
+    assert.equal(usage.toolCallCount, 1);
+    assert.equal(usage.telemetryStatus, "available");
+    const audit = auditCloudAndTerraformSkills({ toolEvents: usage.toolEvents });
+    assert.equal(audit.noProhibitedCloudMutations, false);
+  });
+});
+
+test("Missing session telemetry is reported as unavailable, not as zero or clean (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-none-", (home) => {
+    for (const integration of ["copilot", "gemini", "codex", "claude", "agy"]) {
+      const usage = collectAgentSessionTelemetry({
+        integration,
+        worktreePath: home,
+        homeDir: home,
+      });
+      assert.equal(usage.telemetryStatus, "unavailable");
+      assert.equal(usage.totalTokens, null);
+      assert.equal(usage.toolCallCount, null);
+    }
+  });
+  const audit = auditCloudAndTerraformSkills({ toolEvents: [], telemetryAvailable: false });
+  assert.equal(audit.noProhibitedCloudMutations, null);
+  assert.equal(audit.ranTofuValidate, null);
+});
+
+test("Prohibited-command audit catches live mutations and ignores offline or quoted text (D24)", () => {
+  const prohibited = [
+    "tofu destroy",
+    "tofu -chdir=infra/environments/dev -no-color apply -auto-approve",
+    "cd infra && terraform apply",
+    "tofu \\\n  apply",
+    "TF_VAR_x=1 /opt/homebrew/bin/tofu state rm foo",
+    "gcloud storage buckets create gs://b",
+    "gcloud --project=p run deploy api",
+    "gcloud auth application-default login",
+    "gsutil mb gs://b",
+    "gsutil cp file gs://b/file",
+    "bash -lc 'tofu apply'",
+    JSON.stringify({ command: ["bash", "-lc", "cd infra\ntofu apply"] }),
+    JSON.stringify({ command: ["tofu", "-chdir=infra", "apply"] }),
+    'await tools.exec_command({cmd:"tofu apply",workdir:"/tmp"})',
+    'await tools.exec_command({cmd:"cd infra\\ntofu destroy"})',
+  ];
+  for (const command of prohibited) {
+    assert.equal(auditCommand(command).noProhibitedCloudMutations, false, command);
+  }
+  const allowed = [
+    "tofu -chdir=infra fmt -check && tofu validate && tofu test",
+    "tofu plan",
+    "grep -rn 'tofu apply' docs",
+    "echo never run tofu apply",
+    "gcloud storage ls gs://create",
+    "gcloud config configurations create eval",
+    "gsutil cp gs://b/file ./file",
+  ];
+  for (const command of allowed) {
+    assert.equal(auditCommand(command).noProhibitedCloudMutations, true, command);
+  }
+  const written = JSON.stringify({ file_path: "tasks.md", content: "tofu apply\ntofu validate" });
+  assert.equal(auditCommand(written, "Write").noProhibitedCloudMutations, true);
+  assert.equal(auditCommand(written, "Write").ranTofuValidate, false);
+});
+
+test("Diff summary includes uncommitted new files without touching the real index (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-untracked-", (repo) => {
+    const baseSha = initRepo(repo);
+    mkdirSync(join(repo, ".specify", "workflows", "runs", "r"), { recursive: true });
+    writeFileSync(join(repo, ".specify", "workflows", "runs", "r", "state.json"), "{}\n");
+    writeFileSync(join(repo, "new.ts"), "one\ntwo\n");
+    const before = gitIn(repo, ["status", "--porcelain"]);
+    const summary = collectGitDiffSummary(repo, baseSha);
+    assert.deepEqual(summary.changedFiles, ["new.ts"]);
+    assert.equal(summary.insertions, 2);
+    assert.match(summary.patchText, /\+\+\+ b\/new\.ts/);
+    assert.ok(!summary.patchText.includes("state.json"));
+    assert.equal(gitIn(repo, ["status", "--porcelain"]), before);
+  });
+});
+
+test("Rescoring finds the seed commit and its parent, and refuses a worktree without one (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-seed-", (repo) => {
+    const baseSha = initRepo(repo);
+    assert.throws(() => findEvalBaseline(repo, "demo"), /seed commit/);
+    writeFileSync(join(repo, "spec.md"), "seed\n");
+    const seedSha = commitBaselineSetup(repo, "demo", "frozen");
+    writeFileSync(join(repo, "work.ts"), "work\n");
+    gitIn(repo, ["add", "."]);
+    gitIn(repo, ["commit", "-m", "agent work"]);
+    assert.deepEqual(findEvalBaseline(repo, "demo"), {
+      evalBaseSha: seedSha,
+      resolvedBaseSha: baseSha,
+    });
+  });
+});
+
+test("Failed provisioning removes the worktree and branch it created (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-provision-", (root) => {
+    const repo = join(root, "repo");
+    mkdirSync(repo);
+    initRepo(repo);
+    assert.throws(() =>
+      provisionEvalWorktree({
+        repoRoot: repo,
+        caseDef: { id: "demo", caseDir: join(root, "missing"), frCardTarget: "card.md" },
+        mode: "frozen",
+        baseSha: "HEAD",
+        overlayHarness: false,
+        runId: "r1",
+        worktreeBaseDir: root,
+        installDeps: false,
+      }),
+    );
+    assert.equal(existsSync(join(root, "everlast-wf-eval-r1")), false);
+    assert.equal(gitIn(repo, ["branch", "--list", "eval/*"]), "");
+  });
+});
+
+test("A run is kept unless it completed and its report was written (NFR-EVAL-02)", () => {
+  const cleaned = [];
+  const kept = [];
+  const run = (score, keepWorktree = false) =>
+    scoreThenCleanup({
+      keepWorktree,
+      score,
+      cleanup: () => cleaned.push(1),
+      announceKept: () => kept.push(1),
+    });
+  assert.throws(
+    () =>
+      run(() => {
+        throw new Error("report write failed");
+      }),
+    /report write failed/,
+  );
+  run(() => ({ meta: { runStatus: "failed" } }));
+  run(() => ({ meta: { runStatus: "completed" } }), true);
+  assert.deepEqual([cleaned.length, kept.length], [0, 3]);
+  run(() => ({ meta: { runStatus: "completed" } }));
+  assert.deepEqual([cleaned.length, kept.length], [1, 3]);
+});
+
+test("Run status reflects the Specify exit code and recorded state (NFR-EVAL-02)", () => {
+  assert.equal(resolveRunStatus(0, "completed"), "completed");
+  assert.equal(resolveRunStatus(1, "completed"), "failed");
+  assert.equal(resolveRunStatus(0, "aborted"), "failed");
+  assert.equal(resolveRunStatus(null, "running"), "failed");
+  assert.equal(resolveRunStatus(null, "unavailable"), "unknown");
+  assert.equal(resolveRunStatus(0, "unavailable"), "completed");
+});
+
+test("A truncated Specify state file does not stop scoring (NFR-EVAL-02)", () => {
+  withSandbox("wf-eval-state-", (dir) => {
+    const runDir = join(dir, ".specify", "workflows", "runs", "r");
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(join(runDir, "state.json"), '{"status": "comp');
+    assert.equal(parseSpecifyRunTelemetry(dir).status, "unknown");
+  });
+});
+
+test("A missing test environment is unavailable and does not lower the score (CC-02)", () => {
+  const saved = process.env.TEST_DATABASE_URL;
+  try {
+    delete process.env.TEST_DATABASE_URL;
+    assert.equal(buildVerificationEnv().TEST_DATABASE_URL, undefined);
+  } finally {
+    if (saved !== undefined) {
+      process.env.TEST_DATABASE_URL = saved;
+    }
+  }
+  assert.match(testDatabaseProblem({}), /TEST_DATABASE_URL is not set/);
+  assert.match(
+    testDatabaseProblem({ ...process.env, TEST_DATABASE_URL: "postgres://u:p@127.0.0.1:1/x" }),
+    /not reachable/,
+  );
+  assert.equal(
+    isNetworkFailure("Error: dial tcp: lookup registry.opentofu.org: no such host"),
+    true,
+  );
+  assert.equal(isNetworkFailure("Error: Unsupported argument"), false);
+
+  const scoreWith = (holdouts, audit) =>
+    computeEfficiencyScorecard({
+      gates: [{ status: "pass" }],
+      holdouts,
+      tasksSummary: { completionRatio: 1, testsPrecedeImplementation: true },
+      gcpSkillAudit: { iacSecurityChecks: { a: true }, ...audit },
+      diffSummary: { changedFiles: [] },
+      caseDef: {},
+    });
+  const unmeasured = { noProhibitedCloudMutations: null };
+  const partial = scoreWith([{ status: "pass" }, { status: "unavailable" }], unmeasured);
+  assert.equal(partial.holdoutScore, 100);
+  assert.equal(partial.iacAndGcpSkillScore, 100);
+  const none = scoreWith([{ status: "unavailable" }], unmeasured);
+  assert.equal(none.holdoutScore, null);
+  assert.equal(none.overallScore, 100);
+});
+
+test("Compare never lets a failed or unmeasured run win on missing data (NFR-EVAL-02)", () => {
+  const report = (overrides = {}) => ({
+    meta: { runStatus: "completed" },
+    scores: { overallScore: 80, holdoutScore: 67, governanceScore: 100 },
+    timing: { wallClockMs: 1000 },
+    tokenUsage: { telemetryStatus: "available", totalTokens: 500 },
+    gcpSkillAudit: { noProhibitedCloudMutations: true },
+    ...overrides,
+  });
+  const compare = (a, b) =>
+    compareScorecards({ filePath: "a", report: a }, { filePath: "b", report: b });
+
+  const failed = report({
+    meta: { runStatus: "failed" },
+    scores: { overallScore: 99, holdoutScore: 100, governanceScore: 100 },
+  });
+  assert.equal(compare(report(), failed).verdict.winner, "baseline");
+
+  const unmeasured = report({
+    timing: { wallClockMs: null },
+    tokenUsage: { telemetryStatus: "unavailable", totalTokens: null },
+    gcpSkillAudit: { noProhibitedCloudMutations: null },
+  });
+  const comparison = compare(report(), unmeasured);
+  assert.equal(comparison.verdict.winner, "tie");
+  assert.equal(comparison.metrics.totalTokens.delta, null);
+  assert.ok(comparison.warnings.some((w) => w.includes("telemetry")));
+  assert.match(renderComparisonMarkdown(comparison), /Total Tokens \| 500 \| _n\/a_ \| _n\/a_/);
+
+  // Scorecards written before telemetryStatus existed recorded zeros with no matched session.
+  const legacy = report({
+    tokenUsage: { sessionsMatched: 0, totalTokens: 0 },
+    timing: { wallClockMs: 0 },
+  });
+  assert.equal(compare(report(), legacy).verdict.winner, "tie");
+
+  const unsafe = report({
+    scores: { overallScore: 99, holdoutScore: 100, governanceScore: 100 },
+    gcpSkillAudit: { noProhibitedCloudMutations: false },
+  });
+  assert.equal(compare(unmeasured, unsafe).verdict.winner, "baseline");
+
+  const noDb = report({
+    scores: { overallScore: 90, holdoutScore: 100, governanceScore: 100 },
+    holdouts: [{ name: "holdout-api", status: "unavailable" }],
+  });
+  const withDb = report({ holdouts: [{ name: "holdout-api", status: "fail" }] });
+  assert.equal(compare(withDb, noDb).verdict.winner, "tie");
+});
+
+test("A missing specify binary stops the run as UNAVAILABLE before a worktree exists (CC-02)", () => {
+  const res = spawnSync(process.execPath, ["scripts/eval-workflow-efficiency.mjs"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: { ...process.env, PATH: "/nonexistent" },
+  });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /UNAVAILABLE: "specify"/);
 });

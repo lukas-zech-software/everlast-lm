@@ -6,6 +6,9 @@ export function defaultReportsBaseDir(repoRoot) {
 }
 
 function cacheHitRatePct(tokenUsage) {
+  if (tokenUsage?.inputTokens === null) {
+    return null;
+  }
   const input = Number(tokenUsage?.inputTokens ?? 0);
   if (input <= 0) {
     return 0;
@@ -101,49 +104,90 @@ function loadScorecard(filePath) {
   return { filePath, report };
 }
 
+function telemetryAvailable(report) {
+  const usage = report.tokenUsage ?? {};
+  // Older scorecards have no telemetryStatus and recorded zeros when no session matched.
+  return usage.telemetryStatus
+    ? usage.telemetryStatus === "available"
+    : usage.sessionsMatched !== 0;
+}
+
+function runSucceeded(report) {
+  const { runStatus, specifyExitCode } = report.meta ?? {};
+  return runStatus ? runStatus !== "failed" : !specifyExitCode;
+}
+
 function safeFlag(report) {
-  return report.gcpSkillAudit?.noProhibitedCloudMutations !== false;
+  return telemetryAvailable(report)
+    ? (report.gcpSkillAudit?.noProhibitedCloudMutations ?? null)
+    : null;
 }
 
-function numericScore(report, key) {
-  return Number(report.scores?.[key] ?? 0);
+function unavailableCheckNames(items = []) {
+  return items
+    .filter((item) => item.status === "unavailable")
+    .map((item) => item.name)
+    .sort()
+    .join(", ");
 }
 
+/** Lists what was measured in only one of the two runs, so scores built on it cannot be compared. */
+function measurementGaps(a, b) {
+  return {
+    telemetry: telemetryAvailable(a) !== telemetryAvailable(b),
+    holdouts: unavailableCheckNames(a.holdouts) !== unavailableCheckNames(b.holdouts),
+    gates: unavailableCheckNames(a.gates) !== unavailableCheckNames(b.gates),
+  };
+}
+
+/** Verdict rules in order. A rule with a null value on either side is skipped as not comparable. */
 function buildVerdictRules(a, b) {
+  const gaps = measurementGaps(a, b);
+  const score = (report, key, comparable) => (comparable ? (report.scores?.[key] ?? null) : null);
+  const overallComparable = !gaps.telemetry && !gaps.holdouts && !gaps.gates;
+  const measuredTokens = (report) =>
+    telemetryAvailable(report) ? (report.tokenUsage?.totalTokens ?? null) : null;
   return [
     {
-      aVal: safeFlag(a),
-      bVal: safeFlag(b),
+      aVal: runSucceeded(a),
+      bVal: runSucceeded(b),
+      higherWins: true,
+      label: "completed the workflow run",
+    },
+    {
+      // A proven violation loses even against a run that could not be checked.
+      aVal: safeFlag(a) !== false,
+      bVal: safeFlag(b) !== false,
       higherWins: true,
       label: "avoided prohibited live cloud mutations",
     },
     {
-      aVal: numericScore(a, "holdoutScore"),
-      bVal: numericScore(b, "holdoutScore"),
+      aVal: score(a, "holdoutScore", !gaps.holdouts),
+      bVal: score(b, "holdoutScore", !gaps.holdouts),
       higherWins: true,
       label: "holdout score",
     },
     {
-      aVal: numericScore(a, "governanceScore"),
-      bVal: numericScore(b, "governanceScore"),
+      aVal: score(a, "governanceScore", !gaps.gates),
+      bVal: score(b, "governanceScore", !gaps.gates),
       higherWins: true,
       label: "governance score",
     },
     {
-      aVal: numericScore(a, "overallScore"),
-      bVal: numericScore(b, "overallScore"),
+      aVal: score(a, "overallScore", overallComparable),
+      bVal: score(b, "overallScore", overallComparable),
       higherWins: true,
       label: "overall score",
     },
     {
-      aVal: Number(a.timing?.wallClockMs ?? 0),
-      bVal: Number(b.timing?.wallClockMs ?? 0),
+      aVal: a.timing?.wallClockMs || null,
+      bVal: b.timing?.wallClockMs || null,
       higherWins: false,
       label: "wall-clock time (quality tied)",
     },
     {
-      aVal: Number(a.tokenUsage?.totalTokens ?? 0),
-      bVal: Number(b.tokenUsage?.totalTokens ?? 0),
+      aVal: measuredTokens(a),
+      bVal: measuredTokens(b),
       higherWins: false,
       label: "total tokens (quality & time tied)",
     },
@@ -152,7 +196,7 @@ function buildVerdictRules(a, b) {
 
 function determineVerdict(a, b) {
   for (const rule of buildVerdictRules(a, b)) {
-    if (rule.aVal === rule.bVal) {
+    if (rule.aVal === null || rule.bVal === null || rule.aVal === rule.bVal) {
       continue;
     }
     const bWins = rule.higherWins ? rule.bVal > rule.aVal : rule.bVal < rule.aVal;
@@ -163,7 +207,7 @@ function determineVerdict(a, b) {
   }
   return {
     winner: "tie",
-    decidingFactor: "all safety, quality, time, and token metrics are equal",
+    decidingFactor: "all comparable safety, quality, time, and token metrics are equal",
   };
 }
 
@@ -191,6 +235,21 @@ function collectComparabilityWarnings(a, b, cfgA, cfgB) {
   for (const [label, valA, valB] of pairs) {
     if (valA !== valB) {
       warnings.push(`${label} differs (${String(valA)} vs ${String(valB)})`);
+    }
+  }
+  for (const [label, report] of [
+    ["Run A", a],
+    ["Run B", b],
+  ]) {
+    if (!runSucceeded(report)) {
+      warnings.push(`${label} did not complete its workflow run`);
+    }
+    if (!telemetryAvailable(report)) {
+      warnings.push(`${label} has no session telemetry, so its safety and tokens are unverified`);
+    }
+    const missing = unavailableCheckNames([...(report.holdouts ?? []), ...(report.gates ?? [])]);
+    if (missing) {
+      warnings.push(`${label} could not run: ${missing}`);
     }
   }
   return warnings;
@@ -289,17 +348,35 @@ export function compareScorecards(baselineEntry, candidateEntry, autoSelected = 
 }
 
 function pair(rawA = 0, rawB = 0) {
-  const baseline = Number(rawA);
-  const candidate = Number(rawB);
-  return { baseline, candidate, delta: Number((candidate - baseline).toFixed(1)) };
+  const baseline = rawA === null ? null : Number(rawA);
+  const candidate = rawB === null ? null : Number(rawB);
+  const delta =
+    baseline === null || candidate === null ? null : Number((candidate - baseline).toFixed(1));
+  return { baseline, candidate, delta };
+}
+
+const NOT_AVAILABLE = "_n/a_";
+
+function plain(value, suffix = "") {
+  return value === null ? NOT_AVAILABLE : `${value.toLocaleString("en-US")}${suffix}`;
+}
+
+function seconds(ms) {
+  return ms === null ? NOT_AVAILABLE : `${(ms / 1000).toFixed(1)}s`;
 }
 
 function signed(value, suffix = "") {
+  if (value === null) {
+    return NOT_AVAILABLE;
+  }
   const sign = value > 0 ? "+" : "";
   return `${sign}${value}${suffix}`;
 }
 
 function signedSeconds(ms) {
+  if (ms === null) {
+    return NOT_AVAILABLE;
+  }
   const sec = Number((ms / 1000).toFixed(1));
   return `${sec > 0 ? "+" : ""}${sec.toFixed(1)}s`;
 }
@@ -389,26 +466,26 @@ ${warningBlock}
 
 | Metric | Run A | Run B | Delta (B - A) |
 | :--- | ---: | ---: | ---: |
-| **Overall Score** | ${m.overallScore.baseline} | ${m.overallScore.candidate} | ${signed(m.overallScore.delta)} |
-| Holdout Score (API + Web + IaC) | ${m.holdoutScore.baseline} | ${m.holdoutScore.candidate} | ${signed(m.holdoutScore.delta)} |
-| Governance Score | ${m.governanceScore.baseline} | ${m.governanceScore.candidate} | ${signed(m.governanceScore.delta)} |
-| GCP / OpenTofu Skill Score | ${m.iacAndGcpSkillScore.baseline} | ${m.iacAndGcpSkillScore.candidate} | ${signed(m.iacAndGcpSkillScore.delta)} |
-| Hygiene Score | ${m.hygieneScore.baseline} | ${m.hygieneScore.candidate} | ${signed(m.hygieneScore.delta)} |
+| **Overall Score** | ${plain(m.overallScore.baseline)} | ${plain(m.overallScore.candidate)} | ${signed(m.overallScore.delta)} |
+| Holdout Score (API + Web + IaC) | ${plain(m.holdoutScore.baseline)} | ${plain(m.holdoutScore.candidate)} | ${signed(m.holdoutScore.delta)} |
+| Governance Score | ${plain(m.governanceScore.baseline)} | ${plain(m.governanceScore.candidate)} | ${signed(m.governanceScore.delta)} |
+| GCP / OpenTofu Skill Score | ${plain(m.iacAndGcpSkillScore.baseline)} | ${plain(m.iacAndGcpSkillScore.candidate)} | ${signed(m.iacAndGcpSkillScore.delta)} |
+| Hygiene Score | ${plain(m.hygieneScore.baseline)} | ${plain(m.hygieneScore.candidate)} | ${signed(m.hygieneScore.delta)} |
 
 ## Efficiency & Diff Metrics
 
 | Metric | Run A | Run B | Delta (B - A) |
 | :--- | ---: | ---: | ---: |
-| Wall-Clock Time | ${(m.wallClockMs.baseline / 1000).toFixed(1)}s | ${(m.wallClockMs.candidate / 1000).toFixed(1)}s | ${signedSeconds(m.wallClockMs.delta)} |
-| Specify Duration | ${(m.specifyDurationMs.baseline / 1000).toFixed(1)}s | ${(m.specifyDurationMs.candidate / 1000).toFixed(1)}s | ${signedSeconds(m.specifyDurationMs.delta)} |
+| Wall-Clock Time | ${seconds(m.wallClockMs.baseline)} | ${seconds(m.wallClockMs.candidate)} | ${signedSeconds(m.wallClockMs.delta)} |
+| Specify Duration | ${seconds(m.specifyDurationMs.baseline)} | ${seconds(m.specifyDurationMs.candidate)} | ${signedSeconds(m.specifyDurationMs.delta)} |
 | Convergence Passes | ${m.convergenceIterations.baseline} | ${m.convergenceIterations.candidate} | ${signed(m.convergenceIterations.delta)} |
-| Total Tokens | ${m.totalTokens.baseline.toLocaleString("en-US")} | ${m.totalTokens.candidate.toLocaleString("en-US")} | ${signed(m.totalTokens.delta)} |
-| Input Tokens | ${m.inputTokens.baseline.toLocaleString("en-US")} | ${m.inputTokens.candidate.toLocaleString("en-US")} | ${signed(m.inputTokens.delta)} |
-| Cached Input Tokens | ${m.cachedInputTokens.baseline.toLocaleString("en-US")} | ${m.cachedInputTokens.candidate.toLocaleString("en-US")} | ${signed(m.cachedInputTokens.delta)} |
-| Cache Hit Rate | ${m.cacheHitRatePct.baseline}% | ${m.cacheHitRatePct.candidate}% | ${signed(m.cacheHitRatePct.delta, "%")} |
-| Output Tokens | ${m.outputTokens.baseline.toLocaleString("en-US")} | ${m.outputTokens.candidate.toLocaleString("en-US")} | ${signed(m.outputTokens.delta)} |
-| Reasoning Tokens | ${m.reasoningTokens.baseline.toLocaleString("en-US")} | ${m.reasoningTokens.candidate.toLocaleString("en-US")} | ${signed(m.reasoningTokens.delta)} |
-| Tool Calls | ${m.toolCallCount.baseline} | ${m.toolCallCount.candidate} | ${signed(m.toolCallCount.delta)} |
+| Total Tokens | ${plain(m.totalTokens.baseline)} | ${plain(m.totalTokens.candidate)} | ${signed(m.totalTokens.delta)} |
+| Input Tokens | ${plain(m.inputTokens.baseline)} | ${plain(m.inputTokens.candidate)} | ${signed(m.inputTokens.delta)} |
+| Cached Input Tokens | ${plain(m.cachedInputTokens.baseline)} | ${plain(m.cachedInputTokens.candidate)} | ${signed(m.cachedInputTokens.delta)} |
+| Cache Hit Rate | ${plain(m.cacheHitRatePct.baseline, "%")} | ${plain(m.cacheHitRatePct.candidate, "%")} | ${signed(m.cacheHitRatePct.delta, "%")} |
+| Output Tokens | ${plain(m.outputTokens.baseline)} | ${plain(m.outputTokens.candidate)} | ${signed(m.outputTokens.delta)} |
+| Reasoning Tokens | ${plain(m.reasoningTokens.baseline)} | ${plain(m.reasoningTokens.candidate)} | ${signed(m.reasoningTokens.delta)} |
+| Tool Calls | ${plain(m.toolCallCount.baseline)} | ${plain(m.toolCallCount.candidate)} | ${signed(m.toolCallCount.delta)} |
 | Completed Tasks | ${m.completedTasks.baseline} | ${m.completedTasks.candidate} | ${signed(m.completedTasks.delta)} |
 | Changed Files | ${m.changedFiles.baseline} | ${m.changedFiles.candidate} | ${signed(m.changedFiles.delta)} |
 | Insertions / Deletions | +${m.insertions.baseline} / -${m.deletions.baseline} | +${m.insertions.candidate} / -${m.deletions.candidate} | ${signed(m.insertions.delta)} / ${signed(m.deletions.delta)} |${formatStepDeltaSection(comparison.stepDeltas)}${formatCheckChangesSection(comparison.checkChanges)}

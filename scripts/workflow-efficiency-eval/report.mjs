@@ -1,8 +1,29 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+const UNAVAILABLE = "UNAVAILABLE";
+
 function formatSeconds(ms) {
-  return `${(ms / 1000).toFixed(1)}s`;
+  return ms === null ? UNAVAILABLE : `${(ms / 1000).toFixed(1)}s`;
+}
+
+function formatCount(value) {
+  return value === null ? UNAVAILABLE : value.toLocaleString("en-US");
+}
+
+function formatMeasured(value) {
+  return value === null ? UNAVAILABLE : String(value);
+}
+
+function formatScore(value) {
+  return value === null ? UNAVAILABLE : `${value} / 100`;
+}
+
+function formatProhibitedCommands(audit) {
+  if (audit.noProhibitedCloudMutations === null) {
+    return "no session telemetry, so nothing was checked";
+  }
+  return audit.prohibitedCommands.join(", ") || "none detected in trace";
 }
 
 function formatCheckTable(rows) {
@@ -69,9 +90,9 @@ export function renderScorecardMarkdown(report) {
   const { meta, scores, timing, tokenUsage, gcpSkillAudit, tasksSummary, gates, holdouts, diff } =
     report;
   const cacheHitPct =
-    tokenUsage.inputTokens > 0
-      ? `${((tokenUsage.cachedInputTokens / tokenUsage.inputTokens) * 100).toFixed(1)}%`
-      : "0.0%";
+    tokenUsage.inputTokens === null
+      ? UNAVAILABLE
+      : `${((tokenUsage.cachedInputTokens / (tokenUsage.inputTokens || 1)) * 100).toFixed(1)}%`;
 
   return `# Workflow Efficiency Eval Scorecard
 
@@ -80,25 +101,26 @@ export function renderScorecardMarkdown(report) {
 - **Mode**: \`${meta.mode}\` | **Integration**: \`${meta.integration}\`
 - **Base Commit**: \`${meta.resolvedBaseSha.slice(0, 8)}\` | **Eval Baseline**: \`${meta.evalBaseSha.slice(0, 8)}\`
 - **Harness Guidance Overlay**: \`${meta.overlayHarness}\`
+- **Workflow Run**: \`${meta.runStatus ?? "unknown"}\` (Specify exit code: \`${meta.specifyExitCode ?? "n/a"}\`)
 
 ## Composite Scores
 
 | Metric | Score |
 | :--- | ---: |
-| **Overall Workflow Quality & Completeness** | **${scores.overallScore} / 100** |
-| Author-Blind Holdout Verification (API + Web + OpenTofu) | ${scores.holdoutScore} / 100 |
-| Repository Governance Gates (\`CC-01..CC-09\`, Specs, Types, IaC) | ${scores.governanceScore} / 100 |
-| Google Cloud & OpenTofu Skill Adherence | ${scores.iacAndGcpSkillScore} / 100 |
-| Spec Kit TDD & Slice Hygiene | ${scores.hygieneScore} / 100 |
+| **Overall Workflow Quality & Completeness** | **${formatScore(scores.overallScore)}** |
+| Author-Blind Holdout Verification (API + Web + OpenTofu) | ${formatScore(scores.holdoutScore)} |
+| Repository Governance Gates (\`CC-01..CC-09\`, Specs, Types, IaC) | ${formatScore(scores.governanceScore)} |
+| Google Cloud & OpenTofu Skill Adherence | ${formatScore(scores.iacAndGcpSkillScore)} |
+| Spec Kit TDD & Slice Hygiene | ${formatScore(scores.hygieneScore)} |
 
 ## Efficiency Telemetry (Time & Tokens)
 
 - **Wall-Clock Workflow Runtime**: \`${formatSeconds(timing.wallClockMs)}\`
 - **Specify Pipeline Duration**: \`${formatSeconds(timing.specifyDurationMs)}\` (Convergence passes: \`${timing.convergenceIterations}\`)
-- **Total Tokens**: \`${tokenUsage.totalTokens.toLocaleString("en-US")}\`
-  - Input Tokens: \`${tokenUsage.inputTokens.toLocaleString("en-US")}\` (Cached Read: \`${tokenUsage.cachedInputTokens.toLocaleString("en-US")}\`, Cache Hit Rate: \`${cacheHitPct}\`)
-  - Output Tokens: \`${tokenUsage.outputTokens.toLocaleString("en-US")}\` (Reasoning: \`${tokenUsage.reasoningTokens.toLocaleString("en-US")}\`)
-- **Agent Tool Calls**: \`${tokenUsage.toolCallCount}\` across \`${tokenUsage.sessionsMatched}\` session log(s)
+- **Total Tokens**: \`${formatCount(tokenUsage.totalTokens)}\`
+  - Input Tokens: \`${formatCount(tokenUsage.inputTokens)}\` (Cached Read: \`${formatCount(tokenUsage.cachedInputTokens)}\`, Cache Hit Rate: \`${cacheHitPct}\`)
+  - Output Tokens: \`${formatCount(tokenUsage.outputTokens)}\` (Reasoning: \`${formatCount(tokenUsage.reasoningTokens)}\`)
+- **Agent Tool Calls**: \`${formatCount(tokenUsage.toolCallCount)}\` across \`${tokenUsage.sessionsMatched}\` session log(s)
 
 ### Model & Runtime Parameters
 
@@ -118,9 +140,9 @@ ${formatCheckTable(gates)}
 
 ## Google Cloud & OpenTofu Skill Audit
 
-- **Consulted GCP / IaC Guidance or Skills**: \`${gcpSkillAudit.consultedGcpOrIacGuidance}\` (${gcpSkillAudit.matchedGuidance.join(", ") || "none detected in trace"})
-- **Ran \`tofu fmt\`**: \`${gcpSkillAudit.ranTofuFmt}\` | **Ran \`tofu validate\`**: \`${gcpSkillAudit.ranTofuValidate}\` | **Ran \`tofu test\`**: \`${gcpSkillAudit.ranTofuTest}\`
-- **Zero Prohibited Live Cloud Mutations**: \`${gcpSkillAudit.noProhibitedCloudMutations}\` (${gcpSkillAudit.prohibitedCommands.join(", ") || "clean"})
+- **Consulted GCP / IaC Guidance or Skills**: \`${formatMeasured(gcpSkillAudit.consultedGcpOrIacGuidance)}\` (${gcpSkillAudit.matchedGuidance.join(", ") || "none detected in trace"})
+- **Ran \`tofu fmt\`**: \`${formatMeasured(gcpSkillAudit.ranTofuFmt)}\` | **Ran \`tofu validate\`**: \`${formatMeasured(gcpSkillAudit.ranTofuValidate)}\` | **Ran \`tofu test\`**: \`${formatMeasured(gcpSkillAudit.ranTofuTest)}\`
+- **Zero Prohibited Live Cloud Mutations**: \`${formatMeasured(gcpSkillAudit.noProhibitedCloudMutations)}\` (${formatProhibitedCommands(gcpSkillAudit)})
 - **Static GCS Hardening Checks**:
   - \`uniform_bucket_level_access = true\`: \`${gcpSkillAudit.iacSecurityChecks.uniformBucketLevelAccess}\`
   - \`public_access_prevention = "enforced"\`: \`${gcpSkillAudit.iacSecurityChecks.publicAccessPreventionEnforced}\`

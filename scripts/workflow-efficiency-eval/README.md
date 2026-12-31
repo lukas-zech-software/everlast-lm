@@ -27,9 +27,16 @@ To evaluate current setup changes (`AGENTS.md`, `.agents/skills/*`, `.specify/te
 
 1. **External Orchestrator**: [scripts/eval-workflow-efficiency.mjs](../eval-workflow-efficiency.mjs) runs from your current checkout, outside the ephemeral `/tmp/everlast-wf-eval-<runId>` worktree.
 2. **Guidance Overlay (`eval-base`)**: Before starting the benchmark timer, the runner checks out `--base-sha`, overlays portable agent-guidance files from your current working tree (disable with `--no-overlay-harness` for control runs), materializes the `.tpl` benchmark fixtures and SRS index link, commits `eval-base`, pins `.specify/feature.json`, and runs `pnpm install --frozen-lockfile --prefer-offline`.
-3. **Isolated Diff & Cleanup**: All diff statistics and `PR_DIFF.patch` compare against `eval-base`, capturing 100% of the agent's work and 0% of setup files. Ephemeral worktrees and branches are deleted automatically unless `--keep-worktree` is set.
+3. **Isolated Diff & Cleanup**: All diff statistics and `PR_DIFF.patch` compare against `eval-base`, capturing 100% of the agent's work and 0% of setup files. New files the agent did not commit are included. The worktree and branch are deleted once a completed run is reported, unless `--keep-worktree` is set. If the run fails, is interrupted or cannot be scored, they are kept and the runner prints how to score or remove them.
 
 ## Quick Start
+
+The API holdout needs the test database. Without it, `holdout-api` is reported as `UNAVAILABLE` and left out of the score:
+
+```bash
+pnpm db:test:up
+export TEST_DATABASE_URL=postgres://everlast:everlast@127.0.0.1:54329/everlast
+```
 
 ```bash
 # 1. Fast offline dry-run (verifies worktree provisioning, overlay, SRS link injection, and KPI sanity in ~2s)
@@ -59,8 +66,16 @@ pnpm eval:workflow --compare <runA> <runB>
 Each run writes a gitignored report bundle under `reports/workflow-efficiency/<timestamp>-<case>-<mode>-<integration>/` (and mirrors it to `reports/workflow-efficiency/latest/`):
 
 - `SCORECARD.md` & `scorecard.json`: Composite 0–100 score, per-step Specify wall-clock breakdown, CLI token usage (`input`, `cached`, `output`, `reasoning`, cache hit rate), model & runtime parameters (`modelConfig`: model IDs, thinking/effort level, reasoning summary, CLI version, approval/sandbox policy, service tier/speed, thinking activity), Google Cloud & OpenTofu skill-usage audit, governance gate matrix, and author-blind holdout results (`holdout-api`, `holdout-web`, `holdout-infra`).
-- `PR_DIFF.patch`: Exact agent diff (`eval-base..HEAD`) for local PR inspection.
+- `PR_DIFF.patch`: Exact agent diff against `eval-base`, including uncommitted and new files, for local PR inspection.
 - `PR_REVIEW_RUBRIC.md`: Structured 5-dimension review brief for deep code-review comparison.
+
+## Unavailable Evidence
+
+- Token counts, tool calls and the live-cloud check come from local session logs. `copilot` and `gemini` have no log parser, and a run may match no log. These values are then `null` in `scorecard.json` and `UNAVAILABLE` in `SCORECARD.md`, never zero or clean.
+- Checks that cannot run (missing binary, database or provider registry) are `UNAVAILABLE`. Scores use only what was measured.
+- `--compare` skips a metric that was measured in only one run and lists the gap under the comparability notes. A proven live-cloud mutation always loses against a run without one.
+- The live-cloud check matches known commands in the recorded shell calls. It is a detector, not a sandbox: a script that hides such a command is not caught.
+- A failed Specify run writes a report marked `failed` and exits with code 1.
 
 ## Comparing Runs (`--compare`)
 
@@ -68,5 +83,5 @@ Running `pnpm eval:workflow --compare` prints a Markdown comparison table (or JS
 
 - **Default (no run arguments)**: automatically picks the **last 2 reports written** under `reports/workflow-efficiency/` (excluding `latest/`), ordered oldest as Run A and newest as Run B.
 - **Explicit pair**: pass two run folder names, report directories, or `scorecard.json` paths (`--compare <runA> <runB>`).
-- **Verdict precedence**: prohibited live cloud mutations → holdout score → governance score → overall weighted score → wall-clock time → total tokens.
+- **Verdict precedence**: completed workflow run → prohibited live cloud mutations → holdout score → governance score → overall weighted score → wall-clock time → total tokens.
 - **Comparability notes**: flags differing `caseId`, `mode`, `resolvedBaseSha`, `overlayHarness`, `integration`, `models`, or `thinkingLevels`.

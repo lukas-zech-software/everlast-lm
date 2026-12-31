@@ -30,10 +30,12 @@ import {
 import {
   buildVerificationEnv,
   computeEfficiencyScorecard,
+  testDatabaseProblem,
   verifyEvalWorktree,
 } from "./workflow-efficiency-eval/verifier.mjs";
 import {
   cleanupEvalWorktree,
+  findEvalBaseline,
   provisionEvalWorktree,
   resolveCommitSha,
 } from "./workflow-efficiency-eval/worktree.mjs";
@@ -50,7 +52,8 @@ Options:
   --no-overlay-harness      Do not overlay current AGENTS.md / skills / templates onto --base-sha
   --dry-run                 Validate worktree provisioning, overlay, and spec integrity without running agent
   --score-worktree <path>   Re-score an existing preserved eval worktree without running Specify
-  --keep-worktree           Preserve the ephemeral /tmp worktree after scoring
+  --keep-worktree           Preserve the ephemeral /tmp worktree after scoring (always preserved when
+                            the run fails, is interrupted, or cannot be scored)
   --output-dir <path>       Custom report directory (default: reports/workflow-efficiency/<runFolder>)
   --reports-dir <path>      Base reports directory for --compare (default: reports/workflow-efficiency)
   --compare [runA] [runB]   Compare two runs (path, scorecard.json, or folder name). When omitted,
@@ -154,6 +157,45 @@ export function parseCliArgs(argv) {
   return opts;
 }
 
+function assertSpecifyAvailable() {
+  const res = spawnSync("specify", ["--version"], { stdio: "ignore" });
+  if (res.error?.code === "ENOENT") {
+    throw new Error('UNAVAILABLE: "specify" is not installed on PATH, so no workflow can run');
+  }
+}
+
+/** Exit code null means the run was not executed here (`--score-worktree`). */
+export function resolveRunStatus(exitCode, specifyStatus) {
+  if (exitCode) {
+    return "failed";
+  }
+  if (specifyStatus === "completed") {
+    return "completed";
+  }
+  if (specifyStatus === "unknown" || specifyStatus === "unavailable") {
+    return exitCode === 0 ? "completed" : "unknown";
+  }
+  return "failed";
+}
+
+/**
+ * Deletes the worktree only once a completed run is safely reported. Anything else keeps it, because
+ * it holds the only copy of a paid agent run.
+ */
+export function scoreThenCleanup({ keepWorktree, score, cleanup, announceKept }) {
+  let safeToDelete = false;
+  try {
+    const report = score();
+    safeToDelete = !keepWorktree && report.meta.runStatus !== "failed";
+  } finally {
+    if (safeToDelete) {
+      cleanup();
+    } else {
+      announceKept();
+    }
+  }
+}
+
 function executeSpecifyWorkflow({ worktreePath, workflowYamlPath, prompt, integration }) {
   const env = buildVerificationEnv();
   delete env.SPECIFY_FEATURE_DIRECTORY;
@@ -180,6 +222,9 @@ function executeSpecifyWorkflow({ worktreePath, workflowYamlPath, prompt, integr
     },
   );
   const finishedAtMs = Date.now();
+  if (res.signal || res.status === 130) {
+    throw new Error("The workflow run was interrupted");
+  }
 
   let parsedJson = null;
   const stdout = (res.stdout ?? "").trim();
@@ -272,6 +317,7 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
   const gcpSkillAudit = auditCloudAndTerraformSkills({
     toolEvents: tokenUsage.toolEvents,
     storageTfText,
+    telemetryAvailable: tokenUsage.telemetryStatus === "available",
   });
 
   const verification = verifyEvalWorktree({
@@ -290,6 +336,8 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
     caseDef,
   });
 
+  const runStatus = resolveRunStatus(execStats.exitCode, specifyTelemetry.status);
+  const keepsWorktree = opts.keepWorktree || Boolean(opts.scoreWorktree) || runStatus === "failed";
   const timestampSlug = new Date()
     .toISOString()
     .replaceAll(":", "-")
@@ -310,15 +358,16 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
       resolvedBaseSha: provisioned.resolvedBaseSha,
       evalBaseSha: provisioned.evalBaseSha,
       overlayHarness: opts.overlayHarness,
-      worktreePreservedAt:
-        opts.keepWorktree || Boolean(opts.scoreWorktree) ? provisioned.worktreePath : null,
+      worktreePreservedAt: keepsWorktree ? provisioned.worktreePath : null,
+      runStatus,
       specifyExitCode: execStats.exitCode,
+      specifyError: execStats.error ?? null,
     },
     modelConfig,
     scores,
     timing: {
-      wallClockMs: execStats.wallClockMs || specifyTelemetry.totalDurationMs,
-      specifyDurationMs: specifyTelemetry.totalDurationMs,
+      wallClockMs: execStats.wallClockMs || specifyTelemetry.totalDurationMs || null,
+      specifyDurationMs: specifyTelemetry.totalDurationMs || null,
       specifyStatus: specifyTelemetry.status,
       convergenceIterations: specifyTelemetry.convergenceIterations,
       steps: specifyTelemetry.steps,
@@ -343,10 +392,10 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
 
 function runExistingWorktreeScore(repoRoot, opts, caseDef, runId) {
   const worktreePath = realpathSync(opts.scoreWorktree);
-  const resolvedBaseSha = resolveCommitSha(
-    worktreePath,
-    opts.baseSha ?? caseDef.defaultBaseSha ?? "HEAD~1",
-  );
+  const baseline = findEvalBaseline(worktreePath, caseDef.id);
+  const resolvedBaseSha = opts.baseSha
+    ? resolveCommitSha(worktreePath, opts.baseSha)
+    : baseline.resolvedBaseSha;
   return evaluateAndWriteReport({
     repoRoot,
     opts,
@@ -355,9 +404,9 @@ function runExistingWorktreeScore(repoRoot, opts, caseDef, runId) {
       worktreePath,
       branchName: null,
       resolvedBaseSha,
-      evalBaseSha: resolvedBaseSha,
+      evalBaseSha: baseline.evalBaseSha,
     },
-    execStats: { exitCode: 0, startedAtMs: 0, wallClockMs: 0, specifyOutcome: null },
+    execStats: { exitCode: null, startedAtMs: 0, wallClockMs: 0, specifyOutcome: null },
     runId,
   });
 }
@@ -400,7 +449,14 @@ function main() {
     return;
   }
 
-  const provisioned = provisionEvalWorktree({
+  runBenchmark(repoRoot, opts, caseDef, workflowYamlPath, runId);
+}
+
+/** Without a listener Ctrl-C would kill this process before it can clean up or name the worktree. */
+function deferInterrupt() {}
+
+function provisionForRun(repoRoot, opts, caseDef, runId) {
+  return provisionEvalWorktree({
     repoRoot,
     caseDef,
     mode: opts.mode,
@@ -409,47 +465,75 @@ function main() {
     runId,
     installDeps: true,
   });
-
-  try {
-    const execStats = executeSpecifyWorkflow({
-      worktreePath: provisioned.worktreePath,
-      workflowYamlPath,
-      prompt: caseDef.prompts[opts.mode],
-      integration: opts.integration,
-    });
-    const { report, reportDir } = evaluateAndWriteReport({
-      repoRoot,
-      opts,
-      caseDef,
-      provisioned,
-      execStats,
-      runId,
-    });
-    printOutcome(report, reportDir, opts.json);
-  } finally {
-    if (!opts.keepWorktree) {
-      cleanupEvalWorktree({
-        repoRoot,
-        worktreePath: provisioned.worktreePath,
-        branchName: provisioned.branchName,
-      });
-    }
-  }
 }
 
+function runBenchmark(repoRoot, opts, caseDef, workflowYamlPath, runId) {
+  assertSpecifyAvailable();
+  const databaseProblem = testDatabaseProblem(process.env);
+  if (databaseProblem) {
+    console.error(`UNAVAILABLE: holdout-api will not be scored. ${databaseProblem}`);
+  }
+
+  process.on("SIGINT", deferInterrupt);
+  const provisioned = provisionForRun(repoRoot, opts, caseDef, runId);
+  const { worktreePath, branchName } = provisioned;
+  scoreThenCleanup({
+    keepWorktree: opts.keepWorktree,
+    score: () => {
+      const execStats = executeSpecifyWorkflow({
+        worktreePath,
+        workflowYamlPath,
+        prompt: caseDef.prompts[opts.mode],
+        integration: opts.integration,
+      });
+      // From here on Ctrl-C ends the process at once; the worktree stays for --score-worktree.
+      process.off("SIGINT", deferInterrupt);
+      const { report, reportDir } = evaluateAndWriteReport({
+        repoRoot,
+        opts,
+        caseDef,
+        provisioned,
+        execStats,
+        runId,
+      });
+      printOutcome(report, reportDir, opts.json);
+      return report;
+    },
+    cleanup: () => cleanupEvalWorktree({ repoRoot, worktreePath, branchName }),
+    announceKept: () =>
+      console.error(
+        `Worktree kept: ${worktreePath}\n` +
+          `  Score it again : pnpm eval:workflow --mode ${opts.mode} --integration ${opts.integration} --score-worktree ${worktreePath}\n` +
+          `  Remove it      : git worktree remove --force ${worktreePath} && git branch -D ${branchName}`,
+      ),
+  });
+}
+
+const OUTCOME_HEADLINES = {
+  completed: "✓ Workflow Efficiency Eval completed",
+  failed: "✗ Workflow run FAILED, partial scores only",
+  unknown: "✓ Worktree scored, workflow run status unknown",
+};
+
 function printOutcome(report, reportDir, asJson) {
+  const { runStatus } = report.meta;
+  if (runStatus === "failed") {
+    process.exitCode = 1;
+  }
   if (asJson) {
     console.log(JSON.stringify({ reportDir, ...report }, null, 2));
     return;
   }
   console.log(
-    `\n✓ Workflow Efficiency Eval completed: ${report.meta.caseId} (${report.meta.mode} / ${report.meta.integration})`,
+    `\n${OUTCOME_HEADLINES[runStatus]}: ${report.meta.caseId} (${report.meta.mode} / ${report.meta.integration})`,
+  );
+  const orUnavailable = (value) => (value === null ? "UNAVAILABLE" : value);
+  const { wallClockMs } = report.timing;
+  console.log(
+    `  Overall Score : ${orUnavailable(report.scores.overallScore)} / 100 (Holdouts: ${orUnavailable(report.scores.holdoutScore)}, Governance: ${orUnavailable(report.scores.governanceScore)}, GCP/IaC: ${orUnavailable(report.scores.iacAndGcpSkillScore)})`,
   );
   console.log(
-    `  Overall Score : ${report.scores.overallScore} / 100 (Holdouts: ${report.scores.holdoutScore}, Governance: ${report.scores.governanceScore}, GCP/IaC: ${report.scores.iacAndGcpSkillScore})`,
-  );
-  console.log(
-    `  Wall-Clock    : ${(report.timing.wallClockMs / 1000).toFixed(1)}s | Tokens: ${report.tokenUsage.totalTokens.toLocaleString("en-US")}`,
+    `  Wall-Clock    : ${wallClockMs === null ? "UNAVAILABLE" : `${(wallClockMs / 1000).toFixed(1)}s`} | Tokens: ${orUnavailable(report.tokenUsage.totalTokens).toLocaleString("en-US")}`,
   );
   console.log(`  Report Bundle : ${reportDir}/SCORECARD.md`);
 }

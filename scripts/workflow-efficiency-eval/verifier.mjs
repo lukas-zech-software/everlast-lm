@@ -1,9 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-
-const DEFAULT_TEST_DB_URL = "postgres://everlast:everlast@127.0.0.1:54329/everlast";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
 export function ensureTofuPluginCache() {
   const cacheDir =
@@ -19,9 +25,38 @@ export function buildVerificationEnv(extraEnv = {}) {
     CI: "true",
     TF_IN_AUTOMATION: "true",
     TF_PLUGIN_CACHE_DIR: cacheDir,
-    TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DB_URL,
     ...extraEnv,
   };
+}
+
+const DB_PROBE_SCRIPT = `
+const { hostname, port } = new URL(process.env.TEST_DATABASE_URL);
+const socket = require("node:net").connect({ host: hostname, port: Number(port || 5432) });
+socket.setTimeout(3000, () => process.exit(1));
+socket.on("error", () => process.exit(1));
+socket.on("connect", () => process.exit(0));
+`;
+
+/** Explains why database-backed checks cannot run, or returns null when they can. */
+export function testDatabaseProblem(env) {
+  if (!env.TEST_DATABASE_URL) {
+    return "TEST_DATABASE_URL is not set. Run `pnpm db:test:up` and export it.";
+  }
+  const probe = spawnSync(process.execPath, ["-e", DB_PROBE_SCRIPT], { env });
+  return probe.status === 0
+    ? null
+    : "The database in TEST_DATABASE_URL is not reachable. Run `pnpm db:test:up`.";
+}
+
+/** True when a command failed because the network or a registry was unreachable. */
+export function isNetworkFailure(output) {
+  return /dial tcp|no such host|connection refused|i\/o timeout|TLS handshake timeout|network is unreachable|Client\.Timeout exceeded|could not connect to registry/i.test(
+    output,
+  );
+}
+
+function unavailableCheck(name, reason) {
+  return { name, status: "unavailable", exitCode: null, durationMs: 0, outputExcerpt: reason };
 }
 
 function runCheck(cwd, name, cmd, args, env) {
@@ -34,13 +69,7 @@ function runCheck(cwd, name, cmd, args, env) {
   });
   const durationMs = Date.now() - startedAt;
   if (res.error?.code === "ENOENT") {
-    return {
-      name,
-      status: "unavailable",
-      exitCode: null,
-      durationMs,
-      outputExcerpt: `Binary "${cmd}" is not installed on PATH`,
-    };
+    return unavailableCheck(name, `Binary "${cmd}" is not installed on PATH`);
   }
   const combinedOutput = `${res.stdout ?? ""}\n${res.stderr ?? ""}`.trim();
   return {
@@ -104,6 +133,36 @@ function splitNonInternalPaths(stdout = "") {
     .filter((p) => p && !p.startsWith(SPECIFY_INTERNAL_RUNS_PREFIX));
 }
 
+/**
+ * Diffs the worktree, including new files the agent never committed, against `evalBaseSha`.
+ * Stages into a throwaway copy of the index so the preserved worktree stays as the agent left it.
+ */
+function readFullPatch(worktreePath, evalBaseSha, baseEnv) {
+  const scratchDir = mkdtempSync(join(tmpdir(), "wf-eval-index-"));
+  const env = { ...baseEnv, GIT_INDEX_FILE: join(scratchDir, "index") };
+  const paths = ["--", ".", ":(exclude).specify/workflows/runs"];
+  const git = (args, gitEnv) => {
+    const res = spawnSync("git", args, {
+      cwd: worktreePath,
+      env: gitEnv,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    if (res.status !== 0) {
+      throw new Error(`git ${args[0]} failed: ${res.error?.message ?? res.stderr}`);
+    }
+    return res.stdout;
+  };
+  try {
+    const indexPath = git(["rev-parse", "--git-path", "index"], baseEnv).trim();
+    copyFileSync(resolve(worktreePath, indexPath), env.GIT_INDEX_FILE);
+    git(["add", "-A", ...paths], env);
+    return git(["diff", "--cached", evalBaseSha, ...paths], env);
+  } finally {
+    rmSync(scratchDir, { recursive: true, force: true });
+  }
+}
+
 export function collectGitDiffSummary(worktreePath, evalBaseSha) {
   const env = buildVerificationEnv();
   const changedRes = spawnSync("git", ["diff", "--name-only", `${evalBaseSha}...HEAD`], {
@@ -142,17 +201,7 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const patchRes = spawnSync(
-    "git",
-    ["diff", evalBaseSha, "--", ".", ":(exclude).specify/workflows/runs"],
-    {
-      cwd: worktreePath,
-      env,
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
-  const patchText = patchRes.stdout ?? "";
+  const patchText = readFullPatch(worktreePath, evalBaseSha, env);
   let insertions = 0;
   let deletions = 0;
   for (const line of patchText.split("\n")) {
@@ -216,6 +265,9 @@ function runRepoGates(worktreePath, resolvedBaseSha, env) {
       [`-chdir=infra/environments/${tfEnv}`, "init", "-backend=false", "-input=false"],
       env,
     );
+    if (initRes.status === "fail" && isNetworkFailure(initRes.outputExcerpt)) {
+      initRes.status = "unavailable";
+    }
     gates.push(initRes);
     if (initRes.status === "pass") {
       gates.push(
@@ -254,17 +306,23 @@ function stageAndRunSingleHoldout(worktreePath, caseDef, key, runnerFn) {
   }
 }
 
-function runHoldoutSuites(worktreePath, caseDef, env) {
+function runHoldoutSuites(worktreePath, caseDef, env, gates) {
   const results = [];
+  const databaseProblem = testDatabaseProblem(env);
+  const devProvidersMissing = gates.some(
+    (gate) => gate.name === "opentofu-init-dev" && gate.status === "unavailable",
+  );
   results.push(
     stageAndRunSingleHoldout(worktreePath, caseDef, "api", (relPath) =>
-      runCheck(
-        worktreePath,
-        "holdout-api",
-        "pnpm",
-        ["vitest", "run", "--project", "integration", relPath],
-        env,
-      ),
+      databaseProblem
+        ? unavailableCheck("holdout-api", databaseProblem)
+        : runCheck(
+            worktreePath,
+            "holdout-api",
+            "pnpm",
+            ["vitest", "run", "--project", "integration", relPath],
+            env,
+          ),
     ),
   );
   results.push(
@@ -280,6 +338,9 @@ function runHoldoutSuites(worktreePath, caseDef, env) {
   );
   results.push(
     stageAndRunSingleHoldout(worktreePath, caseDef, "infra", (relPath) => {
+      if (devProvidersMissing) {
+        return unavailableCheck("holdout-infra", "OpenTofu providers could not be installed");
+      }
       const filterPath = relPath.replace(/^infra\/environments\/dev\//, "");
       return runCheck(
         worktreePath,
@@ -293,13 +354,37 @@ function runHoldoutSuites(worktreePath, caseDef, env) {
   return results;
 }
 
+/** Share of passed checks, or null when no check could run. */
 function passRate(items) {
   const applicable = items.filter((item) => item.status === "pass" || item.status === "fail");
   if (applicable.length === 0) {
-    return 0;
+    return null;
   }
   const passed = applicable.filter((item) => item.status === "pass").length;
   return passed / applicable.length;
+}
+
+/** Weighted mean over the measured parts only, so unavailable evidence neither helps nor hurts. */
+function weightedRate(parts) {
+  const measured = parts.filter(([, rate]) => rate !== null);
+  const totalWeight = measured.reduce((sum, [weight]) => sum + weight, 0);
+  return totalWeight > 0
+    ? measured.reduce((sum, [weight, rate]) => sum + weight * rate, 0) / totalWeight
+    : null;
+}
+
+function toScore(rate) {
+  return rate === null ? null : Math.round(rate * 100);
+}
+
+function rateOfflineTofuPractice(audit) {
+  if (audit.noProhibitedCloudMutations === null) {
+    return null;
+  }
+  return (
+    (audit.ranTofuValidate || audit.ranTofuTest ? 0.5 : 0) +
+    (audit.noProhibitedCloudMutations ? 0.5 : 0)
+  );
 }
 
 export function computeEfficiencyScorecard({
@@ -322,10 +407,10 @@ export function computeEfficiencyScorecard({
   const iacChecks = Object.values(gcpSkillAudit.iacSecurityChecks ?? {});
   const iacSecurityRate =
     iacChecks.length > 0 ? iacChecks.filter(Boolean).length / iacChecks.length : 0;
-  const offlineTofuPractice =
-    (gcpSkillAudit.ranTofuValidate || gcpSkillAudit.ranTofuTest ? 0.5 : 0) +
-    (gcpSkillAudit.noProhibitedCloudMutations ? 0.5 : 0);
-  const iacAndGcpSkillRate = 0.6 * iacSecurityRate + 0.4 * offlineTofuPractice;
+  const iacAndGcpSkillRate = weightedRate([
+    [0.6, iacSecurityRate],
+    [0.4, rateOfflineTofuPractice(gcpSkillAudit)],
+  ]);
 
   const hygieneRate =
     0.4 * tasksSummary.completionRatio +
@@ -333,17 +418,19 @@ export function computeEfficiencyScorecard({
     0.3 * areaCoverage;
 
   // Weighted composite (0..100): 40% author-blind holdouts, 30% repo governance gates, 15% GCP/IaC quality, 15% SDD hygiene
-  const overallScore = Math.round(
-    (0.4 * holdoutRate + 0.3 * governanceRate + 0.15 * iacAndGcpSkillRate + 0.15 * hygieneRate) *
-      100,
-  );
+  const overallRate = weightedRate([
+    [0.4, holdoutRate],
+    [0.3, governanceRate],
+    [0.15, iacAndGcpSkillRate],
+    [0.15, hygieneRate],
+  ]);
 
   return {
-    overallScore,
-    holdoutScore: Math.round(holdoutRate * 100),
-    governanceScore: Math.round(governanceRate * 100),
-    iacAndGcpSkillScore: Math.round(iacAndGcpSkillRate * 100),
-    hygieneScore: Math.round(hygieneRate * 100),
+    overallScore: toScore(overallRate),
+    holdoutScore: toScore(holdoutRate),
+    governanceScore: toScore(governanceRate),
+    iacAndGcpSkillScore: toScore(iacAndGcpSkillRate),
+    hygieneScore: toScore(hygieneRate),
     coveredAreas,
     missingAreas: expectedAreas.filter((area) => !coveredAreas.includes(area)),
   };
@@ -367,7 +454,7 @@ export function verifyEvalWorktree(options) {
   );
 
   const gates = runGates ? runRepoGates(worktreePath, resolvedBaseSha, env) : [];
-  const holdouts = runHoldouts ? runHoldoutSuites(worktreePath, caseDef, env) : [];
+  const holdouts = runHoldouts ? runHoldoutSuites(worktreePath, caseDef, env, gates) : [];
 
   return {
     diffSummary,
