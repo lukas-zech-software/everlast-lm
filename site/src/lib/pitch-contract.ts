@@ -76,6 +76,15 @@ export interface CommercialSprint {
   steps: SprintStep[];
 }
 
+/** The second story. Its links are pinned to a commit of its own, `guest_story.commit_sha`. */
+export interface GuestStory {
+  title: string;
+  intro: string;
+  honesty_note: string;
+  steps: SprintStep[];
+  result: ExecutiveVerdict;
+}
+
 export interface EvidenceItem {
   summary: string;
   artifact_type: string;
@@ -100,6 +109,7 @@ export interface PitchContract {
   audit_metadata: AuditMetadata;
   positioning: Positioning;
   commercial_sprint: CommercialSprint;
+  guest_story: GuestStory;
   claims: Claim[];
 }
 
@@ -195,6 +205,59 @@ function isPlaceholderTarget(target: string): boolean {
   return trimmed.length === 0 || (trimmed.startsWith("[") && trimmed.endsWith("]"));
 }
 
+function parseSteps(value: unknown, label: string, repoUrl: string): SprintStep[] {
+  const checkDisk = hasRepoContext();
+  return assertArray(value, label).map((item, i) => {
+    const obj = assertObject(item, `${label}[${i}]`);
+    const repo_path = assertString(obj.repo_path, `${label}[${i}].repo_path`);
+    if (checkDisk && !existsSync(resolve(repoRoot, repo_path))) {
+      throw new Error(`pitch_contract.yml: missing ${label}[${i}].repo_path on disk: ${repo_path}`);
+    }
+    const second_proof = parseSecondProof(obj.second_proof, repoUrl, `${label}[${i}].second_proof`);
+    return {
+      ...(second_proof ? { second_proof } : {}),
+      id: assertString(obj.id, `${label}[${i}].id`),
+      label: assertString(obj.label, `${label}[${i}].label`),
+      headline: assertString(obj.headline, `${label}[${i}].headline`),
+      summary: assertString(obj.summary, `${label}[${i}].summary`),
+      proof_label: assertString(obj.proof_label, `${label}[${i}].proof_label`),
+      repo_path,
+      line_range: assertNullableString(obj.line_range, `${label}[${i}].line_range`),
+      permalink: assertGitHubUrl(
+        assertString(obj.permalink, `${label}[${i}].permalink`),
+        repoUrl,
+        `${label}[${i}].permalink`,
+      ),
+    };
+  });
+}
+
+function parseKpis(value: unknown, label: string): VerdictKpi[] {
+  return assertArray(value, label).map((kpi, i) => {
+    const obj = assertObject(kpi, `${label}[${i}]`);
+    return {
+      value: assertString(obj.value, `${label}[${i}].value`),
+      label: assertString(obj.label, `${label}[${i}].label`),
+    };
+  });
+}
+
+function parseGuestStory(value: unknown, repoUrl: string): GuestStory {
+  const obj = assertObject(value, "guest_story");
+  const result = assertObject(obj.result, "guest_story.result");
+  return {
+    title: assertString(obj.title, "guest_story.title"),
+    intro: assertString(obj.intro, "guest_story.intro"),
+    honesty_note: assertString(obj.honesty_note, "guest_story.honesty_note"),
+    steps: parseSteps(obj.steps, "guest_story.steps", repoUrl),
+    result: {
+      badge: assertString(result.badge, "guest_story.result.badge"),
+      footnote: assertString(result.footnote, "guest_story.result.footnote"),
+      kpis: parseKpis(result.kpis, "guest_story.result.kpis"),
+    },
+  };
+}
+
 export function loadPitchContract(): PitchContract {
   const raw = readFileSync(contractPath, "utf8");
   const parsed = assertObject(parse(raw), "root");
@@ -270,55 +333,13 @@ export function loadPitchContract(): PitchContract {
     );
   }
 
-  const steps: SprintStep[] = assertArray(sprintObj.steps, "commercial_sprint.steps").map(
-    (item, i) => {
-      const obj = assertObject(item, `commercial_sprint.steps[${i}]`);
-      const repo_path = assertString(obj.repo_path, `commercial_sprint.steps[${i}].repo_path`);
-      if (checkDisk && !existsSync(resolve(repoRoot, repo_path))) {
-        throw new Error(
-          `pitch_contract.yml: missing commercial_sprint.steps[${i}].repo_path on disk: ${repo_path}`,
-        );
-      }
-      const second_proof = parseSecondProof(
-        obj.second_proof,
-        repoUrl,
-        `commercial_sprint.steps[${i}].second_proof`,
-      );
-      return {
-        ...(second_proof ? { second_proof } : {}),
-        id: assertString(obj.id, `commercial_sprint.steps[${i}].id`),
-        label: assertString(obj.label, `commercial_sprint.steps[${i}].label`),
-        headline: assertString(obj.headline, `commercial_sprint.steps[${i}].headline`),
-        summary: assertString(obj.summary, `commercial_sprint.steps[${i}].summary`),
-        proof_label: assertString(obj.proof_label, `commercial_sprint.steps[${i}].proof_label`),
-        repo_path,
-        line_range: assertNullableString(
-          obj.line_range,
-          `commercial_sprint.steps[${i}].line_range`,
-        ),
-        permalink: assertGitHubUrl(
-          assertString(obj.permalink, `commercial_sprint.steps[${i}].permalink`),
-          repoUrl,
-          `commercial_sprint.steps[${i}].permalink`,
-        ),
-      };
-    },
-  );
+  const steps = parseSteps(sprintObj.steps, "commercial_sprint.steps", repoUrl);
 
   const verdictObj = assertObject(
     sprintObj.executive_verdict,
     "commercial_sprint.executive_verdict",
   );
-  const verdictKpis: VerdictKpi[] = assertArray(
-    verdictObj.kpis,
-    "commercial_sprint.executive_verdict.kpis",
-  ).map((kpi, i) => {
-    const kpiObj = assertObject(kpi, `commercial_sprint.executive_verdict.kpis[${i}]`);
-    return {
-      value: assertString(kpiObj.value, `commercial_sprint.executive_verdict.kpis[${i}].value`),
-      label: assertString(kpiObj.label, `commercial_sprint.executive_verdict.kpis[${i}].label`),
-    };
-  });
+  const verdictKpis = parseKpis(verdictObj.kpis, "commercial_sprint.executive_verdict.kpis");
 
   const commercial_sprint: CommercialSprint = {
     title: assertString(sprintObj.title, "commercial_sprint.title"),
@@ -418,7 +439,9 @@ export function loadPitchContract(): PitchContract {
     };
   });
 
-  return { audit_metadata, positioning, commercial_sprint, claims };
+  const guest_story = parseGuestStory(parsed.guest_story, repoUrl);
+
+  return { audit_metadata, positioning, commercial_sprint, guest_story, claims };
 }
 
 function loadStoryMarkdownHtml(contract: PitchContract, repoPath: string): string | null {

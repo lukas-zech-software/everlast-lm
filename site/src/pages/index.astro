@@ -10,12 +10,14 @@ import {
 import { route } from "../lib/site";
 
 const contract = loadPitchContract();
-const { audit_metadata: meta, positioning, commercial_sprint: sprint, claims } = contract;
+const { audit_metadata: meta, positioning, commercial_sprint: sprint, guest_story: guestStory, claims } = contract;
 const initialRequestHtml = loadInitialRequestHtml(contract);
 const executiveReportHtml = loadExecutiveReportHtml(contract);
 const firstStep = sprint.steps[0];
 const middleSteps = sprint.steps.slice(1, -1);
 const lastStep = sprint.steps[sprint.steps.length - 1];
+
+const guestResult = guestStory.result;
 
 const shortSha = meta.commit_sha.slice(0, 7);
 const profileUrl = meta.repo_url.slice(0, meta.repo_url.lastIndexOf("/"));
@@ -217,6 +219,74 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
             One owner and zero handoffs describe the development process, not the team. Sharing knowledge and working closely with other disciplines are part of the role, and several product engineers can share the work and the expertise.
           </p>
           <p class="pf-honesty-note">{sprint.honesty_note}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Second story — Guest access, five steps, all visible -->
+    <section class="pf-section pf-workflow-section" id="guest-access" aria-labelledby="guest-access-heading">
+      <div class="container">
+        <header class="pf-section-header pf-section-header--center">
+          <h2 id="guest-access-heading">{guestStory.title}</h2>
+          <p class="pf-section-sub">{guestStory.intro}</p>
+        </header>
+
+        <ol class="pf-timeline" data-timeline>
+          <span class="pf-timeline-spine" aria-hidden="true"></span>
+          <span class="pf-timeline-spine-fill" data-timeline-fill aria-hidden="true"></span>
+          {guestStory.steps.map((step, index) => {
+            const isResult = index === guestStory.steps.length - 1;
+            return (
+              <li
+                class="pf-timeline-item"
+                data-timeline-step={step.id}
+                data-side={index % 2 === 0 ? "left" : "right"}
+              >
+                <span class="pf-timeline-node" aria-hidden="true">{index + 1}</span>
+                <article class="pf-timeline-card" data-timeline-card>
+                  <span class:list={["pf-timeline-kicker", isResult ? "pf-timeline-kicker--output" : "pf-timeline-kicker--input"]}>{step.label}</span>
+                  <h3>{step.headline}</h3>
+                  <p>{step.summary}</p>
+                  {isResult && (
+                    <div class="pf-verdict-card" aria-label="Targets and results">
+                      <div class="pf-verdict-head">
+                        <span class="pf-verdict-badge">{guestResult.badge}</span>
+                      </div>
+                      <dl class="pf-verdict-kpis">
+                        {guestResult.kpis.map((kpi) => (
+                          <div class="pf-verdict-kpi">
+                            <dt class="pf-verdict-value">{kpi.value}</dt>
+                            <dd class="pf-verdict-label">{kpi.label}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p class="pf-verdict-footnote">{guestResult.footnote}</p>
+                    </div>
+                  )}
+                  <div class="pf-timeline-card-actions">
+                    <a
+                      class="pf-timeline-link"
+                      href={step.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >{step.proof_label} <span aria-hidden="true">↗</span></a>
+                    {step.second_proof && (
+                      <a
+                        class="pf-timeline-link"
+                        href={step.second_proof.permalink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >{step.second_proof.label} <span aria-hidden="true">↗</span></a>
+                    )}
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div class="pf-workflow-footer">
+          <p class="pf-honesty-note">{guestStory.honesty_note}</p>
         </div>
       </div>
     </section>
@@ -432,16 +502,11 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
 
     gsap.registerPlugin(ScrollTrigger);
 
-    const timeline = document.querySelector<HTMLElement>("[data-timeline]");
-    const spineFill = document.querySelector<HTMLElement>("[data-timeline-fill]");
-    const timelineItems = Array.from(document.querySelectorAll<HTMLElement>("[data-timeline-step]"));
-    const primaryItems = timelineItems.filter(
-      (item) => !item.classList.contains("pf-timeline-item--middle"),
-    );
-    const middleItems = timelineItems.filter((item) =>
-      item.classList.contains("pf-timeline-item--middle"),
-    );
     const zoomToggle = document.getElementById("timeline-zoom-toggle");
+    const zoomTimeline = zoomToggle?.closest<HTMLElement>("[data-timeline]");
+    const middleItems = Array.from(
+      document.querySelectorAll<HTMLElement>(".pf-timeline-item--middle"),
+    );
     const middleWrap = document.getElementById("timeline-middle-steps");
     const toggleIcon = zoomToggle?.querySelector<HTMLElement>("[data-toggle-icon]");
     const toggleLabel = zoomToggle?.querySelector<HTMLElement>("[data-toggle-label]");
@@ -449,7 +514,11 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
 
     let middleTriggersCreated = false;
 
-    if (timeline && spineFill && timelineItems.length > 0) {
+    for (const timeline of document.querySelectorAll<HTMLElement>("[data-timeline]")) {
+      const spineFill = timeline.querySelector<HTMLElement>("[data-timeline-fill]");
+      const primaryItems = timeline.querySelectorAll<HTMLElement>(
+        "[data-timeline-step]:not(.pf-timeline-item--middle)",
+      );
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -492,14 +561,14 @@ function formatRepoRef(repoPath: string, lineRange: string | null): string {
         }
       });
 
-      document.fonts?.ready.then(() => ScrollTrigger.refresh());
     }
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
-    if (timeline && zoomToggle && middleWrap) {
+    if (zoomTimeline && zoomToggle && middleWrap) {
       zoomToggle.addEventListener("click", () => {
         const expanded = zoomToggle.getAttribute("aria-expanded") !== "true";
         zoomToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-        timeline.dataset.expanded = expanded ? "true" : "false";
+        zoomTimeline.dataset.expanded = expanded ? "true" : "false";
         middleWrap.hidden = !expanded;
 
         if (toggleIcon) toggleIcon.textContent = expanded ? "−" : "+";
