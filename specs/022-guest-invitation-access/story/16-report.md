@@ -1,14 +1,26 @@
 # Answer to the CEO: can we invite guests?
 
-> **Fictional scenario.** The CEO, the company and the request are invented. The numbers are real measurements from a local copy of the application, with a
-> stand-in for the AI model.
+> **Fictional scenario.** The CEO, the company and the request are invented. The numbers are real measurements. Most come from a local copy of the
+> application, with a stand-in for the AI model. The check in the cloud used the private `dev` environment and the real AI model.
 
-**To:** CEO / Head of Product · **Date:** 2026-12-30 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
+**To:** CEO / Head of Product · **Date:** 2026-12-30, updated on 2026-12-31 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
 
-**Almost. Invitations work in our tests, the two gaps in the cost limit are closed, and a guest now gets 30 answers instead of 13. The new version is not
-deployed, and no guest has used it.**
+**Yes. The new version runs in our private `dev` environment, the two gaps in the cost limit are closed, and a guest now gets 30 answers instead of 13.
+The first five invitations were sent on 31 December. We do not know yet what a guest really costs, or whether the allowance is enough.**
 
-This is an interim answer. The results with guests follow once the feature is deployed.
+This is an interim answer. The results with guests follow.
+
+## What the check in the cloud showed
+
+One test guest went through the app on `dev` on 30 December, with a limit of 2 requests ([all steps](../../../docs/deploy-v4.7-guest-access.md#7-smoke-check)).
+
+- **An invalid link started nothing.** The database stayed paused.
+- **The limit held.** The guest got two answers. The third question was not possible, and the earlier answers stayed readable.
+- **The database paused by itself** 30 minutes after the last request.
+- **One problem was found and fixed.** The app said "ready" while the database was still starting, so the guest saw an error twice. A start takes 3 to 4
+  minutes.
+- **Four steps are still open** with the corrected version: the start from a paused database with an invitation, for a returning guest and for the owner, and
+  the lockout of a guest whose access was taken back. The owner put them off until the other work is finished.
 
 ## What changed after the first check
 
@@ -34,15 +46,15 @@ are based on averages from our own use.
 
 | You asked | Answer today | Status |
 | :-- | :-- | :-- |
-| Can a guest start without an account? | Yes. One link logs the guest in without registration, and it works once | Built |
-| Does access end by itself? | Yes, after 24 hours, or another time set in the invitation | Built |
-| Is there a fixed limit for each guest? | Yes, for requests and for tokens | Built |
+| Can a guest start without an account? | Yes. One link logs the guest in without registration, and it works once | Seen on `dev` |
+| Does access end by itself? | Yes, after 24 hours, or another time set in the invitation | Seen on `dev` |
+| Is there a fixed limit for each guest? | Yes, for requests and for tokens | Request limit seen on `dev`, token limit tested |
 | Is the allowance enough to see the value? | One document and 30 answers. Only guests can tell us if that is enough | Open |
-| What does a guest see at the limit? | A notice that names the limit, and a contact address. Existing work stays readable. The guest always sees how many requests are left | Built |
-| Does an invalid link start the system? | No | Built, not tried in the cloud |
-| Does the system go back to sleep? | Yes, after 30 minutes without use | Built, not tried in the cloud |
-| Do guests know what we record? | Yes. They must accept a notice before they start | Built |
-| Can you see and take back access? | Yes, with a command-line tool | Built |
+| What does a guest see at the limit? | A notice that names the limit, and a contact address. Existing work stays readable. The guest always sees how many requests are left | Seen on `dev` |
+| Does an invalid link start the system? | No | Seen on `dev` |
+| Does the system go back to sleep? | Yes, after 30 minutes without use | Seen on `dev` |
+| Do guests know what we record? | Yes. They must accept a notice before they start | Seen on `dev` |
+| Can you see and take back access? | Yes, with a command-line tool | Tool used on `dev`. The lockout itself is tested, but not seen there |
 
 How it was built and checked is in [build.md](build.md).
 
@@ -62,8 +74,8 @@ system refuses to answer. Guest access did not keep that promise. Now it does.
 
 ## Two gaps in the limit
 
-The feature did less here than its [specification](../spec.md) asks for. Both gaps are closed now. No guest was affected, because the feature is not
-deployed.
+The feature did less here than its [specification](../spec.md) asks for. Both gaps are closed now. No guest was affected, because the feature was not
+deployed at that time.
 
 - **The token limit could be passed.** The app checked the tokens used so far, but did not reserve any for calls that were still running. With a limit of
   1,000 tokens, ten calls started at the same moment were all allowed and used 6,000.
@@ -72,19 +84,19 @@ deployed.
 
 ## What these numbers cannot tell you
 
-- **What a guest costs.** No real AI model ran in these tests, so there is no amount in euros yet.
+- **What a guest costs.** We only know the most it can be: €1.50 for AI, and about $2 for the database if a guest is active for 24 hours
+  ([calculation](../../../docs/deploy-v4.7-guest-access.md#what-it-costs)).
 - **Whether guests like it.** Nobody outside the project has used it.
-- **How long a guest waits for the start.** The start of the real database was not tested.
 
-## What I recommend
+## What comes next
 
-1. **Deploy the new version** and check it once with a real invitation.
-2. **Agree on what we want to learn** before the first invitation is sent.
-3. **Then invite a few people.** Run the pricing report on their use, separately from our own tests.
+1. **Wait for the first five guests.** The last link expires on 7 January.
+2. **Measure.** We run the pricing report on their use, separately from our own tests, and compare it with the [targets](03-measures.md).
+3. **Repeat the four open steps** of the check in the cloud.
 
-**Your decision:** do we deploy it and invite the first guests?
+**Your decision after that:** do we invite more people?
 
 ## Results with guests
 
-Not measured yet. This section stays empty until real guests have used the deployed version. The [measures and targets](03-measures.md) were agreed
+Not measured yet. This section stays empty until the first guests have used the app. The [measures and targets](03-measures.md) were agreed
 before the first invitation.

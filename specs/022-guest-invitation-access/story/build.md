@@ -2,9 +2,10 @@
 
 > **Fictional scenario.** The CEO, the company and the request are invented. Everything on this page is real.
 
-**Written:** 2026-12-30 from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
+**Written:** 2026-12-30, updated on 2026-12-31, from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
 
-**Status: built, tested and merged on 2026-12-22. The fairer allowance was built and tested on 2026-12-30. Not deployed, and not yet used by any guest.**
+**Status: built, tested and merged on 2026-12-22. The fairer allowance was built, tested and deployed to the private `dev` environment on 2026-12-30. The first five
+invitations were sent on 2026-12-31. There are no results from guests yet.**
 
 ## What changed in the product
 
@@ -59,9 +60,11 @@ The full results from December are in the [validation record](../validation.md).
 
 On 30 December, tests written for this feature ran again on the current version (`0715fc8`): 12 server, database and background tests, 10 web tests,
 11 smaller tests and 5 tests of the owner's tool. All passed. They use stand-ins for the AI model and for Google Cloud. The run in a real browser and
-the tests of the cloud setup were not repeated. There is no record of a test with the real database start and pause.
+the tests of the cloud setup were not repeated.
 
-On the same day, Google Cloud showed that `dev` still runs the version from 19 December, which is older than this feature.
+On the same day, the version from 19 December on `dev` was replaced and checked with one test guest. The [deployment guide](../../../docs/deploy-v4.7-guest-access.md#7-smoke-check)
+lists every step with its result, including the one that failed. The cause was fixed on the same day
+([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Four steps with the corrected version are still open.
 
 ## Who did what
 
@@ -73,3 +76,5 @@ This project has one person, Lukas Zech, who is its owner.
 - **The coding agents** work through the owner's personal Git account. Commits, pull requests and merges therefore carry the owner's name, and the Git
   history cannot show which of them an agent carried out.
 - **No second person reviews pull requests,** because there is none. Pull request 275 shows automatic tests and a security scan.
+- **The cloud:** the owner approved the deployment and took the browser steps of the check. The commands were run by an agent.
+- **The invitations** were sent by the owner.
