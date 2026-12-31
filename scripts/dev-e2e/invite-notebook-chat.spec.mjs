@@ -90,9 +90,10 @@ async function ask(page, turn, question, expectedFacts) {
 
   const userMessages = page.getByTestId("message-user");
   const answers = page.getByTestId("message-assistant");
+  // The dev app publishes the user message and verified answer together after generation.
+  await expect(answers).toHaveCount(turn, { timeout: 120_000 });
   await expect(userMessages).toHaveCount(turn);
   await expect(userMessages.nth(turn - 1)).toContainText(question);
-  await expect(answers).toHaveCount(turn, { timeout: 120_000 });
   await expect(page.getByTestId("chat-status")).toBeHidden({ timeout: 120_000 });
   const answer = answers.nth(turn - 1);
   for (const fact of expectedFacts) {
