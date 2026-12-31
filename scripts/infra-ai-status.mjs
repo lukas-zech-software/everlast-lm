@@ -16,6 +16,7 @@
 // =============================================================================
 
 import { execFileSync } from "node:child_process";
+import https from "node:https";
 
 const DEFAULT_LOCATION = "eu";
 const DEFAULT_MODEL = "gemini-3.8-flash";
@@ -299,6 +300,156 @@ function parseSyntheticProbeResponse(res, endpoint) {
   };
 }
 
+const TIMEOUT_ERROR_CODES = new Set([
+  "ETIMEDOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function extractErrorFields(err) {
+  if (!(err instanceof Error)) {
+    return { name: typeof err, message: String(err) };
+  }
+  const fields = {
+    name: err.name || "Error",
+    message: err.message || "",
+  };
+  for (const key of ["code", "errno", "syscall", "address", "port", "hostname"]) {
+    if (err[key] !== undefined && err[key] !== null) {
+      fields[key] = err[key];
+    }
+  }
+  return fields;
+}
+
+function describeError(err) {
+  const causes = [];
+  const seen = new Set();
+  let current = err;
+  while (current !== undefined && current !== null && causes.length < 6) {
+    if (typeof current === "object" && seen.has(current)) {
+      break;
+    }
+    if (typeof current === "object") {
+      seen.add(current);
+    }
+    causes.push(extractErrorFields(current));
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  const primary = causes[0] ?? { name: "Error", message: String(err) };
+  const summary = causes
+    .map((c) => {
+      const codeTag = c.code ? ` [${c.code}]` : "";
+      const detail = c.message ? `: ${c.message}` : "";
+      return `${c.name}${codeTag}${detail}`;
+    })
+    .join(" <- ");
+  const isTimeout = causes.some(
+    (c) => c.name === "AbortError" || c.name === "TimeoutError" || TIMEOUT_ERROR_CODES.has(c.code),
+  );
+  return {
+    name: primary.name,
+    message: primary.message,
+    code: primary.code ?? causes.find((c) => c.code)?.code ?? null,
+    summary,
+    isTimeout,
+    causes,
+    stack: err instanceof Error && err.stack ? err.stack : null,
+  };
+}
+
+function buildHttpsResponse(res, chunks, ttfbMs, totalMs) {
+  const rawText = Buffer.concat(chunks).toString("utf8");
+  const normalizedHeaders = new Headers();
+  for (const [k, v] of Object.entries(res.headers)) {
+    if (Array.isArray(v)) {
+      normalizedHeaders.set(k, v.join(", "));
+    } else if (v !== undefined) {
+      normalizedHeaders.set(k, String(v));
+    }
+  }
+  let parsedBody = null;
+  try {
+    parsedBody = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsedBody = null;
+  }
+  const status = res.statusCode ?? 0;
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: normalizedHeaders,
+    body: parsedBody,
+    rawText,
+    ttfbMs,
+    totalMs,
+  };
+}
+
+function requestJsonHttps(urlString, { method = "POST", headers = {}, body, timeoutMs = 60_000 }) {
+  const url = new URL(urlString);
+  const bodyBuffer = body === undefined ? undefined : Buffer.from(body, "utf8");
+  const requestHeaders =
+    bodyBuffer === undefined
+      ? { ...headers }
+      : { ...headers, "Content-Length": String(bodyBuffer.byteLength) };
+
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    let settled = false;
+    let ttfbMs = null;
+
+    const fail = (err) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      reject(Object.assign(err, { _elapsedMs: Date.now() - start, _ttfbMs: ttfbMs }));
+    };
+
+    const req = https.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || 443,
+        path: `${url.pathname}${url.search}`,
+        method,
+        headers: requestHeaders,
+      },
+      (res) => {
+        ttfbMs = Date.now() - start;
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("error", fail);
+        res.on("aborted", () => fail(new Error("Response stream aborted by peer")));
+        res.on("end", () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          resolve(buildHttpsResponse(res, chunks, ttfbMs, Date.now() - start));
+        });
+      },
+    );
+
+    const timer = setTimeout(() => {
+      const err = new Error(`Probe timed out after ${timeoutMs} ms`);
+      err.name = "TimeoutError";
+      err.code = "ETIMEDOUT";
+      req.destroy(err);
+    }, timeoutMs);
+
+    req.on("error", fail);
+    if (bodyBuffer !== undefined) {
+      req.write(bodyBuffer);
+    }
+    req.end();
+  });
+}
+
 async function runSyntheticProbe({ project, location, model, thinking, timeoutMs, token }) {
   const endpoint =
     `${vertexBaseUrl(location)}/v1beta1/projects/${encodeURIComponent(project)}` +
@@ -316,8 +467,10 @@ async function runSyntheticProbe({ project, location, model, thinking, timeoutMs
     },
   };
 
+  const startedAt = Date.now();
   try {
-    const res = await fetchJson(endpoint, {
+    // Use node:https directly so --timeout-ms works beyond undici's 300 s default headers/body timeout.
+    const res = await requestJsonHttps(endpoint, {
       method: "POST",
       timeoutMs,
       headers: {
@@ -328,15 +481,22 @@ async function runSyntheticProbe({ project, location, model, thinking, timeoutMs
     });
     return parseSyntheticProbeResponse(res, endpoint);
   } catch (err) {
-    const isAbort = err instanceof Error && err.name === "AbortError";
+    const info = describeError(err);
+    const elapsedMs =
+      err && typeof err === "object" && typeof err._elapsedMs === "number"
+        ? err._elapsedMs
+        : Date.now() - startedAt;
+    const ttfbMs =
+      err && typeof err === "object" && typeof err._ttfbMs === "number" ? err._ttfbMs : null;
     return {
       skipped: false,
       ok: false,
       endpoint,
       httpStatus: null,
-      timedOut: isAbort,
-      totalMs: isAbort ? timeoutMs : null,
-      error: { message: isAbort ? `Probe timed out after ${timeoutMs} ms` : String(err) },
+      timedOut: info.isTimeout,
+      ttfbMs,
+      totalMs: elapsedMs,
+      error: info,
     };
   }
 }
@@ -570,10 +730,12 @@ async function checkServiceHealth({ project, token }) {
       recentAiEvents,
     };
   } catch (err) {
+    const info = describeError(err);
     return {
       ok: false,
       httpStatus: null,
-      error: String(err),
+      error: info.summary,
+      errorDetails: info,
       activeAiEvents: [],
       recentAiEvents: [],
     };
@@ -628,10 +790,12 @@ async function checkPublicStatus() {
         : null,
     };
   } catch (err) {
+    const info = describeError(err);
     return {
       ok: false,
       httpStatus: null,
-      error: String(err),
+      error: info.summary,
+      errorDetails: info,
       activeAiIncidents: [],
       recentAiIncidents: [],
       latestOverall: null,
@@ -656,11 +820,16 @@ function evaluateProbeSignals(probe, state) {
       probe.httpStatus === 504;
     if (isLoadCode) {
       state.level = upgradeLevel(state.level, "HIGH_LOAD_HINT");
-      const reason = probe.timedOut ? "timed out" : `returned HTTP ${probe.httpStatus}`;
-      state.hints.push(`Synthetic probe ${reason} (${probe.totalMs ?? "?"} ms).`);
+      const reason = probe.timedOut
+        ? `timed out (${probe.error?.code ?? "TIMEOUT"})`
+        : `returned HTTP ${probe.httpStatus}`;
+      state.hints.push(`Synthetic probe ${reason} after ${formatMs(probe.totalMs)}.`);
     } else {
       state.level = upgradeLevel(state.level, "ELEVATED");
-      state.hints.push(`Synthetic probe failed with HTTP ${probe.httpStatus ?? "network error"}.`);
+      const detail = probe.httpStatus
+        ? `HTTP ${probe.httpStatus}`
+        : (probe.error?.summary ?? probe.error?.message ?? "network error");
+      state.hints.push(`Synthetic probe failed (${detail}) after ${formatMs(probe.totalMs)}.`);
     }
     return;
   }
@@ -775,8 +944,28 @@ function printProbeSection(probe) {
   console.log(` Endpoint:      ${probe.endpoint}`);
   if (!probe.ok) {
     console.log(` Status:        \x1b[31mFAILED\x1b[0m (HTTP ${probe.httpStatus ?? "n/a"})`);
-    console.log(` Elapsed:       ${formatMs(probe.totalMs)}`);
-    console.log(` Error:         ${probe.error?.message ?? JSON.stringify(probe.error)}`);
+    const ttfb =
+      probe.ttfbMs === null || probe.ttfbMs === undefined ? "none" : formatMs(probe.ttfbMs);
+    console.log(` Elapsed:       ${formatMs(probe.totalMs)} (TTFB: ${ttfb})`);
+    const errText = probe.error?.summary ?? probe.error?.message ?? JSON.stringify(probe.error);
+    console.log(` Error:         ${errText}`);
+    if (probe.error?.code) {
+      console.log(` Error Code:    ${probe.error.code}`);
+    }
+    if (probe.error?.status || probe.error?.details) {
+      console.log(
+        ` Error Details: ${JSON.stringify({ status: probe.error.status, details: probe.error.details })}`,
+      );
+    }
+    if (Array.isArray(probe.error?.causes) && probe.error.causes.length > 1) {
+      console.log(" Cause Chain:");
+      for (const cause of probe.error.causes) {
+        console.log(`   - ${JSON.stringify(cause)}`);
+      }
+    }
+    if (probe.headers && Object.keys(probe.headers).length > 0) {
+      console.log(` Headers:       ${JSON.stringify(probe.headers)}`);
+    }
     return;
   }
   const usage = probe.usageMetadata ?? {};
