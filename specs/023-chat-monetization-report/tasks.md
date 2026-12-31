@@ -265,3 +265,9 @@ Findings of the code review of pull request 283. The tests came first.
 - [X] T069 Change the wording and the start date of the euro prices, which the bill confirms (`FR-BI-02`, `FR-BI-03`, FR-009, FR-029) in `business-intelligence/pricing/report-data.mjs` and `business-intelligence/pricing/prices.json` (T068 green)
 - [X] T070 Write a failing test: the database, servers and storage count as hosting without a label, but not with the label of another app (`FR-BI-02`, FR-014, FR-020) in `scripts/test/pricing-billing.test.mjs`
 - [X] T071 Count them as hosting, because the bill shows Cloud Run without labels (`FR-BI-02`, FR-014, FR-020) in `business-intelligence/scripts/google-api.mjs` (T070 green)
+
+## Phase 11: Real guests on `dev`
+
+- [X] T072 Write failing tests: a report on invited guests has the label "Guest usage", counts neither own accounts nor test invitations, charges no document recognition, accepts only the list of the guest tool, and later periods must say whose usage they cover (`FR-BI-01..03`, `FR-GA-01`, `FR-GA-05`, `NFR-SEC-01`, FR-005, FR-028, FR-029) in `scripts/test/pricing-report.test.mjs`
+- [X] T073 Add `--guests` and the label (`FR-BI-01..03`, `FR-GA-01`, FR-005, FR-028, FR-029) in `business-intelligence/scripts/pricing-report.mjs` and `business-intelligence/pricing/report-data.mjs` (T072 green)
+- [X] T074 Describe the guest report in `business-intelligence/README.md`, `contracts/`, the FR card and `D34` (`CC-01`, `FR-BI-03`)

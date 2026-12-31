@@ -9,7 +9,15 @@ import {
 } from "../../business-intelligence/scripts/pricing-report.mjs";
 
 import { bigQueryStub, HOSTING_COLUMNS } from "./helpers/bigquery.mjs";
-import { aiSpan, googleApi, PLANTED, serverSpan, trace, usageEntry } from "./helpers/pricing.mjs";
+import {
+  aiSpan,
+  documentSpan,
+  googleApi,
+  PLANTED,
+  serverSpan,
+  trace,
+  usageEntry,
+} from "./helpers/pricing.mjs";
 
 const NOW = new Date("2026-12-23T12:00:00.000Z");
 const root = await mkdtemp(join(tmpdir(), "everlast-pricing-"));
@@ -66,6 +74,8 @@ for (const [name, argv] of [
   ["a missing value", ["--project"]],
   ["--synthetic with a period", ["--synthetic", "--from", "2026-12-14", "--to", "2026-12-20"]],
   ["--synthetic with a project", ["--synthetic", "--project", "p"]],
+  ["--synthetic with guests", ["--synthetic", "--guests", "guests.json"]],
+  ["--guests with --accounts", ["--guests", "guests.json", "--accounts", "accounts.txt"]],
 ]) {
   test(`FR-BI-03: ${name} is a wrong option (exit code 2)`, async () => {
     const parent = await newFolder();
@@ -348,6 +358,99 @@ test("FR-BI-01: only the listed accounts count, and the others are stated", asyn
   });
   assert.match(html, /1 other active account was left out/);
   assert.match(html, /1 listed account was not active/);
+});
+
+/** A guest as `guest-admin list --json` prints it, reduced to the fields around the ones that are read. */
+const guest = (guestUserId, label = null) => ({
+  guestUserId,
+  label,
+  guestStatus: "locked",
+  codeHash: "planted-code-hash",
+  requestsUsed: 3,
+});
+async function guestFile(content) {
+  const file = join(await newFolder(), "guests.json");
+  await writeFile(file, typeof content === "string" ? content : JSON.stringify(content));
+  return file;
+}
+
+test("FR-BI-03 / FR-GA-01: a report about invited guests has its own label and never says simulated", async () => {
+  const guests = await guestFile([guest(ACCOUNT, "PLANTED-LABEL")]);
+  const { code, output, parent } = await runOnDev([...PERIOD_ARGS, "--guests", guests]);
+  assert.equal(code, 0, output);
+  const { folder, data, dataText, html } = await readReport(parent);
+  assert.match(folder, /^2026-12-14_2026-12-20-guests-/);
+  assert.equal(data.label, "Guest usage");
+  assert.match(html, /<span class="label">Guest usage<\/span>/);
+  assert.match(html, /<div class="print-label"[^>]*>Guest usage<\/div>/);
+  const limits = data.limits.join(" ");
+  assert.match(limits, /comes from people we invited/);
+  assert.doesNotMatch(limits, /our own tests/);
+  for (const text of [output, dataText, html]) {
+    assert.doesNotMatch(text, /simulated|synthetic/i);
+    for (const secret of [ACCOUNT, OTHER_ACCOUNT, "PLANTED-LABEL", "planted-code-hash"]) {
+      assert.ok(!text.includes(secret), secret);
+    }
+  }
+});
+
+test("FR-BI-01 / FR-GA-01: a guest report counts neither the owner's accounts nor test guests", async () => {
+  const guests = await guestFile([guest(ACCOUNT), guest(OTHER_ACCOUNT, "smoke-test-2")]);
+  const { parent } = await runOnDev([...PERIOD_ARGS, "--guests", guests]);
+  const { data } = await readReport(parent);
+  assert.equal(data.sample.activeAccounts, 1);
+  assert.equal(data.sample.attempts.total, 1);
+  assert.equal(data.costs.total, "0.003");
+  assert.deepEqual(data.selection, {
+    limited: true,
+    otherActiveAccounts: 1,
+    inactiveListedAccounts: 0,
+  });
+});
+
+test("FR-BI-02 / FR-GA-05: document recognition is never charged to guests, who cannot use it", async () => {
+  const scan = trace("trace-scan", documentSpan({ start: "2026-12-15T10:00:00Z" }));
+  const withScan = () => devApi({ documents: [scan] });
+  const everyone = await readReport((await runOnDev(PERIOD_ARGS, { api: withScan() })).parent);
+  assert.equal(everyone.data.costs.documentRecognition.calls, 1);
+
+  const guests = await guestFile([guest(ACCOUNT)]);
+  const args = [...PERIOD_ARGS, "--guests", guests];
+  const { data } = await readReport((await runOnDev(args, { api: withScan() })).parent);
+  assert.equal(data.costs.documentRecognition.calls, 0);
+  assert.equal(data.costs.total, "0.003");
+});
+
+for (const [name, content] of [
+  ["is not JSON", "not json"],
+  ["is a list of account IDs", `${ACCOUNT}\n`],
+  ["has an entry that is not a guest", [{ guestUserId: ACCOUNT }]],
+  ["has no guest", []],
+  ["has only test guests", [guest(ACCOUNT, "smoke-test")]],
+]) {
+  test(`FR-BI-03 / FR-GA-01: a guest file that ${name} is a wrong option (exit code 2)`, async () => {
+    const { code, output } = await run(["--guests", await guestFile(content)]);
+    assert.equal(code, 2, output);
+    assert.match(output, /The file for --guests/);
+    assert.ok(!output.includes(ACCOUNT));
+  });
+}
+
+test("FR-BI-03 / FR-GA-01: since guests can use dev, a report must say whose usage it covers", async () => {
+  const now = new Date("2027-01-10T12:00:00.000Z");
+  const parent = await newFolder();
+  const mixed = await run(["--from", "2026-12-28", "--to", "2026-12-30", "--out", parent], { now });
+  assert.equal(mixed.code, 2);
+  assert.match(mixed.output, /--guests/);
+  assert.match(mixed.output, /--accounts/);
+  assert.deepEqual(await readdir(parent), []);
+
+  const before = parsePricingArgs(["--from", "2026-12-28", "--to", "2026-12-29"], now);
+  assert.equal(before.period.days, 2);
+  const own = parsePricingArgs(["--accounts", "own.txt"], now);
+  assert.equal(own.accountsFile, "own.txt");
+  assert.equal((await run(["--help"], { now })).code, 0);
+  assert.equal((await run(["--synthetic", "--out", parent], { now })).code, 0);
 });
 
 test("FR-BI-02: hosting comes from the billing export, or is not available", async () => {

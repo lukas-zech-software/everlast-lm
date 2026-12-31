@@ -2,8 +2,8 @@
 
 Traceability: `FR-GA-01..07`, `D29`/`DEV-10`, `D32`, `D35`, `D36`, [infrastructure contract](../specs/022-guest-invitation-access/contracts/infrastructure.md).
 
-**Run on 2026-12-30, up to step 7 of the smoke check.** A coding agent ran the commands after the project owner had approved them. The project owner did every step in the browser.
-The smoke check found an error that has to be fixed before the first invitation. See [what the first run showed](#what-the-first-run-showed).
+**Run on 2026-12-30, up to step 9 of the smoke check.** A coding agent ran the commands after the project owner had approved them. The project owner did every step in the browser.
+The smoke check found an error, and the correction was deployed the same night. The project owner decided to repeat the open steps after the remaining work. See [what the first run showed](#what-the-first-run-showed).
 
 **What this deployment does:** it replaces the version of 2026-12-19 (`fb03db0b`) on `dev` and switches on guest access. The database keeps its data.
 It does not need to be recreated, because the three new migrations only add to it or remove an unused index.
@@ -239,8 +239,8 @@ Use a private browser window for the guest. Write down what you see, including f
 | 5 | Ask one question about the file | An answer with a source reference. 1 request left | As expected |
 | 6 | Ask a second question, then a third | The second is answered. The third is not possible, and a notice names the limit. Notebook and answers stay readable | As expected. 2 of 2 requests and 19,328 of 200,000 tokens used |
 | 7 | Close every tab of the app, but keep the private window open with an empty tab. Wait 35 minutes | The database is `NEVER` | As expected. It paused by itself 30 minutes after the last request |
-| 8 | Open the web app again in that private window | The start screen, then the notebook from before | |
-| 9 | Run `node scripts/guest-admin.mjs list`, then `revoke <guest-user-id>` | 2 of 2 requests used. The guest is locked out at the next click, and `list` shows `locked` | |
+| 8 | Open the web app again in that private window | The start screen, then the notebook from before | **Not completed.** With the corrected version, the start screen stayed without an error. But the check began 3 minutes before the session ended, so the guest was locked out before the database was ready |
+| 9 | Run `node scripts/guest-admin.mjs list`, then `revoke <guest-user-id>` | 2 of 2 requests used. The guest is locked out at the next click, and `list` shows `locked` | `list` showed 2 of 2 requests, then `locked`. The lockout at the next click could not be seen, because the session had already ended |
 | 10 | Close every tab of the app and wait 35 minutes again. Do not pause the database by hand here, because the API would not notice. Then sign in with your own account | The app starts the database, and your notebooks open | |
 
 If step 4 stays unfinished, the worker may be missing rights on the new tables. The rights were set up for future tables in the
@@ -257,7 +257,8 @@ The results belong in the [validation record](../specs/022-guest-invitation-acce
 - **The first deployment stopped** because Google rejected one alert rule. The rule is corrected.
 - **The command for the database connection failed in zsh,** the standard shell on a Mac. It is corrected above.
 
-Both corrections to the app need a new deployment. After it, repeat steps 1, 2 and 8 of the smoke check.
+The corrected app is on `dev` since 2026-12-30, 23:49 UTC ([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Not seen with it yet: an invitation, a returning guest and the owner's sign-in
+from a paused database (steps 2, 8 and 10), and the lockout at the next click (step 9). The project owner put these checks off on 2026-12-31. Start step 8 at least 10 minutes before the session ends.
 
 ### Clean up
 
@@ -268,6 +269,12 @@ gcloud iam service-accounts remove-iam-policy-binding $API_SA --project=$PROJECT
 ```
 
 You need the right and the connection again whenever you create, list or revoke guests. The database must be running then.
+
+## Measure the first guests
+
+The [measures and targets](../specs/022-guest-invitation-access/story/03-measures.md) are agreed. The
+[report guide](../business-intelligence/README.md#report-on-invited-guests) explains how to create the report. It must run at most 29 days after the day of the
+first visit, because Google deletes the records. Write that day down.
 
 ## What it costs
 

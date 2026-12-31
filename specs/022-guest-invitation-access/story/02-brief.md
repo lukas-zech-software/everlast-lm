@@ -43,12 +43,12 @@ Tokens are the small pieces of text that AI providers charge for.
 
 ## What we will measure with real guests
 
-*Proposed on 2026-12-30. The targets are still open and will be set before the first invitation.*
+The questions are from 2026-12-30. The [measures and targets](03-measures.md) were agreed on 2026-12-31, before the first invitation.
 
 | Question | Why it matters |
 | :-- | :-- |
 | How many invited people opened the link, accepted the notice and asked a question? | Shows where guests give up |
 | How many reached the limit? | Shows whether the allowance is large enough |
 | What did one guest cost, with and without hosting? | Answers the question about the bill |
-| How often did the app refuse to answer? | Refusals use up the allowance today |
+| How often did the app refuse to answer? | Shows how often a guest's documents had no answer |
 | Did an invalid link ever start the database? | It must never happen |

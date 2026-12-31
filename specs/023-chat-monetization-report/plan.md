@@ -120,3 +120,5 @@ package.json             # changed: bi:pricing, simulate:usage, test:scripts
 ## Complexity Tracking
 
 No violation.
+
+**Addition of 2026-12-31 (T072 to T074, `CC-09`)**: `pricing-report.mjs` reads the list of invited guests as a file, like `--accounts`. It imports nothing from `apps/guest-admin`. No boundary in the table above changes.

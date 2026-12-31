@@ -228,3 +228,17 @@ owner approved saving the final run in [`business-intelligence/examples/2026-12-
 
 **Correction:** the brief and the ledger said that simulated users created the usage. The usage comes from the owner's own tests and the pilot, as recorded above on
 2026-12-24. Both files now say so, and the answer to the CEO states that all six accounts belong to one person.
+
+## Report on invited guests (T072 to T074, `FR-BI-01..03`, `FR-GA-01`, FR-005, FR-028, FR-029)
+
+2026-12-31. Guests can use `dev` since 2026-12-30. Until now, their usage would have been counted together with the owner's and shown as "Simulated usage".
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the change | FAIL: 4, because `--guests` did not exist and a mixed report was still created |
+| New tests after the change | PASS, with all other tests of the report |
+| Report on real guests | `UNAVAILABLE`: nobody has been invited yet |
+
+- Telemetry does not mark guests. The command therefore accepts only the list of the guest tool. It cannot notice a guest who is listed in `--accounts` by mistake.
+- `CC-09` manual review: the option and the file check are in the command, the label and the stated limits in `report-data.mjs`. The calculation, the reader and the
+  page are unchanged. No new dependency, and no import from `apps/`.

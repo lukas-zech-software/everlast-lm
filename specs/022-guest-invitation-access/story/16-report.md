@@ -86,4 +86,5 @@ deployed.
 
 ## Results with guests
 
-Not measured yet. This section stays empty until real guests have used the deployed version.
+Not measured yet. This section stays empty until real guests have used the deployed version. The [measures and targets](03-measures.md) were agreed
+before the first invitation.
