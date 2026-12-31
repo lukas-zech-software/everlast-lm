@@ -8,12 +8,14 @@ Creates one pricing report. Read-only.
 | :-- | :-- | :-- |
 | `--synthetic` | Use the promo week, its dates and its made-up prices. No sign-in and no network. Cannot be combined with other options, except `--out` | Off |
 | `--from <date> --to <date>` | First and last UTC day, both included. 1 to 90 days, not later than yesterday | Last 7 full days |
-| `--accounts <file>` | Local file with one internal account ID per line. At least one | All accounts |
+| `--accounts <file>` | Local file with one internal account ID per line. At least one. Only own accounts, because the label is "Simulated usage" | All accounts, for periods before 2026-12-30 |
+| `--guests <file>` | Report on invited guests only, with the label "Guest usage". The file is the output of `guest-admin list --json`. Invitations with a note that starts with `smoke-test` are left out. Cannot be combined with `--accounts` | Off |
 | `--billing-table <id>` | Billing export, as for `pnpm bi:report`. Also read from `EVERLAST_BI_BILLING_TABLE` | Hosting and estimated full cost "not available" |
 | `--project <id>` | Google Cloud project | As for `pnpm bi:report` |
 | `--out <dir>` | Parent folder of the report folder | `business-intelligence/reports/pricing/` |
 
-Only `dev` can be read, because the labels are defined only for `dev` and the synthetic data. The command ignores telemetry of all other services in the project and creates no report if nothing is left. There is no option to remove or change the label.
+Only `dev` can be read, because the labels are defined only for `dev` and the synthetic data. The command ignores telemetry of all other services in the project and creates no report if nothing is left. There is no option to remove or change the label: it follows from the source of the data.
+Guests can use `dev` since 2026-12-30, and telemetry does not tell them apart from own accounts. Later periods therefore need `--accounts` or `--guests`.
 A period of up to 90 days is valid, but telemetry older than 30 × 24 hours no longer exists. In that case the command stops and says so.
 
 | Exit code | Meaning |
@@ -22,7 +24,7 @@ A period of up to 90 days is valid, but telemetry older than 30 × 24 hours no l
 | 1 | No report. The message names what is missing, for example the model without a price |
 | 2 | Wrong option |
 
-The output folder is `<from>_<to>-<synthetic or simulated>-<creation time>/` with `report.html` and `data.json`. An existing folder is never changed.
+The output folder is `<from>_<to>-<synthetic, simulated or guests>-<creation time>/` with `report.html` and `data.json`. An existing folder is never changed.
 Messages contain no token, internal ID or telemetry content.
 
 ## `pnpm bi:prices`

@@ -270,6 +270,12 @@ gcloud iam service-accounts remove-iam-policy-binding $API_SA --project=$PROJECT
 
 You need the right and the connection again whenever you create, list or revoke guests. The database must be running then.
 
+## Measure the first guests
+
+The [measures and targets](../specs/022-guest-invitation-access/story/03-measures.md) are agreed. The
+[report guide](../business-intelligence/README.md#report-on-invited-guests) explains how to create the report. It must run at most 29 days after the day of the
+first visit, because Google deletes the records. Write that day down.
+
 ## What it costs
 
 | Item | Cost |
