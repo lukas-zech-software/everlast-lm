@@ -3,7 +3,7 @@
 Traceability: `FR-GA-01..07`, `D29`/`DEV-10`, `D32`, `D35`, `D36`, [infrastructure contract](../specs/022-guest-invitation-access/contracts/infrastructure.md).
 
 **Run on 2026-12-30, up to step 9 of the smoke check.** A coding agent ran the commands after the project owner had approved them. The project owner did every step in the browser.
-The smoke check found an error. The correction was deployed the same night, but an invitation from a paused database has not been seen to work yet. See [what the first run showed](#what-the-first-run-showed).
+The smoke check found an error, and the correction was deployed the same night. The project owner decided to repeat the open steps after the remaining work. See [what the first run showed](#what-the-first-run-showed).
 
 **What this deployment does:** it replaces the version of 2026-12-19 (`fb03db0b`) on `dev` and switches on guest access. The database keeps its data.
 It does not need to be recreated, because the three new migrations only add to it or remove an unused index.
@@ -257,8 +257,8 @@ The results belong in the [validation record](../specs/022-guest-invitation-acce
 - **The first deployment stopped** because Google rejected one alert rule. The rule is corrected.
 - **The command for the database connection failed in zsh,** the standard shell on a Mac. It is corrected above.
 
-The corrected app is on `dev` since 2026-12-30, 23:49 UTC ([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Steps 1, 2 and 8 to 10 have to be done with it
-before the first invitation. Start step 8 at least 10 minutes before the session ends.
+The corrected app is on `dev` since 2026-12-30, 23:49 UTC ([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Not seen with it yet: an invitation, a returning guest and the owner's sign-in
+from a paused database (steps 2, 8 and 10), and the lockout at the next click (step 9). The project owner put these checks off on 2026-12-31. Start step 8 at least 10 minutes before the session ends.
 
 ### Clean up
 
