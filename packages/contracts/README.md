@@ -19,7 +19,7 @@ The canonical, browser-safe Zod schema and type library shared across Everlast L
 | Allowed dependencies | `zod` only (`contracts-only` architecture rule). Zero workspace dependencies. |
 | Forbidden dependencies | No Node.js built-ins, no database/cloud/model SDKs, no deployment apps, no persistence or workflow logic (`browser-safe` and `contracts-only`). |
 | Breaking changes | Changing `C-01`, `C-02`, or `C-03` after a release gate requires an SRS amendment, recorded `Dn` decision, migration plan, and updated consumer tests in the same PR. |
-| Proof of coupling | Contract changes must propagate to both backend and frontend builds — enforced by type proofs (for example, [`scripts/type-proofs/P2-contract-field-rename.patch`](../../scripts/type-proofs/P2-contract-field-rename.patch)). |
+| Proof of coupling | [Compiler proofs](../../scripts/type-proofs.md) check the shared fields and unions used by backend and frontend code. |
 
 ## Module overview
 

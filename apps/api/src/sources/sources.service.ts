@@ -4,10 +4,12 @@ import type { ObjectStorage } from "@everlast-lm/cloud";
 import {
   AppError,
   DEFAULT_COPIED_TEXT_TITLE,
+  GUEST_FILE_TYPE_MESSAGE,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_WORDS,
   UNSUPPORTED_UPLOAD_MESSAGE,
   countWords,
+  isAudioMediaType,
   uploadMediaTypeForFileName,
   type EndpointBody,
   type EndpointResponse,
@@ -79,7 +81,7 @@ export function rawObjectName(notebookId: string, sourceId: string): string {
 
 function partitionUploadFiles(
   files: readonly InitSourceUploadItem[],
-  maxBytes: number,
+  { maxBytes, isGuest }: { maxBytes: number; isGuest: boolean },
 ): {
   items: InitSourceUploadResult[];
   admissible: Array<{ index: number; entry: AdmissionEntry }>;
@@ -93,6 +95,12 @@ function partitionUploadFiles(
         attempt_id: file.attempt_id,
         admitted: false,
         error: { code: "UnsupportedMediaType", message: UNSUPPORTED_UPLOAD_MESSAGE },
+      };
+    } else if (isGuest && isAudioMediaType(mediaType)) {
+      items[index] = {
+        attempt_id: file.attempt_id,
+        admitted: false,
+        error: { code: "GuestFileTypeUnavailable", message: GUEST_FILE_TYPE_MESSAGE },
       };
     } else if (file.declared_bytes > maxBytes) {
       items[index] = {
@@ -150,6 +158,7 @@ export class SourcesService {
     sourceLimit: number;
     maxBytes: number;
     maxWords: number;
+    isGuest: boolean;
   }> {
     const guestLimits = await this.guestQuota?.getLimitsForUser(userId);
     if (!guestLimits) {
@@ -157,12 +166,14 @@ export class SourcesService {
         sourceLimit: this.config.sourceLimit,
         maxBytes: MAX_SOURCE_BYTES,
         maxWords: MAX_SOURCE_WORDS,
+        isGuest: false,
       };
     }
     return {
       sourceLimit: Math.min(this.config.sourceLimit, guestLimits.maxSourcesPerNotebook),
       maxBytes: Math.min(MAX_SOURCE_BYTES, guestLimits.maxSourceBytes),
       maxWords: Math.min(MAX_SOURCE_WORDS, guestLimits.maxSourceWords),
+      isGuest: true,
     };
   }
 
@@ -224,7 +235,7 @@ export class SourcesService {
     files: readonly InitSourceUploadItem[],
   ): Promise<EndpointResponse<"initSourceUploads">> {
     const limits = await this.effectiveSourceLimits(user.userId);
-    const { items, admissible } = partitionUploadFiles(files, limits.maxBytes);
+    const { items, admissible } = partitionUploadFiles(files, limits);
     if (admissible.length === 0) return { items };
 
     const results = await reserveSources(

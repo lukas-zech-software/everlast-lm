@@ -159,19 +159,6 @@ resource "google_cloud_run_v2_service" "worker" {
       }
 
       dynamic "env" {
-        for_each = local.guest_session_secret_env
-        content {
-          name = env.key
-          value_source {
-            secret_key_ref {
-              secret  = env.value
-              version = "latest"
-            }
-          }
-        }
-      }
-
-      dynamic "env" {
         for_each = var.mount_secrets ? var.secret_ids : {}
         content {
           name = upper(env.key)
@@ -241,7 +228,7 @@ resource "google_cloud_run_v2_service" "api" {
   lifecycle {
     precondition {
       condition     = var.api_max_instances == 1
-      error_message = "D16: v2 background work runs in the API process; exactly one API instance is allowed until reports move to the outbox."
+      error_message = "D16: exactly one API instance is allowed. Running chat generations are cancelled in process, the ready-source watcher polls in process, and the restart sweeps assume one instance."
     }
     # DEV-10 (D29, FR-041): complete error details and GenAI content are a dev-only exception that blocks every
     # production release (SRS §5.4).

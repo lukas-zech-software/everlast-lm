@@ -3,14 +3,14 @@ import {
   AppError,
   SourceNotReadyError,
   type EndpointResponse,
-  type GuestAiReservation,
   type GuestQuotaGate,
 } from "@everlast-lm/contracts";
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { isGuestLimit, runUncounted } from "@everlast-lm/cloud";
 import { logFailure } from "@everlast-lm/cloud/log";
 import {
   admitOnDemandGuide,
   claimPrimaryGuideLanguage,
+  deletePendingSourceGuide,
   finishOnDemandGuide,
   findNotebookOwner,
   getGuideSourceMetadata,
@@ -186,22 +186,8 @@ export class SourceGuidesService {
         language,
       );
       if (existing && existing.status !== "GuidePending") return;
-      const reserved = this.guestQuota
-        ? await this.guestQuota.reserveAiCall({
-            userId: owner,
-            feature: "source_guide",
-            mode: "background",
-          })
-        : null;
-      if (reserved === "exhausted") return;
-      await this.generate(owner, event, language, reserved);
+      await this.generate(owner, event, language);
     });
-  }
-
-  private async releaseReservation(reservation: GuestAiReservation | null): Promise<void> {
-    if (reservation && this.guestQuota) {
-      await this.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
-    }
   }
 
   private async startVariant(
@@ -211,40 +197,23 @@ export class SourceGuidesService {
     revision: number,
     language: string,
   ): Promise<void> {
-    const reserved = this.guestQuota
-      ? await this.guestQuota.reserveAiCall({
-          userId: owner,
-          feature: "source_guide",
-          mode: "interactive",
-        })
-      : null;
-    const reservation = reserved && reserved !== "exhausted" ? reserved : null;
-    let admission;
-    try {
-      admission = await admitOnDemandGuide(
-        this.pool,
-        {
-          notebook_id: notebookId,
-          user_id: owner,
-          source_id: sourceId,
-          revision,
-          output_language: language,
-        },
-        {
-          maxConcurrent: this.limits.guideAdmissionConcurrent,
-          maxStartsPerHour: this.limits.guideAdmissionPerHour,
-        },
-      );
-    } catch (err) {
-      await this.releaseReservation(reservation);
-      throw err;
-    }
-    if (admission.state === "deduplicated") {
-      await this.releaseReservation(reservation);
-      return;
-    }
+    await this.guestQuota?.assertAvailable({ userId: owner, holdsRequest: false });
+    const admission = await admitOnDemandGuide(
+      this.pool,
+      {
+        notebook_id: notebookId,
+        user_id: owner,
+        source_id: sourceId,
+        revision,
+        output_language: language,
+      },
+      {
+        maxConcurrent: this.limits.guideAdmissionConcurrent,
+        maxStartsPerHour: this.limits.guideAdmissionPerHour,
+      },
+    );
+    if (admission.state === "deduplicated") return;
     if (admission.state !== "started") {
-      await this.releaseReservation(reservation);
       throw new AppError(
         "GuideAdmissionLimited",
         429,
@@ -255,51 +224,41 @@ export class SourceGuidesService {
     }
     void this.track(`${sourceId}:${revision}:${language}`, async () => {
       try {
-        await this.generate(owner, { notebookId, sourceId, revision }, language, reservation);
+        await this.generate(owner, { notebookId, sourceId, revision }, language);
       } finally {
         await finishOnDemandGuide(this.pool, admission.id);
       }
     });
   }
 
-  private async generate(
-    owner: string,
-    event: ReadySourceEvent,
-    language: string,
-    reservation?: GuestAiReservation | null,
-  ): Promise<void> {
+  /**
+   * The app's own call: its tokens count, but it uses no request of a guest (FR-GA-07). At a guest limit it is skipped
+   * quietly and stores nothing, so that the next open can try again.
+   */
+  private async generate(owner: string, event: ReadySourceEvent, language: string): Promise<void> {
     try {
-      const ran = await runWithGuestAiContext(
-        { maxOutputTokens: reservation?.maxOutputTokens },
-        () =>
-          runGuidePipeline(
-            {
-              reader: this.reader,
-              model: this.model,
-              store: { save: (guide) => saveSourceGuide(this.database, guide) },
+      await runUncounted(this.guestQuota, { userId: owner, feature: "source_guide" }, () =>
+        runGuidePipeline(
+          {
+            reader: this.reader,
+            model: this.model,
+            store: {
+              save: (guide) => saveSourceGuide(this.database, guide),
+              dropPending: (guide) => deletePendingSourceGuide(this.database, guide),
             },
-            {
-              notebookId: event.notebookId,
-              ownerId: owner,
-              sourceId: event.sourceId,
-              revision: event.revision,
-              outputLanguage: language,
-              readyAt: event.readyAt,
-            },
-          ),
+          },
+          {
+            notebookId: event.notebookId,
+            ownerId: owner,
+            sourceId: event.sourceId,
+            revision: event.revision,
+            outputLanguage: language,
+            readyAt: event.readyAt,
+          },
+        ),
       );
-      if (reservation && this.guestQuota) {
-        await this.guestQuota.settleAiCall({
-          reservationId: reservation.reservationId,
-          inputTokens: ran.usage.inputTokens,
-          outputTokens: ran.usage.outputTokens,
-        });
-      }
     } catch (err) {
-      if (reservation && this.guestQuota) {
-        await this.guestQuota.releaseAiCall(reservation.reservationId).catch(() => undefined);
-      }
-      throw err;
+      if (!isGuestLimit(err)) throw err;
     }
   }
 

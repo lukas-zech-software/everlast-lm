@@ -21,20 +21,12 @@ Prettier, and compares with the committed file. Missing or different → exit 1 
 
 ## Proofs (`FR-032`)
 
-`node scripts/type-proofs.mjs` (CI job `type-proofs`). One throwaway worktree, real `pnpm typecheck --force` (build
-mode's time-stamp up-to-date check does not see edits in another package's sources, so every proof re-checks all projects), one committed patch
-per proof in `scripts/type-proofs/`. A proof passes only when type-checking fails **and** every expected file has at least
-one diagnostic; diagnostics in other files are listed but allowed. P0 runs first and must pass unmutated. Total wall
-clock `<= 300 s` or the job fails.
+The [proof catalogue](../../../scripts/type-proofs.md) defines P0–P12, their source declarations and the required consumers.
+The CLI `pnpm type-proofs` runs `pnpm typecheck --force` once. P0 must pass before any compiler check runs.
+The `type-proofs` job in [CI](../../../.github/workflows/ci.yml) runs on every configured CI event. Judged release evaluations depend on its success. Use the `type-proofs` adapter for local release verification. All paths invoke the same CLI.
+The CI job requires all consumers to pass within 300 seconds including P0. Each result names the proof ID,
+expected files, failed files and duration. Failures include the missing dependency.
 
-| Proof | Patch | Mutation | Expected failing file(s) |
-| :- | :- | :- | :- |
-| P0 | — | none | none (type-check passes) |
-| P1 | `P1-column-rename.patch` | `Notebooks.title` → `Notebooks.name` in `packages/db/src/generated/db.ts` | `packages/db/src/workspace/notebook-mappers.ts` |
-| P2 | `P2-contract-field-rename.patch` | `NotebookDtoSchema.title` → `name` in `packages/contracts/src/workspace.ts` | `apps/web/src/features/home/notebook-card.tsx` |
-| P3 | `P3-scalar-change.patch` | `notebooks_used: z.number()` → `z.string()` in `packages/contracts/src/notebooks.ts` | `apps/web/src/features/home/notebook-counter.tsx` |
-| P4 | `P4-union-variant.patch` | add `{ kind: "passkey" }` to `SignInMethodSchema` in `packages/contracts/src/auth.ts` | `apps/web/src/features/sign-in/sign-in-screen.tsx` |
-| P5 | `P5-field-type-change.patch` | `NotebookDtoSchema.updated_at` → `z.number()` | `packages/db/src/workspace/notebook-mappers.ts`, `apps/web/src/features/home/notebook-card.tsx` |
-
-Output: one line per proof `P<n> PASS|FAIL expected=[…] failed=[…] <seconds>s`, then the total.
-A patch that no longer applies fails its proof (the chain moved and the patch must be updated with it).
+The Compiler API checks supersede the original mutation procedure for all v4.5 packages. The [historical comparison](../../../scripts/type-proofs-comparison.md) documents the counterexamples that informed the current rules.
+P1 verifies the generated row, P2 the shared title, P3 the numeric formatter, P4 the exhaustive sign-in switch and P5 both timestamp consumers.
+[Regression fixtures](../../../scripts/test/type-proofs.test.mjs) exercise disconnected consumers that still compile.

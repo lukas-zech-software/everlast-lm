@@ -1,4 +1,3 @@
-import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { AppError, type VisibleChatMessageDto } from "@everlast-lm/contracts";
 import {
@@ -7,9 +6,7 @@ import {
   type Pool,
   type ScopeSnapshot,
 } from "@everlast-lm/db";
-import type { Embedder } from "@everlast-lm/cloud";
 import { ChatService } from "../chat/chat.service.ts";
-import { EMBEDDER } from "../cloud/tokens.ts";
 import { PG_POOL } from "../database/database.module.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
 import type { StudioCaller } from "./studio.service.ts";
@@ -35,13 +32,12 @@ export interface StudioTurn {
 export class GroundedTurnService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(EMBEDDER) private readonly embedder: Embedder,
     private readonly chat: ChatService,
     private readonly languages: EffectiveLanguageService,
   ) {}
 
   async publish(caller: StudioCaller, turn: StudioTurn): Promise<VisibleChatMessageDto[]> {
-    await this.chat.assertGuestQuotaAvailable(caller.userId, "chat");
+    await this.chat.assertGuestQuotaAvailable(caller.userId);
     const outputLanguage = await this.languages.resolve({
       userId: caller.userId,
       notebookId: caller.notebookId,
@@ -72,14 +68,9 @@ export class GroundedTurnService {
   private async evidence(snapshot: ScopeSnapshot, prompt: string, cited: string[]) {
     let queryEmbedding: number[];
     try {
-      queryEmbedding =
-        (
-          await runWithTelemetryContext(
-            { feature: "chat", notebookId: snapshot.notebook_id, userId: snapshot.owner_id },
-            () => this.embedder.embed([prompt], "RETRIEVAL_QUERY"),
-          )
-        )[0] ?? [];
+      queryEmbedding = await this.chat.embedForPreparedTurn(snapshot, "chat", prompt);
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError("RetryableFailure", 503, "The answer is temporarily unavailable.", {
         cause: err,
       });

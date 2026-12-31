@@ -212,7 +212,6 @@ jobs:
 
   type-proofs:
     name: Type-chain proofs P0-P12 (FR-032)
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -230,7 +229,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Proofs P0-P12 in a throwaway worktree (<= 300 s)
+      - name: Workspace type-check and Compiler API proofs P0-P12 (<= 300 s)
         run: pnpm type-proofs
 
   deterministic-evals:

@@ -18,6 +18,27 @@ it does not itself validate dependency graphs or the truth of gate evidence. Lin
 architecture fixtures, dependency enforcement and changed-feature CC-09 validation. A successful
 check establishes its documented static coverage, not semantic workflow ownership or runtime safety.
 
+## What each gate really checks
+
+Taken from the scripts and workflows on 2026-12-30. "Enforced by CI" means that a violation fails a required check. "Presence check only" means that CI looks for
+the gate ID or a heading and does not know whether the statement beside it is true. A person or agent has to judge that.
+
+| Gate | Label | What CI checks | What a person or agent reviews | Paths |
+| --- | --- | --- | --- | --- |
+| `CC-01` Traceability | Presence check only | Each `spec.md`, `plan.md` and `tasks.md` names at least one SRS ID. Each SRS requirement links to a card. Relative links and anchors in Markdown files resolve | Whether every requirement, task and test names the right ID, and whether findings flowed back | `specs/*/`, SRS, all Markdown files |
+| `CC-02` Test first | Presence check only | The plan names the gate. In each user story of `tasks.md`, the heading "Tests" comes before "Implementation" | Whether the tests were written first, failed first and cover the requirement | `specs/*/plan.md`, `specs/*/tasks.md` |
+| `CC-03` Scope and snapshot | Presence check only | The plan names the gate | Whether every source read goes through `C-02`. Integration tests and deterministic evaluations cover the known paths | `specs/*/plan.md` |
+| `CC-04` Citations and leakage | Presence check only | The plan names the gate | Whether citations are checked before publication and nothing leaks. Deterministic evaluations (`NFR-EVAL-02/04`) cover the known paths | `specs/*/plan.md` |
+| `CC-05` Contracts and pipelines | Presence check only | The plan names the gate | Whether shared schemas are used and an agent is really needed. Type checks and type proofs cover parts of it | `specs/*/plan.md` |
+| `CC-06` Release order | Presence check only | The plan names the gate. A unit test covers the rules of the roadmap script | Whether the package may start now and leaves out deferred items | `specs/*/plan.md`, `scripts/sync-github-project.mjs` |
+| `CC-07` Security and residency | Presence check only | The plan names the gate | Whether access, quotas, endpoints and regions are right. Integration tests, OpenTofu tests and the secret scan cover parts of it | `specs/*/plan.md` |
+| `CC-08` Platform and cost | Presence check only | The plan names the gate | Whether stack and cost fit. `pnpm check:kpi-sanity` finds unrealistic targets, but runs locally only, not in CI | `specs/*/plan.md` |
+| `CC-09` Module boundaries | Enforced by CI | Forbidden imports, cycles, deep imports and SQL outside `packages/db`. A change to code or JSON needs a changed plan. The spec, plan and tasks of a changed feature name the gate, and the plan has a filled boundary table | Whether the table is true, and who owns a workflow or transaction. This part is reviewed by hand | `apps/`, `packages/`, changed `specs/*/` |
+
+The sources are `scripts/check-spec-integrity.mjs` (`CC-01`..`CC-08`), `scripts/check-architecture.mjs` and `scripts/check-architecture-artifacts.mjs` (`CC-09`).
+`business-intelligence/`, `scripts/`, `site/`, `infra/` and `telemetry/` are outside the boundary check, because it works on workspace packages in `apps/` and
+`packages/`. Changes there are reviewed by hand.
+
 ## Allowed dependency directions
 
 These are logical responsibilities inside feature modules, not a mandate for global layer

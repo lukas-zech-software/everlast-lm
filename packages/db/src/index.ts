@@ -57,7 +57,7 @@ export * from "./notebooks.ts";
 export * from "./quota.ts";
 export * from "./scope-guard.ts";
 export * from "./cleanup.ts";
-export type { Pool, PoolClient } from "pg";
+export type { Pool, PoolClient, PoolConfig } from "pg";
 export * from "./ingestion.ts";
 export * from "./scoped-context.ts";
 // Release v3 package 3.1 (specs/009): linked imports, durable re-sync operations, rename/removal.
@@ -107,6 +107,7 @@ export {
 } from "./notes/note-repository.ts";
 export { toNoteDto, toNoteSummaryDto, type NoteRecord } from "./notes/note-mappers.ts";
 export {
+  deletePendingSourceGuide,
   deleteSourceGuides,
   getScopedSourceGuides,
   getDatabaseClock,
@@ -116,6 +117,7 @@ export {
   saveSourceGuide,
   sweepOrphanedSourceGuides,
   type SaveSourceGuideInput,
+  type SourceGuideIdentity,
 } from "./guides/guide-repository.ts";
 export { toSourceGuideDto, type SourceGuideRecord } from "./guides/guide-mappers.ts";
 // [018-curation-text-studio] T084: the in-memory Studio double is TEST-ONLY (`@everlast-lm/db/testing`).
@@ -172,9 +174,15 @@ export {
 export {
   getGuestWorkspaceLimits,
   hasActiveOutboxJobs,
-  releaseGuestAiQuota,
-  releaseOrphanedGuestReservations,
-  reserveGuestAiQuota,
-  settleGuestAiQuota,
-  type ReserveGuestAiQuotaResult,
+  beginGuestAttempt,
+  checkGuestAllowance,
+  endGuestAttempt,
+  endOrphanedGuestAttempts,
+  finishGuestTokens,
+  reserveGuestTokens,
+  type BeginGuestAttemptResult,
+  type GuestAllowanceCheck,
+  type GuestAllowanceExhausted,
+  type GuestProcess,
 } from "./guest/quota-repository.ts";
+export { createGuestQuotaGate, type GuestQuotaGateOptions } from "./guest/quota-gate.ts";

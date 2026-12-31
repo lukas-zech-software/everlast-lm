@@ -15,8 +15,8 @@ import { useSignedInSession } from "../../lib/auth/use-signed-in.ts";
 import { messageOf } from "../../lib/errors/messages.ts";
 import { markPendingAddSources } from "../../lib/navigation/pending-add-sources.ts";
 import { validateTitle } from "../../lib/text/title.ts";
-import { GuestCountdownBadge } from "../guest/guest-countdown-badge.tsx";
 import { GuestQuotaBanner } from "../guest/guest-quota-banner.tsx";
+import { GuestStatus } from "../guest/guest-status.tsx";
 import { NotebookCard } from "./notebook-card.tsx";
 import { NotebookCounter } from "./notebook-counter.tsx";
 import { SettingsMenu } from "../preferences/settings-menu.tsx";
@@ -194,18 +194,10 @@ export function HomePage(): ReactNode {
         >
           + New notebook
         </button>
-        {isGuest ? (
-          <GuestCountdownBadge
-            serverNow={guest.serverNow}
-            expiresAt={guest.expiresAt}
-            onExpired={guest.markExpired}
-          />
-        ) : (
-          <SettingsMenu />
-        )}
+        {isGuest ? <GuestStatus guest={guest} /> : <SettingsMenu />}
       </header>
       {isGuest && guest.quota.exhausted ? (
-        <GuestQuotaBanner contactEmail={guest.contactEmail} />
+        <GuestQuotaBanner contactEmail={guest.contactEmail} limit={guest.quota.exhausted_limit} />
       ) : null}
       {notebooks.length > 0 ? (
         <div className={styles.toolbar}>

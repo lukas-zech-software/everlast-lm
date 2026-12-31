@@ -89,6 +89,17 @@
   border-color: #f59e0b;
 }
 
+.lowNotice {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.82rem;
+}
+
 .banner {
   display: flex;
   flex-wrap: wrap;

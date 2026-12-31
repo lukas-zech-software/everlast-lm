@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 import { API_PORT, API_URL } from "./ports.ts";
 
 /**
@@ -48,6 +48,9 @@ test.describe("Guest Invitation & Time-Limited Demo Access (FR-GA-01..06)", () =
     // 3. Disclaimer button is disabled until checked; check and continue to workspace.
     const acceptBtn = page.getByTestId("guest-disclaimer-accept");
     await expect(acceptBtn).toBeDisabled();
+    await expect(page.getByTestId("guest-disclaimer-screen")).toContainText(
+      "You have 15 AI requests. Each answer, Studio item or note action uses one.",
+    );
     await page.getByTestId("guest-disclaimer-checkbox").check();
     await expect(acceptBtn).toBeEnabled();
     await acceptBtn.click();
@@ -90,9 +93,26 @@ test.describe("Guest Invitation & Time-Limited Demo Access (FR-GA-01..06)", () =
     if (!(await sourceCheckbox.isChecked())) {
       await sourceCheckbox.check();
     }
+    // [027-fair-guest-allowance] T025: upload, guide and overview used no request; the answer uses one (FR-GA-07).
+    const requestsLeft = page.getByTestId("guest-requests-left");
+    await expect(requestsLeft).toHaveText("15 of 15 requests left");
+    // The follow-up suggestions load the allowance once more. Only after that does the page stop asking on its own.
+    let followUpsLoaded = false;
+    let lastRefresh: Request | undefined;
+    let settled = false;
+    page.on("request", (r) => {
+      if (followUpsLoaded && r.url().endsWith("/guest/session")) lastRefresh ??= r;
+    });
+    page.on("requestfinished", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/follow-ups")) followUpsLoaded = true;
+      if (r === lastRefresh) settled = true;
+    });
     await page.getByTestId("chat-input").fill("What does Everlast LM guest demo use?");
     await page.getByTestId("send").click();
     await expect(page.getByTestId("message-assistant")).toBeVisible({ timeout: 20_000 });
+
+    await expect(requestsLeft).toHaveText("14 of 15 requests left");
+    await expect.poll(() => settled, { timeout: 15_000 }).toBe(true);
 
     // 6. Exhaust guest AI quota in PostgreSQL, then send 2nd chat turn -> hits real 429 GuestQuotaExceeded ->
     //    banner with owner mailto & disabled Send, while existing chat history stays readable!
@@ -104,6 +124,8 @@ test.describe("Guest Invitation & Time-Limited Demo Access (FR-GA-01..06)", () =
     await page.getByTestId("send").click();
     const quotaBanner = page.getByTestId("guest-quota-banner").first();
     await expect(quotaBanner).toBeVisible({ timeout: 15_000 });
+    await expect(quotaBanner).toContainText("You have used all of your demo's AI requests.");
+    await expect(requestsLeft).toHaveText("0 of 15 requests left");
     await expect(quotaBanner.getByRole("link", { name: "demo-owner@example.com" })).toHaveAttribute(
       "href",
       "mailto:demo-owner@example.com",

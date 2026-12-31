@@ -13,7 +13,7 @@ import {
   seedTestGuestInvitation,
   type TestDatabase,
 } from "@everlast-lm/db/testing";
-import { createTestApp, type TestApp } from "../../src/testing/index.ts";
+import { createTestApp, type TestApp, type TestAppOptions } from "../../src/testing/index.ts";
 
 /**
  * [022-guest-invitation-access] T017 — US2: Lazy DB boot while paused, pre-wake code/token validation
@@ -53,31 +53,33 @@ describe("US2: Lazy wake-up & 30-min idle auto-pause (FR-GA-04, SC-004)", () => 
     },
   };
 
+  const options = (): TestAppOptions => ({
+    databaseUrl: db.url,
+    env: {
+      GUEST_ACCESS_ENABLED: "true",
+      GUEST_CONTACT_EMAIL: "demo-owner@example.com",
+      GUEST_SESSION_SECRET: "test-guest-secret-key-us2",
+      GUEST_IDLE_PAUSE_MINUTES: "30",
+    },
+    overrides: {
+      storage,
+      sqlController: fakeSql,
+      idleTaskScheduler: {
+        scheduleIdleCheck: () => {
+          scheduledIdleChecks += 1;
+          return Promise.resolve();
+        },
+      },
+      guestNow: () => new Date(nowMs),
+    },
+  });
+
   beforeAll(async () => {
     db = await createTestDatabase();
     storageRoot = mkdtempSync(join(tmpdir(), "everlast-us2-"));
     storage = new LocalObjectStorage({ root: storageRoot, publicBaseUrl: "http://127.0.0.1:8080" });
     gate = new GcsGuestGateStorage(storage, { now: () => new Date(nowMs), activityThrottleMs: 0 });
-    app = await createTestApp({
-      databaseUrl: db.url,
-      env: {
-        GUEST_ACCESS_ENABLED: "true",
-        GUEST_CONTACT_EMAIL: "demo-owner@example.com",
-        GUEST_SESSION_SECRET: "test-guest-secret-key-us2",
-        GUEST_IDLE_PAUSE_MINUTES: "30",
-      },
-      overrides: {
-        storage,
-        sqlController: fakeSql,
-        idleTaskScheduler: {
-          scheduleIdleCheck: () => {
-            scheduledIdleChecks += 1;
-            return Promise.resolve();
-          },
-        },
-        guestNow: () => new Date(nowMs),
-      },
-    });
+    app = await createTestApp(options());
   });
 
   afterAll(async () => {
@@ -199,5 +201,37 @@ describe("US2: Lazy wake-up & 30-min idle auto-pause (FR-GA-04, SC-004)", () => 
       headers: { authorization: `Bearer ${guestToken}` },
     });
     expect(nbRes.status).toBe(200);
+  });
+
+  it("starts the database for the owner's sign-in and never for an invalid one (T054)", async () => {
+    sqlState = "paused";
+    await app.close();
+    app = await createTestApp(options());
+    startCalls = 0;
+    const wake = (token: string) =>
+      fetch(`${app.baseUrl}/guest/wake`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+    const owner = app.token("owner-wake");
+
+    const refused = await fetch(`${app.baseUrl}/api/notebooks`, {
+      headers: { authorization: `Bearer ${owner}` },
+    });
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toMatchObject({
+      error: { details: { environment_state: "paused" } },
+    });
+    expect((await wake("not-a-valid-token")).status).toBe(401);
+    expect(startCalls).toBe(0);
+
+    expect((await wake(owner)).status).toBe(202);
+    expect(startCalls).toBe(1);
+    sqlState = "ready";
+    expect((await wake(owner)).status).toBe(200);
+    const notebooks = await fetch(`${app.baseUrl}/api/notebooks`, {
+      headers: { authorization: `Bearer ${owner}` },
+    });
+    expect(notebooks.status).toBe(200);
   });
 });

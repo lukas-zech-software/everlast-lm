@@ -5,7 +5,7 @@ Contains every value shown in `report.html`. `schemaVersion` starts at 1 and inc
 | Field | Content |
 | :-- | :-- |
 | `schemaVersion` | `1` |
-| `label` | `"Synthetic data"` or `"Simulated usage"` |
+| `label` | `"Synthetic data"`, `"Simulated usage"` or `"Guest usage"` |
 | `createdAt` | Time of creation. The only value that differs between two reports on the same data |
 | `period` | `from`, `toExclusive`, `days` |
 | `sample` | `activeAccounts`, `activeNotebooks`, `attempts`, `directional` |

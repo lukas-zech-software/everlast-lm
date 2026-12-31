@@ -1,11 +1,15 @@
-> [!IMPORTANT]
-> I’m rebuilding the documentation and will publish a new project presentation in the next few days.
+> [!NOTE]
+> **From business goal to shipped feature — one owner, zero handoffs.**
+>
+> Most engineering projects lose momentum in the gap between business goals and technical execution. I bridge that gap with over 16 years of full-stack engineering and agentic AI development — understanding requirements, writing the specs, and shipping production systems and reporting the KPIs in a single holistic development process. That describes the process, not the team: sharing knowledge and working closely with other disciplines are part of it.
+>
+> [![Explore the Proof-of-Craft Portfolio](https://img.shields.io/badge/Explore_the_Proof--of--Craft_Portfolio-1d4ed8?style=for-the-badge)](https://lukas-zech-software.github.io/everlast-lm/)
 
 <img src="docs/assets/readme-header.png" width="100%" alt="everlast-lm — Agentic Software Engineering Showcase. Lukas Zech, AI Product Engineer.">
 
 **Everlast LM** is a portfolio project inspired by NotebookLM. It answers questions and creates study materials from sources you select.
-Starting from requirements drafted by Gemini, I defined the product goals, architecture and acceptance criteria.
-Coding agents wrote all the application code and tests. I reviewed the changes and verified the results. The app is **private and invitation-only** because document processing and model calls incur costs.
+Starting from requirements drafted with Gemini, I defined the product goals, architecture and acceptance criteria.
+I built the application with agentic development: I directed coding agents through implementation and testing, reviewed the changes and verified the results. The app is **private and invitation-only** because document processing and model calls incur costs.
 The [public portfolio](https://lukas-zech-software.github.io/everlast-lm/) includes a [product walkthrough](https://lukas-zech-software.github.io/everlast-lm/product/).
 
 ## Engineering highlights
@@ -13,7 +17,7 @@ The [public portfolio](https://lukas-zech-software.github.io/everlast-lm/) inclu
 - **Spec-driven development with coding agents.** [Feature packages](specs/) trace requirements from acceptance scenarios through implementation plans, tests and verification results.
 - **Source isolation.** [Retrieval](packages/db/src/scoped-context.ts) and [chat history](apps/api/test/chat-context-scope.test.ts) exclude deselected sources and stale revisions.
 - **Answer evaluation.** The [evaluation suite](packages/evals/) checks whether a citation points to a real passage and whether that passage supports the claim. The [v1 report](docs/gate-v1-live-evaluation.md#summary) also measures refusals.
-- **End-to-end type safety.** [Type proofs](scripts/type-proofs.mjs) deliberately break shared contracts and check that TypeScript catches the change in the expected consumers, including React components.
+- **End-to-end type safety.** [Type proofs](scripts/type-proofs.md) use the TypeScript compiler to trace fields from generated database types and shared contracts to their consumers, including React components.
 - **Job recovery.** The [worker](apps/worker/src/jobs.ts) can reclaim interrupted jobs. The [Studio runner](packages/studio/src/durable-runner.ts) rechecks source revisions before publishing results.
 - **Telemetry validation.** [Weaver tests](specs/021-observability-telemetry/validation.md) check raw OpenTelemetry spans against the [registry](telemetry/registry/everlast.yaml) so privacy filters cannot hide unexpected attributes.
 
@@ -127,7 +131,7 @@ Follow [FR-SI-03](spec/requirements/v1/package_1_2_text_pdf_ingestion_inspector.
 
 ## Local commands
 
-Run from the worktree root with Node.js 26 and pnpm 12.0.0. Docker runs PostgreSQL 16 with pgvector.
+Run from the worktree root with Node.js 26 and pnpm 12.31.0. Docker runs PostgreSQL 16 with pgvector.
 For offline use, leave `VERTEX_PROJECT`, `GCP_PROJECT_ID` and `GOOGLE_CLOUD_PROJECT` unset.
 
 ```sh
@@ -150,7 +154,7 @@ before application tests, as in [CI](.github/workflows/ci.yml).
 | Formatting, ESLint, TypeScript and architecture | `pnpm lint` |
 | Boundary rules and feature evidence | `pnpm test:architecture`, `pnpm check:architecture`, `pnpm check:architecture-artifacts` |
 | Application logic and UI components (Vitest) | `pnpm test:unit`, `pnpm test:unit-full`, `pnpm test:web` |
-| Shared contracts | `pnpm test:contract`, `pnpm typecheck`, `pnpm type-proofs` (tests committed `HEAD`) |
+| Shared contracts | `pnpm test:contract`, `pnpm typecheck`, `pnpm type-proofs` (checks the current workspace) |
 | Database workflows and deterministic evaluations | Run `pnpm db:test:up`, execute the printed `export TEST_DATABASE_URL=…`, then run `pnpm test:integration` and `pnpm eval:deterministic`. |
 | Browser journeys | Follow the [CI setup](.github/workflows/ci.yml) for PostgreSQL, Chromium and both app builds, then run `pnpm test:e2e`. |
 

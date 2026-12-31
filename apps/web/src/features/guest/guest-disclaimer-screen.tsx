@@ -25,12 +25,14 @@ export function GuestDisclaimerScreen({
   sessionDurationHours,
   serverNow,
   expiresAt,
+  requestsLeft,
   contactEmail,
   onAccept,
 }: {
   sessionDurationHours: number;
   serverNow?: string | undefined;
   expiresAt?: string | undefined;
+  requestsLeft: number;
   contactEmail: string;
   onAccept: () => Promise<void>;
 }): ReactNode {
@@ -77,14 +79,20 @@ export function GuestDisclaimerScreen({
         <ul className={styles.list}>
           <li>
             <strong>Time-limited demo:</strong> Your session expires automatically after{" "}
-            {sessionDurationHours} hours and cannot be reopened with the same link. AI requests and
-            workspace resources are strictly capped.
+            {sessionDurationHours} hours and cannot be reopened with the same link.
+          </li>
+          <li>
+            <strong>Limited AI use:</strong>{" "}
+            {`You have ${String(requestsLeft)} AI requests. Each answer, Studio item or note action uses one. Refused questions and errors use none.`}
           </li>
           <li>
             <strong>Technical tracking &amp; no personal data:</strong> All prompts, uploaded
-            sources, notes, and interactions entered during this demo session may be logged and
+            sources, notes, and interactions entered during this demo session will be logged and
             tracked for technical evaluation and debugging.{" "}
-            <strong>Do not enter any personal information, confidential data, or secrets.</strong>
+            <strong>
+              Do not enter any personal information, confidential data, or secrets. Do not upload
+              any sensitive data!
+            </strong>
           </li>
           <li>
             <strong>No warranty or liability:</strong> This demo is provided &ldquo;as is&rdquo; for
@@ -100,9 +108,9 @@ export function GuestDisclaimerScreen({
             onChange={(event) => setChecked(event.target.checked)}
           />
           <span>
-            I understand this is a time-limited demo, that my demo data may be tracked for technical
-            reasons, that I must not enter personal information, and that the demo is provided
-            without liability.
+            I understand this is a time-limited demo, that my demo data will be logged and tracked
+            for technical reasons, that I must not enter personal information, and that the demo is
+            provided without liability.
           </span>
         </label>
         {error ? (

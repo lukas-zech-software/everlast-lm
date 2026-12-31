@@ -212,3 +212,33 @@ accounts belong to one person.
 | Boundary rules, by hand | PASS. Only `google-api.mjs` changed, with no new import or export |
 
 **Checked again on 2026-12-26**, three days after the period: hosting €7.59 and €0.0652 per answer, a difference of €0.000001 in the total. All other values are the same.
+
+## Report data saved in the repository (`FR-BI-03`, `NFR-SEC-01`, SC-008)
+
+2026-12-30. The published numbers could not be checked from the repository, because reports are ignored by Git and Google deletes the telemetry after 30 days. The
+owner approved saving the final run in [`business-intelligence/examples/2026-12-23-pricing-dev/`](../../business-intelligence/examples/2026-12-23-pricing-dev/data.json).
+
+| Check | Result |
+| :-- | :-- |
+| New test before the files | FAIL: 5 of 5, files not found |
+| Final run | PASS. Created on 2026-12-26 at 23:10 UTC: "Simulated usage", 58 attempts, 16 active notebooks, €0.0652 per answer with hosting |
+| Results and costs in the [answer to the CEO](story/16-report.md) | PASS, no difference |
+| Internal IDs, email addresses, names, project and billing table names | PASS. None in either file |
+| Changes to the files | Both files were only formatted with Prettier, like the example from 22 December. Their content is the same |
+
+**Correction:** the brief and the ledger said that simulated users created the usage. The usage comes from the owner's own tests and the pilot, as recorded above on
+2026-12-24. Both files now say so, and the answer to the CEO states that all six accounts belong to one person.
+
+## Report on invited guests (T072 to T074, `FR-BI-01..03`, `FR-GA-01`, FR-005, FR-028, FR-029)
+
+2026-12-31. Guests can use `dev` since 2026-12-30. Until now, their usage would have been counted together with the owner's and shown as "Simulated usage".
+
+| Check | Result |
+| :-- | :-- |
+| New tests before the change | FAIL: 4, because `--guests` did not exist and a mixed report was still created |
+| New tests after the change | PASS, with all other tests of the report |
+| Report on real guests | `UNAVAILABLE`: nobody has been invited yet |
+
+- Telemetry does not mark guests. The command therefore accepts only the list of the guest tool. It cannot notice a guest who is listed in `--accounts` by mistake.
+- `CC-09` manual review: the option and the file check are in the command, the label and the stated limits in `report-data.mjs`. The calculation, the reader and the
+  page are unchanged. No new dependency, and no import from `apps/`.

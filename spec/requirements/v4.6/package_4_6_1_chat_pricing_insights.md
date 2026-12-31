@@ -251,6 +251,7 @@ Scenario: Document recognition is estimated from the number of calls
 - *Ubiquitous:* The report shall state the limits of its data: one short period, no proof of monthly behaviour or willingness to pay, what the cost excludes, and that final hosting amounts are only available for periods that ended at least 3 days ago.
 - *State:* While the report uses the synthetic dataset, it shall show "Synthetic data" beside the overall rating and on every printed page, and the data file shall carry the same label.
 - *State:* While the report uses data from `dev`, it shall show "Simulated usage" in the same places and shall read only telemetry recorded by the `dev` services. It shall also state that the usage came from tests of the application, that adoption, concentration and repeat use therefore say nothing about demand, and that answer rate and cost were measured only for the questions asked.
+- *State:* While the report covers only invited guests (`FR-GA-01`), it shall show "Guest usage" instead of "Simulated usage" and shall count neither the owner's accounts nor test invitations. For periods from 2026-12-30 on, when guests could first use `dev`, the owner shall say whether the report covers own accounts or guests.
 - *Unwanted:* If a rated KPI is "not available", then the report shall show it as not rated, and the overall rating shall be no better than Watchlist.
 - *Unwanted:* If creating the report fails, then the system shall leave earlier reports unchanged and shall not leave a partial report behind.
 
@@ -275,7 +276,7 @@ Scenario: Document recognition is estimated from the number of calls
 | :- | :- | :- | :- |
 | Length of the report's running text | Words | ≤ 600, not counting tables and chart labels | — |
 | Minimum sample | Active notebooks and attempts | 30 and 200, both inclusive | — |
-| Data label | "Synthetic data" for the dataset, "Simulated usage" for `dev` | Set by the data source; the owner cannot remove it | — |
+| Data label | "Synthetic data" for the dataset, "Simulated usage" for `dev`, "Guest usage" for invited guests on `dev` | Set by the data source; the owner cannot remove it | — |
 
 **Outputs & state**
 - Visible: the report file.
@@ -296,6 +297,12 @@ Scenario: Usage on dev is labelled as simulated
   When the owner creates the report
   Then "Simulated usage" is visible beside the rating
   And the report says that the usage came from tests and which values were measured
+
+Scenario: Guests are never shown as simulated usage
+  Given guests and the owner used dev in the same week
+  When the owner creates the report with the list of the guest tool
+  Then "Guest usage" is visible beside the rating
+  And only the usage of invited guests is counted
 
 Scenario: The sample is too small
   Given a period with 29 active notebooks and 400 attempts in which every KPI is in the Ready range

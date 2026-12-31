@@ -164,6 +164,26 @@ export async function deleteSourceGuides(
     .execute();
 }
 
+export type SourceGuideIdentity = Pick<
+  SaveSourceGuideInput,
+  "notebook_id" | "source_id" | "revision" | "output_language"
+>;
+
+/** Drops one guide that is still `GuidePending`, because its call did not fit into a guest's tokens (FR-GA-05). */
+export async function deletePendingSourceGuide(
+  db: Executor,
+  guide: SourceGuideIdentity,
+): Promise<void> {
+  await db
+    .deleteFrom("source_guides")
+    .where("notebook_id", "=", guide.notebook_id)
+    .where("source_id", "=", guide.source_id)
+    .where("revision", "=", guide.revision)
+    .where("output_language", "=", guide.output_language)
+    .where("status", "=", "GuidePending")
+    .execute();
+}
+
 /**
  * D16 restart sweep: guides left `GuidePending` by a stopped process are dropped so the next `Ready` dispatch or
  * open regenerates them. Runs before the API listens.

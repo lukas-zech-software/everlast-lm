@@ -5,7 +5,11 @@
 import { formatCurrency } from "../scripts/html.mjs";
 import { roundedPercent } from "./ratings.mjs";
 
-const LABELS = { synthetic: "Synthetic data", simulated: "Simulated usage" };
+const LABELS = {
+  synthetic: "Synthetic data",
+  simulated: "Simulated usage",
+  guests: "Guest usage",
+};
 const VALUE_DECIMALS = 12;
 const MONEY_UNIT = 1_000_000_000_000n;
 
@@ -96,19 +100,35 @@ const withLabels = (rows, name) =>
     days,
   }));
 
-function limitsOf({ kind, period, costs }) {
+const SOURCE_LIMITS = {
+  synthetic: "All data is synthetic. It tests the calculations and says nothing about customers.",
+  simulated:
+    "No customers are behind this data. It comes from our own tests of the application, so adoption, concentration and repeat use say nothing about demand. Answer rate and cost were measured, but only for the questions we asked.",
+  guests:
+    "This usage comes from people we invited. They used the application for free, for a short time and within fixed limits, so it says nothing about paying customers.",
+};
+
+function documentLimit({ kind, costs }) {
+  if (kind === "guests") {
+    return "Guests cannot use document recognition, so none is counted.";
+  }
   const { calls, pagesPerCall } = costs.documentRecognition;
+  return `Document recognition is an upper estimate for the whole environment: ${calls} ${calls === 1 ? "call" : "calls"} with ${pagesPerCall} pages each, the most one call can send.`;
+}
+
+function limitsOf({ kind, period, costs }) {
   return [
-    ...(kind === "synthetic"
-      ? ["All data is synthetic. It tests the calculations and says nothing about customers."]
-      : [
-          "No customers are behind this data. It comes from our own tests of the application, so adoption, concentration and repeat use say nothing about demand. Answer rate and cost were measured, but only for the questions we asked.",
-        ]),
+    SOURCE_LIMITS[kind],
     `The period covers ${period.days} ${period.days === 1 ? "day" : "days"}. It proves nothing about monthly behaviour or whether anyone is willing to pay.`,
     "AI cost uses list prices. It excludes taxes, discounts, staff, support and speech services.",
     "Chat sometimes replies with a question of its own. Such a reply counts as an answer.",
     "Hosting is an estimate for the whole environment. Chat carries the same share of it as of AI cost. Final amounts are only available for periods that ended at least 3 days ago.",
-    `Document recognition is an upper estimate for the whole environment: ${calls} ${calls === 1 ? "call" : "calls"} with ${pagesPerCall} pages each, the most one call can send.`,
+    ...(kind === "guests"
+      ? [
+          "The full cost per answer is an upper estimate. It includes hosting that our own use caused.",
+        ]
+      : []),
+    documentLimit({ kind, costs }),
   ];
 }
 
@@ -116,7 +136,7 @@ function limitsOf({ kind, period, costs }) {
  * @param {object} input
  * @param {ReturnType<typeof import("./kpis.mjs").calculateKpis>} input.result
  * @param {ReturnType<typeof import("./ratings.mjs").rateReport>} input.rating
- * @param {"synthetic" | "simulated"} input.kind Decides the label, which nobody can choose
+ * @param {"synthetic" | "simulated" | "guests"} input.kind Decides the label, which nobody can choose
  * @param {{ from: string, toExclusive: string, days: number }} input.period
  * @param {Date} input.createdAt
  */

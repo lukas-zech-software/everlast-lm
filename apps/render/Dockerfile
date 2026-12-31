@@ -3,7 +3,7 @@
 FROM node:26-slim AS build
 WORKDIR /app
 ENV CI=true
-RUN npm install --global pnpm@12.0.0
+RUN npm install --global pnpm@12.31.0
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @everlast-lm/render... \
   && find . -name node_modules -type d -prune -exec rm -rf {} + \

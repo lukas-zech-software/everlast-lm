@@ -183,19 +183,24 @@ export interface GuestQuotaLedgers {
   max_sources_per_notebook: Generated<number>;
   max_total_tokens: Generated<number>;
   requests_used: Generated<number>;
+  tokens_reserved: Generated<Int8>;
   tokens_used: Generated<Int8>;
   updated_at: Generated<Timestamp>;
 }
 
 export interface GuestQuotaReservations {
+  counted: Generated<boolean>;
   created_at: Generated<Timestamp>;
   feature: string;
   guest_user_id: string;
+  holds_request: Generated<boolean>;
   id: string;
   input_tokens: Generated<number>;
   output_tokens: Generated<number>;
+  process: Generated<string>;
   settled_at: Timestamp | null;
   status: Generated<string>;
+  tokens_reserved: Generated<Int8>;
 }
 
 export interface GuestSessions {

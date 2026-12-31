@@ -111,7 +111,7 @@ describe("NFR-PERF-01 C-01/C-02 scoped retrieval calibration", () => {
     ).rejects.toMatchObject({ code: "SourceSnapshotInvalid" });
   });
 
-  it("calibrates retrieval against exact distance and includes query plan evidence", async () => {
+  it("calibrates retrieval against exact distance (plan: scoped-retrieval-plan.integration.test.ts)", async () => {
     const { scope, needle } = await setupFixture();
     const query = "coolant pressure";
     const [embedding] = await embedder.embed([query]);
@@ -139,26 +139,8 @@ describe("NFR-PERF-01 C-01/C-02 scoped retrieval calibration", () => {
       ],
     );
 
-    const planRes = await db.pool.query<{ ["QUERY PLAN"]: string }>(
-      `EXPLAIN
-       SELECT c.chunk_id
-       FROM chunks c
-       JOIN unnest($2::uuid[], $3::int[]) AS s(source_id, revision)
-         ON s.source_id = c.source_id AND s.revision = c.revision
-       WHERE c.notebook_id = $1
-       ORDER BY c.embedding <=> $4::vector, c.chunk_id
-       LIMIT 40`,
-      [
-        scope.notebook_id,
-        scope.sources.map((s) => s.source_id),
-        scope.sources.map((s) => s.revision),
-        toVectorLiteral(embedding!),
-      ],
-    );
-
     const retrievedIds = retrieved.map((c) => c.chunk_id);
     expect(retrievedIds).toContain(needle.chunkIds[0]);
     expect(exactRes.rows.map((r) => r.chunk_id)).toContain(needle.chunkIds[0]);
-    expect(planRes.rows.length).toBeGreaterThan(0);
   });
 });

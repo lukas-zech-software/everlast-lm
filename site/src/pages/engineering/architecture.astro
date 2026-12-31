@@ -6,8 +6,8 @@ import { evidence } from "../../lib/site";
 const links = [
   { label: "v4.5 platform design", url: evidence("docs/v4.5-platform-rebuild-design.md") },
   { label: "D26 · NestJS and Next.js", url: evidence("docs/solution-architecture.md#d26--platform-rebuild-on-nestjs-and-nextjs-2026-12-10") },
-  { label: "Type proof runner", url: evidence("scripts/type-proofs.mjs") },
-  { label: "Contract field rename proof", url: evidence("scripts/type-proofs/P2-contract-field-rename.patch") },
+  { label: "v4.5 type proof runner", url: evidence("scripts/type-proofs.mjs") },
+  { label: "v4.5 field rename proof", url: evidence("scripts/type-proofs/P2-contract-field-rename.patch") },
 ];
 ---
 <CaseStudy topic="architecture" evidence={links} related={{ label: "Follow the notebook workflow", path: "product/#guided-tour" }}>
@@ -16,7 +16,7 @@ const links = [
   <p>Separate Cloud Run services give the Next.js SPA and NestJS API their own deployment boundary. The browser reads the API origin at runtime, so the same frontend image can run in different environments. The API owns notebook access and request coordination. The existing Node.js worker handles durable ingestion and Studio jobs. The render job continues to handle isolated Office processing and exports.</p>
   <RuntimeDiagram />
   <h2>Prove the contract reaches the view</h2>
-  <p>Shared Zod contracts connect the browser and API. For one type proof, the harness changes a response field from <code>title</code> to <code>name</code> in a disposable checkout. A diagnostic in the notebook card is the expected evidence. A failure confined to the server would leave the browser boundary unproven.</p>
+  <p>Shared Zod contracts connect the browser and API. During the v4.5 rebuild, a test renamed <code>title</code> to <code>name</code> in a disposable checkout and required a compiler error in the notebook card. The current test asks TypeScript to trace the field the card reads back to its shared schema. An independently declared <code>title: string</code> would compile, but it would fail this check.</p>
   <h2>Pay for the boundary</h2>
   <p>Separate services add an HTTP boundary, runtime origin configuration and more deployment steps. Cloud Run can scale to zero, which reduces idle compute costs and can add cold-start time. The baseline uses one Cloud SQL instance as its fixed infrastructure cost. The v4.5 dev database reset relied on the absence of user data to preserve. A live migration would need a separate data and rollback plan.</p>
 </CaseStudy>

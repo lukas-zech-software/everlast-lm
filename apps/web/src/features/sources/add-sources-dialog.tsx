@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
-import type { DelegatedConnectionDto, NotebookQuota } from "@everlast-lm/contracts";
-import { parseGoogleDocumentLink, UPLOAD_ACCEPT } from "./source-helpers.ts";
+import {
+  GUEST_FILE_TYPE_MESSAGE,
+  type DelegatedConnectionDto,
+  type NotebookQuota,
+} from "@everlast-lm/contracts";
+import { useSession } from "../../lib/auth/session.tsx";
+import { GUEST_UPLOAD_ACCEPT, parseGoogleDocumentLink, UPLOAD_ACCEPT } from "./source-helpers.ts";
 import styles from "./sources.module.css";
 
 /**
@@ -45,6 +50,11 @@ function UploadPanel({
   busy,
   onUploadFiles,
 }: Pick<AddSourcesDialogProps, "quota" | "busy" | "onUploadFiles">): ReactNode {
+  const session = useSession();
+  const guest = session.status === "signed-in" ? session.guest : undefined;
+  const sizeLimit = guest
+    ? `Up to ${String(Math.floor(guest.quota.max_source_bytes / 1_000_000))} MB and ${guest.quota.max_source_words.toLocaleString("en-US")} words per source.`
+    : "Up to 200 MB and 500,000 words per source.";
   const [dragging, setDragging] = useState(false);
   const atLimit = quota.sources_used >= quota.source_limit;
   const disabled = atLimit || busy;
@@ -80,17 +90,19 @@ function UploadPanel({
       onDrop={handleDrop}
     >
       <p className={styles.dropzonePrompt}>
-        Upload files: PDF, .txt, Markdown, Word (.docx), PowerPoint (.pptx), MP3, WAV, M4A
+        Upload files: PDF, .txt, Markdown, Word (.docx), PowerPoint (.pptx)
+        {guest ? null : ", MP3, WAV, M4A"}
       </p>
       <p className={styles.dropzoneHint}>
         {atLimit
           ? `${quota.sources_used} / ${quota.source_limit} sources used. Limit reached.`
-          : "Up to 200 MB and 500,000 words per source."}
+          : sizeLimit}
       </p>
+      {guest ? <p className={styles.dropzoneHint}>{GUEST_FILE_TYPE_MESSAGE}</p> : null}
       <input
         type="file"
         multiple
-        accept={UPLOAD_ACCEPT}
+        accept={guest ? GUEST_UPLOAD_ACCEPT : UPLOAD_ACCEPT}
         data-testid="file-input"
         disabled={disabled}
         onChange={handleFileChange}

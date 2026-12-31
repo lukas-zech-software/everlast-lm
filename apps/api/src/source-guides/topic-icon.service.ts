@@ -1,4 +1,4 @@
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { runUncounted } from "@everlast-lm/cloud";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { isSingleEmojiGrapheme, type GuestQuotaGate } from "@everlast-lm/contracts";
@@ -31,37 +31,16 @@ export class TopicIconService {
     if (!(await claimTopicSelection(this.database, event.notebookId))) return;
     const input = await readTopicSourceInput(this.database, event.notebookId, event.sourceId);
     if (!input) return;
-    const owner = this.guestQuota ? await findNotebookOwner(this.database, event.notebookId) : null;
-    const reserved =
-      owner && this.guestQuota
-        ? await this.guestQuota.reserveAiCall({
-            userId: owner,
-            feature: "topic_emoji",
-            mode: "background",
-          })
-        : null;
-    if (reserved === "exhausted") return;
-    const ran = await runWithGuestAiContext({ maxOutputTokens: reserved?.maxOutputTokens }, () =>
-      runWithTelemetryContext({ feature: "topic_emoji", notebookId: event.notebookId }, () =>
-        this.selector.suggest(input),
-      ),
-    ).catch(async () => {
-      if (reserved && this.guestQuota) {
-        await this.guestQuota.releaseAiCall(reserved.reservationId).catch(() => undefined);
-      }
-      return null;
-    });
-    if (!ran) return;
-    if (reserved && this.guestQuota) {
-      await this.guestQuota
-        .settleAiCall({
-          reservationId: reserved.reservationId,
-          inputTokens: ran.usage.inputTokens,
-          outputTokens: ran.usage.outputTokens,
-        })
-        .catch(() => undefined);
-    }
-    const emoji = ran.result;
+    const owner = await findNotebookOwner(this.database, event.notebookId);
+    if (!owner) return; // notebook deleted meanwhile
+    const emoji = await runUncounted(
+      this.guestQuota,
+      { userId: owner, feature: "topic_emoji" },
+      () =>
+        runWithTelemetryContext({ feature: "topic_emoji", notebookId: event.notebookId }, () =>
+          this.selector.suggest(input),
+        ),
+    ).catch(() => null);
     if (emoji === null || !isSingleEmojiGrapheme(emoji)) return;
     await applyTopicIconRecord(this.database, event.notebookId, emoji);
   }

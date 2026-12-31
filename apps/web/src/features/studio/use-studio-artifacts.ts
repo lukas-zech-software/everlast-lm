@@ -40,7 +40,7 @@ export function useStudioArtifacts({
   activeSourceIds: readonly string[];
   pollMs: number;
 }): StudioArtifacts {
-  const { api } = useSignedInSession();
+  const { api, guest } = useSignedInSession();
   const toast = useToast();
   const [artifacts, setArtifacts] = useState<StudioArtifactSummaryDto[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +78,17 @@ export function useStudioArtifacts({
     const timer = setTimeout(() => void load(), pollMs);
     return () => clearTimeout(timer);
   }, [pending, loads, load, pollMs]);
+
+  const refreshGuest = useRef(guest?.refreshSession);
+  refreshGuest.current = guest?.refreshSession;
+  const pendingCount = artifacts.filter(isPending).length;
+  const lastPending = useRef(0);
+  useEffect(() => {
+    const finished = pendingCount < lastPending.current;
+    lastPending.current = pendingCount;
+    // The server counts an item right after it becomes visible, so the number is read one poll later (FR-GA-07).
+    if (finished) setTimeout(() => void refreshGuest.current?.(), pollMs);
+  }, [pendingCount, pollMs]);
 
   const upsert = useCallback((artifact: StudioArtifactDto) => {
     setArtifacts((rows) => [artifact, ...rows.filter((r) => r.id !== artifact.id)]);

@@ -27,7 +27,7 @@ import {
   type Pool,
   type StudioArtifactRecord,
 } from "@everlast-lm/db";
-import { runWithGuestAiContext, type StructuredGenerator } from "@everlast-lm/cloud";
+import { runUncounted, type StructuredGenerator } from "@everlast-lm/cloud";
 import { QUIZ_GRADER } from "../cloud/tokens.ts";
 import { RequestValidationError } from "../common/error-envelope.ts";
 import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
@@ -176,37 +176,10 @@ export class LearningService {
       ? {
           model: grader.model,
           location: grader.location,
-          generateStructured: async (input) => {
-            const reserved = this.guestQuota
-              ? await this.guestQuota.reserveAiCall({
-                  userId: caller.userId,
-                  feature: "quiz_grading",
-                  mode: "interactive",
-                })
-              : null;
-            const reservation = reserved && reserved !== "exhausted" ? reserved : null;
-            try {
-              const ran = await runWithGuestAiContext(
-                { maxOutputTokens: reservation?.maxOutputTokens },
-                () => grader.generateStructured(input),
-              );
-              if (reservation && this.guestQuota) {
-                await this.guestQuota.settleAiCall({
-                  reservationId: reservation.reservationId,
-                  inputTokens: ran.usage.inputTokens,
-                  outputTokens: ran.usage.outputTokens,
-                });
-              }
-              return ran.result;
-            } catch (err) {
-              if (reservation && this.guestQuota) {
-                await this.guestQuota
-                  .releaseAiCall(reservation.reservationId)
-                  .catch(() => undefined);
-              }
-              throw err;
-            }
-          },
+          generateStructured: (input) =>
+            runUncounted(this.guestQuota, { userId: caller.userId, feature: "quiz_grading" }, () =>
+              grader.generateStructured(input),
+            ),
         }
       : undefined;
     let graded;

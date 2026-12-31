@@ -1,4 +1,4 @@
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { isGuestLimit, runUncounted } from "@everlast-lm/cloud";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
@@ -115,37 +115,22 @@ export class FollowUpsService {
       CHUNKS_PER_SOURCE,
     );
     const inScope = new Set(material.flatMap((m) => m.chunks.map((c) => c.chunk_id)));
-    const reserved = this.guestQuota
-      ? await this.guestQuota.reserveAiCall({
-          userId: ownerId,
-          feature: "follow_ups",
-          mode: "background",
-        })
-      : null;
-    if (reserved === "exhausted") return [];
     let generated: Awaited<ReturnType<StructuredModel["generateFollowUps"]>>;
     try {
-      const ran = await runWithGuestAiContext({ maxOutputTokens: reserved?.maxOutputTokens }, () =>
-        runWithTelemetryContext({ feature: "follow_ups", notebookId, userId: ownerId }, () =>
-          this.model.generateFollowUps({
-            answer: message.content,
-            sources: material,
-            output_language: language,
-          }),
-        ),
+      generated = await runUncounted(
+        this.guestQuota,
+        { userId: ownerId, feature: "follow_ups" },
+        () =>
+          runWithTelemetryContext({ feature: "follow_ups", notebookId, userId: ownerId }, () =>
+            this.model.generateFollowUps({
+              answer: message.content,
+              sources: material,
+              output_language: language,
+            }),
+          ),
       );
-      generated = ran.result;
-      if (reserved && this.guestQuota) {
-        await this.guestQuota.settleAiCall({
-          reservationId: reserved.reservationId,
-          inputTokens: ran.usage.inputTokens,
-          outputTokens: ran.usage.outputTokens,
-        });
-      }
     } catch (err) {
-      if (reserved && this.guestQuota) {
-        await this.guestQuota.releaseAiCall(reserved.reservationId).catch(() => undefined);
-      }
+      if (isGuestLimit(err)) return [];
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }
     const seen = new Set<string>();

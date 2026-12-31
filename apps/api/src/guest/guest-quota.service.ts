@@ -1,118 +1,71 @@
 import { Inject, Injectable, Optional, type OnApplicationBootstrap } from "@nestjs/common";
-import {
-  AppError,
-  type GuestAiReservation,
-  type GuestQuotaGate,
-  type GuestWorkspaceLimits,
-} from "@everlast-lm/contracts";
-import {
-  getGuestWorkspaceLimits,
-  releaseGuestAiQuota,
-  releaseOrphanedGuestReservations,
-  reserveGuestAiQuota,
-  settleGuestAiQuota,
-  type Pool,
-} from "@everlast-lm/db";
+import type { GuestQuotaGate } from "@everlast-lm/contracts";
+import { createGuestQuotaGate, endOrphanedGuestAttempts, type Pool } from "@everlast-lm/db";
 import { GUEST_NOW, type GuestClock } from "../auth/auth.guard.ts";
 import { API_CONFIG, type ApiConfig } from "../config/api-config.ts";
-import { PG_POOL } from "../database/database.module.ts";
 import { DATABASE_LIFECYCLE, type DatabaseLifecycle } from "../database/database-lifecycle.ts";
+import { PG_POOL } from "../database/database.module.ts";
 
 /**
- * DB-backed per-guest LLM & workspace quota gate (FR-GA-05, FR-WM-07, D16, CC-09).
- * Business services depend on the `GuestQuotaGate` port via `GUEST_QUOTA_GATE`.
+ * API side of the guest allowance (FR-GA-05, FR-GA-07, FR-WM-07, D16, CC-09). Business services depend on the
+ * `GuestQuotaGate` port via `GUEST_QUOTA_GATE`; the rules live in `@everlast-lm/db`.
  */
 @Injectable()
 export class GuestQuotaService implements GuestQuotaGate, OnApplicationBootstrap {
+  private readonly gate: GuestQuotaGate;
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Optional() @Inject(DATABASE_LIFECYCLE) private readonly dbLifecycle?: DatabaseLifecycle,
     @Optional() @Inject(GUEST_NOW) private readonly guestNow?: GuestClock,
-  ) {}
+  ) {
+    this.gate = createGuestQuotaGate(pool, {
+      process: "api",
+      contactEmail: config.guestContactEmail,
+      now: guestNow,
+    });
+  }
 
+  /** D16: the one API instance ends the attempts that its predecessor left open. */
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.guestAccessEnabled) return;
     if (this.dbLifecycle?.isLazy && !this.dbLifecycle.isReady()) {
       this.dbLifecycle.onReady(async (_db, pool) => {
-        await releaseOrphanedGuestReservations(pool, this.now());
+        await this.sweep(pool);
       });
       return;
     }
-    await this.sweepOrphanedReservations();
+    await this.sweep(this.pool);
   }
 
-  private now(): Date {
-    return this.guestNow ? this.guestNow() : new Date();
+  private sweep(pool: Pool): Promise<number> {
+    return endOrphanedGuestAttempts(pool, { process: "api", now: this.guestNow?.() });
   }
 
-  getLimitsForUser(userId: string): Promise<GuestWorkspaceLimits | null> {
-    if (!this.config.guestAccessEnabled) return Promise.resolve(null);
-    return getGuestWorkspaceLimits(this.pool, userId);
+  async getLimitsForUser(userId: string): ReturnType<GuestQuotaGate["getLimitsForUser"]> {
+    return this.config.guestAccessEnabled ? this.gate.getLimitsForUser(userId) : null;
   }
 
-  async reserveAiCall(input: {
-    userId: string;
-    feature: string;
-    mode: "interactive" | "background";
-  }): Promise<GuestAiReservation | "exhausted" | null> {
-    if (!this.config.guestAccessEnabled) return null;
-    const result = await reserveGuestAiQuota(this.pool, {
-      userId: input.userId,
-      feature: input.feature,
-      now: this.now(),
-    });
-    if (result.status === "owner") return null;
-    if (result.status === "locked") {
-      throw new AppError("GuestSessionExpired", 401, "Your demo session has expired", {
-        details: this.config.guestContactEmail
-          ? { contact_email: this.config.guestContactEmail }
-          : undefined,
-      });
-    }
-    if (result.status === "exhausted") {
-      if (input.mode === "background") return "exhausted";
-      throw new AppError(
-        "GuestQuotaExceeded",
-        429,
-        "Demo AI usage limit reached. You can continue reading your notebooks and history.",
-        {
-          details: {
-            requests_used: result.requestsUsed,
-            max_requests: result.maxRequests,
-            tokens_used: result.tokensUsed,
-            max_tokens: result.maxTokens,
-            ...(this.config.guestContactEmail
-              ? { contact_email: this.config.guestContactEmail }
-              : {}),
-          },
-        },
-      );
-    }
-    return {
-      reservationId: result.reservationId,
-      maxOutputTokens: result.maxOutputTokens,
-    };
+  async assertAvailable(input: { userId: string; holdsRequest: boolean }): Promise<void> {
+    if (this.config.guestAccessEnabled) await this.gate.assertAvailable(input);
   }
 
-  async settleAiCall(input: {
-    reservationId: string;
-    inputTokens: number;
-    outputTokens: number;
-  }): Promise<void> {
-    await settleGuestAiQuota(this.pool, {
-      reservationId: input.reservationId,
-      inputTokens: input.inputTokens,
-      outputTokens: input.outputTokens,
-      now: this.now(),
-    });
+  async beginAttempt(
+    input: Parameters<GuestQuotaGate["beginAttempt"]>[0],
+  ): ReturnType<GuestQuotaGate["beginAttempt"]> {
+    return this.config.guestAccessEnabled ? this.gate.beginAttempt(input) : null;
   }
 
-  async releaseAiCall(reservationId: string): Promise<void> {
-    await releaseGuestAiQuota(this.pool, reservationId, this.now());
+  reserveTokens(input: Parameters<GuestQuotaGate["reserveTokens"]>[0]): Promise<boolean> {
+    return this.gate.reserveTokens(input);
   }
 
-  async sweepOrphanedReservations(): Promise<number> {
-    return releaseOrphanedGuestReservations(this.pool, this.now());
+  finishTokens(input: Parameters<GuestQuotaGate["finishTokens"]>[0]): Promise<void> {
+    return this.gate.finishTokens(input);
+  }
+
+  endAttempt(input: Parameters<GuestQuotaGate["endAttempt"]>[0]): Promise<void> {
+    return this.gate.endAttempt(input);
   }
 }

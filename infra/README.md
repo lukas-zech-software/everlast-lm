@@ -29,7 +29,7 @@ infra/
 │   │   ├── outputs.tf
 │   │   ├── variables.tf
 │   │   └── versions.tf
-│   ├── database/                              # Cloud SQL for PostgreSQL 16 (Enterprise, HNSW-ready, IAM DB Auth)
+│   ├── database/                              # Cloud SQL for PostgreSQL 16 (Enterprise, pgvector, IAM DB Auth)
 │   │   ├── main.tf
 │   │   ├── outputs.tf
 │   │   ├── variables.tf
@@ -104,7 +104,7 @@ Every resource provisioned by `infra/stacks/v1_foundation` maps directly to an S
 | `storage_secrets` | `google_artifact_registry_repository.containers` | Regional (`europe-west4`) Docker repository for the backend, frontend, worker and render images. | `D3` |
 | `storage_secrets` | `google_secret_manager_secret.secrets` | Global Secret Manager resources with user-managed replicas in the configured EU region with least-privilege `secretAccessor` bindings for `everlast-api`. | `D3`, `NFR-SEC-01` |
 | `storage_secrets` | `google_document_ai_processor.layout_parser` | EU (`location = "eu"`) Document AI `LAYOUT_PARSER_PROCESSOR` for PDF text, structure, and bounding-box extraction (`C-01`). | `D3`, `FR-SI-01` (Subset A), `FR-SI-08`, `C-01` |
-| `database` | `google_sql_database_instance.postgres`, `google_sql_database.everlast`, `google_sql_user.{api_iam,worker_iam}` | Single Cloud SQL for PostgreSQL 16 (`ENTERPRISE`, `db-custom-1-3840` dedicated-core minimum for `pgvector` HNSW indexes) in `europe-west4` with `cloudsql.iam_authentication = on`, `ENCRYPTED_ONLY` SSL, PITR backups, and IAM Service Account users. | `D1`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-09`, `FR-GC-01..07`, `NFR-PERF-01`, `NFR-SEC-01..03` |
+| `database` | `google_sql_database_instance.postgres`, `google_sql_database.everlast`, `google_sql_user.{api_iam,worker_iam}` | Single Cloud SQL for PostgreSQL 16 (`ENTERPRISE`, `db-custom-1-3840` dedicated-core minimum for exact `pgvector` search, `D35`) in `europe-west4` with `cloudsql.iam_authentication = on`, `ENCRYPTED_ONLY` SSL, PITR backups, and IAM Service Account users. | `D1`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-09`, `FR-GC-01..07`, `NFR-PERF-01`, `NFR-SEC-01..03` |
 | `async_tasks` | `google_cloud_tasks_queue.{ingestion,studio}` | Cloud Tasks queues in `var.tasks_location` (default `europe-west1`, because `europe-west4` does not support Cloud Tasks) (`everlast-<env>-ingestion-queue` and `everlast-<env>-studio-queue`) with exponential retry backoff and OIDC push task Enqueuer IAM bindings. | `D3`, `FR-SI-07`, `NFR-PERF-03` |
 | `compute` | `google_cloud_run_v2_service.worker`, `google_cloud_run_v2_service_iam_member.*` | Internal-only (`INGRESS_TRAFFIC_INTERNAL_ONLY`), scale-to-zero (`min_instance_count = 0`) async worker service mounted to Cloud SQL and invocable exclusively via OIDC tokens from `tasks_invoker` and `api` SAs. | `D3`, `D4`, `FR-SI-01`, `FR-SI-07`, `FR-SI-08`, `FR-SI-09` |
 | `compute` | `google_cloud_run_v2_service.api`, `google_cloud_run_v2_service_iam_member.api_public_invoker` | Public (`INGRESS_TRAFFIC_ALL`), scale-to-zero (`min_instance_count = 0` by default) NestJS backend with the ADK grounded chat agent, with `cpu_idle = false` for SSE streaming and in-process v2 background work, `max_instance_count = 1` enforced by a precondition (`D16`) and v1 quota env vars (`200,000,000` bytes, `500,000` words, `50` sources/notebook). | `D2`, `D3`, `D4`, `FR-WM-01..07`, `FR-SI-05..07`, `FR-GC-01..07`, `FR-UI-01..04`, `NFR-PERF-01..02` |
@@ -387,7 +387,7 @@ Everlast LM separates **signal collection**, **alerting rules**, **notification 
 | Rule Key | Policy Name | Signal / Source | Default Count & Window (`dev`/`staging` → `prod`) | Default Severity | Routing Tier | Re-notify Interval |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `critical_logs` | `[everlast-<env>] Critical application log errors` | EU bucket log metric `everlast_<env>_critical_log_count` (`severity >= CRITICAL`) | `>= 1` in `300s` (5 min) → `>= 1` | `CRITICAL` | Primary + Escalation | `1800s` (30 min) |
-| `database_unavailable` | `[everlast-<env>] Cloud SQL PostgreSQL unavailable` | `cloudsql.googleapis.com/database/up` (`ALIGN_FRACTION_TRUE < 1`, auto-disabled when paused) | Down `>= 120s` (2 min) → `>= 120s` | `CRITICAL` | Primary + Escalation | `1800s` (30 min) |
+| `database_unavailable` | `[everlast-<env>] Cloud SQL PostgreSQL unavailable` | `cloudsql.googleapis.com/database/up` (`ALIGN_MIN < 1`, auto-disabled when paused) | Down `>= 120s` (2 min) → `>= 120s` | `CRITICAL` | Primary + Escalation | `1800s` (30 min) |
 | `error_logs` | `[everlast-<env>] Elevated application error logs` | EU bucket log metric `everlast_<env>_error_log_count` (`severity = ERROR`) | `>= 5` / service in `300s` → `>= 3` | `ERROR` | Primary (`prod`: + Escalation) | `3600s` (1 h) |
 | `http_5xx` | `[everlast-<env>] Cloud Run HTTP 5xx server errors` | `run.googleapis.com/request_count` (`response_code_class = "5xx"`, `api\|worker\|web`) | `>= 5` / service in `300s` → `>= 3` | `ERROR` | Primary (`prod`: + Escalation) | `3600s` (1 h) |
 | `gcp_dependency_error` | `[everlast-<env>] Google Cloud and Vertex AI dependency errors` | OTel `spanmetrics` PromQL (`STATUS_CODE_ERROR`, auto-disabled when `otel_enabled = false`) | `>= 5` / service in `300s` → `>= 5` | `WARNING` | Primary | `14400s` (4 h) |

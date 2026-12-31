@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getGuestMaxOutputTokens, reportTokenUsage } from "@everlast-lm/cloud";
-import { AppError, type GuestQuotaGate } from "@everlast-lm/contracts";
+import { GUEST_CALL_TOO_LARGE_MESSAGE } from "@everlast-lm/contracts";
+import { getGuestMaxOutputTokens, meterGuestCall } from "@everlast-lm/cloud";
 import {
   createDatabase,
+  createGuestQuotaGate,
   createNotebook,
   PostgresStudioArtifactRepository,
   type Pool,
@@ -19,10 +20,10 @@ import { DeterministicMindmapModel } from "../src/testing.ts";
 import type { MindmapModelClient } from "../src/index.ts";
 
 /**
- * [022-guest-invitation-access] T024 — Durable Studio runner guest quota & maxOutputTokens enforcement
- * (FR-GA-05, C-03, SC-005).
+ * [027-fair-guest-allowance] T012 — A Studio item uses one request when it is published, and none otherwise
+ * (FR-GA-05, FR-GA-07, C-03; replaces the [022-guest-invitation-access] T024 test).
  */
-describe("StudioJobRunner per-guest quota & maxOutputTokens (FR-GA-05, C-03)", () => {
+describe("StudioJobRunner and the guest allowance (FR-GA-05, FR-GA-07, C-03)", () => {
   let db: TestDatabase;
   let pool: Pool;
 
@@ -35,104 +36,159 @@ describe("StudioJobRunner per-guest quota & maxOutputTokens (FR-GA-05, C-03)", (
     await db.drop();
   });
 
-  it("reserves/settles guest AI quota, forwards maxOutputTokens, and fails cleanly with GuestQuotaExceeded when exhausted", async () => {
-    const seeded = await seedTestGuestInvitation(pool, {
-      maxAiRequests: 1,
-      maxOutputTokensPerCall: 2_048,
-    });
-    // Mark guest active so verifyScopeSnapshot succeeds.
+  /** Every phase is one metered call of 200 tokens. */
+  function meteredModel(
+    options: { beforeCompose?: () => void | Promise<void>; request?: string } = {},
+  ) {
+    const base = new DeterministicMindmapModel();
+    const caps: Array<number | undefined> = [];
+    const metered = <T>(send: () => Promise<T>) =>
+      meterGuestCall(
+        {
+          request: options.request ?? "mindmap",
+          maxOutputTokens: 100,
+          usage: () => ({ inputTokens: 120, outputTokens: 80 }),
+        },
+        () => {
+          caps.push(getGuestMaxOutputTokens());
+          return send();
+        },
+      );
+    const model: MindmapModelClient = {
+      id: "test-mindmap-model",
+      extract: (req) => metered(() => base.extract(req)),
+      async compose(req) {
+        await options.beforeCompose?.();
+        return metered(() => base.compose(req));
+      },
+    };
+    return { model, caps };
+  }
+
+  async function guestStudio(limits: Parameters<typeof seedTestGuestInvitation>[1] = {}) {
+    const { guestUserId } = await seedTestGuestInvitation(pool, limits);
     await pool.query(
       `UPDATE users SET guest_status = 'active', guest_activated_at = now(), guest_expires_at = now() + interval '24 hours' WHERE id = $1`,
-      [seeded.guestUserId],
+      [guestUserId],
     );
-    const database = createDatabase(pool);
-    const { notebook } = await createNotebook(database, seeded.guestUserId, {
-      title: "Guest Studio",
-    });
-    const src = await seedReadySource(pool, seeded.guestUserId, notebook.id, {
+    return studioOf(guestUserId);
+  }
+
+  async function studioOf(userId: string) {
+    const { notebook } = await createNotebook(createDatabase(pool), userId, { title: "Studio" });
+    const src = await seedReadySource(pool, userId, notebook.id, {
       title: "notes.txt",
       pages: ["Everlast LM supports mindmaps and reports with citations."],
       embed: (texts) => Promise.resolve(texts.map(() => Array.from({ length: 768 }, () => 0.01))),
     });
-
-    const baseMindmap = new DeterministicMindmapModel();
-    const observedCaps: Array<number | undefined> = [];
-    let modelCalls = 0;
-    const mindmapModel: MindmapModelClient = {
-      id: "test-mindmap-model",
-      async extract(req) {
-        modelCalls += 1;
-        observedCaps.push(getGuestMaxOutputTokens());
-        reportTokenUsage({ inputTokens: 120, outputTokens: 80 });
-        return baseMindmap.extract(req);
-      },
-      async compose(req) {
-        observedCaps.push(getGuestMaxOutputTokens());
-        reportTokenUsage({ inputTokens: 60, outputTokens: 40 });
-        return baseMindmap.compose(req);
-      },
-    };
-
-    let used = 0;
-    const settled: Array<{ inputTokens: number; outputTokens: number }> = [];
-    const guestQuota: GuestQuotaGate = {
-      getLimitsForUser: () => Promise.resolve(null),
-      reserveAiCall({ userId }) {
-        if (userId !== seeded.guestUserId) return Promise.resolve(null);
-        if (used >= 1) {
-          return Promise.reject(
-            new AppError("GuestQuotaExceeded", 429, "Demo AI usage limit reached."),
-          );
-        }
-        used += 1;
-        return Promise.resolve({ reservationId: randomUUID(), maxOutputTokens: 2_048 });
-      },
-      settleAiCall(input) {
-        settled.push({ inputTokens: input.inputTokens, outputTokens: input.outputTokens });
-        return Promise.resolve();
-      },
-      releaseAiCall() {
-        used = Math.max(0, used - 1);
-        return Promise.resolve();
-      },
-    };
-
-    const runner = createDurableStudioRunner(pool, { mindmapModel, guestQuota });
     const repo = new PostgresStudioArtifactRepository(pool);
-    const snapshot = [{ source_id: src.sourceId, revision: src.revision }];
+    return {
+      userId,
+      repo,
+      sourceId: src.sourceId,
+      queue: () =>
+        repo.createQueued({
+          notebook_id: notebook.id,
+          owner_id: userId,
+          plugin_type: "mindmap",
+          subtype: "default",
+          title: "Concept Map",
+          params_json: {},
+          snapshot: [{ source_id: src.sourceId, revision: src.revision }],
+          output_language: "en-US",
+          request_id: randomUUID(),
+        }),
+    };
+  }
 
-    const a1 = await repo.createQueued({
-      notebook_id: notebook.id,
-      owner_id: seeded.guestUserId,
-      plugin_type: "mindmap",
-      subtype: "default",
-      title: "Concept Map 1",
-      params_json: {},
-      snapshot,
-      output_language: "en-US",
-      request_id: randomUUID(),
+  const runnerWith = (mindmapModel: MindmapModelClient) =>
+    createDurableStudioRunner(pool, {
+      mindmapModel,
+      guestQuota: createGuestQuotaGate(pool, { process: "worker" }),
     });
-    const done1 = await runner.run(a1.id);
-    expect(done1.status).toBe("Completed");
-    expect(observedCaps).toEqual([2_048, 2_048]);
-    expect(settled).toEqual([{ inputTokens: 180, outputTokens: 120 }]);
 
-    // 2nd Studio job fails cleanly with GuestQuotaExceeded and 0 model calls.
-    const callsBefore = modelCalls;
-    const a2 = await repo.createQueued({
-      notebook_id: notebook.id,
-      owner_id: seeded.guestUserId,
-      plugin_type: "mindmap",
-      subtype: "default",
-      title: "Concept Map 2",
-      params_json: {},
-      snapshot,
-      output_language: "en-US",
-      request_id: randomUUID(),
+  async function ledger(userId: string) {
+    const { rows } = await pool.query<{
+      requests: number;
+      held: number;
+      tokens: number;
+      reserved: number;
+    }>(
+      `SELECT requests_used AS requests, active_reservations AS held, tokens_used::int AS tokens,
+              tokens_reserved::int AS reserved
+       FROM guest_quota_ledgers WHERE guest_user_id = $1`,
+      [userId],
+    );
+    return rows[0];
+  }
+
+  it("counts one request for an item with several calls and rejects the next one at the limit", async () => {
+    const guest = await guestStudio({ maxAiRequests: 1 });
+    const { model, caps } = meteredModel();
+    const runner = runnerWith(model);
+    expect((await runner.run((await guest.queue()).id)).status).toBe("Completed");
+    expect(caps).toEqual([2_048, 2_048]);
+    expect(await ledger(guest.userId)).toEqual({ requests: 1, held: 0, tokens: 400, reserved: 0 });
+
+    const second = await runner.run((await guest.queue()).id);
+    expect(second).toMatchObject({ status: "Failed", failure: { code: "GuestQuotaExceeded" } });
+    expect(caps).toHaveLength(2);
+  });
+
+  it("counts tokens but no request for a failed, a cancelled and an unpublished item", async () => {
+    const guest = await guestStudio();
+    const failing = meteredModel({
+      beforeCompose: () => {
+        throw new Error("compose failed");
+      },
     });
-    const done2 = await runner.run(a2.id);
-    expect(done2.status).toBe("Failed");
-    expect(done2.failure?.code).toBe("GuestQuotaExceeded");
-    expect(modelCalls).toBe(callsBefore);
+    expect((await runnerWith(failing.model).run((await guest.queue()).id)).status).toBe("Failed");
+    expect(await ledger(guest.userId)).toEqual({ requests: 0, held: 0, tokens: 200, reserved: 0 });
+
+    const cancelled = await guest.queue();
+    const cancelling = meteredModel({
+      beforeCompose: async () => {
+        await guest.repo.cancel(cancelled.id);
+      },
+    });
+    expect((await runnerWith(cancelling.model).run(cancelled.id)).status).toBe("Cancelled");
+    expect(await ledger(guest.userId)).toMatchObject({ requests: 0, held: 0, reserved: 0 });
+
+    // The source disappears while the item is written, so nothing may be published (C-02).
+    const removing = meteredModel({
+      beforeCompose: async () => {
+        await pool.query("DELETE FROM sources WHERE id = $1", [guest.sourceId]);
+      },
+    });
+    expect(await runnerWith(removing.model).run((await guest.queue()).id)).toMatchObject({
+      status: "Failed",
+      failure: { code: expect.stringMatching(/^(SourceChanged|Unauthorized)$/) as unknown },
+    });
+    expect(removing.caps).toHaveLength(2);
+    expect(await ledger(guest.userId)).toMatchObject({ requests: 0, held: 0, reserved: 0 });
+  });
+
+  it("says that the item is too large when a call inside it does not fit any more", async () => {
+    const guest = await guestStudio({ maxTotalTokens: 1_000 });
+    const { model, caps } = meteredModel({ request: "x".repeat(750) });
+    const item = await runnerWith(model).run((await guest.queue()).id);
+    expect(item).toMatchObject({
+      status: "Failed",
+      failure: { code: "GuestQuotaExceeded", message: GUEST_CALL_TOO_LARGE_MESSAGE },
+    });
+    expect(caps).toHaveLength(1);
+    expect(await ledger(guest.userId)).toEqual({ requests: 0, held: 0, tokens: 200, reserved: 0 });
+  });
+
+  it("does not limit or count an owner account", async () => {
+    const ownerId = randomUUID();
+    await pool.query("INSERT INTO users (id, issuer, subject) VALUES ($1, 'iss', 'studio-owner')", [
+      ownerId,
+    ]);
+    const owner = await studioOf(ownerId);
+    const { model, caps } = meteredModel();
+    expect((await runnerWith(model).run((await owner.queue()).id)).status).toBe("Completed");
+    expect(caps).toEqual([undefined, undefined]);
+    expect(await ledger(ownerId)).toBeUndefined();
   });
 });

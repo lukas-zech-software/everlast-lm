@@ -1,6 +1,4 @@
-import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Embedder } from "@everlast-lm/cloud";
 import {
   AppError,
   type NoteAssistantAction,
@@ -19,7 +17,6 @@ import {
   type Pool,
   type ScopeSnapshot,
 } from "@everlast-lm/db";
-import { EMBEDDER } from "../cloud/tokens.ts";
 import { DATABASE_CONNECTION, type DatabaseConnection } from "../database/database.module.ts";
 import { ChatService } from "../chat/chat.service.ts";
 import { EffectiveLanguageService } from "../preferences/effective-language.service.ts";
@@ -91,7 +88,6 @@ export class NotesAssistantService {
 
   constructor(
     @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
-    @Inject(EMBEDDER) private readonly embedder: Embedder,
     private readonly noteSources: NoteSourceService,
     private readonly chat: ChatService,
     private readonly languages: EffectiveLanguageService,
@@ -103,7 +99,7 @@ export class NotesAssistantService {
   /** Checks run before the stream starts: notes exist here, the comparison scope is valid (C-02). */
   async prepare(request: NoteAssistantRequest): Promise<PreparedNoteAssistant> {
     const { ownerId, notebookId, body } = request;
-    await this.chat.assertGuestQuotaAvailable(ownerId, "notes_assistant");
+    await this.chat.assertGuestQuotaAvailable(ownerId);
     const notes = await getNoteRecords(this.database, ownerId, notebookId, body.note_ids);
     const comparison = ACTIONS[body.action].compares
       ? await captureScopeSnapshot(this.pool, ownerId, notebookId, body.active_source_ids)
@@ -184,18 +180,9 @@ export class NotesAssistantService {
     const queryText = composeNoteMarkdown(notes).slice(0, COMPARISON_QUERY_CHARS);
     let queryEmbedding: number[];
     try {
-      queryEmbedding =
-        (
-          await runWithTelemetryContext(
-            {
-              feature: "notes_assistant",
-              notebookId: snapshot.notebook_id,
-              userId: snapshot.owner_id,
-            },
-            () => this.embedder.embed([queryText], "RETRIEVAL_QUERY"),
-          )
-        )[0] ?? [];
+      queryEmbedding = await this.chat.embedForPreparedTurn(snapshot, "notes_assistant", queryText);
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError("RetryableFailure", 503, "The assistant is temporarily unavailable.", {
         cause: err,
       });

@@ -1,0 +1,29 @@
+---
+import { loadPitchContract } from "../lib/pitch-contract";
+import { route } from "../lib/site";
+
+const { audit_metadata: meta, positioning } = loadPitchContract();
+const aboutPath = route("about/");
+---
+<header class="pf-header">
+  <div class="container pf-header-inner">
+    <div class="pf-brand">
+      <a class="pf-brand-link" href={route()}>Lukas Zech</a>
+    </div>
+    <nav class="pf-nav" aria-label="Primary navigation">
+      <div class="pf-nav-links">
+        <a href={route("#workflow")}>How I work</a>
+        <a href={route("#claims")}>Five claims</a>
+        <a
+          href={aboutPath}
+          aria-current={Astro.url.pathname === aboutPath ? "page" : undefined}
+        >About me</a>
+        <a href={meta.repo_url} target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+      <a
+        class="btn btn-primary btn-sm"
+        href={route("#contact")}
+      >{positioning.primary_cta.nav_label}</a>
+    </nav>
+  </div>
+</header>

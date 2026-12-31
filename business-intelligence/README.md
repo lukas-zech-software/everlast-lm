@@ -224,12 +224,44 @@ pnpm bi:pricing --synthetic
 pnpm bi:pricing --from 2026-12-18 --to 2026-12-23 --billing-table <id>
 ```
 
-- **No real customers.** Reports from `dev` always carry the label "Simulated usage", because it comes from tests, not from customers. [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) can add more, but costs money on `dev`. The label cannot be changed.
+```bash
+# Own usage since guests can use dev (30 December 2026): list your own accounts, one ID per line
+pnpm bi:pricing --from <date> --to <date> --accounts <file> --billing-table <id>
+```
+
+```bash
+# Invited guests only
+pnpm bi:pricing --from <date> --to <date> --guests ~/.config/everlast-lm/guests.json --billing-table <id>
+```
+
+- **No real customers.** Reports on our own use of `dev` always carry the label "Simulated usage", because it comes from tests, not from customers. [`pnpm simulate:usage`](../specs/023-chat-monetization-report/contracts/cli.md#pnpm-simulateusage) can add more, but costs money on `dev`. The label cannot be changed.
+- **Guests are never mixed with our own use.** A report with `--guests` carries the label "Guest usage" and leaves out all other accounts and the test invitations. See [below](#report-on-invited-guests).
 - **Complete or nothing.** Google deletes this telemetry after 30 days. If anything is missing, the command names it and creates no report.
 - **Hosting** is the database, servers and storage, plus everything labelled `app=everlast-lm` except AI. It needs the billing export. Without it, only the cost including hosting is "not available".
 - Each report gets its own folder in `business-intelligence/reports/pricing/`, which is ignored by Git.
 
+The report behind the [answer to the CEO](../specs/023-chat-monetization-report/story/16-report.md) is saved here, because its telemetry expires in January 2027. It covers 18 to 23 December 2026. All six accounts belong to one person, so it shows our own tests and not customers.
+
+- [Data JSON](examples/2026-12-23-pricing-dev/data.json)
+- [HTML report](examples/2026-12-23-pricing-dev/report.html)
+
 All options and exit codes are in the [command contract](../specs/023-chat-monetization-report/contracts/cli.md).
+
+### Report on invited guests
+
+What we measure and the targets are in the [agreed measures](../specs/022-guest-invitation-access/story/03-measures.md).
+
+1. **Save the guest list** while the database runs. The connection is described in the [deployment guide](../docs/deploy-v4.7-guest-access.md). Keep the file outside the repository, because it contains account IDs and your notes.
+
+   ```bash
+   node scripts/guest-admin.mjs list --json > ~/.config/everlast-lm/guests.json
+   ```
+
+2. **Run the report** with `--guests`, from the day of the first visit. The last day on which this works is 29 days after that day, in UTC.
+3. **Read the cost of one guest.** Divide the total AI cost by the number of active accounts. If the total is above €1.50, run the report once per guest with a shortened list, because the target applies to each guest.
+4. **Publish counts only**, never the report itself. It lists the activity of each account.
+
+The command refuses other files, such as a plain list of account IDs. It leaves out every invitation with a note that starts with `smoke-test`, so use that note for your own tests and never for a real guest.
 
 ### Price List
 

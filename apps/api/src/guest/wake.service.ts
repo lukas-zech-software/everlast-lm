@@ -51,17 +51,12 @@ export class WakeService {
     await this.authorizePreWake(input.rawBody, input.authorization);
 
     const state = await this.deps.sqlController.getState();
-    if (state === "ready") {
-      await this.finishReady();
+    if (state === "ready" && (await this.finishReady())) {
       return { status: 200, body: { state: "ready" } };
     }
 
     try {
-      const nextState = await this.triggerSingleFlightStart();
-      if (nextState === "ready") {
-        await this.finishReady();
-        return { status: 200, body: { state: "ready" } };
-      }
+      if (state !== "ready") await this.triggerSingleFlightStart();
     } catch (err) {
       throw new AppError(
         "ServiceUnavailable",
@@ -74,10 +69,8 @@ export class WakeService {
       );
     }
 
-    // Schedule idle-check safety net even while starting so an abandoned wake auto-pauses cleanly.
-    await this.deps.idleScheduler
-      .scheduleIdleCheck(this.config.guestIdlePauseMinutes * 60)
-      .catch(() => undefined);
+    // An abandoned start must pause again too. One check per start is enough: each one keeps rescheduling itself.
+    if (state === "paused") await this.scheduleIdleCheck();
 
     return {
       status: 202,
@@ -158,11 +151,15 @@ export class WakeService {
     return p;
   }
 
-  private async finishReady(): Promise<void> {
-    if (!this.connection.lifecycle.isReady()) {
-      await this.connection.lifecycle.ensureReady();
-    }
+  /** False while Cloud SQL already reports a running instance but the database cannot be used yet (T055). */
+  private async finishReady(): Promise<boolean> {
+    if (!(await this.connection.lifecycle.tryReady())) return false;
     await this.deps.gateStorage.touchActivity().catch(() => undefined);
+    await this.scheduleIdleCheck();
+    return true;
+  }
+
+  private async scheduleIdleCheck(): Promise<void> {
     await this.deps.idleScheduler
       .scheduleIdleCheck(this.config.guestIdlePauseMinutes * 60)
       .catch(() => undefined);

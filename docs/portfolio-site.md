@@ -50,14 +50,14 @@ No application FR package, feature pin change, new live evaluation or cloud depl
   trailing slashes. Use one helper based on `import.meta.env.BASE_URL` for internal links and public assets.
   Derive canonicals and share images from the full route. Never hard-code domain-root paths in page content.
 - [x] Write failing fixture tests before implementing link resolution, draft exclusion and media fallback.
-  Provide shared navigation, skip link, focus styles, reduced motion, titles, descriptions, 404 and GitHub link.
+  Provide shared navigation, one footer menu on every page (`FooterNav.astro`), skip link, focus styles, reduced motion, titles, descriptions, 404 and GitHub link.
   Completion means direct reload of a nested route works under the project prefix on desktop and mobile.
 
 ### 2. Home and Product (D26, D30, NFR-SEC-01)
 
 - [x] `src/pages/index.astro` opens with a single benefit, the private-access notice, a large product visual,
   and three links labelled Explore the product, Inspect the engineering and Read the journal.
-  Use a short authorship line explaining human direction and agent-written implementation and tests.
+  Use a short authorship line naming agentic development: who sets goals and acceptance criteria, directs the coding agents and decides what ships.
 - [x] `src/pages/product.astro` follows a single example notebook from import through a cited answer,
   source inspection, changed selection, mind map and quiz. Use plain English captions and a link to the corresponding
   engineering decision. Place V01 above the tour, use S01 as its poster and reuse that visual on home.
@@ -75,7 +75,7 @@ chosen approach, drawback, evidence and a related journal or Product link.
 | architecture/ | What changed when the API and UI moved apart? | [Platform design](v4.5-platform-rebuild-design.md), [type proofs](../scripts/type-proofs.mjs), Cloud Run diagram and cost choices |
 | ai/ | Can a deselected source affect the next answer? | [Scope contract](../packages/contracts/src/scoped-context.ts), [chat service](../apps/api/src/chat/), hybrid retrieval, buffering and refusal |
 | evaluation/ | Does a valid citation support the claim? | [Eval suite](../packages/evals/), [v1 report](gate-v1-live-evaluation.md), [v4 report](gate-v4-live-evaluation.md). Mark release, sample, method and limitations beside every number. |
-| agentic-development/ | How did the owner steer and verify agent-written code? | [Agent instructions](../AGENTS.md), [audit](architecture-refactoring-baseline.md), [release orchestrator](../scripts/release-orchestrator/). Distinguish coding agents from runtime agents. |
+| agentic-development/ | How did the owner direct agentic development and verify the results? | [Agent instructions](../AGENTS.md), [audit](architecture-refactoring-baseline.md), [release orchestrator](../scripts/release-orchestrator/). Distinguish coding agents from runtime agents. |
 | observability/ | Why did the telemetry check miss a bad attribute? | [Weaver registry](../telemetry/registry/everlast.yaml), [negative checks](../specs/021-observability-telemetry/validation.md), [catalog](TELEMETRY_CATALOG.md). Weaver governs telemetry. |
 
 ### 4. Journal (D21, D24, D28, D30)

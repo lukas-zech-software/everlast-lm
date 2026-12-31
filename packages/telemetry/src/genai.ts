@@ -192,8 +192,8 @@ interface GeminiResponseShape {
  */
 export function geminiUsage(response: unknown): GenAiUsage | undefined {
   if (typeof response !== "object" || response === null) return undefined;
-  const { usageMetadata: usage, candidates } = response as GeminiResponseShape;
-  const finishReasons = (candidates ?? [])
+  const { usageMetadata: usage, candidates = [] } = response as GeminiResponseShape;
+  const finishReasons = candidates
     .map((candidate) => candidate.finishReason)
     .filter((reason): reason is string => typeof reason === "string")
     .map((reason) => reason.toLowerCase());

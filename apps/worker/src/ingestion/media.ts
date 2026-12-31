@@ -9,7 +9,12 @@ import {
   type CanonicalPage,
 } from "./extract.ts";
 import { guardedFetch, SsrfBlockedError, type WebAdapterOptions } from "./web.ts";
-import { sourceObjectPrefix, type NormalizedSource, type SourceAdapter } from "./pipeline.ts";
+import {
+  guestFileTypeUnavailable,
+  sourceObjectPrefix,
+  type NormalizedSource,
+  type SourceAdapter,
+} from "./pipeline.ts";
 
 /** Optional everlast-render audio preprocessing (M4A/MP4 → FLAC) ahead of Speech V2. */
 export interface AudioPreprocessor {
@@ -388,6 +393,7 @@ export function createVideoAdapter(options: VideoAdapterOptions): SourceAdapter 
       contentType: string,
       title?: string,
     ): Promise<NormalizedSource> => {
+      if (ctx.textOnly) throw guestFileTypeUnavailable();
       const mediaType = resolveStreamAudioMediaType(contentType);
       const written = await options.storage.write(
         `${sourceObjectPrefix(ctx.source)}media/${Date.now()}.${RENDER_FORMAT[mediaType]}`,

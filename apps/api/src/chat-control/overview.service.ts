@@ -1,4 +1,4 @@
-import { runWithGuestAiContext } from "@everlast-lm/cloud";
+import { isGuestLimit, runUncounted } from "@everlast-lm/cloud";
 import { runWithTelemetryContext } from "@everlast-lm/telemetry";
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -67,38 +67,21 @@ export class OverviewService {
 
     const material = await listScopeMaterial(this.pool, snapshot, PARAMETERS.chunks_per_source);
     const inScope = new Set(material.flatMap((m) => m.chunks.map((c) => c.chunk_id)));
-    const reserved = this.guestQuota
-      ? await this.guestQuota.reserveAiCall({
-          userId: ownerId,
-          feature: "overview",
-          mode: "background",
-        })
-      : null;
-    if (reserved === "exhausted") {
-      throw new AppError("RetryableFailure", 503, UNAVAILABLE);
-    }
     let generated: Awaited<ReturnType<StructuredModel["generateOverview"]>>;
     try {
-      const ran = await runWithGuestAiContext({ maxOutputTokens: reserved?.maxOutputTokens }, () =>
-        runWithTelemetryContext({ feature: "overview", notebookId, userId: ownerId }, () =>
-          this.model.generateOverview({
-            sources: material,
-            output_language: language,
-          }),
-        ),
+      generated = await runUncounted(
+        this.guestQuota,
+        { userId: ownerId, feature: "overview" },
+        () =>
+          runWithTelemetryContext({ feature: "overview", notebookId, userId: ownerId }, () =>
+            this.model.generateOverview({
+              sources: material,
+              output_language: language,
+            }),
+          ),
       );
-      generated = ran.result;
-      if (reserved && this.guestQuota) {
-        await this.guestQuota.settleAiCall({
-          reservationId: reserved.reservationId,
-          inputTokens: ran.usage.inputTokens,
-          outputTokens: ran.usage.outputTokens,
-        });
-      }
     } catch (err) {
-      if (reserved && this.guestQuota) {
-        await this.guestQuota.releaseAiCall(reserved.reservationId).catch(() => undefined);
-      }
+      if (isGuestLimit(err)) throw err;
       throw new AppError("RetryableFailure", 503, UNAVAILABLE, { cause: err });
     }
     const prompts = [...new Set(generated.starter_prompts.map((p) => p.trim()))].filter(

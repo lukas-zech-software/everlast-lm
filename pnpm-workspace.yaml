@@ -17,7 +17,18 @@ allowBuilds:
 peerDependencyRules:
   allowedVersions:
     typescript: "7"
-# NFR-SEC-01. ExcelJS 4.4.0 requests the affected 0.10.x stream reader.
-# Remove this scoped override when ExcelJS permits the patched range.
+# NFR-SEC-01. Scoped overrides for transitive security fixes; remove each when upstream permits the patched range.
 overrides:
+  # ExcelJS 4.4.0 requests the affected 0.10.x stream reader.
   "exceljs@4.4.0>unzipper": "0.12.5"
+  # GHSA-w5hq-g745-h8pq (uuid < 11.1.1). Both callers only use require("uuid").v4.
+  "exceljs@4.4.0>uuid": "11.1.1"
+  "gaxios@6.7.1>uuid": "11.1.1"
+  # GHSA-42h4-gpjh-8xhf et al. (domutils <= 4.0.2) and GHSA-4x64-245j-54h4 et al. (css-what < 8.1.0).
+  # Astro 7.5.2 pulls svgo 4.1.0 -> css-select 6.0.0; css-select 7.0.0 uses patched domutils 4.1.x and css-what 8.1.x.
+  "svgo@4.1.0>css-select": "7.0.0"
+  "svgo@4.1.0>css-what": "8.1.0"
+  # GHSA-wp8c-jm64-5g84 (parse5 < 8.1.1); keeps @types/jsdom@30.0.0 aligned with workspace parse5 8.1.x.
+  "parse5@>=8.0.0 <8.1.1": "^8.1.1"
+  # GHSA-p9q2-3w37-w9wr (minimatch >= 11.0.0, < 11.0.25); leaves unaffected minimatch 3.x and 5.x untouched.
+  "minimatch@>=11.0.0 <11.0.25": "^11.0.25"

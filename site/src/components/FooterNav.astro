@@ -1,0 +1,91 @@
+---
+import { loadPitchContract } from "../lib/pitch-contract";
+import { repository, route } from "../lib/site";
+
+const { linkedin, calendar_url } = loadPitchContract().positioning.primary_cta;
+const profile = repository.slice(0, repository.lastIndexOf("/"));
+
+const groups = [
+  {
+    name: "Lukas Zech",
+    links: [
+      { name: "Home", href: route() },
+      { name: "How I work", href: route("#workflow") },
+      { name: "Five claims", href: route("#claims") },
+      { name: "About me", href: route("about/") },
+    ],
+  },
+  {
+    name: "Project",
+    links: [
+      { name: "Product tour", href: route("product/") },
+      { name: "Engineering", href: route("engineering/") },
+      { name: "Journal", href: route("journal/") },
+      { name: "Repository", href: repository },
+    ],
+  },
+  {
+    name: "Contact",
+    links: [
+      { name: "Discuss a role", href: route("#contact") },
+      { name: "Book a 15-minute intro", href: calendar_url },
+      { name: "LinkedIn", href: linkedin },
+      { name: "GitHub profile", href: profile },
+    ],
+  },
+];
+---
+<nav class="footer-nav" aria-label="Footer navigation">
+  {groups.map((group) => (
+    <div>
+      <p>{group.name}</p>
+      <ul>
+        {group.links.map(({ name, href }) => href && (
+          <li>
+            <a href={href} aria-current={href === Astro.url.pathname ? "page" : undefined}>
+              {name}{href.startsWith("https:") && <span aria-hidden="true">&nbsp;↗</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</nav>
+
+<style>
+  /* Colours come from the surrounding footer, so the menu fits the light and the dark layout. */
+  .footer-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 1.75rem 2rem;
+    flex: 1 1 min(100%, 32rem);
+    min-width: 0;
+    max-width: 44rem;
+    font-family: "Inter Variable", system-ui, sans-serif;
+    font-size: 0.9rem;
+  }
+
+  p {
+    margin: 0 0 0.35rem;
+    font-weight: 650;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  a {
+    display: inline-block;
+    padding-block: 0.3rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a:hover,
+  a[aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+</style>

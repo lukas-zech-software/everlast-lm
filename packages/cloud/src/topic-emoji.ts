@@ -2,7 +2,7 @@ import { geminiUsage, runWithFeature, withGenAiSpan } from "@everlast-lm/telemet
 import { GoogleGenAI } from "@google/genai";
 import { NotebookIconSchema } from "@everlast-lm/contracts";
 import { resolveEnterpriseGeminiConfig, type EnterpriseGeminiConfig } from "./gemini-config.ts";
-import { capMaxOutputTokens, reportTokenUsage } from "./ai-usage-context.ts";
+import { capMaxOutputTokens, meterGuestCall } from "./ai-usage-context.ts";
 
 // Topic emoji enrichment adapter (FR-WM-02, NFR-SEC-01, D23, CC-09).
 // Optional first-Ready enrichment: every failure mode resolves to `null`.
@@ -131,12 +131,15 @@ export class VertexTopicEmojiClient implements TopicEmojiClient {
       }),
       config: { temperature: 0, maxOutputTokens: capMaxOutputTokens(16) ?? 16, thinkingConfig },
     };
-    const response = await withGenAiSpan(
-      { operation: "generate_content", model, input: request }, // DEV-10 R3: recorded in mode full only
-      () => genai.models.generateContent(request),
-      geminiUsage,
+    const response = await meterGuestCall(
+      { request, maxOutputTokens: request.config.maxOutputTokens, usage: geminiUsage },
+      () =>
+        withGenAiSpan(
+          { operation: "generate_content", model, input: request }, // DEV-10 R3: recorded in mode full only
+          () => genai.models.generateContent(request),
+          geminiUsage,
+        ),
     );
-    reportTokenUsage(geminiUsage(response));
     return response.text ?? "";
   }
 }
