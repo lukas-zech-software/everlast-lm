@@ -542,18 +542,23 @@ const GCLOUD_MUTATING_VERBS = [
   "create",
   "delete",
   "deploy",
+  "destroy",
   "disable",
   "enable",
   "execute",
+  "failover",
   "import",
+  "move",
   "patch",
   "promote",
   "publish",
   "replace",
   "reset",
   "resize",
+  "restore",
   "restart",
   "rollback",
+  "rotate",
   "start",
   "stop",
   "submit",
@@ -617,22 +622,22 @@ function toShellText(summary) {
   return text.replace(/\\\r?\n/g, " ");
 }
 
-const SCRIPT_PATH = /([\w.-]+\.(?:sh|bash|zsh|py|[cm]?[jt]s)|Makefile)["\\]/;
+const SCRIPT_PATHS = /([\w.-]+\.(?:sh|bash|zsh|py|[cm]?[jt]s)|Makefile)(?=["'\\\s]|$)/g;
 
-/** Commands the agent ran, plus the text of any script it wrote and then named in a command. */
+/** Commands the agent ran, plus the text of any script it wrote and then named in another command. */
 function collectShellTrace(toolEvents) {
-  const executes = (ev) => !NON_EXECUTING_TOOLS.has(ev.name.toLowerCase());
-  const shellTrace = toolEvents
-    .filter(executes)
-    .map((ev) => toShellText(ev.summary))
-    .join("\n");
+  const commands = toolEvents.map((ev) =>
+    NON_EXECUTING_TOOLS.has(ev.name.toLowerCase()) ? "" : toShellText(ev.summary),
+  );
   const executedScripts = toolEvents
-    .filter((ev) => {
-      const scriptName = executes(ev) ? null : ev.summary.match(SCRIPT_PATH)?.[1];
-      return scriptName && shellTrace.includes(scriptName);
-    })
-    .map((ev) => toShellText(ev.summary));
-  return [shellTrace, ...executedScripts].join("\n");
+    .filter((ev, index) =>
+      [...new Set([...ev.summary.matchAll(SCRIPT_PATHS)].map(([, name]) => name))].some((name) =>
+        commands.some((command, other) => other !== index && command.includes(name)),
+      ),
+    )
+    // Patches prefix added lines with "+", which would hide the command start.
+    .map((ev) => toShellText(ev.summary).replace(/^\+/gm, ""));
+  return [...commands, ...executedScripts].join("\n");
 }
 
 function extractHclBlock(hclText, headerPattern) {
