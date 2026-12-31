@@ -324,13 +324,18 @@ const JSON_SCHEMA_TYPES = new Map<string, string>([
   ["BOOLEAN", "boolean"],
 ]);
 
-function toStandardJsonSchema(schema: unknown): unknown {
+/** Convert OpenAPI-style Gemini schema (`type: "OBJECT"`, `nullable: true`) to standard JSON Schema. */
+export function toStandardJsonSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toStandardJsonSchema);
   if (!schema || typeof schema !== "object") return schema;
+  const record = schema as Record<string, unknown>;
+  const isNullable = record.nullable === true;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(schema)) {
+  for (const [k, v] of Object.entries(record)) {
+    if (k === "nullable") continue;
     if (k === "type" && typeof v === "string") {
-      out[k] = JSON_SCHEMA_TYPES.get(v) ?? v;
+      const mapped = JSON_SCHEMA_TYPES.get(v) ?? v;
+      out[k] = isNullable ? [mapped, "null"] : mapped;
     } else {
       out[k] = toStandardJsonSchema(v);
     }

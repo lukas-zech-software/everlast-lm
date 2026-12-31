@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createGroundedModelFromEnv,
   AdkGroundedModel,
+  DEFAULT_GROUNDED_MODEL_TIMEOUT_MS,
   ModelUnavailableError,
 } from "../src/chat/model.ts";
 
@@ -123,8 +124,15 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
         expect(request.body.generationConfig).toMatchObject({
           thinkingConfig: { thinkingLevel: "LOW" },
           responseMimeType: "application/json",
+          responseJsonSchema: {
+            type: "object",
+            required: ["status", "sentences"],
+          },
         });
+        expect(request.body.generationConfig).not.toHaveProperty("responseSchema");
+        expect(request.headers.get("x-server-timeout")).toBe("120");
       }
+      expect(DEFAULT_GROUNDED_MODEL_TIMEOUT_MS).toBe(120_000);
       expect(model.id).toBe("vertex:eu:gemini-3.8-flash");
       expect(requests[0]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
       expect(requests[1]!.body.generationConfig).not.toHaveProperty("maxOutputTokens");
@@ -155,6 +163,224 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
       expect(direct.body.generationConfig).toMatchObject({
         thinkingConfig: { thinkingLevel: "MINIMAL" },
       });
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        metadata.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
+  it("logs raw HTTP error body, server-timing, and retry-after on non-OK Vertex responses", async () => {
+    const metadata = createServer((request, response) => {
+      if (
+        request.url?.split("?")[0] !== "/computeMetadata/v1/instance/service-accounts/default/token"
+      ) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { "Metadata-Flavor": "Google", "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          access_token: "fixture-adc-token",
+          expires_in: 3600,
+          token_type: "Bearer",
+        }),
+      );
+    });
+    metadata.listen(0, "127.0.0.1");
+    await once(metadata, "listening");
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      vi.stubEnv("GCE_METADATA_HOST", `127.0.0.1:${(metadata.address() as AddressInfo).port}`);
+      vi.stubEnv("METADATA_SERVER_DETECTION", "assume-present");
+      vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", undefined);
+      vi.stubEnv("CLOUDSDK_CONFIG", "/nonexistent-everlast-adc-fixture");
+
+      const errorPayload = JSON.stringify({
+        error: {
+          code: 429,
+          status: "RESOURCE_EXHAUSTED",
+          message: "Resource exhausted (Bearer secret-token-value)",
+        },
+      });
+      const fetchMetadata = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: string | URL | Request, init: RequestInit) => {
+        const target = new URL(url instanceof Request ? url.url : url);
+        if (target.host === process.env.GCE_METADATA_HOST) return fetchMetadata(url, init);
+        return new Response(errorPayload, {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "server-timing": "gfet4t7; dur=43831",
+            "retry-after": "12",
+          },
+        });
+      });
+
+      const model = new AdkGroundedModel({
+        project: "approved-project",
+        location: "eu",
+        model: "gemini-3.8-flash",
+      });
+      await expect(model.generate({ question: "Q?", chunks: [], history: [] })).rejects.toThrow(
+        "Model error 429",
+      );
+
+      const lines = stdout.mock.calls
+        .map(([chunk]) => String(chunk))
+        .flatMap((text) => text.split("\n"))
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      const entry = lines.find((l) => l.message === "Vertex AI grounded chat HTTP error");
+      expect(entry).toMatchObject({
+        severity: "WARNING",
+        upstream_status: 429,
+        server_timing: "gfet4t7; dur=43831",
+        retry_after: "12",
+      });
+      expect(entry?.error_body).toContain("RESOURCE_EXHAUSTED");
+      expect(entry?.error_body).not.toContain("secret-token-value");
+    } finally {
+      stdout.mockRestore();
+      await new Promise<void>((resolve, reject) =>
+        metadata.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
+  it("preserves abortSignal.reason as Model request timed out instead of INVOCATION_ABORTED", async () => {
+    const model = new AdkGroundedModel({
+      project: "test",
+      location: "eu",
+      model: "gemini-3.8-flash",
+      timeoutMs: 30,
+    });
+    // eslint-disable-next-line require-yield -- waits for abort before emitting anything
+    vi.spyOn(model.llm, "generateContentAsync").mockImplementation(
+      async function* (_req, _stream, abortSignal) {
+        await new Promise((_resolve, reject) => {
+          const rejectReason = () => {
+            const reason: unknown = abortSignal?.reason;
+            reject(reason instanceof Error ? reason : new Error("aborted"));
+          };
+          if (abortSignal?.aborted) {
+            rejectReason();
+            return;
+          }
+          abortSignal?.addEventListener("abort", rejectReason, { once: true });
+        });
+      },
+    );
+
+    await expect(model.generate({ question: "Q?", chunks: [], history: [] })).rejects.toThrow(
+      "Model request timed out",
+    );
+  });
+
+  it("preserves a caller abort reason instead of INVOCATION_ABORTED", async () => {
+    const model = new AdkGroundedModel({
+      project: "test",
+      location: "eu",
+      model: "gemini-3.8-flash",
+      timeoutMs: 5_000,
+    });
+    const controller = new AbortController();
+    // eslint-disable-next-line require-yield -- waits for caller abort
+    vi.spyOn(model.llm, "generateContentAsync").mockImplementation(
+      async function* (_req, _stream, abortSignal) {
+        await new Promise((_resolve, reject) => {
+          abortSignal?.addEventListener("abort", () => reject(new Error("inner abort")), {
+            once: true,
+          });
+        });
+      },
+    );
+
+    const pending = model.generate({
+      question: "Q?",
+      chunks: [],
+      history: [],
+      signal: controller.signal,
+    });
+    controller.abort(new Error("caller cancelled"));
+    await expect(pending).rejects.toThrow("caller cancelled");
+  });
+
+  it("converts nullable responseSchema fields to standard JSON Schema for responseJsonSchema", async () => {
+    const metadata = createServer((request, response) => {
+      if (
+        request.url?.split("?")[0] !== "/computeMetadata/v1/instance/service-accounts/default/token"
+      ) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { "Metadata-Flavor": "Google", "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          access_token: "fixture-adc-token",
+          expires_in: 3600,
+          token_type: "Bearer",
+        }),
+      );
+    });
+    metadata.listen(0, "127.0.0.1");
+    await once(metadata, "listening");
+    try {
+      vi.stubEnv("GCE_METADATA_HOST", `127.0.0.1:${(metadata.address() as AddressInfo).port}`);
+      vi.stubEnv("METADATA_SERVER_DETECTION", "assume-present");
+      vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", undefined);
+      vi.stubEnv("CLOUDSDK_CONFIG", "/nonexistent-everlast-adc-fixture");
+
+      let body: Record<string, unknown> | undefined;
+      const fetchMetadata = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: string | URL | Request, init: RequestInit) => {
+        const target = new URL(url instanceof Request ? url.url : url);
+        if (target.host === process.env.GCE_METADATA_HOST) return fetchMetadata(url, init);
+        body = JSON.parse(typeof init.body === "string" ? init.body : "{}") as Record<
+          string,
+          unknown
+        >;
+        return Response.json({
+          candidates: [
+            {
+              content: {
+                role: "model",
+                parts: [{ text: JSON.stringify({ status: "not_in_sources", sentences: [] }) }],
+              },
+              finishReason: "STOP",
+            },
+          ],
+        });
+      });
+
+      const model = new AdkGroundedModel({
+        project: "approved-project",
+        location: "eu",
+        model: "gemini-3.8-flash",
+        codeExecution: true,
+      });
+      await model.generate({ question: "Sum?", chunks: [], history: [] });
+
+      const config = body?.generationConfig as Record<string, unknown>;
+      expect(config).not.toHaveProperty("responseSchema");
+      expect(config.responseJsonSchema).toMatchObject({
+        type: "object",
+        required: ["status", "sentences"],
+        properties: {
+          computation: {
+            properties: {
+              dataset: {
+                items: {
+                  properties: {
+                    unit: { type: ["string", "null"] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      expect(JSON.stringify(config.responseJsonSchema)).not.toContain('"nullable"');
     } finally {
       await new Promise<void>((resolve, reject) =>
         metadata.close((error) => (error ? reject(error) : resolve())),
