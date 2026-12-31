@@ -145,3 +145,14 @@ cited passage as the guide loads (FR-SI-02, FR-SI-04, FR-GC-03).
 Manual CC-09 review of the follow-up diff found only presentation changes and the two
 browser-safe font assets. API calls, source scope, authorization, quota, cancellation, transactions,
 and publication retain their existing owners and interfaces. No new legacy exceptions apply.
+
+## Grounded chat transport hardening follow-up (FR-GC-01, FR-GC-02, FR-GC-08, NFR-SEC-01, CC-09)
+
+Following the 2026-12-31 `dev` incident (four 60 s timeouts masked as `INVOCATION_ABORTED` and one 43.8 s Vertex EU `429`), `AdkGroundedModel` preserves `abortSignal.reason`, logs credential-masked HTTP error bodies with `server-timing` and `retry-after` on non-OK responses, aligns its default timeout with Studio (`120_000 ms`, also passed as `httpOptions.timeout` / `X-Server-Timeout`), and converts ADK's OpenAPI-style `responseSchema` to standard JSON Schema via the shared `toStandardJsonSchema` helper (`responseJsonSchema`, including `nullable: true` -> `type: [<type>, "null"]`). `countInput` counts `responseJsonSchema` bytes when present so guest metering stays accurate (`FR-GA-05`).
+
+| SRS IDs | Owner and paths | Responsibility and allowed dependencies | Composition and public interfaces | Regression evidence |
+| --- | --- | --- | --- | --- |
+| FR-GC-01, FR-GC-02, NFR-SEC-01 | `packages/cloud/src/structured-generation.ts` | Adapter helper converting OpenAPI-style Gemini schemas (including `nullable: true`) to standard JSON Schema; no new dependencies | Re-exported via existing `packages/cloud/src/index.ts` (`export * from "./structured-generation.ts"`) as `toStandardJsonSchema` | `packages/cloud/test/structured-generation.test.ts` |
+| FR-GC-01, FR-GC-02, FR-GC-08, NFR-SEC-01 | `apps/api/src/chat/model.ts` | Model adapter owning Vertex transport options, `responseJsonSchema` conversion, non-OK HTTP failure logging (masked via `@everlast-lm/telemetry`), timeout default (`120_000 ms`), and `abortSignal.reason` preservation | Existing `AdkGroundedModel` / `createGroundedModelFromEnv` wired in `apps/api/src/cloud/cloud.module.ts`; exports `DEFAULT_GROUNDED_MODEL_TIMEOUT_MS` | `apps/api/test/chat-routing.test.ts`, `apps/api/test/chat-session-cleanup.test.ts` |
+
+No new package dependency edges, routes, SQL queries, or legacy architecture exceptions are introduced. Authorization, snapshot scoping (`C-02`), guest metering (`FR-GA-05`), cancellation, transactions, and publication keep their existing owners.

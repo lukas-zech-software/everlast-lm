@@ -36,6 +36,23 @@ describe("US2: Guest wake screen & polling (FR-GA-04, SC-004)", () => {
     );
   });
 
+  const wakeExplanation =
+    "The delay is a known limitation of on-demand starts and stops on Google Cloud’s low-cost Cloud SQL tier. Avoiding it would require paying for continuous database availability.";
+
+  it("explains the Cloud SQL startup delay below the estimate (T056, FR-GA-04)", () => {
+    render(<GuestWakeScreen />);
+    const estimate = screen.getByText(/This usually takes about 4 minutes\./);
+    expect(estimate.nextElementSibling).toBe(screen.getByText(wakeExplanation));
+  });
+
+  it.each(["Validating your invitation link…", "The database failed to start."])(
+    "omits the startup explanation for the custom message %s (T056, FR-GA-04)",
+    (message) => {
+      render(<GuestWakeScreen message={message} />);
+      expect(screen.queryByText(wakeExplanation)).toBeNull();
+    },
+  );
+
   it("shows GuestWakeScreen while polling 202 starting and transitions to disclaimer once 200 ready + redeem", async () => {
     let wakeCalls = 0;
     const fetchMock = vi.fn((url: string) => {

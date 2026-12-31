@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   createEnterpriseStructuredGenerator,
   createVertexStructuredGenerationFromEnv,
+  toStandardJsonSchema,
   type GenAiFactoryOptions,
   type StructuredGenerationInput,
 } from "../src/index.ts";
@@ -398,5 +399,45 @@ describe("Vertex StructuredGenerationClient (FR-SI-02, FR-GC-04/05, D23, NFR-SEC
     expect(written.join("")).toContain("secret-detail");
     expect(written.join("")).not.toContain(material.chunks[0]!.text);
     warn.mockRestore();
+  });
+
+  it("toStandardJsonSchema converts OpenAPI types and nullable flags to standard JSON Schema", () => {
+    expect(
+      toStandardJsonSchema({
+        type: "OBJECT",
+        properties: {
+          items: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                unit: { type: "STRING", nullable: true },
+                count: { type: "INTEGER" },
+              },
+              required: ["count"],
+            },
+          },
+        },
+        required: ["items"],
+        propertyOrdering: ["items"],
+      }),
+    ).toStrictEqual({
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              unit: { type: ["string", "null"] },
+              count: { type: "integer" },
+            },
+            required: ["count"],
+          },
+        },
+      },
+      required: ["items"],
+      propertyOrdering: ["items"],
+    });
   });
 });
