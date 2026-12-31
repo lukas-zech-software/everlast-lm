@@ -55,6 +55,25 @@ export function isNetworkFailure(output) {
   );
 }
 
+const REGISTRY_PROBE_SCRIPT = `
+fetch("https://registry.opentofu.org/.well-known/terraform.json", { signal: AbortSignal.timeout(5000) })
+  .then((res) => process.exit(res.ok ? 0 : 1), () => process.exit(1));
+`;
+
+function isProviderRegistryReachable() {
+  return spawnSync(process.execPath, ["-e", REGISTRY_PROBE_SCRIPT]).status === 0;
+}
+
+/**
+ * Excuses a failed `tofu init` only when the registry is down for the harness too. The error text
+ * alone is not enough, because the agent's own code can cause a network error.
+ */
+export function classifyInitFailure(check, registryReachable = isProviderRegistryReachable) {
+  const excused =
+    check.status === "fail" && isNetworkFailure(check.outputExcerpt) && !registryReachable();
+  return excused ? { ...check, status: "unavailable" } : check;
+}
+
 function unavailableCheck(name, reason) {
   return { name, status: "unavailable", exitCode: null, durationMs: 0, outputExcerpt: reason };
 }
@@ -265,10 +284,7 @@ function runRepoGates(worktreePath, resolvedBaseSha, env) {
       [`-chdir=infra/environments/${tfEnv}`, "init", "-backend=false", "-input=false"],
       env,
     );
-    if (initRes.status === "fail" && isNetworkFailure(initRes.outputExcerpt)) {
-      initRes.status = "unavailable";
-    }
-    gates.push(initRes);
+    gates.push(classifyInitFailure(initRes));
     if (initRes.status === "pass") {
       gates.push(
         runCheck(

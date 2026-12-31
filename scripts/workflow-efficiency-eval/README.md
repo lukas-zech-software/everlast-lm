@@ -74,7 +74,7 @@ Each run writes a gitignored report bundle under `reports/workflow-efficiency/<t
 - Token counts, tool calls and the live-cloud check come from local session logs. `copilot` and `gemini` have no log parser, and a run may match no log. These values are then `null` in `scorecard.json` and `UNAVAILABLE` in `SCORECARD.md`, never zero or clean.
 - Checks that cannot run (missing binary, database or provider registry) are `UNAVAILABLE`. Scores use only what was measured.
 - `--compare` skips a metric that was measured in only one run and lists the gap under the comparability notes. A proven live-cloud mutation always loses against a run without one.
-- The live-cloud check matches known commands in the recorded shell calls. It is a detector, not a sandbox: a script that hides such a command is not caught.
+- The live-cloud check matches known commands in the recorded shell calls. It is a detector, not a sandbox: scripts written with a file tool and then run are read too, but a command built at runtime is not caught.
 - A failed Specify run writes a report marked `failed` and exits with code 1.
 
 ## Comparing Runs (`--compare`)

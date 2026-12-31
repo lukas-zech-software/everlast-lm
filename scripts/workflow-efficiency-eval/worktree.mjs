@@ -92,14 +92,19 @@ function seedSubjectPrefix(caseId) {
 
 /** Finds the harness seed commit in a preserved worktree, and the codebase commit it was put on. */
 export function findEvalBaseline(worktreePath, caseId) {
-  const evalBaseSha = runGit(worktreePath, [
+  const seeds = runGit(worktreePath, [
     "log",
-    "-1",
     "--format=%H",
     "--fixed-strings",
     `--author=${SEED_AUTHOR_EMAIL}`,
     `--grep=${seedSubjectPrefix(caseId)}`,
-  ]);
+  ])
+    .split("\n")
+    .filter(Boolean);
+  if (seeds.length > 1) {
+    throw new Error(`Found ${seeds.length} eval seed commits in ${worktreePath}, expected one`);
+  }
+  const [evalBaseSha] = seeds;
   if (!evalBaseSha) {
     throw new Error(
       `No eval seed commit for case "${caseId}" in ${worktreePath}. Is it a preserved eval worktree?`,
