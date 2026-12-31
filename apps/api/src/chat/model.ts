@@ -11,13 +11,17 @@ import {
   capMaxOutputTokens,
   meterGuestCall,
   resolveEnterpriseGeminiConfig,
+  toStandardJsonSchema,
   type EnterpriseGeminiConfig,
 } from "@everlast-lm/cloud";
 import {
+  FULL_TELEMETRY_CONTENT,
   geminiUsage,
   getTelemetryContext,
+  maskCredentials,
   runWithTelemetryContext,
   withGenAiSpan,
+  writeLogEntry,
 } from "@everlast-lm/telemetry";
 import {
   UnverifiableDraftError,
@@ -91,10 +95,28 @@ const CODE_CORRECTION_RESPONSE_SCHEMA = {
   required: ["code"],
 } as const;
 
+/** Matches Studio's `gemini-3.8-flash` EU transport margin (`docs/gate-v4-live-evaluation.md`). */
+export const DEFAULT_GROUNDED_MODEL_TIMEOUT_MS = 120_000;
+
+const ERROR_BODY_LIMIT = FULL_TELEMETRY_CONTENT ? 16_384 : 2_000;
+
+function logHttpFailure(model: string, response: Response, rawBody: string): void {
+  const masked = maskCredentials(rawBody);
+  const errorBody = typeof masked === "string" ? masked.slice(0, ERROR_BODY_LIMIT) : "";
+  writeLogEntry("WARNING", "Vertex AI grounded chat HTTP error", {
+    model,
+    upstream_status: response.status,
+    server_timing: response.headers.get("server-timing"),
+    retry_after: response.headers.get("retry-after"),
+    error_body: errorBody,
+  });
+}
+
 class SingleAttemptGemini extends Gemini {
   private readonly httpOptions: AdkModelConfig["httpOptions"];
+  private readonly timeoutMs: number;
 
-  constructor(config: AdkModelConfig) {
+  constructor(config: AdkModelConfig, timeoutMs: number) {
     super({
       model: config.model,
       vertexai: true,
@@ -102,10 +124,30 @@ class SingleAttemptGemini extends Gemini {
       location: config.location,
     });
     this.httpOptions = config.httpOptions;
+    this.timeoutMs = timeoutMs;
   }
 
   protected override getHttpOptions(): AdkHttpOptions {
-    return { ...super.getHttpOptions(), ...this.httpOptions, retryOptions: { attempts: 1 } };
+    const baseOptions = { ...super.getHttpOptions(), ...this.httpOptions };
+    const delegateFetch = baseOptions.fetch ?? globalThis.fetch;
+    const model = this.model;
+    const loggingFetch: typeof globalThis.fetch = async (input, init) => {
+      const response = await delegateFetch(input, init);
+      if (!response.ok) {
+        const rawBody = await response
+          .clone()
+          .text()
+          .catch(() => "");
+        logHttpFailure(model, response, rawBody);
+      }
+      return response;
+    };
+    return {
+      ...baseOptions,
+      timeout: this.timeoutMs,
+      fetch: loggingFetch,
+      retryOptions: { attempts: 1 },
+    };
   }
 
   override async *generateContentAsync(
@@ -114,10 +156,18 @@ class SingleAttemptGemini extends Gemini {
     abortSignal?: AbortSignal,
   ): AsyncGenerator<LlmResponse, void> {
     const capped = capMaxOutputTokens(llmRequest.config?.maxOutputTokens);
-    const effectiveRequest: LlmRequest =
-      capped === undefined
-        ? llmRequest
-        : { ...llmRequest, config: { ...llmRequest.config, maxOutputTokens: capped } };
+    const baseConfig = llmRequest.config ?? {};
+    const { responseSchema, ...restConfig } = baseConfig;
+    const useJsonSchema =
+      responseSchema !== undefined && baseConfig.responseJsonSchema === undefined;
+    const effectiveRequest: LlmRequest = {
+      ...llmRequest,
+      config: {
+        ...(useJsonSchema ? restConfig : baseConfig),
+        ...(useJsonSchema ? { responseJsonSchema: toStandardJsonSchema(responseSchema) } : {}),
+        ...(capped === undefined ? {} : { maxOutputTokens: capped }),
+      },
+    };
     // Answers are buffered anyway (D13), so the whole call can be metered at once (FR-GA-05).
     const responses = super.generateContentAsync(effectiveRequest, stream, abortSignal);
     yield* await meterGuestCall(
@@ -147,7 +197,10 @@ class SingleAttemptGemini extends Gemini {
         }),
     );
     if (totalTokens === undefined) throw new Error("Qualified token count unavailable");
-    return totalTokens + Buffer.byteLength(JSON.stringify(config?.responseSchema ?? {}));
+    return (
+      totalTokens +
+      Buffer.byteLength(JSON.stringify(config?.responseJsonSchema ?? config?.responseSchema ?? {}))
+    );
   }
 }
 
@@ -174,8 +227,8 @@ export class AdkGroundedModel implements GroundedModel {
 
   constructor(config: AdkModelConfig) {
     this.id = `vertex:${config.location}:${config.model}`;
-    this.timeoutMs = config.timeoutMs ?? 60_000;
-    this.llm = new SingleAttemptGemini(config);
+    this.timeoutMs = config.timeoutMs ?? DEFAULT_GROUNDED_MODEL_TIMEOUT_MS;
+    this.llm = new SingleAttemptGemini(config, this.timeoutMs);
     const generationConfig: AdkGenerateContentConfig = {
       temperature: 0,
       candidateCount: 1,
@@ -292,6 +345,9 @@ export class AdkGroundedModel implements GroundedModel {
       abortSignal,
     })) {
       if (event.errorCode) {
+        if (event.errorCode === "INVOCATION_ABORTED" && abortSignal.aborted) {
+          throw abortSignal.reason ?? new ModelUnavailableError(`Model error ${event.errorCode}`);
+        }
         throw new ModelUnavailableError(`Model error ${event.errorCode}`);
       }
       if (isFinalResponse(event)) {
