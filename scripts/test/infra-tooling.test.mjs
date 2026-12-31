@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { buildFilter, formatEntry, readEntries } from "../infra-logs.mjs";
+import { buildFilter, formatEntry, maskEntry, readEntries } from "../infra-logs.mjs";
 import { collectStatus } from "../infra-status.mjs";
 import { createRequest, parseInfraArgs, UsageError } from "../infra/gcp.mjs";
 import { createMetrics } from "../infra/metrics.mjs";
@@ -165,13 +165,35 @@ const entry = (fields) => ({
   resource: { labels: { service_name: API } },
   ...fields,
 });
-const line = (fields) => stripVTControlCharacters(formatEntry(entry(fields)));
+const line = (fields) => stripVTControlCharacters(formatEntry(maskEntry(entry(fields))));
 
-test("a request line hides the query and the media access key", () => {
+test("a request line hides the query and the access keys in a path", () => {
   const text = (requestUrl) =>
     line({ httpRequest: { requestMethod: "GET", status: 200, latency: "0.0125s", requestUrl } });
   assert.match(text("https://x.test/login?code=PLANTED"), /api\s+GET 200 13 ms \/login$/);
-  assert.match(text("https://x.test/media/PLANTED"), /\/media\/\[hidden\]$/);
+  assert.match(text("https://x.test/media/PLANTED"), /\/media\/\[masked\]$/);
+  assert.match(text("https://x.test/invite/PLANTED"), /\/invite\/\[masked\]$/);
+  assert.match(text("https://x.test/%c0"), /\/%c0$/);
+  assert.match(text("https://x.test/_next/static/media/a.woff2"), /\/static\/media\/a\.woff2$/);
+});
+
+test("no view shows a credential from any field (NFR-SEC-01, FR-GA-01)", () => {
+  const planted = entry({
+    httpRequest: {
+      requestUrl: "https://x.test/auth/callback?code=PLANTED",
+      referer: "https://x.test/invite/PLANTED",
+    },
+    jsonPayload: {
+      message: "failed with Bearer PLANTED at https://x.test/media/PLANTED?x=1",
+      password: "PLANTED",
+      note: "kept",
+    },
+  });
+  const json = JSON.stringify(maskEntry(planted));
+  assert.ok(!json.includes("PLANTED"), json);
+  assert.ok(json.includes("kept"));
+  const { httpRequest: _request, ...payloadOnly } = planted;
+  assert.ok(!formatEntry(maskEntry(payloadOnly)).includes("PLANTED"));
 });
 
 test("a log line cannot control the terminal", () => {

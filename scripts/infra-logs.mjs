@@ -4,6 +4,7 @@
  * Read-only. Run `pnpm infra:logs --help` for the options.
  */
 import { styleText } from "node:util";
+import { maskCredentials } from "../packages/telemetry/src/index.ts";
 import {
   checkEnvironment,
   connect,
@@ -30,10 +31,12 @@ Options:
   --severity <s>     Lowest severity: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL.
                      Plain text on stdout or stderr often has none and is then left out.
   --limit <n>        Newest entries to show (default: 500, up to 5000)
-  --json             Complete entries, one JSON object per line. The default view shortens long lines.
+  --json             All fields, one JSON object per line. The default view shortens long lines.
   --env <name>       dev, staging or prod (default: dev)
   --project <id>     Google Cloud project (default: GCP_PROJECT_ID, then gcloud config)
   --help             Show this help
+
+Known credentials are masked in both views. User content is not: do not publish the output.
 
 Examples:
   pnpm infra:logs
@@ -112,15 +115,18 @@ function sourceOf({ resource, labels }) {
   return labels?.container_name === "otel-collector" ? `${name}/otel` : name;
 }
 
-/** Only the path: a query can hold a sign-in code, and a media path is itself an access key. */
-function safePath(url) {
-  const path = URL.canParse(url) ? new URL(url).pathname : url.split("?")[0];
-  return path.replace(/^\/media\/.+/, "/media/[hidden]");
-}
+/** The path of a media file or an invitation is itself an access key. `/_next/static/media/` holds public fonts. */
+const KEY_PATH = /(?<!\/static)(\/(?:media|invite)\/)[^\s"\\?#]+/gi;
+
+/** Masks credentials in the complete entry (NFR-SEC-01, FR-GA-01), for the default view and for `--json`. */
+export const maskEntry = (entry) =>
+  JSON.parse(JSON.stringify(maskCredentials(entry)).replaceAll(KEY_PATH, "$1[masked]"));
+
+const pathOf = (url) => (URL.canParse(url) ? new URL(url).pathname : url.split("?")[0]);
 
 function requestText({ requestMethod, requestUrl = "", status = "-", latency = "0" }) {
   const ms = Math.round(Number.parseFloat(latency) * 1000);
-  return `${requestMethod} ${status} ${ms} ms ${safePath(requestUrl)}`;
+  return `${requestMethod} ${status} ${ms} ms ${pathOf(requestUrl)}`;
 }
 
 const TASK_EVENTS = {
@@ -136,7 +142,7 @@ function taskText(payload) {
   }
   const { status = "", targetAddress = "" } = payload[key];
   const [method, url = ""] = targetAddress.split(" ");
-  return `task ${TASK_EVENTS[key]} ${status} ${method} ${safePath(url)}`;
+  return `task ${TASK_EVENTS[key]} ${status} ${method} ${pathOf(url)}`;
 }
 
 function payloadText(payload) {
@@ -206,7 +212,7 @@ async function main(argv) {
   });
   const { projectId, request } = connect(options.project);
   const { entries, more } = await readEntries(request, { projectId, filter, limit });
-  for (const entry of entries) {
+  for (const entry of entries.map((item) => maskEntry(item))) {
     console.log(options.json ? JSON.stringify(entry) : formatEntry(entry));
   }
   // On stderr, so that `--json` stays clean for a pipe.
