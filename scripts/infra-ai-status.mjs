@@ -369,7 +369,7 @@ function buildHttpsResponse(res, chunks, ttfbMs, totalMs) {
       normalizedHeaders.set(k, String(v));
     }
   }
-  let parsedBody = null;
+  let parsedBody;
   try {
     parsedBody = rawText ? JSON.parse(rawText) : null;
   } catch {
@@ -808,29 +808,33 @@ function upgradeLevel(current, next) {
   return rank[next] > rank[current] ? next : current;
 }
 
+function evaluateFailedProbe(probe, state) {
+  const isLoadCode =
+    probe.timedOut ||
+    probe.httpStatus === 429 ||
+    probe.httpStatus === 503 ||
+    probe.httpStatus === 504;
+  if (isLoadCode) {
+    state.level = upgradeLevel(state.level, "HIGH_LOAD_HINT");
+    const reason = probe.timedOut
+      ? `timed out (${probe.error?.code ?? "TIMEOUT"})`
+      : `returned HTTP ${probe.httpStatus}`;
+    state.hints.push(`Synthetic probe ${reason} after ${formatMs(probe.totalMs)}.`);
+    return;
+  }
+  state.level = upgradeLevel(state.level, "ELEVATED");
+  const detail = probe.httpStatus
+    ? `HTTP ${probe.httpStatus}`
+    : (probe.error?.summary ?? probe.error?.message ?? "network error");
+  state.hints.push(`Synthetic probe failed (${detail}) after ${formatMs(probe.totalMs)}.`);
+}
+
 function evaluateProbeSignals(probe, state) {
   if (!probe || probe.skipped) {
     return;
   }
   if (!probe.ok) {
-    const isLoadCode =
-      probe.timedOut ||
-      probe.httpStatus === 429 ||
-      probe.httpStatus === 503 ||
-      probe.httpStatus === 504;
-    if (isLoadCode) {
-      state.level = upgradeLevel(state.level, "HIGH_LOAD_HINT");
-      const reason = probe.timedOut
-        ? `timed out (${probe.error?.code ?? "TIMEOUT"})`
-        : `returned HTTP ${probe.httpStatus}`;
-      state.hints.push(`Synthetic probe ${reason} after ${formatMs(probe.totalMs)}.`);
-    } else {
-      state.level = upgradeLevel(state.level, "ELEVATED");
-      const detail = probe.httpStatus
-        ? `HTTP ${probe.httpStatus}`
-        : (probe.error?.summary ?? probe.error?.message ?? "network error");
-      state.hints.push(`Synthetic probe failed (${detail}) after ${formatMs(probe.totalMs)}.`);
-    }
+    evaluateFailedProbe(probe, state);
     return;
   }
 
@@ -935,39 +939,34 @@ function colorLevel(level) {
   return `${codes[level] ?? ""}${level}\x1b[0m`;
 }
 
-function printProbeSection(probe) {
-  console.log("\n--- 1. Synthetic Vertex AI Probe (responseJsonSchema) ---");
-  if (probe.skipped) {
-    console.log(" Skipped (--no-probe).");
-    return;
+function printProbeFailure(probe) {
+  console.log(` Status:        \x1b[31mFAILED\x1b[0m (HTTP ${probe.httpStatus ?? "n/a"})`);
+  const ttfb =
+    probe.ttfbMs === null || probe.ttfbMs === undefined ? "none" : formatMs(probe.ttfbMs);
+  console.log(` Elapsed:       ${formatMs(probe.totalMs)} (TTFB: ${ttfb})`);
+  const error = probe.error ?? {};
+  const errText = error.summary ?? error.message ?? JSON.stringify(error);
+  console.log(` Error:         ${errText}`);
+  if (error.code) {
+    console.log(` Error Code:    ${error.code}`);
   }
-  console.log(` Endpoint:      ${probe.endpoint}`);
-  if (!probe.ok) {
-    console.log(` Status:        \x1b[31mFAILED\x1b[0m (HTTP ${probe.httpStatus ?? "n/a"})`);
-    const ttfb =
-      probe.ttfbMs === null || probe.ttfbMs === undefined ? "none" : formatMs(probe.ttfbMs);
-    console.log(` Elapsed:       ${formatMs(probe.totalMs)} (TTFB: ${ttfb})`);
-    const errText = probe.error?.summary ?? probe.error?.message ?? JSON.stringify(probe.error);
-    console.log(` Error:         ${errText}`);
-    if (probe.error?.code) {
-      console.log(` Error Code:    ${probe.error.code}`);
-    }
-    if (probe.error?.status || probe.error?.details) {
-      console.log(
-        ` Error Details: ${JSON.stringify({ status: probe.error.status, details: probe.error.details })}`,
-      );
-    }
-    if (Array.isArray(probe.error?.causes) && probe.error.causes.length > 1) {
-      console.log(" Cause Chain:");
-      for (const cause of probe.error.causes) {
-        console.log(`   - ${JSON.stringify(cause)}`);
-      }
-    }
-    if (probe.headers && Object.keys(probe.headers).length > 0) {
-      console.log(` Headers:       ${JSON.stringify(probe.headers)}`);
-    }
-    return;
+  if (error.status || error.details) {
+    console.log(
+      ` Error Details: ${JSON.stringify({ status: error.status, details: error.details })}`,
+    );
   }
+  if (Array.isArray(error.causes) && error.causes.length > 1) {
+    console.log(" Cause Chain:");
+    for (const cause of error.causes) {
+      console.log(`   - ${JSON.stringify(cause)}`);
+    }
+  }
+  if (probe.headers && Object.keys(probe.headers).length > 0) {
+    console.log(` Headers:       ${JSON.stringify(probe.headers)}`);
+  }
+}
+
+function printProbeSuccess(probe) {
   const usage = probe.usageMetadata ?? {};
   console.log(
     ` Status:        \x1b[32mHTTP ${probe.httpStatus}\x1b[0m (valid JSON: ${probe.validJson})`,
@@ -981,6 +980,20 @@ function printProbeSection(probe) {
   console.log(
     ` Metadata:      modelVersion=${probe.modelVersion ?? "n/a"} trafficType=${usage.trafficType ?? "n/a"} requestId=${probe.headers["x-goog-request-id"] ?? "n/a"}`,
   );
+}
+
+function printProbeSection(probe) {
+  console.log("\n--- 1. Synthetic Vertex AI Probe (responseJsonSchema) ---");
+  if (probe.skipped) {
+    console.log(" Skipped (--no-probe).");
+    return;
+  }
+  console.log(` Endpoint:      ${probe.endpoint}`);
+  if (!probe.ok) {
+    printProbeFailure(probe);
+    return;
+  }
+  printProbeSuccess(probe);
 }
 
 function printInvocations(invocations) {
