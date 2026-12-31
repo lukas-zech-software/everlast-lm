@@ -344,8 +344,20 @@ If a variable is missing, the job prints a notice, skips the remote steps and st
   ```
 - **Resource Status Dashboard:** Inspect the live operational and cost status of all provisioned GCP resources at any time:
   ```bash
-  pnpm infra:status    # Displays live status of Cloud SQL, Cloud Run, Tasks, Buckets & Secrets
+  pnpm infra:status                 # State and KPIs of the last 60 minutes, environment dev
+  pnpm infra:status --minutes 15    # Another period, up to 1440 minutes
   ```
+  It shows instances, requests, 5xx rate, P95 latency, CPU and memory of every Cloud Run service, load and connections of
+  Cloud SQL, waiting and failed tasks, and calls, errors and tokens per Vertex AI model. The Vertex AI numbers cover the
+  whole project. A section that cannot be read says `UNAVAILABLE`, and the command then exits with code 1.
+- **Recent Logs (`NFR-OBS-02..04`):** Read the last 5 minutes of all services in one list:
+  ```bash
+  pnpm infra:logs                               # api, worker, web, render, Cloud SQL and Cloud Tasks
+  pnpm infra:logs ai                            # Only Gemini, Vertex AI and ADK lines
+  pnpm infra:logs api sql --severity WARNING    # Several filters, lowest severity
+  ```
+  Filters: `api`, `worker`, `web`, `render`, `sql`, `tasks`, `ai`. See `pnpm infra:logs --help` for `--minutes`, `--limit`
+  and `--json`. In `dev`, log lines can hold complete user content (`DEV-10`): do not paste them into public places.
 
 ## Package 3.1 dev ingestion prerequisites (FR-SI-01/05, D3/D11, CC-08)
 
