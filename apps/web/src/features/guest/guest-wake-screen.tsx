@@ -27,6 +27,12 @@ export function GuestWakeScreen({
         </span>
         <h1>Starting demo environment…</h1>
         <p>{message}</p>
+        {message === DEFAULT_WAKE_MESSAGE ? (
+          <p>
+            The delay is a known limitation of on-demand starts and stops on Google Cloud’s low-cost
+            Cloud SQL tier. Avoiding it would require paying for continuous database availability.
+          </p>
+        ) : null}
         {onRetry ? (
           <div className={styles.actions}>
             <button type="button" data-testid="guest-wake-retry" onClick={onRetry}>
