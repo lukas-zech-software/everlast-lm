@@ -41,7 +41,7 @@ The specification left three questions open. The owner answered them before the 
 
 Tokens are the small pieces of text that AI providers charge for.
 
-## What we will measure with real guests
+## What we will measure with guests
 
 The questions are from 2026-12-30. The [measures and targets](03-measures.md) were agreed on 2026-12-31, before the first invitation.
 

@@ -237,8 +237,10 @@ owner approved saving the final run in [`business-intelligence/examples/2026-12-
 | :-- | :-- |
 | New tests before the change | FAIL: 4, because `--guests` did not exist and a mixed report was still created |
 | New tests after the change | PASS, with all other tests of the report |
-| Report on real guests | `UNAVAILABLE`: nobody has been invited yet |
+| Report on the guests of the story | PASS on 2027-01-01 for 2026-12-31: 20 guests, label "Guest usage", test invitations left out, 25 answered and 5 failed questions as in the log. The reports for each guest add up to it |
 
+- **Decision of the owner on 2026-12-31:** the application stays private and will have no real guests. The guests are fictional, like the CEO, and automated tests on `dev`
+  play them. The report states this.
 - Telemetry does not mark guests. The command therefore accepts only the list of the guest tool. It cannot notice a guest who is listed in `--accounts` by mistake.
 - `CC-09` manual review: the option and the file check are in the command, the label and the stated limits in `report-data.mjs`. The calculation, the reader and the
   page are unchanged. No new dependency, and no import from `apps/`.

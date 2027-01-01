@@ -257,8 +257,8 @@ The results belong in the [validation record](../specs/022-guest-invitation-acce
 - **The first deployment stopped** because Google rejected one alert rule. The rule is corrected.
 - **The command for the database connection failed in zsh,** the standard shell on a Mac. It is corrected above.
 
-The corrected app is on `dev` since 2026-12-30, 23:49 UTC ([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Not seen with it yet: an invitation, a returning guest and the owner's sign-in
-from a paused database (steps 2, 8 and 10), and the lockout at the next click (step 9). The project owner put these checks off on 2026-12-31. Start step 8 at least 10 minutes before the session ends.
+The corrected app is on `dev` since 2026-12-30, 23:49 UTC ([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). An invitation from a paused database (step 2) worked with it on
+2026-12-31, in 3 minutes 44 seconds. Not seen with it yet: a returning guest and the owner's sign-in from a paused database (steps 8 and 10), and the lockout at the next click (step 9). The project owner put these checks off on 2026-12-31. Start step 8 at least 10 minutes before the session ends.
 
 ### Clean up
 
