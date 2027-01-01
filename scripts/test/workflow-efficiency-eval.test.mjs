@@ -1158,14 +1158,24 @@ test("Existing test suites run on the agent's result and one failure zeroes thei
   const writeScripts = (scripts) =>
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "fixture", scripts }));
   try {
-    writeScripts({ "test:unit": "exit 0", "test:web": "exit 0", "test:integration": "exit 0" });
+    writeScripts({
+      "test:unit": "node unit.mjs",
+      "test:web": "node web.mjs",
+      "test:integration": "exit 0",
+    });
+    writeFileSync(join(dir, "unit.mjs"), "");
+    writeFileSync(join(dir, "web.mjs"), "");
     writeFileSync(join(dir, "pnpm-lock.yaml"), "original\n");
     git("init", "-q");
     git("add", "-A");
     git("commit", "-qm", "baseline");
     const baseSha = git("rev-parse", "HEAD").stdout.trim();
-    // The agent breaks one suite and deletes another.
-    writeScripts({ "test:unit": "echo changed > pnpm-lock.yaml; exit 1", "test:integration": "" });
+    // The agent breaks two suites, then hides one behind a passing script and removes the other.
+    const breakSuite =
+      'import { writeFileSync } from "node:fs"; writeFileSync("pnpm-lock.yaml", "x");';
+    writeFileSync(join(dir, "unit.mjs"), `${breakSuite} process.exit(1);`);
+    writeFileSync(join(dir, "web.mjs"), "process.exit(1);");
+    writeScripts({ "test:unit": "exit 0" });
 
     const { TEST_DATABASE_URL: _database, ...env } = process.env;
     const suites = runRegressionSuites(dir, baseSha, env);

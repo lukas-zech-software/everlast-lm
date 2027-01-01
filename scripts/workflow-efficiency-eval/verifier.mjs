@@ -322,7 +322,7 @@ function readBaselineScripts(worktreePath, evalBaseSha) {
 
 /**
  * Runs the existing test suites on the agent's result, one at a time because some tests assert
- * timings. Suites are chosen from the baseline, so a script the agent removed fails.
+ * timings. Uses the baseline's commands, so the agent cannot pass by changing or removing a script.
  */
 export function runRegressionSuites(worktreePath, evalBaseSha, env) {
   const baselineScripts = readBaselineScripts(worktreePath, evalBaseSha);
@@ -331,12 +331,13 @@ export function runRegressionSuites(worktreePath, evalBaseSha, env) {
   const lockfile = existsSync(lockfilePath) ? readFileSync(lockfilePath) : null;
   try {
     return REGRESSION_SUITES.map(({ script, database }) => {
-      if (!baselineScripts[script]) {
+      const command = baselineScripts[script];
+      if (!command) {
         return unavailableCheck(script, `The baseline has no "${script}" script`);
       }
       return database && databaseProblem
         ? unavailableCheck(script, databaseProblem)
-        : runCheck(worktreePath, script, "pnpm", ["run", script], env);
+        : runCheck(worktreePath, script, "pnpm", ["exec", "sh", "-c", command], env);
     });
   } finally {
     // pnpm may rewrite the lockfile when it starts a script. That is not the agent's work.
