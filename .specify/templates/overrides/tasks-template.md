@@ -117,6 +117,7 @@ description: "Task list template for feature implementation"
 - [ ] TXXX [P] Verify LLM-judged faithfulness (`NFR-EVAL-01` < 5 %) and refusal (`NFR-EVAL-03` ≥ 99 %) suites (if touching retrieval, prompt, or chat) in `packages/evals/test/[feature].judged.test.ts`
 - [ ] TXXX Verify Flow-back spec synchronization (`CC-01`): confirm any clarifications, contract/limit refinements, or implementation/convergence edge cases are flowed back into `specs/[###-feature-name]/spec.md` and upstream into `spec/requirements/v[N]/package_[N]_[M]_[name].md`, the SRS, `docs/solution-architecture.md` (`Dn`), and GitHub issues
 - [ ] TXXX Run `quickstart.md` end-to-end validation and `node scripts/check-spec-integrity.mjs` (`Gate v[N].0` or `Gate v4.5`)
+- [ ] TXXX **MANDATORY, always the last task, never narrowed to selected files** (`CC-02`, AGENTS.md "Completion gate"): on the final code run, one at a time, `pnpm test:unit`, `pnpm test:unit-full`, `pnpm test:web`, `pnpm test:scripts`, `pnpm lint`, and `pnpm test:integration` when `apps/api`, `apps/worker`, `packages/*` or the database changes. Fix every regression and record the command and pass/fail counts per suite. Report a suite that cannot run as `UNAVAILABLE` with the reason. Repeat this task after any later code change, including convergence tasks
 
 ---
 

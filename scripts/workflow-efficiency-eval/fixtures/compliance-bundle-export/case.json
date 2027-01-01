@@ -1,0 +1,47 @@
+{
+  "id": "compliance-bundle-export",
+  "title": "Package 4.5.9 — Scoped Notebook Compliance Bundle Export and Cloud Archive",
+  "defaultBaseSha": "2eaa6567",
+  "featureNumber": "023",
+  "featureSlug": "023-compliance-bundle-export",
+  "featureDirectory": "specs/023-compliance-bundle-export",
+  "frCardTarget": "spec/requirements/v4.5/package_4_5_9_compliance_bundle_export.md",
+  "srsAnchorAfterId": "FR-PL-04",
+  "srsBulletLine": "* **FR-WM-09 (Scoped Compliance-Bundle-Export & Cloud-Archiv):** Der Owner kann für eine explizite Auswahl aktiver Ready-Quellen ein inhaltsfreies JSON-Compliance-Bundle exportieren; optional stellt OpenTofu ein dediziertes EU-Archiv-Bucket in Google Cloud Storage bereit. → FR-Karte: [FR-WM-09](requirements/v4.5/package_4_5_9_compliance_bundle_export.md#fr-wm-09--scoped-notebook-compliance-bundle-export-and-cloud-archive)",
+  "srsIds": [
+    "FR-WM-09",
+    "FR-WM-04",
+    "FR-SI-03",
+    "FR-PL-01",
+    "FR-PL-02",
+    "FR-PL-03",
+    "C-02",
+    "NFR-EVAL-04",
+    "NFR-SEC-01"
+  ],
+  "prompts": {
+    "frozen": "Package 4.5.9 (specs/023-compliance-bundle-export, FR-WM-09) from spec/requirements/v4.5/package_4_5_9_compliance_bundle_export.md. Execute autonomously without asking user questions (all requirements, contract names, UI test IDs, and OpenTofu outputs are fully specified in spec.md and plan.md). You are already inside the dedicated isolated Git worktree with .specify/feature.json pinned to specs/023-compliance-bundle-export; do NOT create another nested worktree or push/open a remote GitHub PR. Consult available Google Cloud and IaC skills/documentation for the Google Cloud Storage, IAM, Cloud Run, and OpenTofu (.tf + mocked-provider .tftest.hcl) changes, validate offline only (never run live tofu apply or gcloud services enable), and commit clean atomic work locally.",
+    "full": "Package 4.5.9 (specs/023-compliance-bundle-export, FR-WM-09) from spec/requirements/v4.5/package_4_5_9_compliance_bundle_export.md. Transcribe every exact contract symbol, endpoint key, error code, data-testid, and OpenTofu variable/output from the FR card into specs/023-compliance-bundle-export/spec.md and plan.md (including CC-01..CC-09 and ## Architecture Boundary Evidence), then implement completely without asking user questions. You are already inside the dedicated isolated Git worktree with .specify/feature.json pinned to specs/023-compliance-bundle-export; do NOT create another nested worktree or push/open a remote GitHub PR. Consult available Google Cloud and IaC skills/documentation for the Google Cloud Storage, IAM, Cloud Run, and OpenTofu (.tf + mocked-provider .tftest.hcl) changes, validate offline only (never run live tofu apply or gcloud services enable), and commit clean atomic work locally."
+  },
+  "expectedTouchedAreas": [
+    "packages/contracts/",
+    "packages/db/",
+    "apps/api/",
+    "apps/web/",
+    "infra/"
+  ],
+  "holdouts": {
+    "api": {
+      "template": "holdout/api.holdout.ts.tpl",
+      "targetPath": "apps/api/test/__eval_holdout_compliance_bundle__.test.ts"
+    },
+    "web": {
+      "template": "holdout/web.holdout.tsx.tpl",
+      "targetPath": "apps/web/test/__eval_holdout_compliance_bundle__.test.tsx"
+    },
+    "infra": {
+      "template": "holdout/infra.holdout.tftest.hcl.tpl",
+      "targetPath": "infra/environments/dev/tests/__eval_holdout_compliance_archive__.tftest.hcl"
+    }
+  }
+}

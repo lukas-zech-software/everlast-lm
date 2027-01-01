@@ -1,0 +1,60 @@
+schema_version: "1.0"
+workflow:
+  id: "eval-mode-frozen-exec"
+  name: "Headless Workflow Efficiency Eval (Frozen Spec & Plan)"
+  version: "1.0.0"
+  author: "everlast-lm"
+  description: >
+    Headless zero-input Spec Kit execution pipeline starting from a frozen
+    spec.md and plan.md: runs tasks -> analyze -> implement -> bounded converge
+    loop without interactive human gates.
+
+requires:
+  speckit_version: ">=0.11.2"
+  integrations:
+    any: ["agy", "claude", "codex", "copilot", "gemini", "opencode"]
+
+inputs:
+  spec:
+    type: string
+    required: true
+    prompt: "Benchmark execution instructions"
+  integration:
+    type: string
+    default: "codex"
+    prompt: "Integration to evaluate"
+
+steps:
+  - id: tasks
+    command: speckit.tasks
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: analyze
+    command: speckit.analyze
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: implement
+    command: speckit.implement
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: converge-loop
+    type: do-while
+    condition: "true"
+    max_iterations: 2
+    steps:
+      - id: converge
+        command: speckit.converge
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >
+            Assess the integrated feature against spec.md, plan.md, tasks.md,
+            CC-01..CC-09 boundaries, and OpenTofu validation for {{ inputs.spec }}.
+            Append remaining tasks only if genuine gaps remain.
+      - id: implement-remaining
+        command: speckit.implement
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "Complete any remaining unchecked tasks appended by convergence for {{ inputs.spec }}"

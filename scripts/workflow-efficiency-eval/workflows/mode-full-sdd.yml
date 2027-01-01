@@ -1,0 +1,70 @@
+schema_version: "1.0"
+workflow:
+  id: "eval-mode-full-sdd"
+  name: "Headless Workflow Efficiency Eval (Full Spec Kit Pipeline)"
+  version: "1.0.0"
+  author: "everlast-lm"
+  description: >
+    Headless zero-input Spec Kit end-to-end pipeline starting from a prepared
+    FR card: runs specify -> plan -> tasks -> analyze -> implement -> bounded
+    converge loop without interactive human gates.
+
+requires:
+  speckit_version: ">=0.11.2"
+  integrations:
+    any: ["agy", "claude", "codex", "copilot", "gemini", "opencode"]
+
+inputs:
+  spec:
+    type: string
+    required: true
+    prompt: "Benchmark specification and execution instructions"
+  integration:
+    type: string
+    default: "codex"
+    prompt: "Integration to evaluate"
+
+steps:
+  - id: specify
+    command: speckit.specify
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: plan
+    command: speckit.plan
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: tasks
+    command: speckit.tasks
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: analyze
+    command: speckit.analyze
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: implement
+    command: speckit.implement
+    integration: "{{ inputs.integration }}"
+    input: { args: "{{ inputs.spec }}" }
+
+  - id: converge-loop
+    type: do-while
+    condition: "true"
+    max_iterations: 2
+    steps:
+      - id: converge
+        command: speckit.converge
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >
+            Assess the integrated feature against spec.md, plan.md, tasks.md,
+            CC-01..CC-09 boundaries, and OpenTofu validation for {{ inputs.spec }}.
+            Append remaining tasks only if genuine gaps remain.
+      - id: implement-remaining
+        command: speckit.implement
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "Complete any remaining unchecked tasks appended by convergence for {{ inputs.spec }}"

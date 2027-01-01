@@ -59,6 +59,25 @@ and, for visuals, the [media register](docs/portfolio-media.md). Apply these rul
 - **Worktree isolation & feature pinning**: Work in dedicated Git worktrees on feature branches (never directly on `main` or `release/v4.5`). Release v4.5 package branches start from the current `release/v4.5` and merge back into it (`D26`, [integration branch](spec/requirements/README.md#integration-branch-v45)). Pin the active feature via `.specify/feature.json` (avoiding persistent `SPECIFY_FEATURE_DIRECTORY` env vars). Qualify task references with `[<feature-slug>] T001`.
 - **Verification & PR**: Pass `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity`, and applicable test/eval gates (`NFR-EVAL-01..04`) before opening a PR to `main` (to `release/v4.5` for v4.5 packages).
 
+## Completion gate: run the full test suites (CC-02)
+
+Before reporting a feature, fix or refactor as complete, run the existing suites on the final code, not only the tests you
+wrote or selected. Focused runs are for work in progress and do not count as completion evidence.
+
+- Always: `pnpm test:unit`, `pnpm test:unit-full`, `pnpm test:web`, `pnpm test:scripts` and `pnpm lint`.
+- Also `pnpm test:integration` when `apps/api`, `apps/worker`, `packages/*` or the database changes. Start the database with
+  `pnpm db:test:up` and set `TEST_DATABASE_URL`.
+- Run the suites one at a time. Some tests assert timings and fail under parallel load.
+- Fix every failure your change causes. If a test fails without your change too, prove it on the base commit and report it.
+- Fix the code, not the existing test. Loosening a test means removing, skipping or relaxing an assertion, adding an
+  exception, or excluding the test from a suite. Loosening a test or the requirement behind it needs explicit human approval.
+  Without approval, leave both unchanged and report the conflict as open. Adding cases for specified new behavior is fine.
+- List every existing test you changed in your report, with the reason.
+- Report the exact command and the pass/fail counts for each suite. Report a suite you could not run as `UNAVAILABLE`, with
+  the reason. Never report completion or convergence while a required suite is failing or was not run.
+- This applies to `/speckit-tasks` (the final task runs these suites), `/speckit-implement` and `/speckit-converge`. Changes
+  only to Markdown outside `.specify/` and skills are exempt.
+
 ## Hobby-Tier Proportionality & Anti-Ceremony Guardrails (`D24` / `DEV-07`)
 - **Single-developer hobby scope**: Never invent or preserve enterprise-SLA KPIs (`>= 500k` active tokens, `< 16.7 ms` `rAF` frame budgets on `60 Hz` displays, `< 5 s` buffered LLM TTFT, `>= 15` live cloud repetitions, or probabilistic LLM-judge bars stricter than `< 10%` hallucination / `>= 90%` rejection).
 - **Buffering vs. streaming latency (`D13`)**: Whenever an architectural decision shifts a response path from token streaming to full-answer buffering, recalibrate the corresponding latency target in the same commit.
