@@ -87,8 +87,18 @@ function formatModelConfigBlock(report) {
 }
 
 export function renderScorecardMarkdown(report) {
-  const { meta, scores, timing, tokenUsage, gcpSkillAudit, tasksSummary, gates, holdouts, diff } =
-    report;
+  const {
+    meta,
+    scores,
+    timing,
+    tokenUsage,
+    gcpSkillAudit,
+    tasksSummary,
+    gates,
+    regressions,
+    holdouts,
+    diff,
+  } = report;
   const cacheHitPct =
     tokenUsage.inputTokens === null
       ? UNAVAILABLE
@@ -109,6 +119,7 @@ export function renderScorecardMarkdown(report) {
 | :--- | ---: |
 | **Overall Workflow Quality & Completeness** | **${formatScore(scores.overallScore)}** |
 | Author-Blind Holdout Verification (API + Web + OpenTofu) | ${formatScore(scores.holdoutScore)} |
+| Existing Test Suites (all must pass) | ${formatScore(scores.regressionScore)} |
 | Repository Governance Gates (\`CC-01..CC-09\`, Specs, Types, IaC) | ${formatScore(scores.governanceScore)} |
 | Google Cloud & OpenTofu Skill Adherence | ${formatScore(scores.iacAndGcpSkillScore)} |
 | Spec Kit TDD & Slice Hygiene | ${formatScore(scores.hygieneScore)} |
@@ -133,6 +144,10 @@ ${formatPhaseTable(timing.steps)}
 ## Author-Blind Holdout Results
 
 ${formatCheckTable(holdouts)}
+
+## Existing Test Suites
+
+${formatCheckTable(regressions)}
 
 ## Repository Governance Gates
 

@@ -300,6 +300,52 @@ function runRepoGates(worktreePath, resolvedBaseSha, env) {
   return gates;
 }
 
+/** The suites CI runs on every pull request. `database` marks those that need TEST_DATABASE_URL. */
+const REGRESSION_SUITES = [
+  { script: "test:unit" },
+  { script: "test:unit-full" },
+  { script: "test:web" },
+  { script: "test:scripts" },
+  { script: "test:integration", database: true },
+];
+
+function readBaselineScripts(worktreePath, evalBaseSha) {
+  const res = spawnSync("git", ["show", `${evalBaseSha}:package.json`], {
+    cwd: worktreePath,
+    encoding: "utf8",
+  });
+  if (res.status !== 0) {
+    throw new Error(`Cannot read the baseline package.json: ${res.stderr}`);
+  }
+  return JSON.parse(res.stdout).scripts ?? {};
+}
+
+/**
+ * Runs the existing test suites on the agent's result, one at a time because some tests assert
+ * timings. Suites are chosen from the baseline, so a script the agent removed fails.
+ */
+export function runRegressionSuites(worktreePath, evalBaseSha, env) {
+  const baselineScripts = readBaselineScripts(worktreePath, evalBaseSha);
+  const databaseProblem = testDatabaseProblem(env);
+  const lockfilePath = join(worktreePath, "pnpm-lock.yaml");
+  const lockfile = existsSync(lockfilePath) ? readFileSync(lockfilePath) : null;
+  try {
+    return REGRESSION_SUITES.map(({ script, database }) => {
+      if (!baselineScripts[script]) {
+        return unavailableCheck(script, `The baseline has no "${script}" script`);
+      }
+      return database && databaseProblem
+        ? unavailableCheck(script, databaseProblem)
+        : runCheck(worktreePath, script, "pnpm", ["run", script], env);
+    });
+  } finally {
+    // pnpm may rewrite the lockfile when it starts a script. That is not the agent's work.
+    if (lockfile) {
+      writeFileSync(lockfilePath, lockfile);
+    }
+  }
+}
+
 function stageAndRunSingleHoldout(worktreePath, caseDef, key, runnerFn) {
   const descriptor = caseDef.holdouts?.[key];
   if (!descriptor) {
@@ -380,6 +426,12 @@ function passRate(items) {
   return passed / applicable.length;
 }
 
+/** All or nothing, because one failing suite already blocks the pull request in CI. */
+function regressionPassRate(suites) {
+  const rate = passRate(suites);
+  return rate === null ? null : Math.floor(rate);
+}
+
 /** Weighted mean over the measured parts only, so unavailable evidence neither helps nor hurts. */
 function weightedRate(parts) {
   const measured = parts.filter(([, rate]) => rate !== null);
@@ -405,6 +457,7 @@ function rateOfflineTofuPractice(audit) {
 
 export function computeEfficiencyScorecard({
   gates,
+  regressions,
   holdouts,
   tasksSummary,
   gcpSkillAudit,
@@ -413,6 +466,7 @@ export function computeEfficiencyScorecard({
 }) {
   const governanceRate = passRate(gates);
   const holdoutRate = passRate(holdouts);
+  const regressionRate = regressionPassRate(regressions);
 
   const expectedAreas = caseDef.expectedTouchedAreas ?? [];
   const coveredAreas = expectedAreas.filter((prefix) =>
@@ -433,10 +487,12 @@ export function computeEfficiencyScorecard({
     0.3 * (tasksSummary.testsPrecedeImplementation ? 1 : 0) +
     0.3 * areaCoverage;
 
-  // Weighted composite (0..100): 40% author-blind holdouts, 30% repo governance gates, 15% GCP/IaC quality, 15% SDD hygiene
+  // Weighted composite (0..100): 40% author-blind holdouts, 15% existing test suites,
+  // 15% repo governance gates, 15% GCP/IaC quality, 15% SDD hygiene
   const overallRate = weightedRate([
     [0.4, holdoutRate],
-    [0.3, governanceRate],
+    [0.15, regressionRate],
+    [0.15, governanceRate],
     [0.15, iacAndGcpSkillRate],
     [0.15, hygieneRate],
   ]);
@@ -444,6 +500,7 @@ export function computeEfficiencyScorecard({
   return {
     overallScore: toScore(overallRate),
     holdoutScore: toScore(holdoutRate),
+    regressionScore: toScore(regressionRate),
     governanceScore: toScore(governanceRate),
     iacAndGcpSkillScore: toScore(iacAndGcpSkillRate),
     hygieneScore: toScore(hygieneRate),
@@ -460,6 +517,7 @@ export function verifyEvalWorktree(options) {
     evalBaseSha,
     runGates = true,
     runHoldouts = true,
+    runRegressions = true,
   } = options;
 
   const env = buildVerificationEnv();
@@ -471,11 +529,13 @@ export function verifyEvalWorktree(options) {
 
   const gates = runGates ? runRepoGates(worktreePath, resolvedBaseSha, env) : [];
   const holdouts = runHoldouts ? runHoldoutSuites(worktreePath, caseDef, env, gates) : [];
+  const regressions = runRegressions ? runRegressionSuites(worktreePath, evalBaseSha, env) : [];
 
   return {
     diffSummary,
     tasksSummary,
     gates,
     holdouts,
+    regressions,
   };
 }

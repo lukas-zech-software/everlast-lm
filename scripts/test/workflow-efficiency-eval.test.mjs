@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   utimesSync,
@@ -39,6 +40,7 @@ import {
   collectGitDiffSummary,
   computeEfficiencyScorecard,
   isNetworkFailure,
+  runRegressionSuites,
   testDatabaseProblem,
 } from "../workflow-efficiency-eval/verifier.mjs";
 import {
@@ -498,6 +500,7 @@ test("Scorecard calculator and report bundle writer produce complete artifacts",
   };
   const scores = computeEfficiencyScorecard({
     gates: [{ name: "spec-integrity", status: "pass", durationMs: 100 }],
+    regressions: [{ name: "test:unit", status: "pass", durationMs: 100 }],
     holdouts: [
       { name: "holdout-api", status: "pass", durationMs: 400 },
       { name: "holdout-web", status: "pass", durationMs: 300 },
@@ -558,6 +561,7 @@ test("Scorecard calculator and report bundle writer produce complete artifacts",
         gcpSkillAudit,
         tasksSummary,
         gates: [{ name: "spec-integrity", status: "pass", durationMs: 100 }],
+        regressions: [{ name: "test:unit", status: "pass", durationMs: 100 }],
         holdouts: [{ name: "holdout-infra", status: "pass", durationMs: 500 }],
         diff: { commitCount: 2, changedFiles: ["infra/main.tf"], insertions: 50, deletions: 2 },
       },
@@ -1068,6 +1072,7 @@ test("A missing test environment is unavailable and does not lower the score (CC
   const scoreWith = (holdouts, audit) =>
     computeEfficiencyScorecard({
       gates: [{ status: "pass" }],
+      regressions: [{ status: "unavailable" }],
       holdouts,
       tasksSummary: { completionRatio: 1, testsPrecedeImplementation: true },
       gcpSkillAudit: { iacSecurityChecks: { a: true }, ...audit },
@@ -1141,4 +1146,75 @@ test("A missing specify binary stops the run as UNAVAILABLE before a worktree ex
   });
   assert.equal(res.status, 1);
   assert.match(res.stderr, /UNAVAILABLE: "specify"/);
+});
+
+test("Existing test suites run on the agent's result and one failure zeroes their score (CC-02)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-eval-regression-"));
+  const git = (...args) =>
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  const writeScripts = (scripts) =>
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "fixture", scripts }));
+  try {
+    writeScripts({ "test:unit": "exit 0", "test:web": "exit 0", "test:integration": "exit 0" });
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "original\n");
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "baseline");
+    const baseSha = git("rev-parse", "HEAD").stdout.trim();
+    // The agent breaks one suite and deletes another.
+    writeScripts({ "test:unit": "echo changed > pnpm-lock.yaml; exit 1", "test:integration": "" });
+
+    const { TEST_DATABASE_URL: _database, ...env } = process.env;
+    const suites = runRegressionSuites(dir, baseSha, env);
+    assert.deepEqual(
+      suites.map(({ name, status }) => [name, status]),
+      [
+        ["test:unit", "fail"],
+        ["test:unit-full", "unavailable"],
+        ["test:web", "fail"],
+        ["test:scripts", "unavailable"],
+        ["test:integration", "unavailable"],
+      ],
+    );
+    assert.equal(readFileSync(join(dir, "pnpm-lock.yaml"), "utf8"), "original\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const scoreWith = (regressions) =>
+    computeEfficiencyScorecard({
+      gates: [{ status: "pass" }],
+      regressions,
+      holdouts: [{ status: "pass" }],
+      tasksSummary: { completionRatio: 1, testsPrecedeImplementation: true },
+      gcpSkillAudit: { iacSecurityChecks: { a: true }, noProhibitedCloudMutations: null },
+      diffSummary: { changedFiles: [] },
+      caseDef: {},
+    });
+  const broken = scoreWith([{ status: "pass" }, { status: "fail" }]);
+  assert.equal(broken.regressionScore, 0);
+  assert.equal(broken.overallScore, 85);
+  assert.equal(scoreWith([{ status: "pass" }, { status: "unavailable" }]).regressionScore, 100);
+});
+
+test("Compare ranks existing test suites and skips them for older scorecards (NFR-EVAL-02)", () => {
+  const entry = (regressionScore, regressions, overallScore) => ({
+    filePath: "x",
+    report: { scores: { overallScore, holdoutScore: 100, regressionScore }, regressions },
+  });
+  const green = entry(100, [{ name: "test:unit", status: "pass" }], 90);
+  const red = entry(0, [{ name: "test:unit", status: "fail" }], 95);
+  const older = entry(undefined, undefined, 100);
+
+  const ranked = compareScorecards(green, red);
+  assert.equal(ranked.verdict.winner, "baseline");
+  assert.equal(ranked.verdict.decidingFactor, "existing test suites");
+
+  const mixed = compareScorecards(older, red);
+  assert.equal(mixed.verdict.winner, "tie");
+  assert.equal(mixed.metrics.regressionScore.delta, null);
+  assert.ok(mixed.warnings.some((w) => w.includes("Run A was scored without the existing test")));
 });

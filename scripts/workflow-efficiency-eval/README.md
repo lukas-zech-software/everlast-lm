@@ -31,7 +31,7 @@ To evaluate current setup changes (`AGENTS.md`, `.agents/skills/*`, `.specify/te
 
 ## Quick Start
 
-The API holdout needs the test database. Without it, `holdout-api` is reported as `UNAVAILABLE` and left out of the score:
+The API holdout and the existing integration tests need the test database. Without it, `holdout-api` and `test:integration` are reported as `UNAVAILABLE` and left out of the score:
 
 ```bash
 pnpm db:test:up
@@ -69,6 +69,22 @@ Each run writes a gitignored report bundle under `reports/workflow-efficiency/<t
 - `PR_DIFF.patch`: Exact agent diff against `eval-base`, including uncommitted and new files, for local PR inspection.
 - `PR_REVIEW_RUBRIC.md`: Structured 5-dimension review brief for deep code-review comparison.
 
+## Scoring
+
+| Part | Weight | Rule |
+| :--- | ---: | :--- |
+| Author-blind holdouts | 40% | Share of passed holdouts |
+| Existing test suites | 15% | 100 only if every suite passes, otherwise 0, because CI would block the pull request |
+| Governance gates | 15% | Share of passed gates |
+| Google Cloud and OpenTofu | 15% | Static checks and offline practice |
+| Spec Kit hygiene | 15% | Tasks done, test order, covered areas |
+
+The existing suites are `test:unit`, `test:unit-full`, `test:web`, `test:scripts` and `test:integration`, run one at a time on the agent's result. They take about 3 to 4 minutes. The baseline must pass them, otherwise its own failures count against the agent. The agent may edit existing tests, so check `PR_DIFF.patch` for weakened ones.
+
+Scorecards written before this check have no result for it and used 30% for governance, so their overall score is not comparable. Rescore the kept worktree instead.
+
+On macOS, a daily cleanup deletes files in the temp folder that were not used for 3 days. This can remove dependencies, and later source files, from a kept worktree. Rescore soon, or reinstall its dependencies first.
+
 ## Unavailable Evidence
 
 - Token counts, tool calls and the live-cloud check come from local session logs. `copilot` and `gemini` have no log parser, and a run may match no log. These values are then `null` in `scorecard.json` and `UNAVAILABLE` in `SCORECARD.md`, never zero or clean.
@@ -83,5 +99,5 @@ Running `pnpm eval:workflow --compare` prints a Markdown comparison table (or JS
 
 - **Default (no run arguments)**: automatically picks the **last 2 reports written** under `reports/workflow-efficiency/` (excluding `latest/`), ordered oldest as Run A and newest as Run B.
 - **Explicit pair**: pass two run folder names, report directories, or `scorecard.json` paths (`--compare <runA> <runB>`).
-- **Verdict precedence**: completed workflow run → prohibited live cloud mutations → holdout score → governance score → overall weighted score → wall-clock time → total tokens.
+- **Verdict precedence**: completed workflow run → prohibited live cloud mutations → holdout score → existing test suites → governance score → overall weighted score → wall-clock time → total tokens.
 - **Comparability notes**: flags differing `caseId`, `mode`, `resolvedBaseSha`, `overlayHarness`, `integration`, `models`, or `thinkingLevels`.

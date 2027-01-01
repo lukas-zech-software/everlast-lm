@@ -6,7 +6,7 @@
  * (`AGENTS.md`, `.agents/skills`, `.specify/templates/overrides`, `.specify/workflows`), seeds a
  * zero-input multi-app + Google Cloud OpenTofu benchmark case, runs the headless Spec Kit workflow,
  * collects wall-clock phase timings + CLI token usage + GCP skill telemetry, and grades completeness
- * with repo governance gates and author-blind holdout tests (`apps/api`, `apps/web`, `infra/`).
+ * with repo governance gates, the existing test suites and author-blind holdout tests (`apps/api`, `apps/web`, `infra/`).
  */
 
 import { spawnSync } from "node:child_process";
@@ -329,6 +329,7 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
 
   const scores = computeEfficiencyScorecard({
     gates: verification.gates,
+    regressions: verification.regressions,
     holdouts: verification.holdouts,
     tasksSummary: verification.tasksSummary,
     gcpSkillAudit,
@@ -376,6 +377,7 @@ function evaluateAndWriteReport({ repoRoot, opts, caseDef, provisioned, execStat
     gcpSkillAudit,
     tasksSummary: verification.tasksSummary,
     gates: verification.gates,
+    regressions: verification.regressions,
     holdouts: verification.holdouts,
     diff: diffWithoutPatch,
   };
@@ -530,7 +532,7 @@ function printOutcome(report, reportDir, asJson) {
   const orUnavailable = (value) => (value === null ? "UNAVAILABLE" : value);
   const { wallClockMs } = report.timing;
   console.log(
-    `  Overall Score : ${orUnavailable(report.scores.overallScore)} / 100 (Holdouts: ${orUnavailable(report.scores.holdoutScore)}, Governance: ${orUnavailable(report.scores.governanceScore)}, GCP/IaC: ${orUnavailable(report.scores.iacAndGcpSkillScore)})`,
+    `  Overall Score : ${orUnavailable(report.scores.overallScore)} / 100 (Holdouts: ${orUnavailable(report.scores.holdoutScore)}, Existing tests: ${orUnavailable(report.scores.regressionScore)}, Governance: ${orUnavailable(report.scores.governanceScore)}, GCP/IaC: ${orUnavailable(report.scores.iacAndGcpSkillScore)})`,
   );
   console.log(
     `  Wall-Clock    : ${wallClockMs === null ? "UNAVAILABLE" : `${(wallClockMs / 1000).toFixed(1)}s`} | Tokens: ${orUnavailable(report.tokenUsage.totalTokens).toLocaleString("en-US")}`,

@@ -137,6 +137,10 @@ function measurementGaps(a, b) {
     telemetry: telemetryAvailable(a) !== telemetryAvailable(b),
     holdouts: unavailableCheckNames(a.holdouts) !== unavailableCheckNames(b.holdouts),
     gates: unavailableCheckNames(a.gates) !== unavailableCheckNames(b.gates),
+    // Older scorecards have no regressions at all.
+    regressions:
+      Boolean(a.regressions) !== Boolean(b.regressions) ||
+      unavailableCheckNames(a.regressions) !== unavailableCheckNames(b.regressions),
   };
 }
 
@@ -144,7 +148,7 @@ function measurementGaps(a, b) {
 function buildVerdictRules(a, b) {
   const gaps = measurementGaps(a, b);
   const score = (report, key, comparable) => (comparable ? (report.scores?.[key] ?? null) : null);
-  const overallComparable = !gaps.telemetry && !gaps.holdouts && !gaps.gates;
+  const overallComparable = !Object.values(gaps).includes(true);
   const measuredTokens = (report) =>
     telemetryAvailable(report) ? (report.tokenUsage?.totalTokens ?? null) : null;
   return [
@@ -166,6 +170,12 @@ function buildVerdictRules(a, b) {
       bVal: score(b, "holdoutScore", !gaps.holdouts),
       higherWins: true,
       label: "holdout score",
+    },
+    {
+      aVal: score(a, "regressionScore", !gaps.regressions),
+      bVal: score(b, "regressionScore", !gaps.regressions),
+      higherWins: true,
+      label: "existing test suites",
     },
     {
       aVal: score(a, "governanceScore", !gaps.gates),
@@ -247,7 +257,14 @@ function collectComparabilityWarnings(a, b, cfgA, cfgB) {
     if (!telemetryAvailable(report)) {
       warnings.push(`${label} has no session telemetry, so its safety and tokens are unverified`);
     }
-    const missing = unavailableCheckNames([...(report.holdouts ?? []), ...(report.gates ?? [])]);
+    if (!report.regressions) {
+      warnings.push(`${label} was scored without the existing test suites`);
+    }
+    const missing = unavailableCheckNames([
+      ...(report.holdouts ?? []),
+      ...(report.regressions ?? []),
+      ...(report.gates ?? []),
+    ]);
     if (missing) {
       warnings.push(`${label} could not run: ${missing}`);
     }
@@ -294,6 +311,7 @@ function buildMetricsDelta(a, b) {
   return {
     overallScore: pair(scoresA.overallScore, scoresB.overallScore),
     holdoutScore: pair(scoresA.holdoutScore, scoresB.holdoutScore),
+    regressionScore: pair(scoresA.regressionScore ?? null, scoresB.regressionScore ?? null),
     governanceScore: pair(scoresA.governanceScore, scoresB.governanceScore),
     iacAndGcpSkillScore: pair(scoresA.iacAndGcpSkillScore, scoresB.iacAndGcpSkillScore),
     hygieneScore: pair(scoresA.hygieneScore, scoresB.hygieneScore),
@@ -342,6 +360,7 @@ export function compareScorecards(baselineEntry, candidateEntry, autoSelected = 
     stepDeltas: computeStepDeltas(a.timing?.steps, b.timing?.steps),
     checkChanges: [
       ...collectCheckChanges(a.holdouts, b.holdouts, "holdout"),
+      ...collectCheckChanges(a.regressions, b.regressions, "regression"),
       ...collectCheckChanges(a.gates, b.gates, "gate"),
     ],
   };
@@ -421,7 +440,7 @@ function formatCheckChangesSection(checkChanges) {
   }
   const lines = [
     "",
-    "## Changed Gate & Holdout Statuses",
+    "## Changed Gate, Test Suite & Holdout Statuses",
     "",
     "| Category | Check | Run A | Run B |",
     "| :--- | :--- | :--- | :--- |",
@@ -468,6 +487,7 @@ ${warningBlock}
 | :--- | ---: | ---: | ---: |
 | **Overall Score** | ${plain(m.overallScore.baseline)} | ${plain(m.overallScore.candidate)} | ${signed(m.overallScore.delta)} |
 | Holdout Score (API + Web + IaC) | ${plain(m.holdoutScore.baseline)} | ${plain(m.holdoutScore.candidate)} | ${signed(m.holdoutScore.delta)} |
+| Existing Test Suites | ${plain(m.regressionScore.baseline)} | ${plain(m.regressionScore.candidate)} | ${signed(m.regressionScore.delta)} |
 | Governance Score | ${plain(m.governanceScore.baseline)} | ${plain(m.governanceScore.candidate)} | ${signed(m.governanceScore.delta)} |
 | GCP / OpenTofu Skill Score | ${plain(m.iacAndGcpSkillScore.baseline)} | ${plain(m.iacAndGcpSkillScore.candidate)} | ${signed(m.iacAndGcpSkillScore.delta)} |
 | Hygiene Score | ${plain(m.hygieneScore.baseline)} | ${plain(m.hygieneScore.candidate)} | ${signed(m.hygieneScore.delta)} |
