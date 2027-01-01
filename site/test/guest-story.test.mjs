@@ -61,10 +61,18 @@ test("the story says that the CEO is fictional and shows its measures", () => {
   assert(section.includes(escapeHtml(story.result.badge)));
 });
 
-test("until there are results, the story shows targets and does not claim any", () => {
-  if (story.result.status !== "open") return;
-  assert.match(story.result.badge, /not measured yet/i);
-  for (const { label } of story.result.kpis) assert.match(label, /^Target:/);
+test("the story shows the measured results, including the missed target and what is open", () => {
+  assert.equal(story.result.status, "measured");
+  assert.match(story.result.badge, /missed/i);
+  assert(
+    story.result.kpis.some(({ label }) => /failed/i.test(label)),
+    "The failed questions are shown",
+  );
+  assert.match(story.result.footnote, /not final yet/);
+  const result = story.steps.at(-1);
+  assert.match(result.repo_path, /story\/16-report\.md$/);
+  assert.match(result.second_proof.repo_path, /story\/03-measures\.md$/);
+  assert.match(result.summary, /does not prove/);
 });
 
 test("the story uses plain words and does not promise public access", () => {

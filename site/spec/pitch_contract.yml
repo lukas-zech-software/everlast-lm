@@ -126,7 +126,7 @@ guest_story:
   title: "The next request: let people try the product without an open bill"
   intro: >
     The CEO wants to invite guests, but every answer costs money. This story follows one request from the
-    need to the measured result. It is not finished: the cost of a guest is still being measured.
+    need to the measured result.
   honesty_note: "The CEO, the company, the request and the guests are fictional. Automated tests play the guests in the private dev environment. The decisions, the code and the measurements are real."
   steps:
     - id: "guest-01-need"
@@ -143,8 +143,8 @@ guest_story:
       summary: "A test shows an unfair limit: with 30 requests, a guest gets only 13 answers, because the app's own work uses up the rest. I decide that only finished results count, such as an answered question."
       proof_label: "See what the test found"
       repo_path: "specs/022-guest-invitation-access/story/16-report.md"
-      line_range: "L49-L58"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/16-report.md#L49-L58"
+      line_range: "L62-L71"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/16-report.md#L62-L71"
       second_proof:
         label: "Read the decision"
         repo_path: "specs/027-fair-guest-allowance/spec.md"
@@ -166,30 +166,35 @@ guest_story:
     - id: "guest-04-live-check"
       label: "Live check"
       headline: "Tried in the cloud, one problem found"
-      summary: "In the private dev environment, an invalid link starts nothing, the limit holds, and the database pauses by itself. The check also finds an error at the start of the database. It is fixed. Some steps still have to be repeated."
+      summary: "In the private dev environment, an invalid link starts nothing, the limit holds, and the database pauses by itself. The check also finds an error at the start of the database. It is fixed. Three steps still have to be repeated."
       proof_label: "See every step and its result"
       repo_path: "docs/deploy-v4.7-guest-access.md"
       line_range: "L233-L261"
       permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/docs/deploy-v4.7-guest-access.md#L233-L261"
     - id: "guest-05-result"
       label: "Result"
-      headline: "Targets first, results next"
-      summary: "The targets for the first five guests were fixed before the first invitation. The results will be shown here, including missed targets."
-      proof_label: "Read the agreed targets"
-      repo_path: "specs/022-guest-invitation-access/story/03-measures.md"
-      line_range: "L5-L16"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/03-measures.md#L5-L16"
+      headline: "Low cost, but answers failed at first"
+      summary: "30 guests visit in five runs. The AI cost stays far below the limit, but 5 of the first 20 questions fail. The app now gives the AI more time, and the next 30 questions are all answered. This does not prove that the change is the reason."
+      proof_label: "Read all results"
+      repo_path: "specs/022-guest-invitation-access/story/16-report.md"
+      line_range: "L100-L133"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/16-report.md#L100-L133"
+      second_proof:
+        label: "Read the agreed targets"
+        repo_path: "specs/022-guest-invitation-access/story/03-measures.md"
+        line_range: "L5-L17"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/03-measures.md#L5-L17"
   result:
-    status: "open"
-    badge: "Not measured yet"
-    footnote: "These are targets, not results. The guests are automated tests, and there is no public access."
+    status: "measured"
+    badge: "One target missed"
+    footnote: "The cost of the database is not final yet. The guests are automated tests, and there is no public access."
     kpis:
-      - value: "At least 3 of 5"
-        label: "Target: guests who ask a question"
-      - value: "At most €1.50"
-        label: "Target: AI cost of one guest. At most €3.50 including the database"
-      - value: "0"
-        label: "Target: database starts caused by an invalid link"
+      - value: "Under €0.01"
+        label: "AI cost of one guest, measured for the first 20 guests. Target: at most €1.50"
+      - value: "5 of 20"
+        label: "Questions that failed before the change. Target: 0"
+      - value: "30 of 30"
+        label: "Questions answered after the change"
 
 claims:
   - id: "claim-01-end-to-end-ownership"
