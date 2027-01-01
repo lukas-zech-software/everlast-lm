@@ -122,7 +122,7 @@ commercial_sprint:
       permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/61b6009ecca21f4e624b491244a8f9289cf30d2b/specs/023-chat-monetization-report/story/16-report.md#L1-L54"
 
 guest_story:
-  commit_sha: "a781a360dd5e23120e7b79b29be4687cb0881c29"
+  commit_sha: "01d268c57e210779e779af0f5b9ff6e52590c270"
   title: "The next request: let people try the product without an open bill"
   intro: >
     The CEO wants to invite guests, but every answer costs money. This story follows one request from the
@@ -136,7 +136,7 @@ guest_story:
       proof_label: "Read the request"
       repo_path: "specs/022-guest-invitation-access/story/01-request.md"
       line_range: "L14-L18"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/01-request.md#L14-L18"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/01-request.md#L14-L18"
     - id: "guest-02-decision"
       label: "Decision"
       headline: "Only finished results count"
@@ -144,12 +144,12 @@ guest_story:
       proof_label: "See what the test found"
       repo_path: "specs/022-guest-invitation-access/story/16-report.md"
       line_range: "L62-L71"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/16-report.md#L62-L71"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/16-report.md#L62-L71"
       second_proof:
         label: "Read the decision"
         repo_path: "specs/027-fair-guest-allowance/spec.md"
         line_range: "L25-L29"
-        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/027-fair-guest-allowance/spec.md#L25-L29"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/027-fair-guest-allowance/spec.md#L25-L29"
     - id: "guest-03-change"
       label: "Product change"
       headline: "30 answers instead of 13"
@@ -162,7 +162,7 @@ guest_story:
         label: "See the test"
         repo_path: "apps/api/test/guest/guest-allowance.acceptance.integration.test.ts"
         line_range: "L213-L320"
-        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/apps/api/test/guest/guest-allowance.acceptance.integration.test.ts#L213-L320"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/apps/api/test/guest/guest-allowance.acceptance.integration.test.ts#L213-L320"
     - id: "guest-04-live-check"
       label: "Live check"
       headline: "Tried in the cloud, one problem found"
@@ -170,7 +170,7 @@ guest_story:
       proof_label: "See every step and its result"
       repo_path: "docs/deploy-v4.7-guest-access.md"
       line_range: "L233-L261"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/docs/deploy-v4.7-guest-access.md#L233-L261"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/docs/deploy-v4.7-guest-access.md#L233-L261"
     - id: "guest-05-result"
       label: "Result"
       headline: "Low cost, but answers failed at first"
@@ -178,12 +178,12 @@ guest_story:
       proof_label: "Read all results"
       repo_path: "specs/022-guest-invitation-access/story/16-report.md"
       line_range: "L100-L133"
-      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/16-report.md#L100-L133"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/16-report.md#L100-L133"
       second_proof:
         label: "Read the agreed targets"
         repo_path: "specs/022-guest-invitation-access/story/03-measures.md"
         line_range: "L5-L17"
-        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/a781a360dd5e23120e7b79b29be4687cb0881c29/specs/022-guest-invitation-access/story/03-measures.md#L5-L17"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/03-measures.md#L5-L17"
   result:
     status: "measured"
     badge: "One target missed"
