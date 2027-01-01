@@ -52,7 +52,7 @@ test("the story has five steps, all visible, each with its proof", () => {
 
 test("the story says that the CEO is fictional and shows its measures", () => {
   assert(section.includes(escapeHtml(normalize(story.honesty_note))));
-  assert.match(story.honesty_note, /guests are fictional\. Automated tests play the guests/);
+  assert.match(story.honesty_note, /fictional, and so are the guests: automated tests play them/);
   assert(!/real (?:guest|visitor|user)/i.test(section), "The guests are not real people");
   for (const { value, label } of story.result.kpis) {
     assert(section.includes(escapeHtml(value)), `Missing ${value}`);
@@ -61,18 +61,19 @@ test("the story says that the CEO is fictional and shows its measures", () => {
   assert(section.includes(escapeHtml(story.result.badge)));
 });
 
-test("the story shows the measured results, including the missed target and what is open", () => {
+test("the result shows the improvement with its starting point and links the full report", () => {
   assert.equal(story.result.status, "measured");
-  assert.match(story.result.badge, /missed/i);
-  assert(
-    story.result.kpis.some(({ label }) => /failed/i.test(label)),
-    "The failed questions are shown",
-  );
-  assert.match(story.result.footnote, /not final yet/);
+  const shown = story.result.kpis.map(({ value, label }) => `${value} ${label}`).join(" ");
+  assert.match(shown, /30 of 30 .*15 of 20 before/, "The failed questions stay visible");
+  assert.match(shown, /target was €1\.50/);
+  assert.match(story.result.footnote, /automated guests.*up to two questions/);
   const result = story.steps.at(-1);
   assert.match(result.repo_path, /story\/16-report\.md$/);
   assert.match(result.second_proof.repo_path, /story\/03-measures\.md$/);
-  assert.match(result.summary, /does not prove/);
+});
+
+test("the story reads like a case study, not like a work log", () => {
+  assert(!/still have to|not final yet|does not prove|not finished/i.test(section));
 });
 
 test("the story uses plain words and does not promise public access", () => {
