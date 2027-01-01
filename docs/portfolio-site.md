@@ -57,7 +57,7 @@ No application FR package, feature pin change, new live evaluation or cloud depl
 
 - [x] `src/pages/index.astro` opens with a single benefit, the private-access notice, a large product visual,
   and three links labelled Explore the product, Inspect the engineering and Read the journal.
-  Use a short authorship line naming agentic development: who sets goals and acceptance criteria, directs the coding agents and decides what ships.
+  Use a short authorship line naming agentic development: who sets goals and acceptance criteria, engineered the workflow and decides what ships. Do not write that the owner directs coding agents.
 - [x] `src/pages/product.astro` follows a single example notebook from import through a cited answer,
   source inspection, changed selection, mind map and quiz. Use plain English captions and a link to the corresponding
   engineering decision. Place V01 above the tour, use S01 as its poster and reuse that visual on home.
@@ -75,7 +75,7 @@ chosen approach, drawback, evidence and a related journal or Product link.
 | architecture/ | What changed when the API and UI moved apart? | [Platform design](v4.5-platform-rebuild-design.md), [type proofs](../scripts/type-proofs.mjs), Cloud Run diagram and cost choices |
 | ai/ | Can a deselected source affect the next answer? | [Scope contract](../packages/contracts/src/scoped-context.ts), [chat service](../apps/api/src/chat/), hybrid retrieval, buffering and refusal |
 | evaluation/ | Does a valid citation support the claim? | [Eval suite](../packages/evals/), [v1 report](gate-v1-live-evaluation.md), [v4 report](gate-v4-live-evaluation.md). Mark release, sample, method and limitations beside every number. |
-| agentic-development/ | How did the owner direct agentic development and verify the results? | [Agent instructions](../AGENTS.md), [audit](architecture-refactoring-baseline.md), [release orchestrator](../scripts/release-orchestrator/). Distinguish coding agents from runtime agents. |
+| agentic-development/ | How does the agentic workflow run, and how does the owner decide and verify? | [Agent instructions](../AGENTS.md), [audit](architecture-refactoring-baseline.md), [release orchestrator](../scripts/release-orchestrator/). Distinguish coding agents from runtime agents. |
 | observability/ | Why did the telemetry check miss a bad attribute? | [Weaver registry](../telemetry/registry/everlast.yaml), [negative checks](../specs/021-observability-telemetry/validation.md), [catalog](TELEMETRY_CATALOG.md). Weaver governs telemetry. |
 
 ### 4. Journal (D21, D24, D28, D30)

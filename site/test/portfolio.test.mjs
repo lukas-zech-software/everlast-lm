@@ -55,7 +55,7 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
   // Authorship and environment are stated on the page itself, not only in a proof drawer
   const visibleHtml = normalizedHtml.replace(/<details\b[\s\S]*?<\/details>/g, "");
   assert(
-    visibleHtml.includes("direct coding agents through implementation and testing"),
+    visibleHtml.includes("The agentic workflow I engineered runs implementation and testing"),
     "Missing agentic development in the hero",
   );
   assert(
@@ -63,10 +63,11 @@ test("pitch_contract.yml drives the 3-layer landing page with immutable copy and
     "Missing origin of requirements",
   );
   assert(
-    visibleHtml.includes("direct the coding agents and decide what ships"),
+    visibleHtml.includes("My agentic workflow handles the steps in between"),
     "Missing agentic development in the workflow introduction",
   );
-  assert(!/agents (?:wrote|write)\b/i.test(html), "Agents are directed, they are not the author");
+  assert(!/agents (?:wrote|write)\b/i.test(html), "Agents are not the author");
+  assert(!/direct(?:ed|s|ing)? (?:the )?coding agents/i.test(html), "The workflow runs by itself");
   assert(!/\btoday and after\b/i.test(html), "Prices need a month, 'today' goes out of date");
   assert(visibleHtml.includes("run in a private dev environment"), "Missing environment statement");
   assert(!/peer-reviewed/i.test(html), "An agent review is not a peer review");

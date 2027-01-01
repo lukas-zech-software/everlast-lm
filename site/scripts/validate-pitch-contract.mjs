@@ -83,20 +83,22 @@ function proofProblems(item, audit, mustBePinned) {
   return problems;
 }
 
+function stepProofs(story, steps = []) {
+  return steps.flatMap((step, i) => {
+    const label = `${story}.steps[${i}] (${step.id})`;
+    const proof = { label, item: step, pinned: false };
+    if (!step.second_proof) return [proof];
+    return [proof, { label: `${label}.second_proof`, item: step.second_proof, pinned: true }];
+  });
+}
+
 function sprintProofs(sprint) {
-  const proofs = ["initial_request", "executive_report"].map((name) => ({
+  const reports = ["initial_request", "executive_report"].map((name) => ({
     label: `commercial_sprint.${name}`,
     item: { repo_path: sprint[`${name}_path`], permalink: sprint[`${name}_permalink`] },
     pinned: true,
   }));
-  for (const [i, step] of (sprint.steps ?? []).entries()) {
-    const label = `commercial_sprint.steps[${i}] (${step.id})`;
-    proofs.push({ label, item: step, pinned: false });
-    if (step.second_proof) {
-      proofs.push({ label: `${label}.second_proof`, item: step.second_proof, pinned: true });
-    }
-  }
-  return proofs;
+  return [...reports, ...stepProofs("commercial_sprint", sprint.steps)];
 }
 
 function claimProofs(claims) {
@@ -125,6 +127,21 @@ function contractWarnings(contract) {
   return warnings;
 }
 
+const isKnownCommit = (sha) =>
+  /^[0-9a-f]{40}$/.test(sha) && git("cat-file", "-e", `${sha}^{commit}`) !== null;
+
+/** The guest story is newer than the audited commit, so its links are pinned to a merged commit of its own. */
+function guestStoryErrors(story, repoUrl) {
+  if (!story) return ["Missing top-level guest_story block"];
+  const sha = String(story.commit_sha ?? "");
+  if (!isKnownCommit(sha)) {
+    return [`guest_story.commit_sha ${sha} is not in this clone. Fetch the full history first.`];
+  }
+  return stepProofs("guest_story", story.steps).flatMap(({ label, item, pinned }) =>
+    proofProblems(item, { repoUrl, sha }, pinned).map((problem) => `${label}: ${problem}`),
+  );
+}
+
 /** Checks that every link of the contract shows what it names at the audited commit. */
 export function validateContract(contract) {
   const warnings = contractWarnings(contract);
@@ -136,10 +153,7 @@ export function validateContract(contract) {
   if (!audit.repoUrl.startsWith("https://github.com/")) {
     return { warnings, errors: [`repo_url must start with https://github.com/: ${audit.repoUrl}`] };
   }
-  if (
-    !/^[0-9a-f]{40}$/.test(audit.sha) ||
-    git("cat-file", "-e", `${audit.sha}^{commit}`) === null
-  ) {
+  if (!isKnownCommit(audit.sha)) {
     return {
       warnings,
       errors: [`commit_sha ${audit.sha} is not in this clone. Fetch the full history first.`],
@@ -159,6 +173,7 @@ export function validateContract(contract) {
   ]) {
     errors.push(...proofProblems(item, audit, pinned).map((problem) => `${label}: ${problem}`));
   }
+  errors.push(...guestStoryErrors(contract.guest_story, audit.repoUrl));
   return { warnings, errors };
 }
 
@@ -170,6 +185,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (errors.length > 0) process.exit(1);
   const evidenceCount = claimProofs(contract.claims).length;
   process.stdout.write(
-    `OK: pitch_contract.yml validated (${contract.claims.length} claims, ${evidenceCount} evidence proofs, ${contract.commercial_sprint.steps.length} sprint steps, ${warnings.length} warnings).\n`,
+    `OK: pitch_contract.yml validated (${contract.claims.length} claims, ${evidenceCount} evidence proofs, ${contract.commercial_sprint.steps.length} sprint steps, ${contract.guest_story.steps.length} guest story steps, ${warnings.length} warnings).\n`,
   );
 }

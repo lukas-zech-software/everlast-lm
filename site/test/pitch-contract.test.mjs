@@ -49,3 +49,25 @@ test("an audited commit that Git does not know fails", async () => {
   contract.audit_metadata.commit_sha = "0".repeat(40);
   assert.match(validateContract(contract).errors.join("\n"), /commit_sha.*not in this clone/);
 });
+
+test("the guest story is checked against its own merged commit", async () => {
+  const contract = await load();
+  const [step] = contract.guest_story.steps;
+  step.permalink = step.permalink.replace(
+    contract.guest_story.commit_sha,
+    contract.audit_metadata.commit_sha,
+  );
+  assert.match(
+    validateContract(contract).errors.join("\n"),
+    /guest_story\.steps\[0\].*not pinned to/,
+  );
+});
+
+test("a guest story without a known commit fails", async () => {
+  const contract = await load();
+  contract.guest_story.commit_sha = "0".repeat(40);
+  assert.match(
+    validateContract(contract).errors.join("\n"),
+    /guest_story\.commit_sha.*not in this clone/,
+  );
+});

@@ -16,7 +16,8 @@ positioning:
     16+ years of software engineering, including co-founding a product from scratch. Since
     commercial code lives under NDA, this open-source build lets you inspect my agentic development
     process. Starting from requirements drafted with Gemini, I set the goals, architecture and
-    acceptance criteria, direct coding agents through implementation and testing, and decide what ships.
+    acceptance criteria and decide what ships. The agentic workflow I engineered runs implementation
+    and testing almost automatically and stops when it needs my decision.
   testbed_context: >
     Testbed domain: an open-source AI research notebook inspired by NotebookLM, with grounded Chat
     and Studio artifact generation. It is built for Google Cloud and run in a private dev environment.
@@ -120,6 +121,81 @@ commercial_sprint:
       repo_path: "specs/023-chat-monetization-report/story/16-report.md"
       line_range: "L1-L54"
       permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/61b6009ecca21f4e624b491244a8f9289cf30d2b/specs/023-chat-monetization-report/story/16-report.md#L1-L54"
+
+guest_story:
+  commit_sha: "01d268c57e210779e779af0f5b9ff6e52590c270"
+  title: "From “let people try it” to guest access with a built-in cost limit"
+  intro: >
+    The CEO wants to put the product into people's hands without risking an open bill. I turn that wish
+    into personal invitations, a firm cost limit and measured results.
+  honesty_note: "As in the first story, the CEO and the company are fictional, and so are the guests: automated tests play them in the private dev environment. The decisions, the code and the measurements are real work in this repository."
+  steps:
+    - id: "guest-01-need"
+      label: "Need"
+      headline: "Open the doors, not the bill"
+      summary: "The CEO wants to hand out personal links that let people experience the product. One condition: the most a guest can cost must be known before the first link goes out."
+      proof_label: "Read the request"
+      repo_path: "specs/022-guest-invitation-access/story/01-request.md"
+      line_range: "L14-L18"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/01-request.md#L14-L18"
+    - id: "guest-02-decision"
+      label: "Decision"
+      headline: "Only results count"
+      summary: "A test uncovers a hidden flaw: the app's own background work uses up more than half of a guest's 30 requests. My decision puts the guest first: only finished results count, such as an answered question."
+      proof_label: "See what the test found"
+      repo_path: "specs/022-guest-invitation-access/story/16-report.md"
+      line_range: "L62-L71"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/16-report.md#L62-L71"
+      second_proof:
+        label: "Read the decision"
+        repo_path: "specs/027-fair-guest-allowance/spec.md"
+        line_range: "L25-L29"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/027-fair-guest-allowance/spec.md#L25-L29"
+    - id: "guest-03-change"
+      label: "Product change"
+      headline: "30 answers instead of 13, within the same limit"
+      summary: "Guests get more than twice as many answers, and the cost limit becomes stronger. Each AI call reserves its budget before it starts, so even calls at the same moment cannot break through."
+      proof_label: "See the change"
+      repo_path: "apps/api/test/guest/guest-allowance.acceptance.integration.test.ts"
+      line_range: null
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/pull/306"
+      second_proof:
+        label: "See the test"
+        repo_path: "apps/api/test/guest/guest-allowance.acceptance.integration.test.ts"
+        line_range: "L213-L320"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/apps/api/test/guest/guest-allowance.acceptance.integration.test.ts#L213-L320"
+    - id: "guest-04-live-check"
+      label: "Live check"
+      headline: "Tested live in the cloud"
+      summary: "Invalid links are turned away before anything starts, the limit holds, and the database goes to sleep when nobody is there. The live check also catches a timing problem at startup, which is fixed the same day."
+      proof_label: "See every step and its result"
+      repo_path: "docs/deploy-v4.7-guest-access.md"
+      line_range: "L233-L261"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/docs/deploy-v4.7-guest-access.md#L233-L261"
+    - id: "guest-05-result"
+      label: "Result"
+      headline: "Less than one cent of AI per guest"
+      summary: "30 guests put the product to the test, and the AI cost stays far below the CEO's limit. Measuring also reveals that slow AI answers can end in an error. The app now gives them more time, and all 30 questions since then are answered."
+      proof_label: "Read all results"
+      repo_path: "specs/022-guest-invitation-access/story/16-report.md"
+      line_range: "L100-L133"
+      permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/16-report.md#L100-L133"
+      second_proof:
+        label: "Read the agreed targets"
+        repo_path: "specs/022-guest-invitation-access/story/03-measures.md"
+        line_range: "L5-L17"
+        permalink: "https://github.com/lukas-zech-software/everlast-lm/blob/01d268c57e210779e779af0f5b9ff6e52590c270/specs/022-guest-invitation-access/story/03-measures.md#L5-L17"
+  result:
+    status: "measured"
+    badge: "Cost target for AI met"
+    footnote: "Measured with automated guests who ask up to two questions each."
+    kpis:
+      - value: "Under €0.01"
+        label: "AI cost per guest, measured for the first 20 guests. The target was €1.50 or less"
+      - value: "30 of 30"
+        label: "Questions answered since the improvement, compared with 15 of 20 before"
+      - value: "13 → 30"
+        label: "Answers a guest gets from 30 requests"
 
 claims:
   - id: "claim-01-end-to-end-ownership"

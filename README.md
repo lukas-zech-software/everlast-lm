@@ -9,7 +9,7 @@
 
 **Everlast LM** is a portfolio project inspired by NotebookLM. It answers questions and creates study materials from sources you select.
 Starting from requirements drafted with Gemini, I defined the product goals, architecture and acceptance criteria.
-I built the application with agentic development: I directed coding agents through implementation and testing, reviewed the changes and verified the results. The app is **private and invitation-only** because document processing and model calls incur costs.
+I built the application with agentic development: the workflow I engineered runs implementation and testing almost automatically and stops when it needs my decision. I reviewed the changes and verified the results. The app is **private and invitation-only** because document processing and model calls incur costs.
 The [public portfolio](https://lukas-zech-software.github.io/everlast-lm/) includes a [product walkthrough](https://lukas-zech-software.github.io/everlast-lm/product/).
 
 ## Engineering highlights
