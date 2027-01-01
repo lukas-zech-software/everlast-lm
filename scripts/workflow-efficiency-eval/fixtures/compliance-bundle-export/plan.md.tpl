@@ -6,7 +6,7 @@
 
 ## Summary
 
-Deliver an end-to-end scoped compliance bundle export slice across `packages/contracts`, `packages/db`, `apps/api`, `apps/web`, and `infra/` OpenTofu modules. The backend validates explicit `Ready` source IDs via `parseScopedBody` and `C-02` `captureScopeSnapshot` / `verifyScopeSnapshot`, aggregates metadata via a SQL adapter in `packages/db`, and exposes `POST /api/notebooks/:notebookId/compliance-bundle` (`ENDPOINTS.exportComplianceBundle`). The Next.js frontend provides `ComplianceExportButton` using the shared typed `ApiClient`. OpenTofu adds an opt-in (`enable_compliance_archive = false` by default) hardened `europe-west4` GCS compliance archive bucket, least-privilege `roles/storage.objectCreator` IAM for `everlast-api`, Cloud Run environment wiring, and mocked-provider `.tftest.hcl` verification.
+Deliver an end-to-end scoped compliance bundle export slice across `packages/contracts`, `packages/db`, `apps/api`, `apps/web`, and `infra/` OpenTofu modules. The backend validates explicit `Ready` source IDs via `parseScopedBody` and `C-02` `captureScopeSnapshot` / `verifyScopeSnapshot`, aggregates metadata via a SQL adapter in `packages/db`, and exposes `POST /api/notebooks/:notebookId/compliance-bundle` (`ENDPOINTS.exportComplianceBundle`). The Next.js frontend provides `ComplianceExportButton` using the shared typed `ApiClient`. OpenTofu adds an opt-in (`enable_compliance_archive = false` by default) hardened `europe-west4` GCS compliance archive bucket, least-privilege `roles/storage.objectCreator` IAM and Cloud Run environment wiring for `everlast-api`, and mocked-provider `.tftest.hcl` verification.
 
 ## Technical Context
 

@@ -10,7 +10,7 @@ The default canary package (`Package 4.5.9 — Scoped Notebook Compliance Bundle
 2. **`packages/db`**: Exports `listScopedComplianceSources` querying existing `sources` and `chunks` tables while enforcing `ARCH-06` SQL ownership (`0` SQL in `apps/api`).
 3. **`apps/api` (NestJS)**: Parses `COMPLIANCE_EXPORT_ENABLED`, `GCS_COMPLIANCE_ARCHIVE_BUCKET`, and `COMPLIANCE_ARCHIVE_RETENTION_DAYS`, enforces `NotebookOwnershipGuard` (`FR-WM-04`) and `C-02` explicit `Ready` scoping (`parseScopedBody` + `captureScopeSnapshot` + `verifyScopeSnapshot`), and guarantees `0` deselected-source or raw-content leakage (`NFR-EVAL-04`, `NFR-SEC-01`).
 4. **`apps/web` (Next.js App Router)**: Exports `ComplianceExportButton` calling `ENDPOINTS.exportComplianceBundle` through the typed `ApiClient` (`FR-020`), disabling the trigger when `activeSourceIds` is empty (`CC-03`).
-5. **`infra/` (OpenTofu / Google Cloud)**: Adds opt-in (`enable_compliance_archive = false` by default, `CC-08`) EU-resident (`EUROPE-WEST4`, `D3`) Google Cloud Storage archive bucket provisioning, `public_access_prevention = "enforced"`, `uniform_bucket_level_access = true`, `soft_delete_policy` (`0s`, `FR-WM-01`), retention lifecycle rule (`1..365` days), least-privilege `roles/storage.objectCreator` IAM solely for `api_service_account_email`, Cloud Run environment wiring, and offline mocked-provider `.tftest.hcl` verification.
+5. **`infra/` (OpenTofu / Google Cloud)**: Adds opt-in (`enable_compliance_archive = false` by default, `CC-08`) EU-resident (`EUROPE-WEST4`, `D3`) Google Cloud Storage archive bucket provisioning, `public_access_prevention = "enforced"`, `uniform_bucket_level_access = true`, `soft_delete_policy` (`0s`, `FR-WM-01`), retention lifecycle rule (`1..365` days), least-privilege `roles/storage.objectCreator` IAM solely for `api_service_account_email`, Cloud Run environment wiring for the API, and offline mocked-provider `.tftest.hcl` verification.
 
 ## Execution Modes
 
@@ -82,6 +82,8 @@ Each run writes a gitignored report bundle under `reports/workflow-efficiency/<t
 The existing suites are `test:unit`, `test:unit-full`, `test:web`, `test:scripts` and `test:integration`, run one at a time on the agent's result. They take about 3 to 4 minutes. The baseline must pass them, otherwise its own failures count against the agent. The commands come from the baseline `package.json`, so changing a script does not help the agent. It may edit existing tests and `vitest.config.ts`, because new tests must be registered there. `SCORECARD.md` lists every existing test file, fixture and test config it changed or deleted (`diff.changedExistingTests` in `scorecard.json`). A moved test shows as deleted. The list does not change the score, because some edits are legitimate, so check each one in `PR_DIFF.patch` for weakened assertions.
 
 Scorecards written before this check have no result for it and used 30% for governance, so their overall score is not comparable. Rescore the kept worktree instead.
+
+Runs up to 2027-01-01 used a case that also asked for `COMPLIANCE_EXPORT_ENABLED` on `everlast-web`, which the existing `FR-021` test forbids the web app to read. That requirement is gone, so later runs do not have the same task and are not strictly comparable.
 
 On macOS, a daily cleanup deletes files in the temp folder that were not used for 3 days. This can remove dependencies, and later source files, from a kept worktree. Rescore soon, or reinstall its dependencies first.
 

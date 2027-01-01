@@ -32,8 +32,8 @@ run "compliance_archive_is_disabled_by_default_with_zero_extra_resources" {
     error_message = "CC-08: compliance archive must default to disabled with null bucket and IAM bindings."
   }
   assert {
-    condition     = output.compliance_archive.api_export_enabled == false && output.compliance_archive.web_export_enabled == false
-    error_message = "FR-WM-09: api and web compliance export flags must stay false when disabled."
+    condition     = output.compliance_archive.api_export_enabled == false
+    error_message = "FR-WM-09: the api compliance export flag must stay false when disabled."
   }
 }
 
@@ -57,8 +57,8 @@ run "compliance_archive_provisions_eu_bucket_least_privilege_iam_and_cloud_run_w
     error_message = "Principle VI: only the API runtime service account receives least-privilege objectCreator."
   }
   assert {
-    condition     = output.compliance_archive.api_export_enabled == true && output.compliance_archive.web_export_enabled == true
-    error_message = "FR-WM-09: Cloud Run api and web services must receive enabled compliance export configuration."
+    condition     = output.compliance_archive.api_export_enabled == true
+    error_message = "FR-WM-09: the Cloud Run api service must receive enabled compliance export configuration."
   }
 }
 
