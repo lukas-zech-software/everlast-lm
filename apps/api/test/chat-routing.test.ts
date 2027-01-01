@@ -170,7 +170,7 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
     }
   });
 
-  it("logs raw HTTP error body, server-timing, and retry-after on non-OK Vertex responses", async () => {
+  it("logs status, server-timing, and retry-after but no error text on non-OK Vertex responses", async () => {
     const metadata = createServer((request, response) => {
       if (
         request.url?.split("?")[0] !== "/computeMetadata/v1/instance/service-accounts/default/token"
@@ -238,9 +238,11 @@ describe("D23 grounded chat transport (FR-GC-01/02, NFR-SEC-01)", () => {
         upstream_status: 429,
         server_timing: "gfet4t7; dur=43831",
         retry_after: "12",
+        error_code: 429,
+        error_status: "RESOURCE_EXHAUSTED",
       });
-      expect(entry?.error_body).toContain("RESOURCE_EXHAUSTED");
-      expect(entry?.error_body).not.toContain("secret-token-value");
+      expect(entry).not.toHaveProperty("error_body");
+      expect(JSON.stringify(entry)).not.toContain("Resource exhausted");
     } finally {
       stdout.mockRestore();
       await new Promise<void>((resolve, reject) =>

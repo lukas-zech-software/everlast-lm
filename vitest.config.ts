@@ -61,6 +61,7 @@ const UNIT = [
   "apps/api/test/chat-context-scope.test.ts",
   "apps/api/test/chat-sanitize.test.ts",
   "apps/api/test/chat-routing.test.ts",
+  "apps/api/test/http-failure.test.ts",
   "apps/api/test/chat-session-cleanup.test.ts",
   "apps/api/test/cloud-module.test.ts",
   "packages/evals/test/release-v1.test.ts",

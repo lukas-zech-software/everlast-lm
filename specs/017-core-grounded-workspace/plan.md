@@ -156,3 +156,13 @@ Following the 2026-12-31 `dev` incident (four 60 s timeouts masked as `INVOCATIO
 | FR-GC-01, FR-GC-02, FR-GC-08, NFR-SEC-01 | `apps/api/src/chat/model.ts` | Model adapter owning Vertex transport options, `responseJsonSchema` conversion, non-OK HTTP failure logging (masked via `@everlast-lm/telemetry`), timeout default (`120_000 ms`), and `abortSignal.reason` preservation | Existing `AdkGroundedModel` / `createGroundedModelFromEnv` wired in `apps/api/src/cloud/cloud.module.ts`; exports `DEFAULT_GROUNDED_MODEL_TIMEOUT_MS` | `apps/api/test/chat-routing.test.ts`, `apps/api/test/chat-session-cleanup.test.ts` |
 
 No new package dependency edges, routes, SQL queries, or legacy architecture exceptions are introduced. Authorization, snapshot scoping (`C-02`), guest metering (`FR-GA-05`), cancellation, transactions, and publication keep their existing owners.
+
+## Redacted HTTP failure logging follow-up (FR-GC-01, NFR-SEC-01, DEV-10, CC-09)
+
+The transport hardening above logged up to 2,000 characters of the masked Vertex error body in every content mode. The upstream message can quote the request, and `DEV-10` allows content in logs in mode `full` only. Mode `redacted` now logs the numeric `error.code`, the `error.status` name and `error.details[].reason` names. Mode `full` also logs the credential-masked body, capped at 16 KiB.
+
+| SRS IDs | Owner and paths | Responsibility and allowed dependencies | Composition and public interfaces | Regression evidence |
+| --- | --- | --- | --- | --- |
+| FR-GC-01, NFR-SEC-01 | `apps/api/src/chat/http-failure.ts` | Pure mapping from an upstream error body to log fields; depends on `@everlast-lm/telemetry` only | Module-local `describeHttpFailure`, called by `apps/api/src/chat/model.ts`; no public export | `apps/api/test/http-failure.test.ts`, `apps/api/test/chat-routing.test.ts` |
+
+No new package dependency edges, routes, SQL queries or legacy architecture exceptions are introduced. Authorization, scoping, metering, transactions and publication are unchanged.

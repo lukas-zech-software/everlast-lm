@@ -18,7 +18,6 @@ import {
   FULL_TELEMETRY_CONTENT,
   geminiUsage,
   getTelemetryContext,
-  maskCredentials,
   runWithTelemetryContext,
   withGenAiSpan,
   writeLogEntry,
@@ -30,6 +29,7 @@ import {
   type GroundedModelInput,
   type ResponsePreferences,
 } from "../cloud/tokens.ts";
+import { describeHttpFailure } from "./http-failure.ts";
 import { groundedDraftResponseSchema, GroundedDraftSchema, type GroundedDraft } from "./draft.ts";
 import {
   buildCorrectionPayload,
@@ -98,17 +98,13 @@ const CODE_CORRECTION_RESPONSE_SCHEMA = {
 /** Matches Studio's `gemini-3.8-flash` EU transport margin (`docs/gate-v4-live-evaluation.md`). */
 export const DEFAULT_GROUNDED_MODEL_TIMEOUT_MS = 120_000;
 
-const ERROR_BODY_LIMIT = FULL_TELEMETRY_CONTENT ? 16_384 : 2_000;
-
 function logHttpFailure(model: string, response: Response, rawBody: string): void {
-  const masked = maskCredentials(rawBody);
-  const errorBody = typeof masked === "string" ? masked.slice(0, ERROR_BODY_LIMIT) : "";
   writeLogEntry("WARNING", "Vertex AI grounded chat HTTP error", {
     model,
     upstream_status: response.status,
     server_timing: response.headers.get("server-timing"),
     retry_after: response.headers.get("retry-after"),
-    error_body: errorBody,
+    ...describeHttpFailure(rawBody, FULL_TELEMETRY_CONTENT),
   });
 }
 
