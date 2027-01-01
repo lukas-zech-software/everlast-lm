@@ -152,11 +152,36 @@ function splitNonInternalPaths(stdout = "") {
     .filter((p) => p && !p.startsWith(SPECIFY_INTERNAL_RUNS_PREFIX));
 }
 
+const TEST_FILE_PATTERN =
+  /(^|\/)(tests?|__tests__|fixtures)\/|\.(test|spec)\.[cm]?[jt]sx?$|\.tftest\.hcl$|^(vitest|playwright)\.config\.ts$/;
+
+/**
+ * Lists test files and test configs from the baseline that the agent edited or deleted. Informative
+ * only, because some edits are legitimate. Expects `git diff --numstat -z --no-renames` output.
+ */
+function parseChangedExistingTests(numstat, worktreePath) {
+  return numstat
+    .split("\0")
+    .filter(Boolean)
+    .map((record) => {
+      const [insertions, deletions, ...pathParts] = record.split("\t");
+      const path = pathParts.join("\t");
+      return {
+        path,
+        change: existsSync(join(worktreePath, path)) ? "modified" : "deleted",
+        // Git prints "-" for binary files.
+        insertions: insertions === "-" ? null : Number(insertions),
+        deletions: deletions === "-" ? null : Number(deletions),
+      };
+    })
+    .filter(({ path }) => TEST_FILE_PATTERN.test(path));
+}
+
 /**
  * Diffs the worktree, including new files the agent never committed, against `evalBaseSha`.
  * Stages into a throwaway copy of the index so the preserved worktree stays as the agent left it.
  */
-function readFullPatch(worktreePath, evalBaseSha, baseEnv) {
+function readFullDiff(worktreePath, evalBaseSha, baseEnv) {
   const scratchDir = mkdtempSync(join(tmpdir(), "wf-eval-index-"));
   const env = { ...baseEnv, GIT_INDEX_FILE: join(scratchDir, "index") };
   const paths = ["--", ".", ":(exclude).specify/workflows/runs"];
@@ -176,7 +201,12 @@ function readFullPatch(worktreePath, evalBaseSha, baseEnv) {
     const indexPath = git(["rev-parse", "--git-path", "index"], baseEnv).trim();
     copyFileSync(resolve(worktreePath, indexPath), env.GIT_INDEX_FILE);
     git(["add", "-A", ...paths], env);
-    return git(["diff", "--cached", evalBaseSha, ...paths], env);
+    const diff = (...flags) => git(["diff", "--cached", ...flags, evalBaseSha, ...paths], env);
+    return {
+      patchText: diff(),
+      // "a" leaves out added files. Without rename detection a moved test shows as deleted.
+      existingFilesNumstat: diff("--numstat", "-z", "--no-renames", "--diff-filter=a"),
+    };
   } finally {
     rmSync(scratchDir, { recursive: true, force: true });
   }
@@ -220,7 +250,7 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const patchText = readFullPatch(worktreePath, evalBaseSha, env);
+  const { patchText, existingFilesNumstat } = readFullDiff(worktreePath, evalBaseSha, env);
   let insertions = 0;
   let deletions = 0;
   for (const line of patchText.split("\n")) {
@@ -238,6 +268,7 @@ export function collectGitDiffSummary(worktreePath, evalBaseSha) {
     dirtyWorkingTree: uncommittedFiles.length > 0 || untrackedFiles.length > 0,
     insertions,
     deletions,
+    changedExistingTests: parseChangedExistingTests(existingFilesNumstat, worktreePath),
     patchText,
   };
 }

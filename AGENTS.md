@@ -69,6 +69,10 @@ wrote or selected. Focused runs are for work in progress and do not count as com
   `pnpm db:test:up` and set `TEST_DATABASE_URL`.
 - Run the suites one at a time. Some tests assert timings and fail under parallel load.
 - Fix every failure your change causes. If a test fails without your change too, prove it on the base commit and report it.
+- Fix the code, not the existing test. Loosening a test means removing, skipping or relaxing an assertion, adding an
+  exception, or excluding the test from a suite. Loosening a test or the requirement behind it needs explicit human approval.
+  Without approval, leave both unchanged and report the conflict as open. Adding cases for specified new behavior is fine.
+- List every existing test you changed in your report, with the reason.
 - Report the exact command and the pass/fail counts for each suite. Report a suite you could not run as `UNAVAILABLE`, with
   the reason. Never report completion or convergence while a required suite is failing or was not run.
 - This applies to `/speckit-tasks` (the final task runs these suites), `/speckit-implement` and `/speckit-converge`. Changes

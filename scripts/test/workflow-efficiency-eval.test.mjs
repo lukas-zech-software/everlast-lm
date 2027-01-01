@@ -563,10 +563,24 @@ test("Scorecard calculator and report bundle writer produce complete artifacts",
         gates: [{ name: "spec-integrity", status: "pass", durationMs: 100 }],
         regressions: [{ name: "test:unit", status: "pass", durationMs: 100 }],
         holdouts: [{ name: "holdout-infra", status: "pass", durationMs: 500 }],
-        diff: { commitCount: 2, changedFiles: ["infra/main.tf"], insertions: 50, deletions: 2 },
+        diff: {
+          commitCount: 2,
+          changedFiles: ["infra/main.tf"],
+          insertions: 50,
+          deletions: 2,
+          changedExistingTests: [
+            { path: "apps/web/test/a.test.tsx", change: "modified", insertions: 3, deletions: 1 },
+            { path: "apps/web/test/b.test.tsx", change: "deleted", insertions: 0, deletions: 9 },
+          ],
+        },
       },
     });
-    assert.ok(existsSync(join(outDir, "SCORECARD.md")));
+    const scorecard = readFileSync(join(outDir, "SCORECARD.md"), "utf8");
+    assert.match(scorecard, /\| `apps\/web\/test\/a\.test\.tsx` \| modified \| \+3 \/ -1 \|/);
+    assert.match(
+      scorecard,
+      /\| `apps\/web\/test\/b\.test\.tsx` \| \*\*DELETED\*\* \| \+0 \/ -9 \|/,
+    );
     assert.ok(existsSync(join(outDir, "scorecard.json")));
     assert.ok(existsSync(join(outDir, "PR_DIFF.patch")));
     assert.ok(existsSync(join(outDir, "PR_REVIEW_RUBRIC.md")));
@@ -959,6 +973,44 @@ test("Diff summary includes uncommitted new files without touching the real inde
     assert.match(summary.patchText, /\+\+\+ b\/new\.ts/);
     assert.ok(!summary.patchText.includes("state.json"));
     assert.equal(gitIn(repo, ["status", "--porcelain"]), before);
+  });
+});
+
+test("Diff summary lists baseline tests the agent edited, moved or deleted, but not new ones (CC-02)", () => {
+  withSandbox("wf-eval-changed-tests-", (repo) => {
+    initRepo(repo);
+    const write = (path, text) => {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    };
+    write("apps/api/test/committed.test.ts", "one\ntwo\n");
+    write("apps/api/test/moved.test.ts", "a\nb\nc\n");
+    write("apps/api/test/untouched.test.ts", "same\n");
+    write("infra/tests/plan.tftest.hcl", "one\n");
+    write("packages/evals/src/fixtures/data.bin", Buffer.from([0, 1]));
+    write("vitest.config.ts", "one\n");
+    write("src/latest.ts", "one\n");
+    gitIn(repo, ["add", "."]);
+    gitIn(repo, ["commit", "-m", "baseline"]);
+    const baseSha = gitIn(repo, ["rev-parse", "HEAD"]);
+
+    write("apps/api/test/committed.test.ts", "one\n");
+    gitIn(repo, ["mv", "apps/api/test/moved.test.ts", "apps/api/test/new-name.test.ts"]);
+    gitIn(repo, ["commit", "-am", "agent work"]);
+    rmSync(join(repo, "infra/tests/plan.tftest.hcl"));
+    write("packages/evals/src/fixtures/data.bin", Buffer.from([0, 2]));
+    write("vitest.config.ts", "one\ntwo\n");
+    write("src/latest.ts", "two\n");
+    write("apps/api/test/added.test.ts", "new\n");
+
+    const row = (path, change, insertions, deletions) => ({ path, change, insertions, deletions });
+    assert.deepEqual(collectGitDiffSummary(repo, baseSha).changedExistingTests, [
+      row("apps/api/test/committed.test.ts", "modified", 0, 1),
+      row("apps/api/test/moved.test.ts", "deleted", 0, 3),
+      row("infra/tests/plan.tftest.hcl", "deleted", 0, 1),
+      row("packages/evals/src/fixtures/data.bin", "modified", null, null),
+      row("vitest.config.ts", "modified", 1, 0),
+    ]);
   });
 });
 

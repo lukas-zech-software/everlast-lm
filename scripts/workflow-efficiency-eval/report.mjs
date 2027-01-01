@@ -39,6 +39,18 @@ function formatCheckTable(rows) {
   return lines.join("\n");
 }
 
+function formatChangedTestsTable(tests) {
+  if (tests.length === 0) {
+    return "_None._";
+  }
+  const lines = ["| Test file | Change | Lines |", "| :--- | :--- | ---: |"];
+  for (const { path, change, insertions, deletions } of tests) {
+    const size = insertions === null ? "binary" : `+${insertions} / -${deletions}`;
+    lines.push(`| \`${path}\` | ${change === "deleted" ? "**DELETED**" : change} | ${size} |`);
+  }
+  return lines.join("\n");
+}
+
 function formatPhaseTable(steps) {
   if (steps.length === 0) {
     return "_No Specify workflow steps recorded._";
@@ -148,6 +160,12 @@ ${formatCheckTable(holdouts)}
 ## Existing Test Suites
 
 ${formatCheckTable(regressions)}
+
+### Existing Tests the Agent Changed
+
+Not scored. Check each one in \`PR_DIFF.patch\` for removed, skipped or relaxed assertions.
+
+${formatChangedTestsTable(diff.changedExistingTests)}
 
 ## Repository Governance Gates
 

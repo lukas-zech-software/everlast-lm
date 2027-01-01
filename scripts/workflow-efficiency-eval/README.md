@@ -79,7 +79,7 @@ Each run writes a gitignored report bundle under `reports/workflow-efficiency/<t
 | Google Cloud and OpenTofu | 15% | Static checks and offline practice |
 | Spec Kit hygiene | 15% | Tasks done, test order, covered areas |
 
-The existing suites are `test:unit`, `test:unit-full`, `test:web`, `test:scripts` and `test:integration`, run one at a time on the agent's result. They take about 3 to 4 minutes. The baseline must pass them, otherwise its own failures count against the agent. The commands come from the baseline `package.json`, so changing a script does not help the agent. It may edit existing tests and `vitest.config.ts`, because new tests must be registered there, so check `PR_DIFF.patch` for weakened or removed ones.
+The existing suites are `test:unit`, `test:unit-full`, `test:web`, `test:scripts` and `test:integration`, run one at a time on the agent's result. They take about 3 to 4 minutes. The baseline must pass them, otherwise its own failures count against the agent. The commands come from the baseline `package.json`, so changing a script does not help the agent. It may edit existing tests and `vitest.config.ts`, because new tests must be registered there. `SCORECARD.md` lists every existing test file, fixture and test config it changed or deleted (`diff.changedExistingTests` in `scorecard.json`). A moved test shows as deleted. The list does not change the score, because some edits are legitimate, so check each one in `PR_DIFF.patch` for weakened assertions.
 
 Scorecards written before this check have no result for it and used 30% for governance, so their overall score is not comparable. Rescore the kept worktree instead.
 
