@@ -123,7 +123,7 @@ include the failures. All counts are in the [validation record](../validation.md
 - **What we changed:** the longer time limit ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)) has run on `dev` since 31 December, 22:53 UTC.
 - **What we do not know:** whether the change is the reason. The third run also had no failures, and it used the old version. No answer since then clearly needed more
   than 60 seconds.
-- **The waiting time depends on the day.** Half of the answers took longer than 27 seconds in the fourth run, but less than 2 seconds in the fifth. Nothing was changed in
+- **The waiting time varies a lot.** Half of the answers took longer than 27 seconds in the fourth run, but less than 2 seconds in the fifth. Nothing was changed in
   between.
 
 **What these numbers do not show**

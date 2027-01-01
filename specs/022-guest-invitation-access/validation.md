@@ -102,5 +102,5 @@ without reading any content.
 - **Limits:** none of the first 20 guests reached one. The highest use was 2 requests and 8,042 tokens. The first five invitations allowed 30 requests, the next 15 allowed 3, and all
   allowed 200,000 tokens.
 - **AI cost** (`pnpm bi:pricing --guests`, 2026-12-31, label "Guest usage", list prices with Google's discount of 50% that ended that day): €0.0912 for all 20 guests. The
-  highest cost of one guest was €0.0039 among the first five and €0.0074 among all. The reports for each guest add up to the report for all.
+  highest cost of one guest was €0.0039 among the first five and €0.0074 among the first 20. The reports for each guest add up to the report for all.
 - **`UNAVAILABLE`:** limits and AI cost of the fifth run, because a report only covers full days, and the cost of the database. On 2027-01-01 the bill reached only 15:00 UTC of 31 December. It is final 3 days after the period.
