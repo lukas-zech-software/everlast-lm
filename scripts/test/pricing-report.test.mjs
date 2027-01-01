@@ -384,7 +384,7 @@ test("FR-BI-03 / FR-GA-01: a report about invited guests has its own label and n
   assert.match(html, /<span class="label">Guest usage<\/span>/);
   assert.match(html, /<div class="print-label"[^>]*>Guest usage<\/div>/);
   const limits = data.limits.join(" ");
-  assert.match(limits, /comes from people we invited/);
+  assert.match(limits, /The guests are fictional\. Automated tests played them/);
   assert.doesNotMatch(limits, /our own tests/);
   for (const text of [output, dataText, html]) {
     assert.doesNotMatch(text, /simulated|synthetic/i);
