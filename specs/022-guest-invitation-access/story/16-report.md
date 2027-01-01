@@ -3,13 +3,13 @@
 > **Fictional scenario.** The CEO, the company, the request and the guests are invented. Automated tests play the guests. The numbers are real measurements,
 > either from a local copy of the application with a stand-in for the AI model, or from the private `dev` environment with the real AI model.
 
-**To:** CEO / Head of Product · **Date:** 2026-12-30, updated on 2026-12-31 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
+**To:** CEO / Head of Product · **Date:** 2026-12-30, updated on 2027-01-01 · **Your request:** [01-request.md](01-request.md) · **What we agreed:** [02-brief.md](02-brief.md)
 
-**Yes. The new version runs in our private `dev` environment, the two gaps in the cost limit are closed, and a guest now gets 30 answers instead of 13.
-On 31 December, 15 guests used it. 14 of them asked a question, but 5 of 20 questions failed because of a technical error. What a guest costs is still being
-measured.**
+**Yes, the cost of AI is no reason to wait. The most expensive of 20 guests used less than €0.01 of AI, and your limit is €1.50. But 5 of 30 questions failed because of a
+technical error, and some answers took up to a minute. We changed the time limit. The next 10 questions were all answered, which is not enough to call it solved.**
 
-This is an interim answer. The costs follow.
+The new version runs in our private `dev` environment, the two gaps in the cost limit are closed, and a guest now gets 30 answers instead of 13. The cost of the
+database is not final yet.
 
 ## What the check in the cloud showed
 
@@ -91,26 +91,37 @@ deployed at that time.
 
 ## What comes next
 
-1. **Measure the cost** of the guests with the pricing report, and compare it with the [targets](03-measures.md).
-2. **Deploy the longer time limit for answers** ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)) and check that questions no longer fail.
+1. **Add the cost of the database** when Google's bill for 31 December is final, from 3 January.
+2. **Watch failed and slow answers.** One good run after the change is not enough.
 3. **Repeat the three open steps** of the check in the cloud.
 
 **Your decision after that:** do we invite more people?
 
 ## Results with guests
 
-On 31 December, 15 guests visited in three runs. The [targets](03-measures.md) were agreed for the first five. The other ten are shown too, because they
-include the failures.
+On 31 December, 20 guests visited in four runs. The [targets](03-measures.md) were agreed for the first five. The other 15 are shown too, because they include the
+failures. All counts are in the [validation record](../validation.md#guests-of-the-story-on-dev-2026-12-31-fr-ga-01-fr-ga-0305).
 
-| # | Measure | Target | First 5 guests | All 15 guests |
+| # | Measure | Target | First 5 guests | All 20 guests |
 | :-- | :-- | :-- | :-- | :-- |
-| 1 | Opened the link, accepted the notice and asked a question | At least 3 of 5 | 4 of 5. **Met** | 14 of 15 |
-| 2 | Reached the limit of 30 requests or 200,000 tokens | At most 1 of 5 | Not measured yet | Not measured yet |
-| 3 | Cost of one guest | At most €1.50 for AI, €3.50 with the database | Not measured yet | Not measured yet |
-| 4 | Questions refused, because the documents had no answer | None, only counted | 0 of 4 | 0 of 20 |
-| 5 | Questions that failed because of a technical error | 0 | 0 of 4. **Met** | **5 of 20. Missed** |
+| 1 | Opened the link, accepted the notice and asked a question | At least 3 of 5 | 4 of 5. **Met** | 19 of 20 |
+| 2 | Reached the limit of 30 requests or 200,000 tokens | At most 1 of 5 | 0 of 5. **Met** | 0 of 20 |
+| 3a | AI cost of one guest | At most €1.50 | Less than €0.01. **Met** | Less than €0.01 |
+| 3b | Cost of one guest with the database | At most €3.50 | Not final yet | Not final yet |
+| 4 | Questions refused, because the documents had no answer | None, only counted | 0 of 4 | 0 of 30 |
+| 5 | Questions that failed because of a technical error | 0 | 0 of 4. **Met** | **5 of 30. Missed** |
 | 6 | Starts of the database caused by an invalid link | 0 | 0. **Met** | 0 |
 
-- **The five failures** all happened in the second run. The requests to the AI model took too long or were turned down by Google. In the third run, all 10 questions
-  were answered. The app was not changed in between, so we cannot say that the problem is solved.
+**What these numbers do not show**
+
+- **The guests asked only one or two questions.** A guest who uses all 30 costs more. The invitations of the last 15 guests allowed only 3 requests.
+- **The AI was half price.** Google's discount ended on 31 December. The same use now costs about twice as much, which is still far below the limit.
 - **One guest of the first five** opened the link, but did not go on.
+
+**The failed questions**
+
+- **What happened:** all five failures were in the second run. Four answers took longer than our limit of 60 seconds, and Google turned one request down.
+- **What we changed:** the app now waits up to 120 seconds ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)). It has run on `dev` since
+  31 December, 22:53 UTC.
+- **What we saw afterwards:** all 10 questions of the fourth run were answered. The slowest took 60 seconds, and half of them took longer than 27 seconds.
+- **What we do not know:** the third run also had no failures, and it used the old version. So the change may not be the reason.

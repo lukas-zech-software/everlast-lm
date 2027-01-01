@@ -88,10 +88,18 @@ without reading any content.
 | 02:12 to 02:29 | 5 | 4 | 4 | 0 |
 | 14:28 to 14:38 | 5 | 5 | 1 | 5 |
 | 22:06 to 22:08 | 5 | 5 | 10 | 0 |
+| 23:02 to 23:07, after the deployment of pull request 313 | 5 | 5 | 10 | 0 |
 
 - **Refused questions:** 0. **Invalid requests to start:** 2, both answered with `403`. No start of the database followed them.
 - **Start from a paused database with an invitation** (step 2 of the smoke check): **passed**. The start began at 02:08:40, `/guest/wake` answered `202` without an error,
   and the link was accepted at 02:12:24.
 - **Cause of the failures:** four requests to the AI model hit the limit of 60 seconds, and Google turned one down with `429`
-  ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)). That change was not deployed during any of these runs.
-- **`UNAVAILABLE`:** cost, tokens and limits per guest. The pricing report covers full days only.
+  ([pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313)). It raises the limit to 120 seconds and was deployed to `dev` at 22:53 UTC
+  (`api` and `worker`, built from `35fd50a0`), so only the fourth run used it.
+- **Duration of an answer:** up to 8 seconds in the third run. In the fourth run 4 to 60 seconds, median 27. The slowest response of the AI model took 59.98 seconds, so
+  the trace does not prove that the old limit would have stopped it.
+- **Limits:** no guest reached one. The highest use was 2 requests and 8,042 tokens. The first five invitations allowed 30 requests, the other 15 allowed 3, and all
+  allowed 200,000 tokens.
+- **AI cost** (`pnpm bi:pricing --guests`, 2026-12-31, label "Guest usage", list prices with Google's discount of 50% that ended that day): €0.0912 for all 20 guests. The
+  highest cost of one guest was €0.0039 among the first five and €0.0074 among all. The reports for each guest add up to the report for all.
+- **`UNAVAILABLE`:** the cost of the database. On 2027-01-01 the bill reached only 15:00 UTC of 31 December. It is final 3 days after the period.

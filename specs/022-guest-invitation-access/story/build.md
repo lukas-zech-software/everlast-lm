@@ -2,7 +2,7 @@
 
 > **Fictional scenario.** The CEO, the company and the request are invented. The guests are invented too: automated tests play them. Everything else on this page is real.
 
-**Written:** 2026-12-30, updated on 2026-12-31, from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
+**Written:** 2026-12-30, updated on 2027-01-01, from the records in this repository · **Brief:** [02-brief.md](02-brief.md) · **SRS IDs:** `FR-GA-01..06`
 
 **Status: built, tested and merged on 2026-12-22. The fairer allowance was built, tested and deployed to the private `dev` environment on 2026-12-30. Fictional guests, played by
 automated tests, used it on 2026-12-31.**
