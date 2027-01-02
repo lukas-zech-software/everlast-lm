@@ -64,7 +64,7 @@ the tests of the cloud setup were not repeated.
 
 On the same day, the version from 19 December on `dev` was replaced and checked with one test guest. The [deployment guide](../../../docs/deploy-v4.7-guest-access.md#7-smoke-check)
 lists every step with its result, including the one that failed. The cause was fixed on the same day
-([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Three steps with the corrected version are still open.
+([pull request 308](https://github.com/lukas-zech-software/everlast-lm/pull/308)). Three steps were not run with the corrected version. The owner accepted that for the release.
 
 ## Who did what
 
