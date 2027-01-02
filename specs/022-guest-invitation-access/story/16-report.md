@@ -20,8 +20,8 @@ One test guest went through the app on `dev` on 30 December, with a limit of 2 r
 - **The database paused by itself** 30 minutes after the last request.
 - **One problem was found and fixed.** The app said "ready" while the database was still starting, so the guest saw an error twice. A start takes 3 to 4
   minutes.
-- **Three steps are still open** with the corrected version: the start from a paused database for a returning guest and for the owner, and the lockout of a
-  guest whose access was taken back. The start with an invitation worked on 31 December and took 3 minutes 44 seconds. The owner put them off until the other work is finished.
+- **Three steps were not run** with the corrected version: the start from a paused database for a returning guest and for the owner, and the lockout of a
+  guest whose access was taken back. The start with an invitation worked on 31 December and took 3 minutes 44 seconds. The owner accepted them without a run on 2 January, for release v4.7.0.
 
 ## What changed after the first check
 
@@ -93,7 +93,6 @@ deployed at that time.
 
 1. **Add the missing costs:** the database, when Google's bill for 31 December is final (from 3 January), and the AI cost of the last ten guests.
 2. **Watch slow answers.** The time limit no longer stops them, but it does not make them faster.
-3. **Repeat the three open steps** of the check in the cloud.
 
 **Your decision after that:** do we invite more people?
 

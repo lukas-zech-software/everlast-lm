@@ -1,6 +1,6 @@
 # Validation: Fair Guest Allowance
 
-SRS IDs: `FR-GA-05`, `FR-GA-07`, `Gate v4.7`. All checks run locally with stand-ins for Google's responses.
+SRS IDs: `FR-GA-05`, `FR-GA-07`, `Gate v4.7`. The checks of the gate run locally with stand-ins for Google's responses. What ran on `dev` is listed [separately](#use-on-dev-2026-12-30-to-2027-01-01).
 
 ## Preconditions (T001, 2026-12-30)
 
@@ -42,10 +42,36 @@ The 4 skipped tests are not part of this package, which does not change their fi
 | #3 Used up: 0 AI calls, content stays readable; no recognition for guests | API test, `apps/worker/test/guest-worker.integration.test.ts` |
 | #4 Existing suites pass, owner accounts unaffected | Table above; owner cases in the API, Studio, worker and database tests |
 
+## Release v4.7.0 (2027-01-02)
+
+[Release v4.7.0](https://github.com/lukas-zech-software/everlast-lm/releases/tag/v4.7.0) was published on 2027-01-02 at 08:21 UTC on commit `dbfddc3c`, after the owner approved the text, the version and the commit. All checks ran again on this commit on 2027-01-01:
+
+| Check | Result |
+| :--- | :--- |
+| `pnpm lint` with `ARCHITECTURE_BASE_REF=origin/main`, `pnpm typecheck` | Pass |
+| `pnpm test` | 1,926 passed, 4 skipped |
+| `pnpm eval:deterministic` (`NFR-EVAL-02`, `NFR-EVAL-04`) | 108 passed |
+| `pnpm test:scripts` | 380 passed |
+| `pnpm test:e2e` | 73 passed |
+| `pnpm type-proofs` | 13 of 13 passed |
+| `pnpm db:types:check`, `node scripts/check-spec-integrity.mjs`, `pnpm check:kpi-sanity` | Pass |
+| `pnpm audit` | No known vulnerabilities |
+| GitHub, same commit | Passed: [CI](https://github.com/lukas-zech-software/everlast-lm/actions/runs/53074833320), [spec integrity](https://github.com/lukas-zech-software/everlast-lm/actions/runs/53074834126) |
+
+The copy of this file in the release still says that the change is not deployed. That was out of date and is corrected here.
+
+## Use on `dev` (2026-12-30 to 2027-01-01)
+
+The change has been on `dev` since 2026-12-30, with the real AI model. All counts are in the [results of package 4.5.8](../022-guest-invitation-access/validation.md#guests-of-the-story-on-dev-2026-12-31-and-2027-01-01-fr-ga-01-fr-ga-0305).
+
+- **Request limit:** a test guest with a limit of 2 requests got two answers and then reached the limit.
+- **Fictional guests, played by automated tests:** 30 guests asked 50 questions. 45 were answered and 5 failed.
+
 ## What was not checked
 
-- **`UNAVAILABLE`: live check on `dev`.** The change is not deployed. No real AI model ran.
-- **`UNAVAILABLE`: `pnpm eval:judged`.** It makes paid calls. The change does not touch prompts, search or citation checks.
+- **`UNAVAILABLE`: 30 answers for one guest on `dev`.** No guest there asked that many questions. The number comes from the local acceptance test.
+- **`UNAVAILABLE`: the token limit on `dev`.** None of the first 20 guests reached it. The limits of the last ten guests have not been read yet.
+- **`UNAVAILABLE`: `pnpm eval:judged`.** It makes paid calls. This change does not touch prompts, search or citation checks. [Pull request 313](https://github.com/lukas-zech-software/everlast-lm/pull/313), which is also in v4.7.0, changed how Chat asks the AI model for the format of its answer.
 
 ## Notes on the tests
 
